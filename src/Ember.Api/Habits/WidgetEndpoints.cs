@@ -40,13 +40,12 @@ internal static class WidgetEndpoints
 
     public static RouteGroupBuilder MapWidget(this RouteGroupBuilder api)
     {
-        api.MapGet("/widget/weekly", async (HttpContext http, AuthSessions sessions, ConsentService consent, AccountService accounts,
+        api.MapGet("/widget/weekly", async (HttpContext http, AuthSessions sessions, ConsentService consent, HabitService habits,
             TimeProvider time) =>
         {
-            if (await WidgetUserAsync(http, sessions) is not { } userId
-                || await accounts.GetUserForExportAsync(userId) is not { } user)
-                return Problems.Unauthenticated();
+            if (await WidgetUserAsync(http, sessions) is not { } userId) return Problems.Unauthenticated();
             if (!await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
+            if ((await habits.GetUsersWithHabitsAsync([userId])).SingleOrDefault() is not { } user) return Problems.Unauthenticated();
 
             var tz = TimeZones.Find(user.Timezone) ?? TimeZoneInfo.Utc;
             var today = TimeZones.LocalToday(user.Timezone, time.GetUtcNow());
