@@ -503,6 +503,8 @@
   "habitVisuals.today.bottle.choice": "+{{amount}}",
   "habitVisuals.today.bottle.close": "Schließen",
   "habitVisuals.today.pills.slot": "{{name}}, {{slot}}",
+  "habitVisuals.today.pills.progressNext": "{{progress}} · als Nächstes: {{slot}}",
+  "habitVisuals.today.pills.progressAll": "{{progress}} · alle genommen",
   "habitVisuals.today.ordinal.one": "{{n}}.",
   "habitVisuals.today.ordinal.two": "{{n}}.",
   "habitVisuals.today.ordinal.few": "{{n}}.",
