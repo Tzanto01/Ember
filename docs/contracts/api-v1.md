@@ -1,4 +1,6 @@
-# Ember API contract v1.31
+# Ember API contract v1.32
+
+v1.32 (2026-11-29, Nico on the weekly summary: "Build both (Recommended)"): the account gains `discordWeeklySummary` (the Sunday DM can be turned off on its own), in the API, export and import, and the widget key can read the week's cheer for the phone (`GET /api/widget/weekly`). See "Weekly summary switch and weekly cheer v1.32".
 
 v1.31 (Nico on the pill box: "you'd need a way to customize each part of the widget (aka the 1st, 2nd, 3rd)"): a habit with the pills picture can give each slot a name and a note (`pillSlots`), in the API, export and import. See "Pill slots (v1.1)" in `habit-visuals-v1.md`.
 
@@ -893,3 +895,19 @@ The Discord bot (it shows no tick; its slips still clear the mark through Core) 
 - `PATCH /api/habits/{id}` accepts `timerMinutes` and `clearTimer`: `timerMinutes` missing or null keeps the length, a number sets it, `clearTimer: true` removes it. Both together → 400 `validation` on `timerMinutes` ("Can't be combined with clearTimer."). No consent is needed, as for the schedule. Old clients never send either field, so their edits keep the length.
 - Outside 1 to 240, or any value for a let-go habit ("Never set for let-go habits.") → 400 `validation` on `timerMinutes`; nothing is written. A value that isn't a whole number is an unreadable body → 400, like any other field of the wrong type. `clearTimer` on a let-go habit changes nothing.
 - Export: JSON `habits[].timer_minutes` (null without one), CSV `habit` rows' `timer_minutes` column, right after `times_per_day`. Import reads optional `timer_minutes` (missing or null: none) with the same checks → 400 `validation` on `habits[i].timer_minutes`. Account merge moves habits with their length. No-account mode stores the same field, its backups carry it, older backups restore without one, and moving device data into an account sends it.
+
+## Weekly summary switch and weekly cheer v1.32
+
+### Discord weekly summary switch
+
+- `User.DiscordWeeklySummary` (`bool`, not null, default true; existing accounts keep getting the DM). Off: the Sunday weekly summary DM is skipped for that account; nothing else changes (reminders, pauses, the Today card).
+- `GET /api/me` gains `discordWeeklySummary: boolean`. `PATCH /api/me` accepts `discordWeeklySummary?` (missing: unchanged; not a boolean → 400 like any field of the wrong type).
+- Export: JSON `settings.discord_weekly_summary`, CSV settings row column `discord_weekly_summary` right after `units`. Import reads it optionally (missing: unchanged). Account merge keeps the target's value, like every setting.
+- Settings shows the switch under Reminders & sounds only while Discord is linked. No-account mode has no Discord and no field.
+- Migration `AddDiscordWeeklySummary`: `AspNetUsers.DiscordWeeklySummary boolean NOT NULL DEFAULT true`.
+
+### `GET /api/widget/weekly` (weekly cheer on the phone)
+
+- Authorized by the widget key alone (`Authorization: Widget <key>`, as `/api/widget/today`), same rate limit; 401 `unauthenticated` without a live key, 403 `consent_required` without the health-data consent.
+- 200 `{ date, show, totalDone, totalPossible, headline, footer }`: `date` is the user's local today; the numbers and lines are those of `GET /api/stats/weekly` (the 7 days ending yesterday, Discord markdown stripped), never habit names. `show` is true when Today shows the "Last 7 days" card: `totalPossible > 0` and a build habit started at least 7 days before `date`.
+- The Android app's opt-in "Weekly cheer" (a device setting, off by default) posts one local notification on Sunday at 9:00 in the account's zone (the DM's send hour), with the card's text: the headline and footer for a quiet or a full week, otherwise the card's "N check-ins in the last 7 days" line. With an account the phone fetches this endpoint at send time (a job that waits for a network), and posts only when the answer is for that Sunday and `show` is true; any failure posts nothing. Without an account the app makes the text from the device data for the coming Sunday (and for today on a Sunday) and hands it to the phone with every reminder rebuild and whenever it leaves the foreground, the last moment device data can change; the phone posts a text only on the Sunday it was made for. Tapping opens Today.

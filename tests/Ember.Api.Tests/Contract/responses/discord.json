@@ -351,6 +351,7 @@
         "id": "string",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
@@ -593,6 +594,7 @@
         "id": "string",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
@@ -678,6 +680,7 @@
         "id": "string",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
