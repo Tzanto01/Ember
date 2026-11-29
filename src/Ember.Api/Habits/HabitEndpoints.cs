@@ -9,23 +9,24 @@ namespace Ember.Api.Habits;
 /// <summary>Habits, their days and the habit templates.</summary>
 internal static class HabitEndpoints
 {
-    public sealed record DayDto(DateOnly Date, string State, bool? Completed, int Count, bool Skipped);
+    public sealed record DayDto(DateOnly Date, DayState State, bool? Completed, int Count, bool Skipped);
     public sealed record WeekDto(int Done, int Target);
     public sealed record StatsDto(int? Streak, int? GraceUsed, int? BestStreak, int Last7, WeekDto? Week);
-    public sealed record LetGoDayDto(DateOnly Date, string State, int Slips, bool MadeIt);
+    public sealed record LetGoDayDto(DateOnly Date, LetGoDayState State, int Slips, bool MadeIt);
     public sealed record LetGoStatsDto(int DaysFree, int LongestStretch, int FreeDaysThisMonth, int SlipDaysLast30);
     public sealed record SlipDto(DateOnly Date, int Count, List<string> Reasons);
     public sealed record MadeItDto(DateOnly Date);
 
     /// <summary>A habit. <c>Today</c> is a <see cref="DayDto"/> and <c>Stats</c> a <see cref="StatsDto"/> for a build habit, a <see cref="LetGoDayDto"/> and a <see cref="LetGoStatsDto"/> for a let-go habit.</summary>
     public sealed record HabitDto(
-        int Id, string Name, string Frequency, int? WeeklyTarget, string? ReminderTime,
+        int Id, string Name, FrequencyType Frequency, int? WeeklyTarget, string? ReminderTime,
         DateOnly? PausedFrom, DateOnly? PausedUntil, bool PausedToday, DateTime CreatedAt, DateOnly StartDate,
         object Today, object Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, int? RoutineId,
-        List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, string Kind, int? TimerMinutes,
+        List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
         string? Picture, int? PortionAmount, string? PortionUnit, bool PictureOfferAnswered);
 
-    public sealed record TemplateDto(string Key, string Name, string Description, string SuggestedReminderTime, string Frequency, int? WeeklyTarget);
+    public sealed record TemplateDto(string Key, string Name, string Description, string SuggestedReminderTime,
+        HabitTemplates.FrequencyHint Frequency, int? WeeklyTarget);
 
     public sealed record CreateHabitRequest(string? Name, string? ReminderTime, string? Frequency, int? WeeklyTarget,
         string?[]? Days, int? TimesPerDay, string?[]? ReminderTimes, string?[]? ReminderExclusions, string? Kind, int? TimerMinutes,
@@ -266,8 +267,7 @@ internal static class HabitEndpoints
     public static RouteGroupBuilder MapHabitTemplates(this RouteGroupBuilder api)
     {
         api.MapGet("/habit-templates", () => HabitTemplates.All
-            .Select(t => new TemplateDto(t.Key, t.DisplayName, t.Description, Formats.Time(t.SuggestedReminderTime),
-                t.Frequency.ToString().ToLowerInvariant(),
+            .Select(t => new TemplateDto(t.Key, t.DisplayName, t.Description, Formats.Time(t.SuggestedReminderTime), t.Frequency,
                 t.Frequency == HabitTemplates.FrequencyHint.Weekly ? t.WeeklyTarget : null))
             .ToList());
         return api;
@@ -316,7 +316,7 @@ internal static class HabitEndpoints
         {
             var day = LetGoRules.DayOn(habit, user.Today, user.Tz);
             var l = LetGoRules.StatsOn(habit, user.Today, user.Tz);
-            today = new LetGoDayDto(day.Date, Lower(day.State), day.Slips, day.MadeIt);
+            today = new LetGoDayDto(day.Date, day.State, day.Slips, day.MadeIt);
             stats = new LetGoStatsDto(l.DaysFree, l.LongestStretch, l.FreeDaysThisMonth, l.SlipDaysLast30);
         }
         else
@@ -328,7 +328,7 @@ internal static class HabitEndpoints
         var targets = ReminderDestinations.Resolve(user.Destinations, habit.ReminderExclusions);
 
         return new HabitDto(
-            habit.Id, habit.Name, Lower(habit.FrequencyType), habit.WeeklyTarget,
+            habit.Id, habit.Name, habit.FrequencyType, habit.WeeklyTarget,
             habit.ReminderTime is { } time ? Formats.Time(time) : null,
             habit.PausedFrom, habit.PausedUntil, HabitRules.IsPausedOn(habit, user.Today),
             DateTime.SpecifyKind(habit.CreatedAt, DateTimeKind.Utc), HabitRules.StartDate(habit, user.Tz),
@@ -337,12 +337,10 @@ internal static class HabitEndpoints
             habit.FrequencyType == FrequencyType.Weekdays && habit.Days is { } days ? ScheduleDayNames.ToNames(days) : null,
             habit.TimesPerDay, habit.RoutineId, habit.ReminderTimes.Select(Formats.Time).ToList(),
             habit.ReminderExclusions.Where(user.DestinationIds.Contains).ToList(), targets.Any,
-            habit.Kind == HabitKind.LetGo ? "letGo" : "build", habit.TimerMinutes,
+            habit.Kind, habit.TimerMinutes,
             habit.Picture is { } picture ? PictureRules.Name(picture) : null, habit.PortionAmount,
             habit.PortionUnit is { } unit ? PictureRules.Name(unit) : null, habit.PictureOfferAnswered);
     }
 
-    private static DayDto ToDayDto(HabitDay day) => new(day.Date, Lower(day.State), day.Completed, day.Count, day.Skipped);
-
-    private static string Lower<T>(T value) where T : struct, Enum => value.ToString().ToLowerInvariant();
+    private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped);
 }

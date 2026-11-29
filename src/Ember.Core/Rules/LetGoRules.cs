@@ -1,11 +1,16 @@
+using System.Text.Json.Serialization;
 using Ember.Core.Models;
 
 namespace Ember.Core.Rules;
 
-/// <summary>What one local day means for a <see cref="HabitKind.LetGo"/> habit (see <see cref="LetGoRules.DayOn"/>).</summary>
+/// <summary>
+/// What one local day means for a <see cref="HabitKind.LetGo"/> habit (see <see cref="LetGoRules.DayOn"/>).
+/// On the wire each state is its lowercased name.
+/// </summary>
 public enum LetGoDayState
 {
     /// <summary>Before the habit's local start day.</summary>
+    [JsonStringEnumMemberName("beforestart")]
     BeforeStart,
 
     /// <summary>No slip that day and not paused.</summary>

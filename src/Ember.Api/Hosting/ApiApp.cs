@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Ember.Api.Account;
 using Ember.Api.Auth;
 using Ember.Api.Diagnostics;
@@ -45,6 +47,8 @@ public static class ApiApp
 
         services.AddEmberCore(config);
 
+        services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
         services.AddProblemDetails(options => options.CustomizeProblemDetails = Problems.Customize);
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 

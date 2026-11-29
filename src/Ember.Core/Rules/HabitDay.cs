@@ -1,21 +1,29 @@
+using System.Text.Json.Serialization;
+
 namespace Ember.Core.Rules;
 
-/// <summary>What one local day means for a habit, by the streak rules of <see cref="HabitRules.ConsecutiveStreak"/>.</summary>
+/// <summary>
+/// What one local day means for a habit, by the streak rules of <see cref="HabitRules.ConsecutiveStreak"/>.
+/// On the wire each state is its lowercased name.
+/// </summary>
 public enum DayState
 {
     /// <summary>Before the habit's local start day; nothing can be logged.</summary>
+    [JsonStringEnumMemberName("beforestart")]
     BeforeStart,
 
     /// <summary>Logged as done.</summary>
     Done,
 
     /// <summary>A closed day that isn't done (logged as not done, or not logged at all).</summary>
+    [JsonStringEnumMemberName("notdone")]
     NotDone,
 
     /// <summary>An open day (today or yesterday, see <see cref="HabitRules.OpenDays"/>) that isn't done yet; never counts as missed.</summary>
     Pending,
 
     /// <summary>One of the user's low days: protected, neither breaks nor extends a streak.</summary>
+    [JsonStringEnumMemberName("lowday")]
     LowDay,
 
     /// <summary>Inside the habit's paused range: protected, neither breaks nor extends a streak.</summary>
