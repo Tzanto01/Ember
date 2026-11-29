@@ -53,7 +53,8 @@ internal static class HabitEndpoints
 
         api.MapGet("/habits/{id:int}", async (int id, ClaimsPrincipal principal, HabitService habits, UserSettingsService settings,
             ReminderService reminders) =>
-            await HabitResult(habits, settings, reminders, principal.UserId(), id));
+            await HabitResult(habits, settings, reminders, principal.UserId(), id))
+            .Produces<HabitDto>();
 
         api.MapPost("/habits", async (CreateHabitRequest request, ClaimsPrincipal principal, HabitService habits, UserSettingsService settings,
             ReminderService reminders) =>
@@ -85,7 +86,7 @@ internal static class HabitEndpoints
             if (result == HabitWriteResult.LimitReached) return Problems.HabitLimit();
 
             return Results.Created($"/api/habits/{habit!.Id}", ToDto(habit, await LoadUserDays(habits, settings, reminders, userId)));
-        });
+        }).Produces<HabitDto>(StatusCodes.Status201Created);
 
         api.MapPatch("/habits/{id:int}", async (int id, UpdateHabitRequest request, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings, ReminderService reminders, ConsentService consent) =>
@@ -133,7 +134,7 @@ internal static class HabitEndpoints
                 return Problems.ConsentRequired();
 
             return await HabitResult(habits, settings, reminders, userId, id);
-        });
+        }).Produces<HabitDto>();
 
         api.MapDelete("/habits/{id:int}", async (int id, ClaimsPrincipal principal, HabitService habits) =>
             await habits.DeleteHabitAsync(principal.UserId(), id) ? Results.NoContent() : Problems.NotFound());
@@ -153,7 +154,7 @@ internal static class HabitEndpoints
             return await habits.PauseHabitAsync(userId, id, until) is null
                 ? Problems.NotFound()
                 : await HabitResult(habits, settings, reminders, userId, id);
-        });
+        }).Produces<HabitDto>();
 
         api.MapGet("/habits/{id:int}/days", async (int id, string? from, string? to, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings) =>
@@ -166,7 +167,7 @@ internal static class HabitEndpoints
 
             var days = await habits.GetHabitDaysAsync(userId, id, start, end);
             return days is null ? Problems.NotFound() : Results.Ok(days.Select(ToDayDto).ToList());
-        });
+        }).Produces<List<DayDto>>();
 
         api.MapPut("/habits/{id:int}/days/{date}", async (int id, string date, DayRequest request, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings, ReminderService reminders) =>
@@ -186,7 +187,7 @@ internal static class HabitEndpoints
             if (count < 0) return Problems.Validation("count", "Can't be negative.");
             return Problems.DayEdit(await habits.SetCountAsync(userId, id, day, Math.Min(count, habit.TimesPerDay)))
                 ?? await HabitResult(habits, settings, reminders, userId, id);
-        });
+        }).Produces<HabitDto>();
 
         api.MapDelete("/habits/{id:int}/days/{date}", async (int id, string date, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings, ReminderService reminders) =>
@@ -196,7 +197,7 @@ internal static class HabitEndpoints
             var userId = principal.UserId();
             return Problems.DayEdit(await habits.ClearDayAsync(userId, id, day))
                 ?? await HabitResult(habits, settings, reminders, userId, id);
-        });
+        }).Produces<HabitDto>();
 
         api.MapGet("/habits/{id:int}/slips", async (int id, string? from, string? to, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings) =>
@@ -207,7 +208,7 @@ internal static class HabitEndpoints
 
             var slips = await habits.GetSlipsAsync(userId, id, start, end);
             return slips is null ? Problems.NotFound() : Results.Ok(slips.Select(s => new SlipDto(s.Date, s.Count, s.Reasons)).ToList());
-        });
+        }).Produces<List<SlipDto>>();
 
         api.MapPost("/habits/{id:int}/slips", async (int id, SlipRequest request, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings, ReminderService reminders) =>
@@ -221,7 +222,7 @@ internal static class HabitEndpoints
             var userId = principal.UserId();
             return SlipProblem(await habits.AddSlipAsync(userId, id, day, request.Reason))
                 ?? await HabitResult(habits, settings, reminders, userId, id);
-        });
+        }).Produces<HabitDto>();
 
         api.MapDelete("/habits/{id:int}/slips/{date}", async (int id, string date, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings, ReminderService reminders) =>
@@ -230,7 +231,7 @@ internal static class HabitEndpoints
 
             var userId = principal.UserId();
             return SlipProblem(await habits.RemoveSlipsAsync(userId, id, day)) ?? await HabitResult(habits, settings, reminders, userId, id);
-        });
+        }).Produces<HabitDto>();
 
         api.MapGet("/habits/{id:int}/made-it", async (int id, string? from, string? to, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings) =>
@@ -241,7 +242,7 @@ internal static class HabitEndpoints
 
             var days = await habits.GetMadeItDaysAsync(userId, id, start, end);
             return days is null ? Problems.NotFound() : Results.Ok(days.Select(m => new MadeItDto(m.Date)).ToList());
-        });
+        }).Produces<List<MadeItDto>>();
 
         api.MapPut("/habits/{id:int}/made-it/{date}", async (int id, string date, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings, ReminderService reminders) =>
@@ -250,7 +251,7 @@ internal static class HabitEndpoints
 
             var userId = principal.UserId();
             return MadeItProblem(await habits.MarkMadeItAsync(userId, id, day)) ?? await HabitResult(habits, settings, reminders, userId, id);
-        });
+        }).Produces<HabitDto>();
 
         api.MapDelete("/habits/{id:int}/made-it/{date}", async (int id, string date, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings, ReminderService reminders) =>
@@ -259,7 +260,7 @@ internal static class HabitEndpoints
 
             var userId = principal.UserId();
             return MadeItProblem(await habits.RemoveMadeItAsync(userId, id, day)) ?? await HabitResult(habits, settings, reminders, userId, id);
-        });
+        }).Produces<HabitDto>();
 
         return api;
     }

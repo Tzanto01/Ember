@@ -201,7 +201,8 @@ internal static class JournalEndpoints
         });
 
         api.MapGet("/me/journal-key", async (ClaimsPrincipal principal, JournalService journal) =>
-            await journal.GetJournalKeyAsync(principal.UserId()) is { } key ? Results.Ok(ToDto(key)) : Problems.NotFound());
+            await journal.GetJournalKeyAsync(principal.UserId()) is { } key ? Results.Ok(ToDto(key)) : Problems.NotFound())
+            .Produces<JournalKeyDto>();
 
         api.MapPut("/me/journal-key", async (JournalKeyRequest request, ClaimsPrincipal principal, UserManager<User> users,
             SignInManager<User> signIn, JournalService journal) =>
@@ -217,7 +218,7 @@ internal static class JournalEndpoints
             return await journal.PutJournalKeyAsync(user.Id, material!, request.IfVersion) is { } key
                 ? Results.Ok(ToDto(key))
                 : Problems.Conflict("The journal key was changed meanwhile. Reload and try again.");
-        }).RequireRateLimiting(RateLimits.AuthPolicy);
+        }).Produces<JournalKeyDto>().RequireRateLimiting(RateLimits.AuthPolicy);
 
         api.MapPost("/me/journal-key/turn-off", async (PasswordRequest? request, ClaimsPrincipal principal, UserManager<User> users,
             SignInManager<User> signIn, JournalService journal) =>
@@ -227,7 +228,7 @@ internal static class JournalEndpoints
             if (await PasswordChecks.PasswordProblemAsync(user, request?.Password, users, signIn) is { } problem) return problem;
 
             return await journal.TurnOffJournalAsync(user.Id) is { } key ? Results.Ok(ToDto(key)) : Problems.NotFound();
-        }).RequireRateLimiting(RateLimits.AuthPolicy);
+        }).Produces<JournalKeyDto>().RequireRateLimiting(RateLimits.AuthPolicy);
 
         api.MapDelete("/me/journal-key", async ([FromBody] DeleteJournalKeyRequest? request, ClaimsPrincipal principal,
             UserManager<User> users, SignInManager<User> signIn, JournalService journal) =>

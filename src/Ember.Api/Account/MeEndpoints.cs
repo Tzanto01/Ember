@@ -41,7 +41,8 @@ internal static class MeEndpoints
     {
         api.MapGet("/me", async (ClaimsPrincipal principal, UserManager<User> users, UserSettingsService settings, ConsentService consent,
             JournalService journal, TimeProvider time) =>
-            await LoadMe(principal, users, settings, consent, journal, time) is { } me ? Results.Ok(me) : Problems.Unauthenticated());
+            await LoadMe(principal, users, settings, consent, journal, time) is { } me ? Results.Ok(me) : Problems.Unauthenticated())
+            .Produces<MeDto>();
 
         api.MapPatch("/me", async (JsonElement body, ClaimsPrincipal principal, UserManager<User> users, UserSettingsService settings,
             ReminderService reminders, ConsentService consent, JournalService journal, TimeProvider time) =>
@@ -74,7 +75,7 @@ internal static class MeEndpoints
             if (zone is not null) await reminders.RescheduleRemindersAsync(userId);
 
             return await LoadMe(principal, users, settings, consent, journal, time) is { } me ? Results.Ok(me) : Problems.Unauthenticated();
-        });
+        }).Produces<MeDto>();
 
         api.MapPut("/me/today-order", async (TodayOrderRequest request, ClaimsPrincipal principal, UserSettingsService settings) =>
         {

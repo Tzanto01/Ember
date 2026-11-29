@@ -8,6 +8,7 @@ COPY src/ src/
 RUN dotnet publish src/Ember.Api/Ember.Api.csproj \
     -c Release \
     --no-restore \
+    -p:OpenApiGenerateDocumentsOnBuild=false \
     -o /app/publish
 
 # ── Web build stage ───────────────────────────────────────────────────────────

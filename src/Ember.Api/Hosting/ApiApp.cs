@@ -49,6 +49,7 @@ public static class ApiApp
 
         services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
+        services.AddEmberOpenApi();
         services.AddProblemDetails(options => options.CustomizeProblemDetails = Problems.Customize);
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 
@@ -143,7 +144,7 @@ public static class ApiApp
     /// <param name="mapExtra">Maps additional endpoints (the test host's <c>/test/*</c>) before the fallbacks.</param>
     public static WebApplication Build(WebApplicationBuilder builder, Action<WebApplication>? mapExtra = null)
     {
-        if (!builder.Environment.IsDevelopment()) ValidateConfiguration(builder.Configuration);
+        if (!builder.Environment.IsDevelopment() && !EmberOpenApi.Generating) ValidateConfiguration(builder.Configuration);
 
         var app = builder.Build();
         _ = NativeOrigins(app.Configuration);

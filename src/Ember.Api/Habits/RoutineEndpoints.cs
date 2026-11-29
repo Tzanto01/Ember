@@ -44,7 +44,7 @@ internal static class RoutineEndpoints
                     $"You already have {Limits.RoutinesPerUser} routines, the most Ember can hold. Delete one to add another."),
                 _ => Problems.NotFound(),
             };
-        });
+        }).Produces<RoutineDto>(StatusCodes.Status201Created);
 
         api.MapPatch("/routines/{id:int}", async (int id, UpdateRoutineRequest request, ClaimsPrincipal principal, HabitService habits,
             ReminderService reminders) =>
@@ -66,7 +66,7 @@ internal static class RoutineEndpoints
             return (await habits.GetRoutinesAsync(userId)).FirstOrDefault(r => r.Id == id) is { } routine
                 ? Results.Ok(ToDto(routine, await LoadDestinations(reminders, userId)))
                 : Problems.NotFound();
-        });
+        }).Produces<RoutineDto>();
 
         api.MapPut("/routines/order", async (RoutineOrderRequest request, ClaimsPrincipal principal, HabitService habits) =>
         {

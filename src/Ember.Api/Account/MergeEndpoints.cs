@@ -26,7 +26,7 @@ internal static class MergeEndpoints
 
             return Results.Ok(new MergePreviewDto(preview.Habits, preview.Logs, preview.DayMarks, preview.HabitNames,
                 new KeptDto(user.Timezone, user.GraceDaysPerWeek), preview.FiresideDropped));
-        });
+        }).Produces<MergePreviewDto>();
 
         api.MapPost("/account/merge", async (HttpContext http, UserManager<User> users, SignInManager<User> signIn,
             ReminderService reminders, AccountService accounts, ConsentService consent, AuthSessions sessions) =>
