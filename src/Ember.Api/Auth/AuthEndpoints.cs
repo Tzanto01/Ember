@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,38 +12,43 @@ using Ember.Core.Localization;
 using Ember.Core.Models;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Ember.Api.Auth;
 
-/// <summary>Identity's API endpoints with Ember's deviations, plus antiforgery and logout.</summary>
+/// <summary>
+/// Sign-up, sign-in, refresh and password reset over Identity's <see cref="UserManager{TUser}"/> and
+/// <see cref="SignInManager{TUser}"/>, with the routes, bodies and answers of Identity's own API endpoints; plus antiforgery and logout.
+/// Identity's account management endpoints (<c>/manage/*</c>) and its <c>GET confirmEmail</c> are not mapped, so they answer the API's 404.
+/// </summary>
 internal static class AuthEndpoints
 {
-    /// <summary>The <see cref="HttpContext.Items"/> key of a registration's valid body <c>language</c>, set by <see cref="CaptureSignUpLanguage"/>.</summary>
-    public const string SignUpLanguageKey = "ember.signup-language";
-
-    /// <summary>The <see cref="HttpContext.Items"/> key present while Identity's register endpoint runs, set by <see cref="IdentityFilter"/>.</summary>
-    public const string SigningUpKey = "ember.signing-up";
-
     public const string XsrfCookieName = "XSRF-TOKEN";
-
-    private static readonly PathString Register = "/api/auth/register";
-    private static readonly PathString ConfirmEmail = "/api/auth/confirmEmail";
-    private static readonly PathString ForgotPassword = "/api/auth/forgotPassword";
-    private static readonly PathString ResetPassword = "/api/auth/resetPassword";
-    private static readonly PathString Manage = "/api/auth/manage";
 
     private static readonly PathString[] AntiforgeryExempt =
     [
-        Register, "/api/auth/login", "/api/auth/refresh", "/api/auth/resendConfirmationEmail",
-        ForgotPassword, ResetPassword, ConfirmEmail, "/api/auth/discord/2fa", ReminderEndpoints.DonePath,
+        "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/resendConfirmationEmail",
+        "/api/auth/forgotPassword", "/api/auth/resetPassword", "/api/auth/confirmEmail", "/api/auth/discord/2fa", ReminderEndpoints.DonePath,
         "/api/auth/discord/native/token", "/api/auth/confirm-email-code", DiagnosticsEndpoints.Path,
     ];
+
+    private static readonly EmailAddressAttribute EmailAddress = new();
+
+    /// <summary>Identity's register body plus the <c>language</c> the account starts with; anything but <c>en</c> or <c>de</c> there counts as none.</summary>
+    public sealed class RegisterRequest
+    {
+        public required string Email { get; init; }
+
+        public required string Password { get; init; }
+
+        public JsonElement? Language { get; init; }
+    }
 
     public sealed record ConfirmEmailRequest(string? UserId, string? Code, string? Password);
 
@@ -55,7 +61,12 @@ internal static class AuthEndpoints
 
     public static RouteGroupBuilder MapAuth(this RouteGroupBuilder auth)
     {
-        auth.MapIdentityApi<User>().AddEndpointFilter(IdentityFilter).RequireRateLimiting(RateLimits.AuthPolicy);
+        auth.MapPost("/register", RegisterAsync).RequireRateLimiting(RateLimits.AuthPolicy);
+        auth.MapPost("/login", LoginAsync).Produces<AccessTokenResponse>().RequireRateLimiting(RateLimits.AuthPolicy);
+        auth.MapPost("/refresh", RefreshAsync).Produces<AccessTokenResponse>().RequireRateLimiting(RateLimits.AuthPolicy);
+        auth.MapPost("/resendConfirmationEmail", ResendConfirmationEmailAsync).RequireRateLimiting(RateLimits.AuthPolicy);
+        auth.MapPost("/forgotPassword", ForgotPasswordAsync).RequireRateLimiting(RateLimits.AuthPolicy);
+        auth.MapPost("/resetPassword", ResetPasswordAsync).RequireRateLimiting(RateLimits.AuthPolicy);
 
         auth.MapPost("/confirmEmail", async (ConfirmEmailRequest request, UserManager<User> users, SignInManager<User> signIn) =>
         {
@@ -101,8 +112,7 @@ internal static class AuthEndpoints
             user.EmailCodeHash = null;
             user.EmailCodeKeyHash = null;
             user.EmailCodeExpiresAt = null;
-            if (!(await users.ConfirmEmailAsync(user, await users.GenerateEmailConfirmationTokenAsync(user))).Succeeded)
-                return Problems.InvalidCode();
+            if (!(await ConfirmEmailAsync(users, user)).Succeeded) return Problems.InvalidCode();
 
             signIn.AuthenticationScheme = useCookies == true ? IdentityConstants.ApplicationScheme : IdentityConstants.BearerScheme;
             await signIn.SignInAsync(user, isPersistent: useCookies == true);
@@ -146,45 +156,9 @@ internal static class AuthEndpoints
     }
 
     /// <summary>
-    /// Middleware: <c>/api/auth/manage/**</c> is not exposed. Identity's GET endpoints (also <c>confirmEmail</c>, mapped only so its
-    /// route name builds the confirmation link) answer 404 in the Identity endpoint filter.
-    /// </summary>
-    public static Task HideIdentityManage(HttpContext http, RequestDelegate next)
-        => http.Request.Path.StartsWithSegments(Manage, StringComparison.OrdinalIgnoreCase)
-            ? Problems.NotFound().ExecuteAsync(http)
-            : next(http);
-
-    /// <summary>
-    /// Middleware: on Identity's register endpoint, reads the optional JSON body field <c>language</c> (which Identity's
-    /// <see cref="RegisterRequest"/> drops) and, when it is <c>en</c> or <c>de</c>, stores it under <see cref="SignUpLanguageKey"/>.
-    /// The body is rewound for Identity; a missing, invalid or unreadable value changes nothing.
-    /// </summary>
-    public static async Task CaptureSignUpLanguage(HttpContext http, RequestDelegate next)
-    {
-        if (HttpMethods.IsPost(http.Request.Method) && http.Request.HasJsonContentType()
-            && http.GetEndpoint()?.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType == typeof(RegisterRequest))
-        {
-            http.Request.EnableBuffering();
-            try
-            {
-                using var body = await JsonDocument.ParseAsync(http.Request.Body, cancellationToken: http.RequestAborted);
-                if (body.RootElement.ValueKind == JsonValueKind.Object
-                    && body.RootElement.TryGetProperty("language", out var language) && language.ValueKind == JsonValueKind.String
-                    && language.GetString() is { } value && Languages.All.Contains(value))
-                    http.Items[SignUpLanguageKey] = value;
-            }
-            catch (Exception e) when (e is JsonException or BadHttpRequestException)
-            {
-            }
-            http.Request.Body.Position = 0;
-        }
-
-        await next(http);
-    }
-
-    /// <summary>
     /// Middleware: every POST, PUT, PATCH and DELETE authenticated by the Identity cookie needs a valid <c>X-XSRF-TOKEN</c>,
-    /// except the anonymous JSON auth endpoints. Bearer-authenticated and anonymous requests are exempt.
+    /// except the anonymous JSON auth endpoints and endpoints marked <see cref="IAntiforgeryMetadata.RequiresValidation"/> false
+    /// (the API's 404 fallback, which changes nothing). Bearer-authenticated and anonymous requests are exempt.
     /// </summary>
     public static async Task EnforceAntiforgery(HttpContext http, RequestDelegate next)
     {
@@ -192,6 +166,7 @@ internal static class AuthEndpoints
         if ((HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method))
             && http.User.Identity?.IsAuthenticated == true
             && !AntiforgeryExempt.Any(path => http.Request.Path.Equals(path, StringComparison.OrdinalIgnoreCase))
+            && http.GetEndpoint()?.Metadata.GetMetadata<IAntiforgeryMetadata>() is not { RequiresValidation: false }
             && !(await http.AuthenticateAsync(IdentityConstants.BearerScheme)).Succeeded
             && !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
         {
@@ -203,86 +178,123 @@ internal static class AuthEndpoints
     }
 
     /// <summary>
-    /// Hides Identity's GET endpoints (confirmEmail, manage/info) and its manage/info and manage/2fa POSTs, whatever the path spelling. Rate-limits each mail-sending
-    /// endpoint (see <see cref="RateLimits.MailKeys"/>). A registration with
-    /// a taken address answers like a new one: an account that never confirmed its email (so it was never signed in) is
-    /// replaced by the new registration; a confirmed one stays and its owner gets the "already registered" email.
-    /// forgotPassword also mails a reset code to an unconfirmed account, and resetPassword works for one and confirms its email.
-    /// Endpoints are told apart by their bound request type, never by the raw path.
+    /// A new account answers 200 and gets a sign-up code bound to the request's <see cref="EmberEmailSender.SignupKeyHeader"/>. A
+    /// taken address answers the same: an account that never confirmed its email and has no external login (so it was never signed
+    /// in) is replaced by the new registration; any other stays, and its owner gets the "already registered" email. The account
+    /// starts in the body's <c>language</c>, else the first supported <c>Accept-Language</c>.
     /// </summary>
-    private static async ValueTask<object?> IdentityFilter(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    private static async Task<IResult> RegisterAsync(RegisterRequest request, HttpContext http, UserManager<User> users,
+        EmberEmailSender mail, TimeProvider time)
     {
-        var http = context.HttpContext;
-        if (HttpMethods.IsGet(http.Request.Method) || context.Arguments.Any(argument => argument is InfoRequest or TwoFactorRequest))
-            return Problems.NotFound();
+        var email = request.Email;
+        if (MailLimit(http, nameof(RegisterRequest), email) is { } limited) return limited;
+        if (string.IsNullOrEmpty(email) || !EmailAddress.IsValid(email))
+            return IdentityValidation(IdentityResult.Failed(users.ErrorDescriber.InvalidEmail(email)));
 
-        var request = context.Arguments.FirstOrDefault(argument =>
-            argument is RegisterRequest or ResendConfirmationEmailRequest or ForgotPasswordRequest or ResetPasswordRequest);
-        if (request is ResetPasswordRequest reset)
-            return await ResetPasswordAsync(http.RequestServices.GetRequiredService<UserManager<User>>(), http.RequestServices.GetRequiredService<AuthSessions>(), reset);
+        var language = request.Language is { ValueKind: JsonValueKind.String } value && value.GetString() is { } named && Languages.All.Contains(named)
+            ? named
+            : Languages.FromAcceptLanguage(http.Request.Headers.AcceptLanguage);
+        var user = NewUser();
+        var result = await users.CreateAsync(user, request.Password);
 
-        var email = request switch
+        if (!result.Succeeded && result.Errors.Any(IsDuplicate))
         {
-            RegisterRequest r => r.Email,
-            ResendConfirmationEmailRequest r => r.Email,
-            ForgotPasswordRequest r => r.Email,
-            _ => null,
-        };
-        if (request is not null && email is not null)
-        {
-            var limiter = http.RequestServices.GetRequiredService<PartitionedRateLimiter<string>>();
-            var normalized = http.RequestServices.GetRequiredService<ILookupNormalizer>().NormalizeEmail(email.Trim());
-            foreach (var key in RateLimits.MailKeys(request.GetType().Name, normalized, http.Connection.RemoteIpAddress))
-            {
-                using var lease = limiter.AttemptAcquire(key);
-                if (!lease.IsAcquired) return RateLimits.Reject(http, lease, RateLimits.MailWindow);
-            }
-        }
+            var other = result.Errors.Where(e => !IsDuplicate(e)).ToArray();
+            if (other.Length > 0) return IdentityValidation(IdentityResult.Failed(other));
 
-        if (request is RegisterRequest) http.Items[SigningUpKey] = true;
-        var result = await next(context);
-
-        if (request is RegisterRequest
-            && DuplicateErrors(result) is { } errors
-            && email is not null)
-        {
-            var remaining = errors.Where(e => !IsDuplicate(e.Key)).ToDictionary();
-            if (remaining.Count > 0) return Problems.Validation(remaining);
-
-            var users = http.RequestServices.GetRequiredService<UserManager<User>>();
             var existing = await users.FindByEmailAsync(email);
             if (existing is { EmailConfirmed: false }
                 && (await users.GetLoginsAsync(existing)).Count == 0
                 && (await users.DeleteAsync(existing)).Succeeded)
             {
-                result = await next(context);
-                if (DuplicateErrors(result) is null) return result;
-                existing = await users.FindByEmailAsync(email);
+                user = NewUser();
+                result = await users.CreateAsync(user, request.Password);
+                if (result.Errors.Any(IsDuplicate)) existing = await users.FindByEmailAsync(email);
             }
 
-            await http.RequestServices.GetRequiredService<EmberEmailSender>().SendAlreadyRegisteredAsync(existing?.Email ?? email,
-                existing?.Language ?? http.Items[SignUpLanguageKey] as string ?? Languages.FromAcceptLanguage(http.Request.Headers.AcceptLanguage));
-            return TypedResults.Ok();
-        }
-
-        if (request is ForgotPasswordRequest && email is not null)
-        {
-            var users = http.RequestServices.GetRequiredService<UserManager<User>>();
-            if (await users.FindByEmailAsync(email) is { EmailConfirmed: false } unconfirmed)
+            if (result.Errors.Any(IsDuplicate))
             {
-                var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await users.GeneratePasswordResetTokenAsync(unconfirmed)));
-                await http.RequestServices.GetRequiredService<EmberEmailSender>().SendPasswordResetCodeAsync(unconfirmed, email, code);
+                await mail.SendAlreadyRegisteredAsync(existing?.Email ?? email, existing?.Language ?? language);
+                return TypedResults.Ok();
             }
         }
 
-        return result;
+        if (!result.Succeeded) return IdentityValidation(result);
+
+        await mail.SendSignUpCodeAsync(user, email, signingUp: true);
+        return TypedResults.Ok();
+
+        User NewUser() => new() { UserName = email, Email = email, Language = language, CreatedUtc = time.GetUtcNow().UtcDateTime };
     }
 
     /// <summary>
-    /// Identity's resetPassword (same request and error shapes) that also accepts an unconfirmed account and confirms it, and
-    /// lifts a lockout once the password is reset. A reset ends every session of the account.
+    /// Password sign-in with the cookie (<c>useCookies</c> persistent, <c>useSessionCookies</c> for the browser session) or else bearer
+    /// tokens, then the authenticator or recovery code when the account needs one. Any failure is a 401 whose <c>detail</c> is
+    /// <c>Failed</c>, <c>NotAllowed</c> or <c>RequiresTwoFactor</c> (see <see cref="EmberSignInManager"/> for what each reveals).
     /// </summary>
-    private static async Task<IResult> ResetPasswordAsync(UserManager<User> users, AuthSessions sessions, ResetPasswordRequest request)
+    private static async Task<IResult> LoginAsync(LoginRequest request, bool? useCookies, bool? useSessionCookies,
+        SignInManager<User> signIn)
+    {
+        var isPersistent = useCookies == true && useSessionCookies != true;
+        signIn.AuthenticationScheme = useCookies == true || useSessionCookies == true
+            ? IdentityConstants.ApplicationScheme
+            : IdentityConstants.BearerScheme;
+
+        var result = await signIn.PasswordSignInAsync(request.Email, request.Password, isPersistent, lockoutOnFailure: true);
+        if (result.RequiresTwoFactor)
+        {
+            if (!string.IsNullOrEmpty(request.TwoFactorCode))
+                result = await signIn.TwoFactorAuthenticatorSignInAsync(request.TwoFactorCode, isPersistent, rememberClient: isPersistent);
+            else if (!string.IsNullOrEmpty(request.TwoFactorRecoveryCode))
+                result = await signIn.TwoFactorRecoveryCodeSignInAsync(request.TwoFactorRecoveryCode);
+        }
+
+        return result.Succeeded ? TypedResults.Empty : Problems.SignInRefused(result);
+    }
+
+    /// <summary>
+    /// New bearer tokens for an unexpired refresh token whose session is live (<see cref="EmberSignInManager.ValidateSecurityStampAsync"/>),
+    /// in the same session; anything else is the bearer challenge, a 401.
+    /// </summary>
+    private static async Task<IResult> RefreshAsync(RefreshRequest request, SignInManager<User> signIn,
+        IOptionsMonitor<BearerTokenOptions> bearer, TimeProvider time)
+    {
+        var ticket = bearer.Get(IdentityConstants.BearerScheme).RefreshTokenProtector.Unprotect(request.RefreshToken);
+        if (ticket?.Properties.ExpiresUtc is not { } expires || time.GetUtcNow() >= expires
+            || await signIn.ValidateSecurityStampAsync(ticket.Principal) is not { } user)
+            return TypedResults.Challenge();
+
+        return TypedResults.SignIn(await signIn.CreateUserPrincipalAsync(user), authenticationScheme: IdentityConstants.BearerScheme);
+    }
+
+    /// <summary>Always 200. An account with the address gets a new sign-up code (see <see cref="EmberEmailSender.SendSignUpCodeAsync"/>).</summary>
+    private static async Task<IResult> ResendConfirmationEmailAsync(ResendConfirmationEmailRequest request, HttpContext http,
+        UserManager<User> users, EmberEmailSender mail)
+    {
+        if (MailLimit(http, nameof(ResendConfirmationEmailRequest), request.Email) is { } limited) return limited;
+        if (request.Email is not null && await users.FindByEmailAsync(request.Email) is { } user)
+            await mail.SendSignUpCodeAsync(user, request.Email, signingUp: false);
+        return TypedResults.Ok();
+    }
+
+    /// <summary>Always 200. An account with the address, confirmed or not, gets a password reset code.</summary>
+    private static async Task<IResult> ForgotPasswordAsync(ForgotPasswordRequest request, HttpContext http,
+        UserManager<User> users, EmberEmailSender mail)
+    {
+        if (MailLimit(http, nameof(ForgotPasswordRequest), request.Email) is { } limited) return limited;
+        if (request.Email is not null && await users.FindByEmailAsync(request.Email) is { } user)
+        {
+            var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await users.GeneratePasswordResetTokenAsync(user)));
+            await mail.SendPasswordResetCodeAsync(user, request.Email, code);
+        }
+        return TypedResults.Ok();
+    }
+
+    /// <summary>
+    /// Sets the new password with an emailed reset code; an unknown address fails like a bad code (400 <c>InvalidToken</c>). A reset
+    /// ends every session of the account, lifts a lockout and confirms an unconfirmed email.
+    /// </summary>
+    private static async Task<IResult> ResetPasswordAsync(ResetPasswordRequest request, UserManager<User> users, AuthSessions sessions)
     {
         var user = await users.FindByEmailAsync(request.Email ?? "");
         var code = DecodeCode(request.ResetCode);
@@ -298,13 +310,38 @@ internal static class AuthEndpoints
 
         if (!user.EmailConfirmed)
         {
-            var confirmed = await users.ConfirmEmailAsync(user, await users.GenerateEmailConfirmationTokenAsync(user));
+            var confirmed = await ConfirmEmailAsync(users, user);
             if (!confirmed.Succeeded) return IdentityValidation(confirmed);
         }
 
         return TypedResults.Ok();
     }
 
+    /// <summary>Marks the email confirmed after Ember checked its own proof (a sign-up code or a reset code).</summary>
+    private static Task<IdentityResult> ConfirmEmailAsync(UserManager<User> users, User user)
+    {
+        user.EmailConfirmed = true;
+        return users.UpdateAsync(user);
+    }
+
+    /// <summary>
+    /// Takes the mail limiter keys (<see cref="RateLimits.MailKeys"/>) of one mail-sending request and returns null, or the 429
+    /// problem once one of them is used up. A request without an address sends no mail and takes none.
+    /// </summary>
+    private static IResult? MailLimit(HttpContext http, string endpoint, string? email)
+    {
+        if (email is null) return null;
+        var limiter = http.RequestServices.GetRequiredService<PartitionedRateLimiter<string>>();
+        var normalized = http.RequestServices.GetRequiredService<ILookupNormalizer>().NormalizeEmail(email.Trim());
+        foreach (var key in RateLimits.MailKeys(endpoint, normalized, http.Connection.RemoteIpAddress))
+        {
+            using var lease = limiter.AttemptAcquire(key);
+            if (!lease.IsAcquired) return RateLimits.Reject(http, lease, RateLimits.MailWindow);
+        }
+        return null;
+    }
+
+    /// <summary>The 400 <c>validation</c> problem of a failed Identity operation: each error code with its descriptions.</summary>
     private static IResult IdentityValidation(IdentityResult result)
         => Problems.Validation(result.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray()));
 
@@ -321,10 +358,5 @@ internal static class AuthEndpoints
         }
     }
 
-    private static IResult? Unwrap(object? result) => (result as INestedHttpResult)?.Result ?? result as IResult;
-
-    private static IDictionary<string, string[]>? DuplicateErrors(object? result)
-        => Unwrap(result) is ValidationProblem { ProblemDetails.Errors: var errors } && errors.Keys.Any(IsDuplicate) ? errors : null;
-
-    private static bool IsDuplicate(string code) => code is "DuplicateUserName" or "DuplicateEmail";
+    private static bool IsDuplicate(IdentityError error) => error.Code is "DuplicateUserName" or "DuplicateEmail";
 }

@@ -8,7 +8,7 @@
     "/api/auth/register": {
       "post": {
         "tags": [
-          "Ember.Api"
+          "AuthEndpoints"
         ],
         "requestBody": {
           "content": {
@@ -23,16 +23,6 @@
         "responses": {
           "200": {
             "description": "OK"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
           },
           "default": {
             "description": "A problem",
@@ -50,7 +40,7 @@
     "/api/auth/login": {
       "post": {
         "tags": [
-          "Ember.Api"
+          "AuthEndpoints"
         ],
         "parameters": [
           {
@@ -105,7 +95,7 @@
     "/api/auth/refresh": {
       "post": {
         "tags": [
-          "Ember.Api"
+          "AuthEndpoints"
         ],
         "requestBody": {
           "content": {
@@ -141,88 +131,10 @@
         }
       }
     },
-    "/api/auth/confirmEmail": {
-      "get": {
-        "tags": [
-          "Ember.Api"
-        ],
-        "operationId": "MapIdentityApi-/api/auth/confirmEmail",
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "code",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "changedEmail",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "description": "A problem",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Ember.Api"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmEmailRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "description": "A problem",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/auth/resendConfirmationEmail": {
       "post": {
         "tags": [
-          "Ember.Api"
+          "AuthEndpoints"
         ],
         "requestBody": {
           "content": {
@@ -237,16 +149,6 @@
         "responses": {
           "200": {
             "description": "OK"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
           },
           "default": {
             "description": "A problem",
@@ -264,7 +166,7 @@
     "/api/auth/forgotPassword": {
       "post": {
         "tags": [
-          "Ember.Api"
+          "AuthEndpoints"
         ],
         "requestBody": {
           "content": {
@@ -279,16 +181,6 @@
         "responses": {
           "200": {
             "description": "OK"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
           },
           "default": {
             "description": "A problem",
@@ -306,7 +198,7 @@
     "/api/auth/resetPassword": {
       "post": {
         "tags": [
-          "Ember.Api"
+          "AuthEndpoints"
         ],
         "requestBody": {
           "content": {
@@ -322,16 +214,6 @@
           "200": {
             "description": "OK"
           },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
           "default": {
             "description": "A problem",
             "content": {
@@ -345,7 +227,7 @@
         }
       }
     },
-    "/api/auth/manage/2fa": {
+    "/api/auth/confirmEmail": {
       "post": {
         "tags": [
           "Ember.Api"
@@ -354,7 +236,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TwoFactorRequest"
+                "$ref": "#/components/schemas/ConfirmEmailRequest"
               }
             }
           },
@@ -362,119 +244,7 @@
         },
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TwoFactorResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "default": {
-            "description": "A problem",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/manage/info": {
-      "get": {
-        "tags": [
-          "Ember.Api"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InfoResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "default": {
-            "description": "A problem",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Ember.Api"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InfoRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InfoResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
+            "description": "OK"
           },
           "default": {
             "description": "A problem",
@@ -5182,44 +4952,6 @@
           }
         }
       },
-      "InfoRequest": {
-        "type": "object",
-        "properties": {
-          "newEmail": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "newPassword": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "oldPassword": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "InfoResponse": {
-        "required": [
-          "email",
-          "isEmailConfirmed"
-        ],
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "isEmailConfirmed": {
-            "type": "boolean"
-          }
-        }
-      },
       "JoinRequest": {
         "required": [
           "code"
@@ -6000,6 +5732,16 @@
           },
           "password": {
             "type": "string"
+          },
+          "language": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
           }
         }
       },
@@ -6366,61 +6108,23 @@
         }
       },
       "TwoFactorRequest": {
+        "required": [
+          "code",
+          "recoveryCode"
+        ],
         "type": "object",
         "properties": {
-          "enable": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "twoFactorCode": {
+          "code": {
             "type": [
               "null",
               "string"
             ]
           },
-          "resetSharedKey": {
-            "type": "boolean"
-          },
-          "resetRecoveryCodes": {
-            "type": "boolean"
-          },
-          "forgetMachine": {
-            "type": "boolean"
-          }
-        }
-      },
-      "TwoFactorResponse": {
-        "required": [
-          "sharedKey",
-          "recoveryCodesLeft",
-          "isTwoFactorEnabled",
-          "isMachineRemembered"
-        ],
-        "type": "object",
-        "properties": {
-          "sharedKey": {
-            "type": "string"
-          },
-          "recoveryCodesLeft": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "recoveryCodes": {
+          "recoveryCode": {
             "type": [
               "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "isTwoFactorEnabled": {
-            "type": "boolean"
-          },
-          "isMachineRemembered": {
-            "type": "boolean"
+              "string"
+            ]
           }
         }
       },
@@ -6711,6 +6415,9 @@
     }
   },
   "tags": [
+    {
+      "name": "AuthEndpoints"
+    },
     {
       "name": "Ember.Api"
     }

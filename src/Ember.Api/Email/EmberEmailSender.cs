@@ -1,26 +1,22 @@
 using System.Globalization;
-using System.Net;
 using System.Resources;
 using System.Security.Cryptography;
 using System.Text;
-using Ember.Api.Auth;
 using Ember.Api.Hosting;
 using Ember.Core.Data;
 using Ember.Core.Localization;
 using Ember.Core.Models;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ember.Api.Email;
 
 /// <summary>
-/// Identity's account emails, with links into the web app at <c>Ember:WebOrigin</c> (never the request host), in the account's
-/// <see cref="User.Language"/>.
+/// The account emails (sign-up code, password reset, already registered), with links into the web app at <c>Ember:WebOrigin</c>
+/// (never the request host), in the account's <see cref="User.Language"/>.
 /// </summary>
 internal sealed class EmberEmailSender(
     IEmailTransport transport, IConfiguration configuration, TimeProvider time, IServiceScopeFactory scopes,
     IHttpContextAccessor http, ILogger<EmberEmailSender> logger)
-    : IEmailSender<User>
 {
     /// <summary>The wait before the one retry of a transient failure.</summary>
     internal static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
@@ -53,17 +49,16 @@ internal sealed class EmberEmailSender(
         => key is { Length: > 0 and <= 128 } && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? CodeHash(key) : null;
 
     /// <summary>
-    /// Ignores Identity's link: mails a new 6-digit sign-up code (replacing any earlier one, valid for <see cref="CodeLifetime"/>)
-    /// and the link <c>{WebOrigin}/confirm-email?user=…&amp;code=…</c>. The code's hash is stored before the mail goes out, only while the email is unconfirmed. Only sign-up binds the code to the
-    /// request's <see cref="SignupKeyHeader"/>; a resend keeps that binding when it sends the same key and drops it otherwise, so a
-    /// resend can never tie a code to another device.
+    /// Mails a new 6-digit sign-up code (replacing any earlier one, valid for <see cref="CodeLifetime"/>) and the link
+    /// <c>{WebOrigin}/confirm-email?user=…&amp;code=…</c>. The code's hash is stored before the mail goes out, only while the email is
+    /// unconfirmed. Only sign-up (<paramref name="signingUp"/>) binds the code to the request's <see cref="SignupKeyHeader"/>; a resend
+    /// keeps that binding when it sends the same key and drops it otherwise, so a resend can never tie a code to another device.
     /// </summary>
-    public Task SendConfirmationLinkAsync(User user, string email, string confirmationLink)
+    public Task SendSignUpCodeAsync(User user, string email, bool signingUp)
     {
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
         var hash = CodeHash(code);
         var keyHash = KeyHash(http.HttpContext?.Request.Headers[SignupKeyHeader].ToString());
-        var signingUp = http.HttpContext?.Items.ContainsKey(AuthEndpoints.SigningUpKey) == true;
         var expires = (time.GetUtcNow() + CodeLifetime).UtcDateTime;
         var userId = user.Id;
         var link = $"{Origin}/confirm-email?user={userId}&code={code}";
@@ -82,14 +77,10 @@ internal sealed class EmberEmailSender(
     public Task SendPasswordResetCodeAsync(User user, string email, string resetCode)
     {
         var to = user.Email ?? email;
-        var link = $"{Origin}/reset-password?email={Uri.EscapeDataString(to)}&code={Uri.EscapeDataString(WebUtility.HtmlDecode(resetCode))}";
+        var link = $"{Origin}/reset-password?email={Uri.EscapeDataString(to)}&code={Uri.EscapeDataString(resetCode)}";
         var t = TextsFor(user.Language);
         return Send(to, t.Get("email.reset.subject"), t.Format("email.reset.body", link));
     }
-
-    /// <summary>Not used: the Identity API endpoints send reset codes (<see cref="SendPasswordResetCodeAsync"/>).</summary>
-    public Task SendPasswordResetLinkAsync(User user, string email, string resetLink)
-        => throw new NotSupportedException();
 
     /// <summary>Sent instead of a confirmation when someone registers with an address that already has an account.</summary>
     /// <param name="email">The account's address.</param>

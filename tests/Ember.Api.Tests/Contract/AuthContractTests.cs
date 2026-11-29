@@ -94,7 +94,7 @@ public class AuthContractTests(PostgresFixture postgres) : ContractTestBase(post
         await Rec("confirm-email.wrong-code", ConfirmEmail, linkUser.Post(ConfirmEmail, new ConfirmBody(UserId: userId, Code: "AAAA", Password: ApiClient.Passphrase)));
         await Rec("confirm-email.wrong-password", ConfirmEmail, linkUser.Post(ConfirmEmail, new ConfirmBody(UserId: userId, Code: code, Password: Wrong)));
         await Rec("confirm-email.ok", ConfirmEmail, linkUser.Post(ConfirmEmail, new ConfirmBody(UserId: userId, Code: code, Password: ApiClient.Passphrase)));
-        await Rec("confirm-email.get.not-found", ConfirmEmail, anonymous.Get($"{ConfirmEmail}?userId={userId}&code={code}"));
+        await Rec("confirm-email.get.not-found", "/api/{**rest}", anonymous.Get($"{ConfirmEmail}?userId={userId}&code={code}"));
     }
 
     private async Task SignIn()
@@ -114,9 +114,9 @@ public class AuthContractTests(PostgresFixture postgres) : ContractTestBase(post
 
         await Rec("antiforgery.ok", "/api/auth/antiforgery", cookieLogin.Get("/api/auth/antiforgery"));
         await Rec("antiforgery.anonymous.ok", "/api/auth/antiforgery", Host.NewClient().Get("/api/auth/antiforgery"));
-        await Rec("manage-info.get.not-found", "/api/auth/manage/info", cookieLogin.Get("/api/auth/manage/info"));
-        await Rec("manage-info.post.not-found", "/api/auth/manage/info", cookieLogin.Post("/api/auth/manage/info", new { newPassword = Another }));
-        await Rec("manage-2fa.not-found", "/api/auth/manage/2fa", cookieLogin.Post("/api/auth/manage/2fa", new { enable = true, forgetMachine = false, resetRecoveryCodes = false, resetSharedKey = true }));
+        await Rec("manage-info.get.not-found", "/api/{**rest}", cookieLogin.Get("/api/auth/manage/info"));
+        await Rec("manage-info.post.not-found", "/api/{**rest}", cookieLogin.Post("/api/auth/manage/info", new { newPassword = Another }));
+        await Rec("manage-2fa.not-found", "/api/{**rest}", cookieLogin.Post("/api/auth/manage/2fa", new { enable = true, forgetMachine = false, resetRecoveryCodes = false, resetSharedKey = true }));
     }
 
     private async Task Sessions()

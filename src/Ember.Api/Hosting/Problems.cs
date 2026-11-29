@@ -1,4 +1,5 @@
 using Ember.Core.Services;
+using Microsoft.AspNetCore.Identity;
 
 namespace Ember.Api.Hosting;
 
@@ -14,7 +15,7 @@ internal static class Problems
     ];
 
     /// <summary>
-    /// Gives every problem written by the framework (status code pages, exception handler, Identity endpoints)
+    /// Gives every problem written by the framework (status code pages, exception handler, authentication challenges)
     /// a contract code matching its status, and drops any detail from server errors.
     /// </summary>
     public static void Customize(ProblemDetailsContext context)
@@ -58,16 +59,17 @@ internal static class Problems
         "Enter your password to finish on this device.");
 
     /// <summary>
-    /// A Discord sign-in that didn't go through, in the shape of Identity's own login failure:
-    /// type <c>unauthenticated</c> and detail <c>Failed</c>.
+    /// A password, two-factor or Discord sign-in that didn't go through: type <c>unauthenticated</c> and the <c>detail</c> clients
+    /// read, <c>NotAllowed</c> (email not confirmed), <c>RequiresTwoFactor</c> or else <c>Failed</c>, a lockout included.
     /// </summary>
-    public static IResult SignInFailed() => TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, detail: "Failed");
+    public static IResult SignInRefused(SignInResult result) => Problem(StatusCodes.Status401Unauthorized, "unauthenticated",
+        result.IsNotAllowed ? "NotAllowed" : result.RequiresTwoFactor ? "RequiresTwoFactor" : "Failed");
 
-    /// <summary>
-    /// A Discord sign-in that still needs the second factor, in the shape of Identity's own login answer:
-    /// type <c>unauthenticated</c> and detail <c>RequiresTwoFactor</c>.
-    /// </summary>
-    public static IResult RequiresTwoFactor() => TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, detail: "RequiresTwoFactor");
+    /// <summary>A sign-in that didn't go through (<see cref="SignInRefused"/> with <c>Failed</c>).</summary>
+    public static IResult SignInFailed() => SignInRefused(SignInResult.Failed);
+
+    /// <summary>A sign-in that still needs the second factor (<see cref="SignInRefused"/> with <c>RequiresTwoFactor</c>).</summary>
+    public static IResult RequiresTwoFactor() => SignInRefused(SignInResult.TwoFactorRequired);
 
     public static IResult ConsentRequired() => Problem(StatusCodes.Status403Forbidden, "consent_required");
 

@@ -83,8 +83,8 @@ internal static class EmberOpenApi
 
     /// <summary>
     /// Every failed request answers with a problem body (<see cref="Problems"/>), so each operation gets it as its default response:
-    /// <see cref="HttpValidationProblemDetails"/>, whose <c>type</c> is one of the <c>ProblemType</c> codes or, from Identity,
-    /// another value.
+    /// <see cref="HttpValidationProblemDetails"/>, whose <c>type</c> is one of the <c>ProblemType</c> codes or, for a status the
+    /// contract has no code for, the framework's default.
     /// </summary>
     private static async Task ProblemResponses(OpenApiDocument document, OpenApiDocumentTransformerContext context,
         CancellationToken cancellationToken)

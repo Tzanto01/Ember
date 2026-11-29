@@ -111,7 +111,6 @@ public static class ApiApp
         });
 
         services.AddSingleton<EmberEmailSender>();
-        services.AddSingleton<IEmailSender<User>>(sp => sp.GetRequiredService<EmberEmailSender>());
         if (string.IsNullOrEmpty(config["Smtp:Host"]))
             services.AddSingleton<IEmailTransport, LoggingEmailTransport>();
         else
@@ -158,7 +157,6 @@ public static class ApiApp
             app.UseHttpsRedirection();
         }
         app.Use(SecurityHeaders);
-        app.Use(AuthEndpoints.HideIdentityManage);
 
         var webRoot = app.Configuration["Ember:WebRoot"] is { Length: > 0 } webRootPath
             ? new StaticFileOptions
@@ -178,7 +176,6 @@ public static class ApiApp
         app.UseAuthentication();
         app.Use(AuthSessions.RejectEndedBearer);
         app.Use(AuthEndpoints.EnforceAntiforgery);
-        app.Use(AuthEndpoints.CaptureSignUpLanguage);
         app.Use(FeedbackEndpoints.RaiseBodyLimit);
         app.UseAuthorization();
 
@@ -213,7 +210,7 @@ public static class ApiApp
 
         mapExtra?.Invoke(app);
 
-        app.MapFallback("/api/{**rest}", () => Problems.NotFound());
+        app.MapFallback("/api/{**rest}", () => Problems.NotFound()).DisableAntiforgery();
         if (webRoot is not null) app.MapFallbackToFile("index.html", webRoot);
 
         return app;

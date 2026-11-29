@@ -1,5 +1,4 @@
 using System.Net;
-using Ember.Api.Auth;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -15,7 +14,7 @@ namespace Ember.Api.Tests;
 /// <c>anonymous</c> (no auth metadata), <c>allow-anonymous</c> (explicit <see cref="IAllowAnonymous"/>), <c>authenticated</c>
 /// (<see cref="IAuthorizeData"/> without policy, roles or schemes), or the policy, roles and schemes it names.
 /// It sees only routed endpoints. Requests answered before routing or outside it are not covered: the Discord OAuth callback (answered
-/// by the auth handler), <see cref="AuthEndpoints.HideIdentityManage"/>, static files and <c>release-notes.json</c>, and the metrics
+/// by the auth handler), static files and <c>release-notes.json</c>, and the metrics
 /// listener on its own port (covered by <see cref="ApiMetricsTests"/>). A new <c>app.Map(path, branch)</c> or answering middleware
 /// needs its own test.
 /// </summary>
@@ -46,13 +45,11 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         DELETE /api/routines/{id:int} -> authenticated
         GET /api/account/merge -> authenticated
         GET /api/auth/antiforgery -> anonymous
-        GET /api/auth/confirmEmail -> anonymous
         GET /api/auth/discord/link -> authenticated
         GET /api/auth/discord/link/complete -> anonymous
         GET /api/auth/discord/login -> anonymous
         GET /api/auth/discord/login/complete -> anonymous
         GET /api/auth/discord/native/complete -> anonymous
-        GET /api/auth/manage/info -> authenticated
         GET /api/day-notes -> authenticated
         GET /api/fireside/ -> authenticated
         GET /api/habit-notes -> authenticated
@@ -93,8 +90,6 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         POST /api/auth/login -> anonymous
         POST /api/auth/logout -> anonymous
         POST /api/auth/logout-everywhere -> anonymous
-        POST /api/auth/manage/2fa -> authenticated
-        POST /api/auth/manage/info -> authenticated
         POST /api/auth/refresh -> anonymous
         POST /api/auth/register -> anonymous
         POST /api/auth/resendConfirmationEmail -> anonymous
@@ -178,8 +173,7 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
 
     /// <summary>
     /// Every endpoint the inventory lists as requiring auth gets an anonymous request (an empty JSON object when it reads a body,
-    /// so the route matches) and must answer 401 before its handler runs. Identity's manage routes answer 404 to everyone
-    /// (<see cref="AuthEndpoints.HideIdentityManage"/>).
+    /// so the route matches) and must answer 401 before its handler runs.
     /// </summary>
     [DockerFact]
     public async Task Every_endpoint_that_requires_auth_answers_an_anonymous_request_with_401()
@@ -191,11 +185,8 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         foreach (var endpoint in MappedEndpoints().Where(e => inventory.GetValueOrDefault(e.Key, e.Requirement) is not ("anonymous" or "allow-anonymous")))
         {
             var response = await client.Send(new HttpMethod(endpoint.Method), endpoint.SampleUrl, endpoint.ReadsBody ? new { } : null);
-            var expected = endpoint.Pattern.StartsWith("/api/auth/manage/", StringComparison.Ordinal)
-                ? HttpStatusCode.NotFound
-                : HttpStatusCode.Unauthorized;
-            if (response.StatusCode != expected)
-                failures.Add($"{endpoint.Key} ({endpoint.SampleUrl}): {(int)response.StatusCode}, expected {(int)expected}");
+            if (response.StatusCode != HttpStatusCode.Unauthorized)
+                failures.Add($"{endpoint.Key} ({endpoint.SampleUrl}): {(int)response.StatusCode}, expected 401");
         }
 
         string.Join("\n", failures).Should().BeEmpty("an anonymous caller must be turned away before any handler runs");

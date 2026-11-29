@@ -118,7 +118,7 @@ Browser: cookie auth. Mobile (Phase 7): bearer tokens from `/api/auth/login` (or
 
 ### Identity endpoints (`/api/auth`)
 
-These keep ASP.NET Core Identity's response shapes:
+These keep the routes, request and response shapes of ASP.NET Core Identity's API endpoints; Ember maps them itself over Identity's user and sign-in managers:
 
 - `POST /api/auth/register` `{ email, password }` → 200 for any well-formed request, whether or not the email is taken (a taken address gets an "already registered" email instead). 400 `validation` problem with Identity error codes as `errors` keys (`PasswordTooShort`, `InvalidEmail`, ...) for a bad password or email. Password rule: at least 10 characters, no composition rules.
 - `POST /api/auth/login?useCookies=true` or `?useSessionCookies=true` (when "stay signed in" is off) `{ email, password }` → 200 and the cookie. Failure: 401 problem whose `detail` is `Failed` (wrong credentials, or the account is locked; the two are indistinguishable on purpose) or `NotAllowed` (email not confirmed). The client shows these as a login error, not as a session expiry. Without either flag it returns `{ tokenType, accessToken, expiresIn, refreshToken }`.
