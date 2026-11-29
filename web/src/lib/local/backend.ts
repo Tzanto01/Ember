@@ -8,6 +8,7 @@ import {
   type Me,
   type MoodKey,
   type OwnMood,
+  type PillSlot,
   type ReminderChannel,
   reminderTimesOf,
   type Routine,
@@ -40,7 +41,7 @@ import type { LocalStore } from './store';
 import { habitTemplates } from './templates';
 import type { LocalData, LocalHabit, LocalMadeItDay, LocalRoutine } from './types';
 import { limits } from './limits';
-import { defaultPortions, isHabitPicture, pictureError } from './picture-rules';
+import { defaultPortions, isHabitPicture, normalizePillSlots, pictureError, pillSlotsError } from './picture-rules';
 
 export { limits };
 
@@ -143,6 +144,7 @@ export function exportDocument(data: LocalData, journal = true): Record<string, 
       portion_amount: h.portionAmount ?? null,
       portion_unit: h.portionUnit ?? null,
       picture_offer_answered: h.pictureOfferAnswered ?? false,
+      pill_slots: h.pillSlots ?? [],
       routine_id: h.routineId,
       routine_position: h.routinePosition,
     })),
@@ -325,6 +327,19 @@ function pictureFields(b: Body, letGo: boolean, current: LocalHabit | null, erro
   const error = pictureError(letGo ? 'letGo' : 'build', stored.picture, stored.portionAmount, stored.portionUnit);
   if (error) errors[error.field] = [error.message];
   return stored;
+}
+
+/** Sent pill slots normalized and checked against the picture the write leads to; null when none were sent. */
+function pillSlotsField(value: unknown, picture: unknown, errors: Errors): PillSlot[] | null {
+  if (!given(value)) return null;
+  const slots = normalizePillSlots(value);
+  if (!slots) {
+    errors['pillSlots'] = ['Must be a list of slots with a name and a note.'];
+    return null;
+  }
+  const error = pillSlotsError(picture, slots);
+  if (error) errors[error.field] = [error.message];
+  return slots;
 }
 
 function letGoFields(b: Body, errors: Errors): void {
@@ -715,6 +730,7 @@ export class LocalBackend {
     const channels = channelsField(b['reminderChannels'], errors);
     const timerMinutes = timerField(b['timerMinutes'], letGo, errors);
     const picture = pictureFields(b, letGo, null, errors);
+    const pillSlots = pillSlotsField(b['pillSlots'], picture?.picture ?? null, errors) ?? [];
     if (letGo) letGoFields(b, errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
@@ -735,6 +751,7 @@ export class LocalBackend {
         portionAmount: picture?.portionAmount ?? null,
         portionUnit: picture?.portionUnit ?? null,
         pictureOfferAnswered: b['pictureOfferAnswered'] === true,
+        ...(pillSlots.length ? { pillSlots } : {}),
         reminderTime: times[0] ?? null,
         reminderTimes: times,
         reminderChannels: channels ?? (this.options.native ? ['mobile'] : []),
@@ -783,6 +800,8 @@ export class LocalBackend {
     const pictureGiven = [b['picture'], b['portionAmount'], b['portionUnit']].some(given);
     if (clearPicture && pictureGiven) errors['picture'] = ["Can't be combined with clearPicture."];
     const picture = clearPicture ? null : pictureFields(b, letGo, habit, errors);
+    const nextPicture = clearPicture ? null : (picture?.picture ?? habit.picture ?? null);
+    const pillSlots = pillSlotsField(b['pillSlots'], nextPicture, errors);
     const channels = channelsField(b['reminderChannels'], errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
@@ -800,6 +819,9 @@ export class LocalBackend {
       if (clearPicture && h.picture) Object.assign(h, { picture: null, portionAmount: null, portionUnit: null });
       else if (picture) Object.assign(h, picture);
       if (b['pictureOfferAnswered'] === true) h.pictureOfferAnswered = true;
+      const slots = nextPicture === 'pills' ? (pillSlots ?? h.pillSlots ?? []) : [];
+      if (slots.length) h.pillSlots = slots;
+      else delete h.pillSlots;
       if (scheduleGiven) {
         const target = newFrequency === 'weekly' ? 1 : timesPerDay;
         if (target !== h.timesPerDay) d.logs = retarget(d, id, target, this.today(d));

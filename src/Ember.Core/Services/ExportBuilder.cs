@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ember.Core.Models;
@@ -21,7 +22,8 @@ public static class ExportBuilder
     /// <summary>
     /// Column header of the CSV export. One row per record, discriminated by <c>record_type</c>. Columns after <c>discord_id</c>:
     /// <c>two_factor_enabled</c> (settings); <c>days</c> (habit weekdays joined with <c>;</c>), <c>times_per_day</c>, <c>timer_minutes</c>, <c>picture</c>,
-    /// <c>portion_amount</c>, <c>portion_unit</c>, <c>picture_offer_answered</c> (habit), <c>routine_id</c> (habit, routine);
+    /// <c>portion_amount</c>, <c>portion_unit</c>, <c>picture_offer_answered</c>, <c>pill_slots</c> (habit, the pill box slots as one
+    /// JSON array of <c>{"name","note"}</c>, empty without slots), <c>routine_id</c> (habit, routine);
     /// <c>count</c> (log); <c>routine_position</c> (habit, its order inside its routine); <c>text</c>, <c>mood</c> (day_note);
     /// <c>mood_id</c>, <c>label</c>, <c>emoji</c>, <c>archived</c> (mood); <c>cipher_version</c>, <c>cipher_iv</c>, <c>cipher_text</c>
     /// (encrypted day_note or mood); <c>version</c>, <c>turning_off</c>, <c>passphrase_salt</c>, <c>passphrase_iterations</c>,
@@ -43,7 +45,7 @@ public static class ExportBuilder
         "health_data_consent_at,consent_policy_version,consent_prompted_on,consent_withdrawn_at," +
         "habit_id,name,frequency,weekly_target,reminder_time,paused_until,paused_from,created_at,next_reminder_utc," +
         "date,completed,guild_id,kind,reminder_exclusions,endpoint,email,discord_id,account_created_at," +
-        "two_factor_enabled,days,times_per_day,timer_minutes,picture,portion_amount,portion_unit,picture_offer_answered," +
+        "two_factor_enabled,days,times_per_day,timer_minutes,picture,portion_amount,portion_unit,picture_offer_answered,pill_slots," +
         "routine_id,count,routine_position,text,mood,mood_id,label,emoji,archived," +
         "cipher_version,cipher_iv,cipher_text,version,turning_off," +
         "passphrase_salt,passphrase_iterations,passphrase_iv,passphrase_wrapped,recovery_salt,recovery_iv,recovery_wrapped," +
@@ -63,6 +65,8 @@ public static class ExportBuilder
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         WriteIndented = true,
     };
+
+    private static readonly JsonSerializerOptions PillSlotsJson = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
     /// Settings, reminder delivery state and health-data consent of the exported user. Timestamps are UTC.
@@ -85,12 +89,13 @@ public static class ExportBuilder
     /// <c>TimerMinutes</c> is null without a timer. <c>Kind</c> is <c>build</c> or <c>let_go</c>.
     /// <c>Picture</c> (<c>bottle</c>, <c>pills</c>, <c>kindling</c>, <c>shelf</c>, <c>trail</c>) and the portion (<c>PortionUnit</c> <c>ml</c>,
     /// <c>min</c>, <c>pages</c> or <c>m</c>) are null for a plain habit; <c>PictureOfferAnswered</c> says the picture offer was answered.
+    /// <c>PillSlots</c> are the pill box slots, each a <c>name</c> and a <c>note</c> (empty when unset); empty unless the picture is pills.
     /// </summary>
     public sealed record HabitRecord(
         int Id, string Name, string Frequency, int? WeeklyTarget,
         TimeOnly? ReminderTime, DateOnly? PausedUntil, DateOnly? PausedFrom, DateTime CreatedAt, DateTime? NextReminderUtc,
         List<string> ReminderExclusions, List<string>? Days, int TimesPerDay, int? TimerMinutes,
-        string? Picture, int? PortionAmount, string? PortionUnit, bool PictureOfferAnswered, int? RoutineId, int? RoutinePosition,
+        string? Picture, int? PortionAmount, string? PortionUnit, bool PictureOfferAnswered, List<PillSlot> PillSlots, int? RoutineId, int? RoutinePosition,
         List<TimeOnly> ReminderTimes, string Kind);
 
     /// <summary>The slips of a let-go habit on one local day: how many and the reason ids picked (may be empty).</summary>
@@ -208,7 +213,7 @@ public static class ExportBuilder
                 AsUtc(h.NextReminderUtc), h.ReminderExclusions.ToList(),
                 h.Days is { } days ? ScheduleDayNames.ToNames(days) : null, h.TimesPerDay, h.TimerMinutes,
                 h.Picture is { } picture ? PictureRules.Name(picture) : null, h.PortionAmount,
-                h.PortionUnit is { } unit ? PictureRules.Name(unit) : null, h.PictureOfferAnswered, h.RoutineId,
+                h.PortionUnit is { } unit ? PictureRules.Name(unit) : null, h.PictureOfferAnswered, h.PillSlots.ToList(), h.RoutineId,
                 h.RoutineId is null ? null : h.RoutinePosition, h.ReminderTimes.ToList(),
                 h.Kind == HabitKind.LetGo ? "let_go" : "build")).ToList(),
             habits.SelectMany(h => h.Logs.OrderBy(l => l.Date).Select(l => new LogRecord(
@@ -301,6 +306,7 @@ public static class ExportBuilder
                 ("times_per_day", Num(h.TimesPerDay)), ("timer_minutes", h.TimerMinutes is { } m ? Num(m) : ""),
                 ("picture", h.Picture ?? ""), ("portion_amount", h.PortionAmount is { } amount ? Num(amount) : ""),
                 ("portion_unit", h.PortionUnit ?? ""), ("picture_offer_answered", Bool(h.PictureOfferAnswered)),
+                ("pill_slots", h.PillSlots.Count == 0 ? "" : JsonSerializer.Serialize(h.PillSlots, PillSlotsJson)),
                 ("routine_id", h.RoutineId is { } r ? Num(r) : ""),
                 ("routine_position", h.RoutinePosition is { } p ? Num(p) : ""), ("kind", h.Kind));
 

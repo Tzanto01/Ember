@@ -63,7 +63,12 @@ public class ExportCsvGoldenTests
         read.Notes.Add(new HabitNote { Date = new DateOnly(2027, 1, 14), Text = "Two chapters" });
         read.Notes.Add(new HabitNote { Date = new DateOnly(2027, 1, 15), CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
 
-        var weekly = new Habit { Id = 11, Name = "Run, slowly", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3, CreatedAt = new DateTime(2027, 1, 3, 8, 0, 0, DateTimeKind.Utc) };
+        var weekly = new Habit
+        {
+            Id = 11, Name = "Run, slowly", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3, Picture = HabitPicture.Pills,
+            PillSlots = [new("", "Iron"), new("Früh \"one\"", "Vitamin D, magnesium")],
+            CreatedAt = new DateTime(2027, 1, 3, 8, 0, 0, DateTimeKind.Utc),
+        };
         var letGo = new Habit { Id = 12, Name = "Coffee", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 4, 8, 0, 0, DateTimeKind.Utc) };
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 10), Count = 2, Reasons = ["stress", "habit"] });
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 12), Count = 1, Reasons = [] });

@@ -18,9 +18,11 @@ export function holdChoices(count: number, timesPerDay: number): number[] {
   return [1, 2, 3].filter((taps) => taps <= left);
 }
 
-/** The label source of one pill box slot: a reminder time, or its 1-based ordinal to translate. */
+/** The label source of one pill box slot: the name the user gave it, a reminder time, or its 1-based ordinal to translate. */
 export type PillSlotLabel =
-  { kind: 'time'; time: TimeOfDay } | { kind: 'ordinal'; position: number };
+  | { kind: 'name'; name: string }
+  | { kind: 'time'; time: TimeOfDay }
+  | { kind: 'ordinal'; position: number };
 
 /** One pill box slot. */
 export interface PillSlot {
@@ -29,26 +31,33 @@ export interface PillSlot {
   /** Checked in; shown pressed. */
   taken: boolean;
   label: PillSlotLabel;
+  /** The note the user gave the slot, or null without one. */
+  note: string | null;
 }
 
 /**
- * The pill box slots of a habit at `count`: `timesPerDay` slots, labelled with its reminder times when there is one
- * per slot, else with ordinals.
+ * The pill box slots of a habit at `count`: `timesPerDay` slots, each labelled with its name when the habit's
+ * `pillSlots` give it one, else with its reminder time when there is one per slot, else with its ordinal.
  */
 export function pillSlots(
-  habit: Pick<Habit, 'timesPerDay' | 'reminderTimes'>,
+  habit: Pick<Habit, 'timesPerDay' | 'reminderTimes' | 'pillSlots'>,
   count: number,
 ): PillSlot[] {
   const times = habit.reminderTimes ?? [];
   const taken = clampCount(count, habit.timesPerDay);
-  return Array.from({ length: habit.timesPerDay }, (_, index) => ({
-    index,
-    taken: index < taken,
-    label:
-      times.length === habit.timesPerDay
-        ? { kind: 'time', time: times[index] }
-        : { kind: 'ordinal', position: index + 1 },
-  }));
+  return Array.from({ length: habit.timesPerDay }, (_, index): PillSlot => {
+    const given = habit.pillSlots?.[index];
+    return {
+      index,
+      taken: index < taken,
+      label: given?.name
+        ? { kind: 'name', name: given.name }
+        : times.length === habit.timesPerDay
+          ? { kind: 'time', time: times[index]! }
+          : { kind: 'ordinal', position: index + 1 },
+      note: given?.note || null,
+    };
+  });
 }
 
 /**

@@ -93,6 +93,8 @@ export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps)
   };
   const slotText = ({ label }: PillSlot) => {
     switch (label.kind) {
+      case 'name':
+        return label.name;
       case 'time':
         return formatTime(label.time, locale);
       case 'ordinal':
