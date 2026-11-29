@@ -75,6 +75,15 @@ describe('router guards', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Delete your account' })).toBeNull());
   });
 
+  it('shows the update screen in place of the page once the API answers update_required', async () => {
+    await visit('/today');
+
+    (await mock.next('GET', '/api/me')).respond(426, { type: 'update_required' });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Please update Ember' })).toHaveFocus();
+    expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull();
+  });
+
   it('sends an unreachable /today to the offline login with a single wait for the API', async () => {
     const router = await visit('/today');
 

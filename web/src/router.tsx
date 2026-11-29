@@ -13,12 +13,13 @@ import { AppShell } from '@/components/app-shell';
 import { CenteredShell } from '@/components/centered-shell';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
+import { UpdateRequired } from '@/components/update-required';
 import { env } from '@/lib/env';
 import { guest, signedIn } from '@/lib/guards';
 import type { en } from '@/lib/i18n';
 import { setNavigator } from '@/lib/navigation';
 import { safeReturnUrl } from '@/lib/return-url';
-import { auth } from '@/lib/services';
+import { auth, http } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { useTranslation } from 'react-i18next';
 
@@ -93,10 +94,14 @@ function skipToMain(event: MouseEvent<HTMLAnchorElement>): void {
   document.getElementById('main')?.focus();
 }
 
-/** Root: skip link, scroll restoration, the page title, and focus on the page `h1` after each route change. */
+/**
+ * Root: skip link, scroll restoration, the page title, and focus on the page `h1` after each route change. Once the
+ * server asks this app to update, the update screen replaces every page.
+ */
 function Root() {
   const { t, i18n } = useTranslation();
   const { pathname } = useLocation();
+  const updateRequired = useStore(http.updateRequired);
   const title = useMatches()
     .map((match) => (match.handle as RouteHandle | undefined)?.title)
     .filter(Boolean)
@@ -122,7 +127,7 @@ function Root() {
         {t('app.skipToContent')}
       </a>
       <ScrollRestoration />
-      <Outlet />
+      {updateRequired ? <UpdateRequired /> : <Outlet />}
     </>
   );
 }

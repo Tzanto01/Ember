@@ -285,6 +285,22 @@ describe('Http errors', () => {
     window.history.pushState({}, '', '/');
   });
 
+  it('asks for the update screen on update_required, keeping the session and the page', async () => {
+    const http = new Http(web);
+    const auth = session(http);
+    auth.setMe(me);
+    const rejection = http.request('GET', '/api/habits').catch((e: unknown) => e);
+
+    (await mock.next('GET', '/api/habits')).respond(426, { type: 'update_required' });
+
+    const error = (await rejection) as ApiError;
+    expect(error.status).toBe(426);
+    expect(error.handled).toBe(true);
+    expect(http.updateRequired.get()).toBe(true);
+    expect(auth.me.get()).not.toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('passes other failures through as unhandled ApiErrors', async () => {
     const rejection = new Http(web).request('GET', '/api/habits/9').catch((e: unknown) => e);
 
