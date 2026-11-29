@@ -5874,6 +5874,7 @@
           "rate_limited",
           "too_large",
           "unauthenticated",
+          "update_required",
           "validation"
         ],
         "type": "string"

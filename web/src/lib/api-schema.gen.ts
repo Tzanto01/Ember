@@ -5057,7 +5057,7 @@ export interface components {
         /** @enum {unknown} */
         PortionUnit: "ml" | "min" | "pages" | "m" | null;
         /** @enum {string} */
-        ProblemType: "antiforgery" | "before_habit_start" | "busy" | "conflict" | "consent_required" | "expired" | "fireside_consent_required" | "forbidden" | "habit_limit" | "in_future" | "internal" | "invalid_code" | "not_found" | "password_required" | "rate_limited" | "too_large" | "unauthenticated" | "validation";
+        ProblemType: "antiforgery" | "before_habit_start" | "busy" | "conflict" | "consent_required" | "expired" | "fireside_consent_required" | "forbidden" | "habit_limit" | "in_future" | "internal" | "invalid_code" | "not_found" | "password_required" | "rate_limited" | "too_large" | "unauthenticated" | "update_required" | "validation";
         PushKeysRequest: {
             p256dh: null | string;
             auth: null | string;

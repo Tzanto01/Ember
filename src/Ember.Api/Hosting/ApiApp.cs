@@ -120,6 +120,7 @@ public static class ApiApp
         services.AddHostedService<FeedbackRetentionService>();
 
         services.AddEmberRateLimits(config);
+        ClientVersionGate.AddSettings(services, config);
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -174,6 +175,7 @@ public static class ApiApp
 
         app.UseRouting();
         app.UseCors();
+        app.UseMiddleware<ClientVersionGate>();
         app.UseRateLimiter();
         app.UseAuthentication();
         app.Use(AuthSessions.RejectEndedBearer);
