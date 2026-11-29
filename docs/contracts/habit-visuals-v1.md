@@ -2,7 +2,7 @@
 
 Nico, 2026-11-28, on the habit visuals concept: "Both look conceptually good, build them as is please." A build habit can show an optional picture on Today that you tap to check in once. Taps, not real amounts; free; five pictures. This file is the contract for the data, the API, the stores and the export. `api-v1.md` v1.30 points here.
 
-v1.1 (API v1.31), Nico on the pill box: "you'd need a way to customize each part of the widget (aka the 1st, 2nd, 3rd)". Each pill box slot gets an optional name the user types ("Morning", "With lunch", "Bedtime"). See "Pill slot names (v1.1)".
+v1.1 (API v1.31), Nico on the pill box: "you'd need a way to customize each part of the widget (aka the 1st, 2nd, 3rd)". Each pill box slot gets an optional name the user types ("Morning", "With lunch", "Bedtime") and an optional short note ("Vitamin D, magnesium"). See "Pill slots (v1.1)".
 
 ## Inventory this builds on
 
@@ -20,7 +20,7 @@ v1.1 (API v1.31), Nico on the pill box: "you'd need a way to customize each part
 | `PortionAmount` / `portionAmount` / `portion_amount` | `int?` | null | What one tap means, in the canonical unit below. |
 | `PortionUnit` / `portionUnit` / `portion_unit` | `PortionUnit?` stored as nullable integer; wire `"ml" \| "min" \| "pages" \| "m" \| null` | null | Milliliters 0, Minutes 1, Pages 2, Meters 3. |
 | `PictureOfferAnswered` / `pictureOfferAnswered` / `picture_offer_answered` | `bool`, not null | false | The picture offer for this habit was answered (either way); it is never offered again on any device. |
-| `SlotNames` / `slotNames` / `slot_names` | `List<string>` stored as `text[]`, not null | empty | v1.1: the pill box slot names; see "Pill slot names (v1.1)". |
+| `PillSlots` / `pillSlots` / `pill_slots` | `List<PillSlot>` (`{ name, note }`) stored as `jsonb`, not null | empty | v1.1: the pill box slot names and notes; see "Pill slots (v1.1)". |
 
 Portion rules (the server enforces them; amount and unit are always set together or both null):
 
@@ -92,7 +92,7 @@ One migration `AddHabitPictures`: `Habits` gains nullable integer `Picture`, `Po
 - The picture replaces nothing: the row keeps its name, check button and undo-one; the picture sits beside them like `TimerControl`. Paused habits and let-go habits show no picture.
 - **Tap** on the picture = one check-in: `count + 1`, never above `timesPerDay`. At `timesPerDay` the picture is full and a tap does nothing but say so in its label. Every count the client sends is clamped to 0 to `timesPerDay` before it is sent or queued offline (`offline-queue.ts` drops 400s).
 - **Bottle hold** (press and hold about 500 ms, or a separate small "More" button that is in the tab order, for keyboard and screen readers): a small picker with `+1`, `+2`, `+3` portions labelled in the display unit ("+250 ml", "+500 ml", "+750 ml"), only those that fit what's left, and Close. Escape closes it and returns focus. One choice sends one count write.
-- **Pill box**: `timesPerDay` slots. Slot `i` with a non-empty `slotNames[i]` (v1.1) is labelled with that name; the other slots are labelled with the habit's reminder times (locale time format) when `reminderTimes.length === timesPerDay`, otherwise ordinals ("1st, 2nd, 3rd" / "1., 2., 3."). Tapping an open slot is one check-in (fills the next open slot, `count + 1`). Tapping a taken slot `i` (0 based) undoes back to it: `count = i`. Each slot is a toggle button with `aria-pressed`.
+- **Pill box**: `timesPerDay` slots. Slot `i` with a non-empty `pillSlots[i].name` (v1.1) is labelled with that name and shows its note, if any; the other slots are labelled with the habit's reminder times (locale time format) when `reminderTimes.length === timesPerDay`, otherwise ordinals ("1st, 2nd, 3rd" / "1., 2., 3."). Tapping an open slot is one check-in (fills the next open slot, `count + 1`). Tapping a taken slot `i` (0 based) undoes back to it: `count = i`. Each slot is a toggle button with `aria-pressed`.
 - **Kindling, shelf, trail**: one tap = one check-in, as above.
 - **Text progress**, always visible, `aria-live="polite"`: `"{count} of {timesPerDay}"`, plus the total for pictures with a portion: bottle `"5 of 8, 1.25 L"`, shelf `"2 of 3, 30 min"` or `"2 of 3, 40 pages"`, trail `"1 of 2, 10 min"` or `"1 of 2, 1.5 km"`. Pills and kindling show the count only. The total is converted once from `count × portion` in the canonical unit, never per tap (4 × 250 ml = 1000 ml = "1 L" = "34 fl oz"). Metric volume: ml below 1000, else L with up to two decimals, trailing zeros dropped ("1 L", "1.25 L"). Metric distance: m below 1000 rounded to 10 m, else km with one decimal. Imperial volume: whole fl oz. Imperial distance: mi with two decimals below 1 mi, one decimal above.
 - **Label**: the picture button's accessible name says what it is, the progress and what a tap does ("Drink water, 5 of 8 glasses. Add 250 ml.").
@@ -109,37 +109,38 @@ One migration `AddHabitPictures`: `Habits` gains nullable integer `Picture`, `Po
 
 `HabitPicturesSetting` (the `suggestPictures` switch) and `UnitsSetting` (metric or imperial) in `web/src/components/habit-visuals/`, each taking the current value and an `onChange`, with tests. The department lead mounts them after the Settings regroup merges.
 
-## Pill slot names (v1.1)
+## Pill slots (v1.1)
 
-`slotNames` is a list of strings, default empty, only meaningful while `picture` is `pills`. Entry `i` names slot `i` (0 based); an empty string means "use the default label" (reminder time or ordinal, as in "Today behavior") for that slot.
+`pillSlots` is a list of `{ name, note }` objects, default empty, only meaningful while `picture` is `pills`. Entry `i` describes slot `i` (0 based). Both fields are strings; an empty string means unset: an empty `name` keeps the slot's default label (reminder time or ordinal, as in "Today behavior"), an empty `note` shows no note.
 
-Stored form, the same on every path (API, import, local store, backups): each entry trimmed (a JSON `null` entry counts as empty), trailing empty entries dropped, so all-empty is the empty list. At most 10 entries (`Limits.TimesPerDay`) and at most 24 characters per entry (`Limits.SlotNameLength`), both checked on the stored form. Entries beyond `timesPerDay` are kept but not shown, so lowering and raising times per day loses no name.
+Stored form, the same on every path (API, import, local store, backups): `name` and `note` trimmed (a missing or `null` field, or a `null` entry, counts as empty), trailing entries whose name and note are both empty dropped, so all-empty is the empty list; an empty entry before a filled one is kept, so slot positions hold. At most 10 entries (`Limits.TimesPerDay`), names at most 24 characters (`Limits.PillSlotNameLength`), notes at most 80 (`Limits.PillSlotNoteLength`), all checked on the stored form. Entries beyond `timesPerDay` are kept but not shown, so lowering and raising times per day loses nothing.
 
 API:
 
-- Read: `HabitDto` gains `slotNames` (always an array) after `pictureOfferAnswered`.
-- `POST /api/habits` and `PATCH /api/habits/{id}` accept optional `slotNames`. Missing keeps the names (empty on create); `[]` clears them. No consent is needed.
-- The names are checked against the picture the write leads to (the picture after this request's `picture` and `clearPicture`). Names that are not empty after normalizing, for a habit whose resulting picture isn't `pills` (a let-go habit never has one) → 400. Sending `[]` (or only empty entries) is accepted on any habit, so an edit form that resends the whole body never fails.
-- A write that leaves the habit without the `pills` picture (`picture` set to another kind, or `clearPicture`) clears the names.
+- Read: `HabitDto` gains `pillSlots` (always an array of `{ name, note }`, both always strings) after `pictureOfferAnswered`.
+- `POST /api/habits` and `PATCH /api/habits/{id}` accept optional `pillSlots`. Missing keeps the slots (empty on create); `[]` clears them. No consent is needed. An entry that isn't an object, or a field that isn't a string, is an unreadable body → 400, like any other wrong JSON type.
+- The slots are checked against the picture the write leads to (the picture after this request's `picture` and `clearPicture`). Slots that are not empty after normalizing, for a habit whose resulting picture isn't `pills` (a let-go habit never has one) → 400. Sending `[]` (or only empty entries) is accepted on any habit, so an edit form that resends the whole body never fails.
+- A write that leaves the habit without the `pills` picture (`picture` set to another kind, or `clearPicture`) clears the slots.
 - Atomic like the picture: checked before the first write, so a rejected PATCH writes nothing.
 
-Validation errors are `400 validation` on `slotNames`, after the picture checks, first failure only, in this order:
+Validation errors are `400 validation` on `pillSlots`, after the picture checks, first failure only, in this order:
 
-- names for a habit whose resulting picture isn't pills → "Only for the pills picture."
-- more than 10 entries → "At most 10 names."
-- an entry longer than 24 characters → "Each name is at most 24 characters."
+- slots for a habit whose resulting picture isn't pills → "Only for the pills picture."
+- more than 10 entries → "At most 10 slots."
+- a name longer than 24 characters → "Each name is at most 24 characters."
+- a note longer than 80 characters → "Each note is at most 80 characters."
 
-The rules live in `PictureRules` (`NormalizeSlotNames`, `ValidateSlotNames`, `ApplySlotNames`), shared by `HabitValidation`, the import path and `HabitService.AddHabitAsync`/`EditHabitAsync` (optional `slotNames` parameter; `ArgumentException` with parameter name `slotNames` on a broken rule). The web's copy is in `lib/local/picture-rules.ts`. `pictures-v1.json` gains `slotNameCases`: the picture the write leads to, the names as sent, and either the stored names or the field and message; Core (`PictureFixtureTests`) and web (`pictures-parity.test.ts`) both run them.
+The rules live in `PictureRules` (`NormalizePillSlots`, `ValidatePillSlots`, `ApplyPillSlots`), shared by `HabitValidation`, the import path and `HabitService.AddHabitAsync`/`EditHabitAsync` (optional `pillSlots` parameter; `ArgumentException` with parameter name `pillSlots` on a broken rule). The web's copy is in `lib/local/picture-rules.ts`. `pictures-v1.json` gains `pillSlotCases`: the picture the write leads to, the slots as sent, and either the stored slots or the field and message; Core (`PictureFixtureTests`) and web (`pictures-parity.test.ts`) both run them.
 
 Export and import:
 
-- JSON `habits[]`: `slot_names` (array of strings, always present) after `picture_offer_answered`.
-- CSV `habit` rows: column `slot_names` right after `picture_offer_answered`, holding the names as one JSON-encoded array (`["Morning","","Bedtime"]`; empty cell for no names), since a name may contain `;` or `,`. The cell is quoted by the usual CSV rules.
-- Import (`POST /api/me/import`, backups): `slot_names` optional (missing: empty), normalized and checked as above against the imported habit's picture, errors on `habits[i].slot_names`. Account merge moves habits with their names.
+- JSON `habits[]`: `pill_slots` (array of `{ "name", "note" }`, always present) after `picture_offer_answered`.
+- CSV `habit` rows: column `pill_slots` right after `picture_offer_answered`, holding the slots as one JSON-encoded array (`[{"name":"Morning","note":"Vitamin D, magnesium"}]`; empty cell for none), since names and notes may contain `;` or `,`. The cell is quoted by the usual CSV rules.
+- Import (`POST /api/me/import`, backups): `pill_slots` optional (missing: empty), normalized and checked as above against the imported habit's picture, errors on `habits[i].pill_slots`. Account merge moves habits with their slots.
 
-Migration `AddPillSlotNames`: `Habits.SlotNames text[] NOT NULL DEFAULT '{}'`, as `ReminderExclusions`. `PostgresMigrationTests` covers the default on existing rows.
+Migration `AddPillSlots`: `Habits.PillSlots jsonb NOT NULL DEFAULT '[]'`, the slots as a JSON array of `{"name","note"}`. One `jsonb` column rather than two parallel `text[]` columns (the `ReminderExclusions` pattern), so a name and its note can never get out of step and the stored shape is the wire shape. EF maps `List<PillSlot>` to it with a JSON value converter and comparer in `EmberDbContext`; the SQLite test and dev hosts store the same JSON as text. `PostgresMigrationTests` covers the default on existing rows.
 
-Web: `models.ts` `Habit` gains `slotNames?: string[]` (missing from older servers and caches: empty); the create and patch bodies take `slotNames?: string[]`. `LocalHabit` gets `slotNames` with the same rules in `lib/local/backend.ts`; backups carry `slot_names` (older backups restore with none, `damaged()` rejects names that break a rule); moving device data into an account sends them. `lib/habit-visuals/progress.ts` `pillSlots` labels a slot with kind `'name'` when its name is non-empty, before reminder time and ordinal.
+Web: `models.ts` gains `PillSlot = { name: string; note: string }`; `Habit` gains `pillSlots?: PillSlot[]` (missing from older servers and caches: empty); the create and patch bodies take `pillSlots?: PillSlot[]`. `LocalHabit` gets `pillSlots` with the same rules in `lib/local/backend.ts`; backups carry `pill_slots` (older backups restore with none, `damaged()` rejects slots that break a rule); moving device data into an account sends them. `lib/habit-visuals/progress.ts` `pillSlots` labels a slot with kind `'name'` when its name is non-empty, before reminder time and ordinal, and gives every slot `note: string | null` (null when empty).
 
 ## Other places that carry the fields
 

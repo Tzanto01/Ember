@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Habit picture rules (habit-visuals-v1.md v1.1, API v1.31) shared by Core (PictureRules) and the no-account client. A case gives the habit kind, the picture and the portion as finally stored (after defaults), and either valid true or the first failing field and its message. defaults lists the portion a picture gets when it is set without one. A slotNameCases entry gives the picture the write leads to and the slot names as sent, and either valid true with the names as stored or the first failing field and its message.",
+  "about": "Habit picture rules (habit-visuals-v1.md v1.1, API v1.31) shared by Core (PictureRules) and the no-account client. A case gives the habit kind, the picture and the portion as finally stored (after defaults), and either valid true or the first failing field and its message. defaults lists the portion a picture gets when it is set without one. A pillSlotCases entry gives the picture the write leads to and the pill slots as sent, and either valid true with the slots as stored or the first failing field and its message.",
   "defaults": {
     "bottle": { "portionAmount": 250, "portionUnit": "ml" },
     "pills": { "portionAmount": null, "portionUnit": null },
@@ -36,24 +36,29 @@
     { "name": "let-go habit with a portion only", "kind": "letGo", "picture": null, "portionAmount": 250, "portionUnit": "ml", "valid": false, "field": "portionAmount", "message": "Never set for let-go habits." },
     { "name": "plain let-go habit", "kind": "letGo", "picture": null, "portionAmount": null, "portionUnit": null, "valid": true }
   ],
-  "slotNameCases": [
-    { "name": "pills with three names", "picture": "pills", "slotNames": ["Morning", "With lunch", "Bedtime"], "valid": true, "stored": ["Morning", "With lunch", "Bedtime"] },
-    { "name": "entries are trimmed", "picture": "pills", "slotNames": ["  Morning ", "\tBedtime"], "valid": true, "stored": ["Morning", "Bedtime"] },
-    { "name": "an empty entry in the middle is kept", "picture": "pills", "slotNames": ["Morning", "", "Bedtime"], "valid": true, "stored": ["Morning", "", "Bedtime"] },
-    { "name": "trailing empty entries are dropped", "picture": "pills", "slotNames": ["Morning", "", "   "], "valid": true, "stored": ["Morning"] },
-    { "name": "a null entry counts as empty", "picture": "pills", "slotNames": [null, "Bedtime", null], "valid": true, "stored": ["", "Bedtime"] },
-    { "name": "all empty is the empty list", "picture": "pills", "slotNames": ["", " ", null], "valid": true, "stored": [] },
-    { "name": "the empty list clears", "picture": "pills", "slotNames": [], "valid": true, "stored": [] },
-    { "name": "ten entries", "picture": "pills", "slotNames": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], "valid": true, "stored": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] },
-    { "name": "eleven entries", "picture": "pills", "slotNames": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"], "valid": false, "field": "slotNames", "message": "At most 10 names." },
-    { "name": "eleven entries whose last is empty", "picture": "pills", "slotNames": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", " "], "valid": true, "stored": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] },
-    { "name": "a name of 25 characters", "picture": "pills", "slotNames": ["With dinner, after a walk"], "valid": false, "field": "slotNames", "message": "Each name is at most 24 characters." },
-    { "name": "a name of exactly 24 characters", "picture": "pills", "slotNames": ["With dinner after a walk"], "valid": true, "stored": ["With dinner after a walk"] },
-    { "name": "spaces around a long name don't count", "picture": "pills", "slotNames": ["   With dinner after a walk   "], "valid": true, "stored": ["With dinner after a walk"] },
-    { "name": "names for a bottle", "picture": "bottle", "slotNames": ["Morning"], "valid": false, "field": "slotNames", "message": "Only for the pills picture." },
-    { "name": "names for a plain habit", "picture": null, "slotNames": ["Morning"], "valid": false, "field": "slotNames", "message": "Only for the pills picture." },
-    { "name": "the picture rule comes before the count", "picture": "kindling", "slotNames": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"], "valid": false, "field": "slotNames", "message": "Only for the pills picture." },
-    { "name": "empty names for a plain habit are accepted", "picture": null, "slotNames": ["", " "], "valid": true, "stored": [] },
-    { "name": "the empty list for a shelf is accepted", "picture": "shelf", "slotNames": [], "valid": true, "stored": [] }
+  "pillSlotCases": [
+    { "name": "pills with three named slots", "picture": "pills", "pillSlots": [{ "name": "Morning", "note": "Vitamin D, magnesium" }, { "name": "With lunch", "note": "" }, { "name": "Bedtime", "note": "" }], "valid": true, "stored": [{ "name": "Morning", "note": "Vitamin D, magnesium" }, { "name": "With lunch", "note": "" }, { "name": "Bedtime", "note": "" }] },
+    { "name": "a note without a name", "picture": "pills", "pillSlots": [{ "name": "", "note": "Iron" }], "valid": true, "stored": [{ "name": "", "note": "Iron" }] },
+    { "name": "names and notes are trimmed", "picture": "pills", "pillSlots": [{ "name": "  Morning ", "note": "\tVitamin D " }], "valid": true, "stored": [{ "name": "Morning", "note": "Vitamin D" }] },
+    { "name": "an empty slot in the middle is kept", "picture": "pills", "pillSlots": [{ "name": "Morning", "note": "" }, { "name": "", "note": "" }, { "name": "Bedtime", "note": "" }], "valid": true, "stored": [{ "name": "Morning", "note": "" }, { "name": "", "note": "" }, { "name": "Bedtime", "note": "" }] },
+    { "name": "trailing empty slots are dropped", "picture": "pills", "pillSlots": [{ "name": "Morning", "note": "" }, { "name": "", "note": "" }, { "name": " ", "note": "  " }], "valid": true, "stored": [{ "name": "Morning", "note": "" }] },
+    { "name": "a trailing slot with only a note is kept", "picture": "pills", "pillSlots": [{ "name": "Morning", "note": "" }, { "name": "", "note": "Iron" }], "valid": true, "stored": [{ "name": "Morning", "note": "" }, { "name": "", "note": "Iron" }] },
+    { "name": "missing and null fields and null entries count as empty", "picture": "pills", "pillSlots": [null, { "note": "Iron" }, { "name": "Bedtime", "note": null }, null], "valid": true, "stored": [{ "name": "", "note": "" }, { "name": "", "note": "Iron" }, { "name": "Bedtime", "note": "" }] },
+    { "name": "all empty is the empty list", "picture": "pills", "pillSlots": [{ "name": "", "note": " " }, null, {}], "valid": true, "stored": [] },
+    { "name": "the empty list clears", "picture": "pills", "pillSlots": [], "valid": true, "stored": [] },
+    { "name": "ten slots", "picture": "pills", "pillSlots": [{ "name": "1" }, { "name": "2" }, { "name": "3" }, { "name": "4" }, { "name": "5" }, { "name": "6" }, { "name": "7" }, { "name": "8" }, { "name": "9" }, { "name": "10" }], "valid": true, "stored": [{ "name": "1", "note": "" }, { "name": "2", "note": "" }, { "name": "3", "note": "" }, { "name": "4", "note": "" }, { "name": "5", "note": "" }, { "name": "6", "note": "" }, { "name": "7", "note": "" }, { "name": "8", "note": "" }, { "name": "9", "note": "" }, { "name": "10", "note": "" }] },
+    { "name": "eleven slots", "picture": "pills", "pillSlots": [{ "name": "1" }, { "name": "2" }, { "name": "3" }, { "name": "4" }, { "name": "5" }, { "name": "6" }, { "name": "7" }, { "name": "8" }, { "name": "9" }, { "name": "10" }, { "note": "11" }], "valid": false, "field": "pillSlots", "message": "At most 10 slots." },
+    { "name": "eleven slots whose last is empty", "picture": "pills", "pillSlots": [{ "name": "1" }, { "name": "2" }, { "name": "3" }, { "name": "4" }, { "name": "5" }, { "name": "6" }, { "name": "7" }, { "name": "8" }, { "name": "9" }, { "name": "10" }, { "name": " ", "note": "" }], "valid": true, "stored": [{ "name": "1", "note": "" }, { "name": "2", "note": "" }, { "name": "3", "note": "" }, { "name": "4", "note": "" }, { "name": "5", "note": "" }, { "name": "6", "note": "" }, { "name": "7", "note": "" }, { "name": "8", "note": "" }, { "name": "9", "note": "" }, { "name": "10", "note": "" }] },
+    { "name": "a name of exactly 24 characters", "picture": "pills", "pillSlots": [{ "name": "With dinner after a walk", "note": "" }], "valid": true, "stored": [{ "name": "With dinner after a walk", "note": "" }] },
+    { "name": "a name of 25 characters", "picture": "pills", "pillSlots": [{ "name": "With dinner, after a walk", "note": "" }], "valid": false, "field": "pillSlots", "message": "Each name is at most 24 characters." },
+    { "name": "spaces around a long name don't count", "picture": "pills", "pillSlots": [{ "name": "   With dinner after a walk   ", "note": "" }], "valid": true, "stored": [{ "name": "With dinner after a walk", "note": "" }] },
+    { "name": "a note of exactly 80 characters", "picture": "pills", "pillSlots": [{ "name": "", "note": "Take with food and a full glass of water, then wait thirty minutes before coffee" }], "valid": true, "stored": [{ "name": "", "note": "Take with food and a full glass of water, then wait thirty minutes before coffee" }] },
+    { "name": "a note of 81 characters", "picture": "pills", "pillSlots": [{ "name": "Morning", "note": "Take with food and a full glass of water, then wait thirty minutes before coffee." }], "valid": false, "field": "pillSlots", "message": "Each note is at most 80 characters." },
+    { "name": "the name rule comes before the note rule", "picture": "pills", "pillSlots": [{ "name": "", "note": "Take with food and a full glass of water, then wait thirty minutes before coffee." }, { "name": "With dinner, after a walk", "note": "" }], "valid": false, "field": "pillSlots", "message": "Each name is at most 24 characters." },
+    { "name": "slots for a bottle", "picture": "bottle", "pillSlots": [{ "name": "Morning", "note": "" }], "valid": false, "field": "pillSlots", "message": "Only for the pills picture." },
+    { "name": "a note for a plain habit", "picture": null, "pillSlots": [{ "name": "", "note": "Iron" }], "valid": false, "field": "pillSlots", "message": "Only for the pills picture." },
+    { "name": "the picture rule comes before the count", "picture": "kindling", "pillSlots": [{ "name": "1" }, { "name": "2" }, { "name": "3" }, { "name": "4" }, { "name": "5" }, { "name": "6" }, { "name": "7" }, { "name": "8" }, { "name": "9" }, { "name": "10" }, { "name": "11" }], "valid": false, "field": "pillSlots", "message": "Only for the pills picture." },
+    { "name": "empty slots for a plain habit are accepted", "picture": null, "pillSlots": [{ "name": "", "note": "" }, { "name": " ", "note": "" }], "valid": true, "stored": [] },
+    { "name": "the empty list for a shelf is accepted", "picture": "shelf", "pillSlots": [], "valid": true, "stored": [] }
   ]
 }

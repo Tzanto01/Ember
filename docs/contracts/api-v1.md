@@ -1,6 +1,6 @@
 # Ember API contract v1.31
 
-v1.31 (Nico on the pill box: "you'd need a way to customize each part of the widget (aka the 1st, 2nd, 3rd)"): a habit with the pills picture can name each slot (`slotNames`), in the API, export and import. See "Pill slot names (v1.1)" in `habit-visuals-v1.md`.
+v1.31 (Nico on the pill box: "you'd need a way to customize each part of the widget (aka the 1st, 2nd, 3rd)"): a habit with the pills picture can give each slot a name and a note (`pillSlots`), in the API, export and import. See "Pill slots (v1.1)" in `habit-visuals-v1.md`.
 
 v1.30 (2026-11-28, Nico on the habit visuals concept: "Both look conceptually good, build them as is please."): a build habit can show an optional picture on Today (`picture`, `portionAmount`, `portionUnit`, `pictureOfferAnswered`), and the account gains `suggestPictures` and `units`, in the API, export and import. See `habit-visuals-v1.md`.
 
