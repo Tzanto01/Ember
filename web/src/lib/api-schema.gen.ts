@@ -42,6 +42,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -84,6 +93,15 @@ export interface paths {
                         "application/json": components["schemas"]["AccessTokenResponse"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -123,6 +141,15 @@ export interface paths {
                         "application/json": components["schemas"]["AccessTokenResponse"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -159,6 +186,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -199,6 +235,15 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description A problem */
+                default: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -252,6 +297,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -291,6 +345,15 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description A problem */
+                default: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -353,6 +416,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -402,6 +474,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -443,6 +524,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -482,6 +572,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -512,6 +611,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -548,6 +656,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -580,6 +697,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -617,6 +743,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -649,6 +784,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -689,6 +833,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -721,6 +874,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -761,6 +923,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -798,6 +969,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -828,6 +1008,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -861,6 +1050,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -897,6 +1095,15 @@ export interface paths {
                         "application/json": components["schemas"]["MeDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -924,6 +1131,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["MeDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -957,6 +1173,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -996,6 +1221,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1029,6 +1263,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1061,6 +1304,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -1096,6 +1348,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         post?: never;
@@ -1130,6 +1391,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1162,6 +1432,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -1197,6 +1476,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -1235,6 +1523,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1272,6 +1569,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1303,6 +1609,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["TwoFactorState"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -1342,6 +1657,15 @@ export interface paths {
                         "application/json": components["schemas"]["SetupDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1378,6 +1702,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -1416,6 +1749,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1453,6 +1795,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1487,6 +1838,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         options?: never;
@@ -1519,6 +1879,15 @@ export interface paths {
                         "application/json": components["schemas"]["MergePreviewDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1538,6 +1907,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete: {
@@ -1555,6 +1933,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -1588,6 +1975,15 @@ export interface paths {
                         "application/json": components["schemas"]["HabitDto"][];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1611,6 +2007,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["HabitDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -1648,6 +2053,15 @@ export interface paths {
                         "application/json": components["schemas"]["HabitDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1669,6 +2083,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -1696,6 +2119,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["HabitDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -1735,6 +2167,15 @@ export interface paths {
                         "application/json": components["schemas"]["HabitDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1771,6 +2212,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["DayDto"][];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -1816,6 +2266,15 @@ export interface paths {
                         "application/json": components["schemas"]["HabitDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         post?: never;
@@ -1838,6 +2297,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["HabitDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -1877,6 +2345,15 @@ export interface paths {
                         "application/json": components["schemas"]["SlipDto"][];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1902,6 +2379,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["HabitDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -1943,6 +2429,15 @@ export interface paths {
                         "application/json": components["schemas"]["HabitDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         options?: never;
@@ -1978,6 +2473,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["MadeItDto"][];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -2019,6 +2523,15 @@ export interface paths {
                         "application/json": components["schemas"]["HabitDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         post?: never;
@@ -2041,6 +2554,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["HabitDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -2075,6 +2597,15 @@ export interface paths {
                         "application/json": components["schemas"]["RoutineDto"][];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -2098,6 +2629,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["RoutineDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -2136,6 +2676,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         options?: never;
@@ -2162,6 +2711,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["RoutineDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -2196,6 +2754,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         post?: never;
@@ -2228,6 +2795,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ReminderDestinationDto"][];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -2277,6 +2853,15 @@ export interface paths {
                         "application/json": components["schemas"]["ReminderDestinationDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         trace?: never;
@@ -2312,6 +2897,15 @@ export interface paths {
                         "application/json": components["schemas"]["ReminderDestinationDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -2345,6 +2939,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2382,6 +2985,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         post?: never;
@@ -2402,6 +3014,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2434,7 +3055,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["StoredDayNoteDto"][];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2474,7 +3106,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["StoredDayNoteDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2496,6 +3139,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2529,7 +3181,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["StoredHabitNoteDto"][];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2570,7 +3233,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["StoredHabitNoteDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2593,6 +3267,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2623,7 +3306,16 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown[];
+                        "application/json": components["schemas"]["StoredMoodDto"][];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -2642,12 +3334,23 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["StoredMoodDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2690,7 +3393,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["StoredMoodDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2721,6 +3435,15 @@ export interface paths {
                         "application/json": components["schemas"]["JournalKeyDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put: {
@@ -2745,6 +3468,15 @@ export interface paths {
                         "application/json": components["schemas"]["JournalKeyDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         post?: never;
@@ -2767,6 +3499,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2806,6 +3547,15 @@ export interface paths {
                         "application/json": components["schemas"]["JournalKeyDto"];
                     };
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -2837,6 +3587,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put: {
@@ -2859,6 +3618,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         post?: never;
@@ -2877,6 +3645,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2908,6 +3685,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["WeeklyDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -2944,7 +3730,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["DayStatDto"][];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -2979,6 +3776,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         put: {
@@ -3000,6 +3806,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3035,6 +3850,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete: {
@@ -3052,6 +3876,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3088,6 +3921,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3128,6 +3970,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3166,6 +4017,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         options?: never;
@@ -3191,6 +4051,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3227,6 +4096,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3262,6 +4140,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3294,6 +4181,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         post?: never;
@@ -3312,6 +4208,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3343,6 +4248,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["TemplateDto"][];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                     };
                 };
             };
@@ -3377,6 +4291,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3417,6 +4340,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete: {
@@ -3436,6 +4368,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3473,6 +4414,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3503,6 +4453,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3543,6 +4502,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3579,6 +4547,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
                 };
             };
         };
@@ -3617,6 +4594,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3649,11 +4635,11 @@ export interface components {
             code: null | string;
         };
         ConfirmEmailCodeRequest: {
-            email: null | string;
-            userId: null | string;
             code: null | string;
-            signupKey: null | string;
-            password: null | string;
+            email?: null | string;
+            userId?: null | string;
+            signupKey?: null | string;
+            password?: null | string;
         };
         ConfirmEmailRequest: {
             userId: null | string;
@@ -3675,29 +4661,29 @@ export interface components {
         };
         CreateHabitRequest: {
             name: null | string;
-            reminderTime: null | string;
             frequency: null | string;
+            reminderTime?: null | string;
             /** Format: int32 */
-            weeklyTarget: null | number;
-            days: null | string[];
+            weeklyTarget?: null | number;
+            days?: null | string[];
             /** Format: int32 */
-            timesPerDay: null | number;
-            reminderTimes: null | string[];
-            reminderExclusions: null | string[];
-            kind: null | string;
+            timesPerDay?: null | number;
+            reminderTimes?: null | string[];
+            reminderExclusions?: null | string[];
+            kind?: null | string;
             /** Format: int32 */
-            timerMinutes: null | number;
-            picture: null | string;
+            timerMinutes?: null | number;
+            picture?: null | string;
             /** Format: int32 */
-            portionAmount: null | number;
-            portionUnit: null | string;
-            pictureOfferAnswered: null | boolean;
+            portionAmount?: null | number;
+            portionUnit?: null | string;
+            pictureOfferAnswered?: null | boolean;
         };
         CreateRoutineRequest: {
             name: null | string;
-            reminderTime: null | string;
-            reminderExclusions: null | string[];
-            habitIds: null | number[];
+            reminderTime?: null | string;
+            reminderExclusions?: null | string[];
+            habitIds?: null | number[];
         };
         DayDto: {
             /** Format: date */
@@ -3708,15 +4694,32 @@ export interface components {
             count: number;
             skipped: boolean;
         };
-        DayNoteRequest: {
+        DayNoteDto: {
+            /** Format: date */
+            date: string;
             text: null | string;
             mood: null | string;
-            encrypted: null | components["schemas"]["EncryptedDto"];
+        };
+        DayNoteRequest: {
+            text?: null | string;
+            mood?: null | string;
+            encrypted?: null | components["schemas"]["EncryptedDto"];
         };
         DayRequest: {
             completed: null | boolean;
             /** Format: int32 */
             count: null | number;
+        };
+        DayStatDto: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            scheduled: number;
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            partial: number;
+            showedUp: boolean;
         };
         /** @enum {unknown} */
         DayState: "beforestart" | "done" | "notdone" | "pending" | "lowday" | "paused" | "offday" | "partial";
@@ -3766,17 +4769,41 @@ export interface components {
             code: null | string;
             password: null | string;
         };
+        EncryptedBlobDto: {
+            /** Format: int32 */
+            v: number;
+            iv: string;
+            ct: string;
+        };
+        EncryptedDayNoteDto: {
+            /** Format: date */
+            date: string;
+            encrypted: components["schemas"]["EncryptedBlobDto"];
+        };
         EncryptedDto: {
             /** Format: int32 */
             v: null | number;
             iv: null | string;
             ct: null | string;
         };
+        EncryptedHabitNoteDto: {
+            /** Format: int32 */
+            habitId: number;
+            /** Format: date */
+            date: string;
+            encrypted: components["schemas"]["EncryptedBlobDto"];
+        };
+        EncryptedMoodDto: {
+            /** Format: int32 */
+            id: number;
+            encrypted: components["schemas"]["EncryptedBlobDto"];
+            archived: boolean;
+        };
         FeedbackRequest: {
             title: null | string;
             text: null | string;
             platform: null | string;
-            version: null | string;
+            version?: null | string;
             images?: null | string[];
             anonymous?: null | boolean;
         };
@@ -3808,8 +4835,8 @@ export interface components {
             createdAt: string;
             /** Format: date */
             startDate: string;
-            today: unknown;
-            stats: unknown;
+            today: components["schemas"]["HabitTodayDto"];
+            stats: components["schemas"]["HabitStatsDto"];
             reminderChannels: string[];
             days: null | string[];
             /** Format: int32 */
@@ -3830,12 +4857,21 @@ export interface components {
         };
         /** @enum {unknown} */
         HabitKind: "build" | "letGo";
-        HabitNoteRequest: {
+        HabitNoteDto: {
+            /** Format: int32 */
+            habitId: number;
+            /** Format: date */
+            date: string;
             text: null | string;
-            encrypted: null | components["schemas"]["EncryptedDto"];
+        };
+        HabitNoteRequest: {
+            text?: null | string;
+            encrypted?: null | components["schemas"]["EncryptedDto"];
         };
         /** @enum {unknown} */
         HabitPicture: "bottle" | "pills" | "kindling" | "shelf" | "trail" | null;
+        HabitStatsDto: components["schemas"]["StatsDto"] | components["schemas"]["LetGoStatsDto"];
+        HabitTodayDto: components["schemas"]["DayDto"] | components["schemas"]["LetGoDayDto"];
         HelpsRequest: {
             encrypted: null | string;
             /** Format: int32 */
@@ -3872,11 +4908,11 @@ export interface components {
             recovery: components["schemas"]["RecoveryDto"];
         };
         JournalKeyRequest: {
-            passphrase: null | components["schemas"]["PassphraseDto"];
-            recovery: null | components["schemas"]["RecoveryDto"];
-            password: null | string;
+            passphrase: null | components["schemas"]["PassphraseRequest"];
+            recovery: null | components["schemas"]["RecoveryRequest"];
+            password?: null | string;
             /** Format: int32 */
-            ifVersion: null | number;
+            ifVersion?: null | number;
         };
         JournalState: {
             encrypted: boolean;
@@ -3891,6 +4927,26 @@ export interface components {
             timezone: string;
             /** Format: int32 */
             graceDaysPerWeek: number;
+        };
+        LetGoDayDto: {
+            /** Format: date */
+            date: string;
+            state: components["schemas"]["LetGoDayState"];
+            /** Format: int32 */
+            slips: number;
+            madeIt: boolean;
+        };
+        /** @enum {unknown} */
+        LetGoDayState: "beforestart" | "free" | "slipped" | "paused";
+        LetGoStatsDto: {
+            /** Format: int32 */
+            daysFree: number;
+            /** Format: int32 */
+            longestStretch: number;
+            /** Format: int32 */
+            freeDaysThisMonth: number;
+            /** Format: int32 */
+            slipDaysLast30: number;
         };
         LinkStartRequest: {
             password: null | string;
@@ -3945,11 +5001,18 @@ export interface components {
             /** Format: int32 */
             firesideDropped: number;
         };
-        MoodRequest: {
+        MoodDto: {
+            /** Format: int32 */
+            id: number;
             label: null | string;
             emoji: null | string;
-            encrypted: null | components["schemas"]["EncryptedDto"];
-            archived: null | boolean;
+            archived: boolean;
+        };
+        MoodRequest: {
+            label?: null | string;
+            emoji?: null | string;
+            encrypted?: null | components["schemas"]["EncryptedDto"];
+            archived?: null | boolean;
         };
         NativeTokenRequest: {
             code: null | string;
@@ -3958,6 +5021,13 @@ export interface components {
             twoFactorRecoveryCode: null | string;
         };
         PassphraseDto: {
+            salt: string;
+            /** Format: int32 */
+            iterations: number;
+            iv: string;
+            wrapped: string;
+        };
+        PassphraseRequest: {
             salt: null | string;
             /** Format: int32 */
             iterations: null | number;
@@ -3976,6 +5046,8 @@ export interface components {
         };
         /** @enum {unknown} */
         PortionUnit: "ml" | "min" | "pages" | "m" | null;
+        /** @enum {string} */
+        ProblemType: "antiforgery" | "before_habit_start" | "busy" | "conflict" | "consent_required" | "expired" | "fireside_consent_required" | "forbidden" | "habit_limit" | "in_future" | "internal" | "invalid_code" | "not_found" | "password_required" | "rate_limited" | "too_large" | "unauthenticated" | "validation";
         PushKeysRequest: {
             p256dh: null | string;
             auth: null | string;
@@ -3986,6 +5058,11 @@ export interface components {
             showNames?: null | boolean;
         };
         RecoveryDto: {
+            salt: string;
+            iv: string;
+            wrapped: string;
+        };
+        RecoveryRequest: {
             salt: null | string;
             iv: null | string;
             wrapped: null | string;
@@ -4049,6 +5126,20 @@ export interface components {
             date: null | string;
             reason: null | string;
         };
+        StatsDto: {
+            /** Format: int32 */
+            streak: null | number;
+            /** Format: int32 */
+            graceUsed: null | number;
+            /** Format: int32 */
+            bestStreak: null | number;
+            /** Format: int32 */
+            last7: number;
+            week: null | components["schemas"]["WeekDto"];
+        };
+        StoredDayNoteDto: components["schemas"]["DayNoteDto"] | components["schemas"]["EncryptedDayNoteDto"];
+        StoredHabitNoteDto: components["schemas"]["HabitNoteDto"] | components["schemas"]["EncryptedHabitNoteDto"];
+        StoredMoodDto: components["schemas"]["MoodDto"] | components["schemas"]["EncryptedMoodDto"];
         TemplateDto: {
             key: string;
             name: string;
@@ -4082,37 +5173,43 @@ export interface components {
             recoveryCodesLeft: number;
         };
         UpdateHabitRequest: {
-            name: null | string;
-            reminderTime: null | string;
-            clearReminder: null | boolean;
-            frequency: null | string;
+            name?: null | string;
+            reminderTime?: null | string;
+            clearReminder?: null | boolean;
+            frequency?: null | string;
             /** Format: int32 */
-            weeklyTarget: null | number;
-            reminderExclusions: null | string[];
-            days: null | string[];
+            weeklyTarget?: null | number;
+            reminderExclusions?: null | string[];
+            days?: null | string[];
             /** Format: int32 */
-            timesPerDay: null | number;
-            reminderTimes: null | string[];
-            kind: null | string;
+            timesPerDay?: null | number;
+            reminderTimes?: null | string[];
+            kind?: null | string;
             /** Format: int32 */
-            timerMinutes: null | number;
-            clearTimer: null | boolean;
-            picture: null | string;
+            timerMinutes?: null | number;
+            clearTimer?: null | boolean;
+            picture?: null | string;
             /** Format: int32 */
-            portionAmount: null | number;
-            portionUnit: null | string;
-            clearPicture: null | boolean;
-            pictureOfferAnswered: null | boolean;
+            portionAmount?: null | number;
+            portionUnit?: null | string;
+            clearPicture?: null | boolean;
+            pictureOfferAnswered?: null | boolean;
         };
         UpdateRoutineRequest: {
-            name: null | string;
-            reminderTime: null | string;
-            clearReminder: null | boolean;
-            reminderExclusions: null | string[];
-            habitIds: null | number[];
+            name?: null | string;
+            reminderTime?: null | string;
+            clearReminder?: null | boolean;
+            reminderExclusions?: null | string[];
+            habitIds?: null | number[];
         };
         WarmthRequest: {
             message: null | string;
+        };
+        WeekDto: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            target: number;
         };
         WeeklyDto: {
             /** Format: int32 */
@@ -4162,6 +5259,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

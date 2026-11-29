@@ -12,9 +12,10 @@ internal static class RoutineEndpoints
     public sealed record RoutineDto(int Id, string Name, string? ReminderTime, List<string> ReminderChannels, List<int> HabitIds,
         List<string> ReminderExclusions, bool ServerReminders);
 
-    public sealed record CreateRoutineRequest(string? Name, string? ReminderTime, string?[]? ReminderExclusions, int[]? HabitIds);
-    public sealed record UpdateRoutineRequest(string? Name, string? ReminderTime, bool? ClearReminder, string?[]? ReminderExclusions,
-        int[]? HabitIds);
+    public sealed record CreateRoutineRequest(string? Name, string? ReminderTime = null, string?[]? ReminderExclusions = null,
+        int[]? HabitIds = null);
+    public sealed record UpdateRoutineRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
+        string?[]? ReminderExclusions = null, int[]? HabitIds = null);
     public sealed record RoutineOrderRequest(int[]? Ids);
 
     public static RouteGroupBuilder MapRoutines(this RouteGroupBuilder api)

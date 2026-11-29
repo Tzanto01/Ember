@@ -13,6 +13,9 @@ internal static partial class StatsEndpoints
     public sealed record WeeklyHabitDto(int HabitId, string Name, int Done, int Possible, int? Streak);
     public sealed record WeeklyDto(int TotalDone, int TotalPossible, string Headline, string Footer, List<WeeklyHabitDto> Habits);
 
+    /// <summary>One local day across all habits; <see cref="ShowedUp"/> is any check-in that day, offdays included.</summary>
+    public sealed record DayStatDto(DateOnly Date, int Scheduled, int Done, int Partial, bool ShowedUp);
+
     public static RouteGroupBuilder MapStats(this RouteGroupBuilder api)
     {
         api.MapGet("/stats/weekly", async (ClaimsPrincipal principal, AccountService accounts, TimeProvider time) =>
@@ -34,8 +37,9 @@ internal static partial class StatsEndpoints
             var (start, end, errors) = Formats.DayRange(from, to, today, defaultDays: Formats.MaxRangeDays - 1);
             if (errors.Count > 0) return Problems.Validation(errors);
 
-            return Results.Ok(await habits.GetDayStatsAsync(userId, start, end));
-        });
+            return Results.Ok((await habits.GetDayStatsAsync(userId, start, end))
+                .Select(day => new DayStatDto(day.Date, day.Scheduled, day.Done, day.Partial, day.ShowedUp)).ToList());
+        }).Produces<List<DayStatDto>>();
 
         return api;
     }

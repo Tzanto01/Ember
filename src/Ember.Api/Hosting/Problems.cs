@@ -5,7 +5,8 @@ namespace Ember.Api.Hosting;
 /// <summary>Every problem response of the API, with the contract's <c>type</c> codes.</summary>
 internal static class Problems
 {
-    private static readonly HashSet<string> Codes =
+    /// <summary>The contract's problem <c>type</c> codes.</summary>
+    internal static readonly HashSet<string> Codes =
     [
         "validation", "unauthenticated", "forbidden", "consent_required", "antiforgery", "not_found",
         "habit_limit", "conflict", "before_habit_start", "in_future", "rate_limited", "internal",

@@ -1,8 +1,7 @@
 /**
- * Typed shapes of the Ember API contract v1. Response shapes come from `api-schema.gen.ts`, generated from
+ * Typed shapes of the Ember API contract v1. Wire shapes come from `api-schema.gen.ts`, generated from
  * `docs/contracts/openapi.json` by `bun run api:types`; behavior is in `docs/contracts/api-v1.md`. The shapes declared
- * here by hand are request bodies and the responses the server sends as untyped objects. Dates are `yyyy-MM-dd`,
- * times `HH:mm`.
+ * here by hand are client-only, or bodies the document can't describe. Dates are `yyyy-MM-dd`, times `HH:mm`.
  */
 
 import type { components } from './api-schema.gen';
@@ -13,7 +12,7 @@ type Schemas = components['schemas'];
 
 /**
  * `T` with the fields in `Fields` replaced: the API records type these fields as plain strings or numbers, and the
- * contract limits them to the values given here.
+ * contract limits them to the values given here (or, in a request, the field the server requires).
  */
 type Narrowed<T, Fields extends { [K in keyof T]?: unknown }> = Omit<T, keyof Fields> & Fields;
 
@@ -120,16 +119,8 @@ export type ReminderChannel = 'discord' | 'webpush' | 'mobile';
  */
 export type DayEntry = Schemas['DayDto'];
 
-/** `stats` of a build habit; the API types `stats` as an untyped object. */
-export interface HabitStats {
-  /** Null for weekly habits. */
-  streak: number | null;
-  graceUsed: number | null;
-  bestStreak: number | null;
-  last7: number;
-  /** Null for daily habits. */
-  week: { done: number; target: number } | null;
-}
+/** `stats` of a build habit. `streak` is null for weekly habits, `week` null for daily ones. */
+export type HabitStats = Schemas['StatsDto'];
 
 /**
  * The fields of every habit. `weeklyTarget` is 1 to 6 for weekly habits, else null; `days` 1 to 6 distinct weekdays,
@@ -149,7 +140,7 @@ type HabitFields = Narrowed<
   }
 >;
 
-/** A build habit. The API types `today` and `stats` as untyped objects; this is what it sends for a build habit. */
+/** A build habit. The API types `today` and `stats` as either kind's form; this is what it sends for a build habit. */
 export interface Habit extends HabitFields {
   kind: 'build';
   today: DayEntry;
@@ -172,26 +163,19 @@ export const slipReasons = [
 export type SlipReason = (typeof slipReasons)[number];
 
 /** A let-go day: `beforestart` wins over `slipped`, which wins over `paused`, else `free`. */
-export type LetGoDayState = 'free' | 'slipped' | 'paused' | 'beforestart';
+export type LetGoDayState = Schemas['LetGoDayState'];
 
-/** `today` of a let-go habit. */
-export interface LetGoToday {
-  date: LocalDateString;
-  state: LetGoDayState;
-  /** Slips recorded that day. */
-  slips: number;
-  /** v1.24: true only on a `free` day that has a "made it" mark; marks change no stat. */
-  madeIt: boolean;
-}
+/**
+ * `today` of a let-go habit. `slips` are the slips recorded that day; `madeIt` (v1.24) is true only on a `free` day
+ * that has a "made it" mark, and marks change no stat.
+ */
+export type LetGoToday = Schemas['LetGoDayDto'];
 
-/** `stats` of a let-go habit. Paused days are neither free nor slipped. */
-export interface LetGoStats {
-  /** Free days since the last slip (or the start), today included while it is free. */
-  daysFree: number;
-  longestStretch: number;
-  freeDaysThisMonth: number;
-  slipDaysLast30: number;
-}
+/**
+ * `stats` of a let-go habit. Paused days are neither free nor slipped. `daysFree` counts the free days since the last
+ * slip (or the start), today included while it is free.
+ */
+export type LetGoStats = Schemas['LetGoStatsDto'];
 
 /** `GET /api/habits/{id}/slips` item: one day with at least one slip. */
 export type SlipDay = Narrowed<Schemas['SlipDto'], { reasons: SlipReason[] }>;
@@ -201,7 +185,7 @@ export type MadeItDay = Schemas['MadeItDto'];
 
 /**
  * A v1.21 let-go habit: no check-ins, no streak, no schedule; `frequency` is always `daily` and `timesPerDay` 1. The
- * API types `today` and `stats` as untyped objects; this is what it sends for a let-go habit.
+ * API types `today` and `stats` as either kind's form; this is what it sends for a let-go habit.
  */
 export interface LetGoHabit extends HabitFields {
   kind: 'letGo';
@@ -222,63 +206,53 @@ export function buildHabits(habits: readonly AnyHabit[]): Habit[] {
   return habits.filter((habit): habit is Habit => !isLetGo(habit));
 }
 
-/** `POST /api/habits` body. */
-export interface NewHabit {
-  /** v1.21, default `build`. */
-  kind?: HabitKind;
-  /** 1 to 100 characters after trimming. */
-  name: string;
-  reminderTime?: TimeOfDay | null;
-  /** Wins over `reminderTime` when present. */
-  reminderTimes?: TimeOfDay[];
+/**
+ * The reminder channels of a new or changed habit or routine without an account. Only the device backend reads them;
+ * the server derives channels from the reminder destinations.
+ */
+interface DeviceReminderChannels {
   reminderChannels?: ReminderChannel[];
-  /** v1.14: destination ids this habit does not remind on. */
-  reminderExclusions?: string[];
-  frequency: Frequency;
-  weeklyTarget?: number | null;
-  days?: Weekday[] | null;
-  timesPerDay?: number;
-  /** v1.28: 1 to 240, build habits only. */
-  timerMinutes?: number | null;
-  /** v1.30: build habits only; without a portion the picture's default portion. */
-  picture?: HabitPicture | null;
-  /** v1.30: together with `portionUnit`. */
-  portionAmount?: number | null;
-  portionUnit?: PortionUnit | null;
-  pictureOfferAnswered?: boolean;
 }
 
-/** `PATCH /api/habits/{id}` body. */
-export interface HabitPatch {
-  name?: string;
-  reminderTime?: TimeOfDay | null;
-  /** Wins over `reminderTime` when present; empty clears the reminder. */
-  reminderTimes?: TimeOfDay[];
-  clearReminder?: boolean;
-  frequency?: Frequency;
-  weeklyTarget?: number | null;
-  days?: Weekday[] | null;
-  timesPerDay?: number;
-  /** v1.28: 1 to 240; absent or null leaves it unchanged. */
-  timerMinutes?: number | null;
-  /** v1.28: removes the timer; not together with `timerMinutes`. */
-  clearTimer?: boolean;
-  /**
-   * v1.30: sets the picture; null leaves it unchanged. Without a portion the same picture keeps its portion and
-   * another one gets its default portion.
-   */
-  picture?: HabitPicture | null;
-  /** v1.30: together with `portionUnit`; without `picture` changes the current picture's portion. */
-  portionAmount?: number | null;
-  portionUnit?: PortionUnit | null;
-  /** v1.30: removes the picture and its portion; not together with `picture` or a portion. */
-  clearPicture?: boolean;
-  /** v1.30: true records the answer; false changes nothing. */
-  pictureOfferAnswered?: boolean;
-  reminderChannels?: ReminderChannel[];
-  /** v1.14: replaces the whole set; absent leaves it unchanged. */
-  reminderExclusions?: string[];
-}
+/**
+ * `POST /api/habits` body. `kind` (v1.21) defaults to `build`; `name` is 1 to 100 characters after trimming;
+ * `reminderTimes` wins over `reminderTime`; `reminderExclusions` (v1.14) are destination ids this habit does not remind
+ * on; `timerMinutes` (v1.28) 1 to 240, build habits only; `picture` (v1.30) build habits only, without a portion the
+ * picture's default portion, and `portionAmount` together with `portionUnit`.
+ */
+export type NewHabit = Narrowed<
+  Schemas['CreateHabitRequest'],
+  {
+    kind?: HabitKind;
+    name: string;
+    frequency: Frequency;
+    days?: Weekday[] | null;
+    picture?: HabitPicture | null;
+    portionUnit?: PortionUnit | null;
+  }
+> &
+  DeviceReminderChannels;
+
+/**
+ * `PATCH /api/habits/{id}` body; an absent field is unchanged. `reminderTimes` wins over `reminderTime`, empty clears the
+ * reminder. `timerMinutes` (v1.28) 1 to 240, null leaves it unchanged, and `clearTimer` removes it (not together).
+ * `picture` (v1.30) sets the picture, null leaves it unchanged; without a portion the same picture keeps its portion and
+ * another one gets its default portion. `portionAmount` goes with `portionUnit`, and without `picture` changes the current
+ * picture's portion. `clearPicture` removes the picture and its portion (not together with `picture` or a portion).
+ * `pictureOfferAnswered` true records the answer, false changes nothing. `reminderExclusions` (v1.14) replaces the
+ * whole set.
+ */
+export type HabitPatch = Narrowed<
+  Omit<Schemas['UpdateHabitRequest'], 'kind'>,
+  {
+    name?: string;
+    frequency?: Frequency;
+    days?: Weekday[] | null;
+    picture?: HabitPicture | null;
+    portionUnit?: PortionUnit | null;
+  }
+> &
+  DeviceReminderChannels;
 
 /**
  * `GET /api/habit-templates` item. `name` includes its emoji. `kind` is set only on the app's own let-go templates;
@@ -295,26 +269,21 @@ export type MergePreview = Schemas['MergePreviewDto'];
 /** `GET /api/stats/weekly`, the 7 days ending yesterday. */
 export type WeeklyStats = Schemas['WeeklyDto'];
 
-export interface Credentials {
-  email: string;
-  password: string;
-  /** v1.7: the authenticator code, after a `RequiresTwoFactor` answer. */
-  twoFactorCode?: string;
-  /** v1.7: one of the recovery codes instead of `twoFactorCode`. */
-  twoFactorRecoveryCode?: string;
+/** Sign-in and sign-up body. `twoFactorCode` (v1.7) after a `RequiresTwoFactor` answer, or one `twoFactorRecoveryCode`. */
+export type Credentials = Schemas['LoginRequest'] & {
   /** v1.17, sign-up only: the language the new account starts with. */
   language?: Language;
-}
+};
 
 /**
  * `POST /api/auth/confirm-email-code` body: the emailed 6-digit code with the account's email or user id, the sign-up
  * key of this device when it has one, and the password when the server asked for it (`password_required`).
  */
-export type EmailCode = ({ email: string; userId?: never } | { userId: string; email?: never }) & {
-  code: string;
-  signupKey?: string;
-  password?: string;
-};
+export type EmailCode = Narrowed<
+  Omit<Schemas['ConfirmEmailCodeRequest'], 'email' | 'userId'>,
+  { code: string }
+> &
+  ({ email: string; userId?: never } | { userId: string; email?: never });
 
 /**
  * `Routine` (v1.6). `habitIds` is ordered and sets membership; `reminderExclusions` and `serverReminders` (v1.14)
@@ -322,27 +291,15 @@ export type EmailCode = ({ email: string; userId?: never } | { userId: string; e
  */
 export type Routine = Narrowed<Schemas['RoutineDto'], { reminderChannels: ReminderChannel[] }>;
 
-/** `POST /api/routines` body. */
-export interface NewRoutine {
-  /** 1 to 50 characters after trimming. */
-  name: string;
-  reminderTime?: TimeOfDay | null;
-  reminderChannels?: ReminderChannel[];
-  /** v1.14: destination ids this routine does not remind on; on PATCH replaces the whole set, absent leaves it unchanged. */
-  reminderExclusions?: string[];
-  habitIds?: number[];
-}
+/**
+ * `POST /api/routines` body. `name` is 1 to 50 characters after trimming; `reminderExclusions` (v1.14) are destination
+ * ids this routine does not remind on.
+ */
+export type NewRoutine = Narrowed<Schemas['CreateRoutineRequest'], { name: string }> &
+  DeviceReminderChannels;
 
-/** `PATCH /api/routines/{id}` body. */
-export interface RoutinePatch {
-  name?: string;
-  reminderTime?: TimeOfDay | null;
-  clearReminder?: boolean;
-  reminderChannels?: ReminderChannel[];
-  /** v1.14: destination ids this routine does not remind on; on PATCH replaces the whole set, absent leaves it unchanged. */
-  reminderExclusions?: string[];
-  habitIds?: number[];
-}
+/** `PATCH /api/routines/{id}` body; an absent field is unchanged and `reminderExclusions` replaces the whole set. */
+export type RoutinePatch = Schemas['UpdateRoutineRequest'] & DeviceReminderChannels;
 
 /** The five built-in moods, lowest first. */
 export type BuiltinMood = 'low' | 'meh' | 'okay' | 'good' | 'great';
@@ -353,52 +310,38 @@ export const builtinMoods: readonly BuiltinMood[] = ['low', 'meh', 'okay', 'good
 export type MoodKey = BuiltinMood | `custom:${number}`;
 
 /** v1.7 ciphertext (all base64): AES-GCM `ct` with its 12-byte `iv`. */
-export interface EncryptedBlob {
-  v: 1;
-  iv: string;
-  ct: string;
-}
+export type EncryptedBlob = Narrowed<Schemas['EncryptedBlobDto'], { v: 1 }>;
 
 /** The journal for one local day, as plaintext. `text` 1 to 2000 characters after trimming, line breaks kept. */
-export interface DayNote {
-  date: LocalDateString;
-  text: string | null;
-  mood: MoodKey | null;
-}
+export type DayNote = Narrowed<Schemas['DayNoteDto'], { mood: MoodKey | null }>;
 
 /** A day note as the API returns it: plaintext, or (private journal) only the ciphertext. */
-export type StoredDayNote = DayNote | { date: LocalDateString; encrypted: EncryptedBlob };
+export type StoredDayNote =
+  DayNote | Narrowed<Schemas['EncryptedDayNoteDto'], { encrypted: EncryptedBlob }>;
 
 /** `PUT /api/day-notes/{date}` body: plaintext, or `{ encrypted }` while a journal key exists. */
 export type DayNoteBody =
   { text?: string | null; mood?: MoodKey | null } | { encrypted: EncryptedBlob };
 
 /** A short note on one habit's day, as plaintext. `text` 1 to 280 characters after trimming. */
-export interface HabitNote {
-  habitId: number;
-  date: LocalDateString;
-  text: string;
-}
+export type HabitNote = Narrowed<Schemas['HabitNoteDto'], { text: string }>;
 
 /** A habit note as the API returns it: plaintext, or (private journal) only the ciphertext. */
 export type StoredHabitNote =
-  HabitNote | { habitId: number; date: LocalDateString; encrypted: EncryptedBlob };
+  HabitNote | Narrowed<Schemas['EncryptedHabitNoteDto'], { encrypted: EncryptedBlob }>;
 
 /** `PUT /api/habits/{id}/notes/{date}` body: plaintext, or `{ encrypted }` while a journal key exists. */
 export type HabitNoteBody = { text: string } | { encrypted: EncryptedBlob };
 
-/** One of the user's own moods, as plaintext. Archived moods leave the picker but past days keep them. */
-export interface OwnMood {
-  id: number;
-  /** 1 to 24 characters after trimming. */
-  label: string;
-  /** One emoji grapheme, or null. */
-  emoji: string | null;
-  archived: boolean;
-}
+/**
+ * One of the user's own moods, as plaintext. `label` is 1 to 24 characters after trimming, `emoji` one emoji grapheme
+ * or null. Archived moods leave the picker but past days keep them.
+ */
+export type OwnMood = Narrowed<Schemas['MoodDto'], { label: string }>;
 
 /** An own mood as the API returns it: plaintext, or (private journal) only the ciphertext. */
-export type StoredMood = OwnMood | { id: number; encrypted: EncryptedBlob; archived: boolean };
+export type StoredMood =
+  OwnMood | Narrowed<Schemas['EncryptedMoodDto'], { encrypted: EncryptedBlob }>;
 
 /** `POST /api/moods` body. */
 export type NewMoodBody = { label: string; emoji?: string | null } | { encrypted: EncryptedBlob };
@@ -408,36 +351,20 @@ export type MoodPatchBody =
   | { label?: string; emoji?: string | null; archived?: boolean }
   | { encrypted?: EncryptedBlob; archived?: boolean };
 
-/** `GET /api/stats/days` item: one local day across all habits. */
-export interface DayStat {
-  date: LocalDateString;
-  scheduled: number;
-  done: number;
-  partial: number;
-  /** Any check-in that day (offdays included). */
-  showedUp: boolean;
-}
+/** `GET /api/stats/days` item: one local day across all habits. `showedUp` is any check-in that day (offdays included). */
+export type DayStat = Schemas['DayStatDto'];
 
 /**
  * `GET /api/me/journal-key` (binary fields base64). `turningOff` is true after `POST /api/me/journal-key/turn-off`:
- * plaintext writes are accepted again until the key is deleted. The API shares its key records with the request,
- * where every field may be null; a stored key has them all.
+ * plaintext writes are accepted again until the key is deleted.
  */
-export type JournalKey = Narrowed<
-  Schemas['JournalKeyDto'],
-  {
-    passphrase: { salt: string; iterations: number; iv: string; wrapped: string };
-    recovery: { salt: string; iv: string; wrapped: string };
-  }
->;
+export type JournalKey = Schemas['JournalKeyDto'];
 
 /** `PUT /api/me/journal-key` body. `ifVersion` when replacing; `password` when the account has one. */
-export interface JournalKeyPut {
-  passphrase: JournalKey['passphrase'];
-  recovery: JournalKey['recovery'];
-  password?: string;
-  ifVersion?: number;
-}
+export type JournalKeyPut = Narrowed<
+  Schemas['JournalKeyRequest'],
+  { passphrase: JournalKey['passphrase']; recovery: JournalKey['recovery'] }
+>;
 
 /** `GET /api/me/2fa`. */
 export type TwoFactorStatus = Schemas['TwoFactorState'];
@@ -453,13 +380,14 @@ export interface DeleteAccountRequest {
   confirm: 'DELETE';
 }
 
-/** `POST /api/me/push-subscriptions` body (same shape as `PushSubscription.toJSON()`). */
-export interface PushSubscriptionRequest {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  /** Whether reminders to this browser name the habit or routine; omitted keeps the stored value. */
-  showNames?: boolean;
-}
+/**
+ * `POST /api/me/push-subscriptions` body (same shape as `PushSubscription.toJSON()`). `showNames`: whether reminders to
+ * this browser name the habit or routine; omitted keeps the stored value.
+ */
+export type PushSubscriptionRequest = Narrowed<
+  Schemas['PushSubscriptionRequest'],
+  { endpoint: string; keys: { p256dh: string; auth: string } }
+>;
 
 /**
  * v1.14 `GET /api/me/reminder-destinations` item: where the account's reminders can go. `id` is `discord`,
@@ -470,45 +398,20 @@ export type ReminderDestination = Narrowed<
   { kind: 'discord' | 'browser' | 'phone' }
 >;
 
-/** `POST /api/feedback` body (v1.15): `version` only when the app knows it. */
-export interface FeedbackRequest {
-  /** v1.15: required, trimmed, 1-100 characters, one line. */
-  title: string;
-  /** The description, 1-2000 characters. */
-  text: string;
-  platform: 'web' | 'android';
-  version?: string;
-  /** v1.15, signed in only: up to 5 pictures, 10 MiB decoded in total, each a plain base64 string (no `data:` prefix). */
-  images?: string[];
-  /** v1.15, signed in only: true sends the report without the account. */
-  anonymous?: boolean;
-}
+/**
+ * `POST /api/feedback` body (v1.15). `title` trimmed, 1-100 characters, one line; `text` the description, 1-2000
+ * characters; `version` only when the app knows it. Signed in only: `images` up to 5 pictures, 10 MiB decoded in total,
+ * each a plain base64 string (no `data:` prefix), and `anonymous` true sends the report without the account.
+ */
+export type FeedbackRequest = Narrowed<
+  Schemas['FeedbackRequest'],
+  { title: string; text: string; platform: 'web' | 'android' }
+>;
 
 export type ExportFormat = 'json' | 'csv';
 
 /** Problem type codes from the contract. Identity endpoints may send other `type` values. */
-export type ProblemType =
-  | 'validation'
-  | 'unauthenticated'
-  | 'forbidden'
-  | 'consent_required'
-  | 'fireside_consent_required'
-  | 'antiforgery'
-  | 'not_found'
-  | 'habit_limit'
-  | 'conflict'
-  | 'before_habit_start'
-  | 'in_future'
-  | 'rate_limited'
-  | 'internal';
+export type ProblemType = Schemas['ProblemType'];
 
-/** RFC 7807 problem details as sent by the API. */
-export interface ProblemDetails {
-  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- names the known problem types while accepting any the API sends
-  type?: ProblemType | string;
-  title?: string;
-  status?: number;
-  detail?: string;
-  /** Field name (or Identity error code) to messages. */
-  errors?: Record<string, string[]>;
-}
+/** RFC 7807 problem details as sent by the API. `errors` maps a field name (or Identity error code) to messages. */
+export type ProblemDetails = Schemas['HttpValidationProblemDetails'];
