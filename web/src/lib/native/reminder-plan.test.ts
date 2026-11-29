@@ -26,6 +26,7 @@ function habit(overrides: Partial<Habit> = {}): Habit {
     portionAmount: null,
     portionUnit: null,
     pictureOfferAnswered: false,
+    pillSlots: [],
     routineId: null,
     reminderTime,
     reminderTimes: reminderTime ? [reminderTime] : [],
@@ -233,6 +234,32 @@ describe('planReminders', () => {
 
     expect(plan[0]).toMatchObject({ routineId: 7, date: '2026-11-03' });
     expect(plan.some((r) => r.habitId !== undefined)).toBe(false);
+  });
+
+  it("names the routine members each day's reminder is for, so the phone can drop it once all of them are done", () => {
+    const routine: Routine = {
+      id: 7,
+      name: 'Evening',
+      reminderTime: '18:00',
+      reminderChannels: ['mobile'],
+      habitIds: [1, 2, 3],
+      reminderExclusions: [],
+      serverReminders: false,
+    };
+    const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
+    const off = { date: '2026-11-02', state: 'offday' as const, completed: null, count: 0, skipped: false };
+
+    const plan = planReminders(
+      [habit({ id: 1, today: done }), habit({ id: 2 }), habit({ id: 3, frequency: 'weekdays', days: ['tue'], today: off })],
+      'Europe/Berlin',
+      berlinMorning,
+      [routine],
+    );
+
+    expect(plan.filter((r) => r.routineId === 7).slice(0, 2).map((r) => [r.date, r.habitIds])).toEqual([
+      ['2026-11-02', [2]],
+      ['2026-11-03', [1, 2, 3]],
+    ]);
   });
 
   it('keeps the local reminder time on both sides of a DST change', () => {

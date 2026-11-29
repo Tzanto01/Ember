@@ -199,6 +199,8 @@ public partial class RulesFixtureTests
                 HabitNoteText = MaxLength<HabitNote>(nameof(HabitNote.Text)),
                 TodayOrder = User.MaxTodayOrderEntries,
                 TimesPerDay = Limits.TimesPerDay,
+                PillSlotName = Limits.PillSlotNameLength,
+                PillSlotNote = Limits.PillSlotNoteLength,
                 TimerMinutes = Limits.TimerMinutes,
                 WeeklyTarget = Limits.WeeklyTarget,
             },

@@ -2,7 +2,7 @@ using Ember.Core.Models;
 
 namespace Ember.Core.Rules;
 
-/// <summary>The first failing picture rule: <c>Field</c> is <c>picture</c>, <c>portionAmount</c> or <c>portionUnit</c> (the API field names).</summary>
+/// <summary>The first failing picture rule: <c>Field</c> is <c>picture</c>, <c>portionAmount</c>, <c>portionUnit</c> or <c>pillSlots</c> (the API field names).</summary>
 public sealed record PictureError(string Field, string Message);
 
 /// <summary>A habit's picture and portion as stored (<see cref="Habit.Picture"/>, <see cref="Habit.PortionAmount"/>, <see cref="Habit.PortionUnit"/>).</summary>
@@ -107,5 +107,60 @@ public static class PictureRules
             return new("portionUnit", $"Must be {string.Join(" or ", AllowedUnits(p).Select(WireFormat.Name))} for {WireFormat.Name(p)}.");
         var (min, max) = Range(portionUnit);
         return value < min || value > max ? new("portionAmount", $"Must be between {min} and {max}.") : null;
+    }
+
+    /// <summary>
+    /// Pill box slots as stored: name and note trimmed (a null entry counts as empty) and trailing slots whose name and note are both
+    /// empty dropped, so all-empty is the empty list.
+    /// </summary>
+    public static List<PillSlot> NormalizePillSlots(IEnumerable<PillSlot?> slots)
+    {
+        var normalized = slots.Select(s => new PillSlot(s?.Name.Trim() ?? "", s?.Note.Trim() ?? "")).ToList();
+        while (normalized.Count > 0 && normalized[^1] is { Name: "", Note: "" }) normalized.RemoveAt(normalized.Count - 1);
+        return normalized;
+    }
+
+    /// <summary>
+    /// The first rule normalized slots (<see cref="NormalizePillSlots"/>) break for a habit whose picture after the write is
+    /// <paramref name="picture"/>, or null when they may be stored. In order: slots for a habit without the pills picture; more than
+    /// <see cref="Limits.TimesPerDay"/> slots; a name longer than <see cref="Limits.PillSlotNameLength"/>; a note longer than
+    /// <see cref="Limits.PillSlotNoteLength"/>. The empty list is always valid.
+    /// </summary>
+    public static PictureError? ValidatePillSlots(HabitPicture? picture, IReadOnlyList<PillSlot> slots)
+    {
+        if (slots.Count == 0) return null;
+        if (picture != HabitPicture.Pills) return new("pillSlots", "Only for the pills picture.");
+        if (slots.Count > Limits.TimesPerDay) return new("pillSlots", $"At most {Limits.TimesPerDay} slots.");
+        if (slots.Any(s => s.Name.Length > Limits.PillSlotNameLength))
+            return new("pillSlots", $"Each name is at most {Limits.PillSlotNameLength} characters.");
+        return slots.Any(s => s.Note.Length > Limits.PillSlotNoteLength)
+            ? new("pillSlots", $"Each note is at most {Limits.PillSlotNoteLength} characters.")
+            : null;
+    }
+
+    /// <summary>
+    /// Whether writing <paramref name="sent"/> stores slot text the habit doesn't hold yet. Slot names and notes are free
+    /// text (often medication), so such a write needs health-data consent; clearing, shortening or resending the same
+    /// slots doesn't.
+    /// </summary>
+    public static bool WritesPillSlotText(IReadOnlyList<PillSlot> current, HabitPicture? picture, IEnumerable<PillSlot?>? sent)
+    {
+        if (sent is null || picture != HabitPicture.Pills) return false;
+        return NormalizePillSlots(sent)
+            .Where((slot, i) => (slot.Name.Length > 0 || slot.Note.Length > 0) && (i >= current.Count || current[i] != slot))
+            .Any();
+    }
+
+    /// <summary>
+    /// The slots a write leads to for a habit whose picture after the write is <paramref name="picture"/>: none unless it is pills,
+    /// else the <paramref name="sent"/> slots normalized, or <paramref name="current"/> when none were sent.
+    /// </summary>
+    /// <exception cref="ArgumentException">The sent slots fail <see cref="ValidatePillSlots"/>; the parameter name is <c>pillSlots</c>.</exception>
+    public static List<PillSlot> ApplyPillSlots(IReadOnlyList<PillSlot> current, HabitPicture? picture, IEnumerable<PillSlot?>? sent)
+    {
+        var slots = sent is null ? null : NormalizePillSlots(sent);
+        if (slots is not null && ValidatePillSlots(picture, slots) is { } error) throw new ArgumentException(error.Message, error.Field);
+        if (picture != HabitPicture.Pills) return [];
+        return slots ?? current.ToList();
     }
 }

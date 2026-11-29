@@ -84,6 +84,18 @@ class DayClientTest {
     }
 
     @Test
+    fun aDayCheckedInElsewhereCancelsThoseHabitsPendingRemindersHere() {
+        PluginReminders.schedule(host.context, 21, PluginReminders.habitExtra(2, host.today))
+        PluginReminders.schedule(host.context, 22, PluginReminders.habitExtra(3, host.today))
+        server.enqueue(MockResponse().setBody(day(host.habit(2, "Walk", "done", 1, 1), host.habit(3, "Read")).toString()))
+
+        assertTrue(fetch())
+
+        assertFalse(PluginReminders.pending(host.context, 21))
+        assertTrue(PluginReminders.pending(host.context, 22))
+    }
+
+    @Test
     fun aFullDayOfLongNamesTheServerEscapesIsStored() {
         val name = "\u00e4".repeat(100)
         val rows = (1L..25L).map { host.habit(it, name) }.toTypedArray()

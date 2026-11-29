@@ -7,10 +7,12 @@ namespace Ember.Core.Rules;
 /// from the wire, <see cref="HabitValidation.Check"/> says whether it may be stored). <see cref="ToHabit"/> applies the defaults.
 /// </summary>
 /// <param name="ReminderTimes">When given, replaces <paramref name="ReminderTime"/>.</param>
+/// <param name="PillSlots">The pill box slots, stored as <see cref="PictureRules.NormalizePillSlots"/> leaves them; only for the pills picture.</param>
 public sealed record HabitDefinition(
     string Name, HabitKind Kind = HabitKind.Build, FrequencyType Frequency = FrequencyType.Daily, int? WeeklyTarget = null,
     ScheduleDays? Days = null, int TimesPerDay = 1, TimeOnly? ReminderTime = null, IReadOnlyCollection<TimeOnly>? ReminderTimes = null,
-    int? TimerMinutes = null, HabitPicture? Picture = null, int? PortionAmount = null, PortionUnit? PortionUnit = null)
+    int? TimerMinutes = null, HabitPicture? Picture = null, int? PortionAmount = null, PortionUnit? PortionUnit = null,
+    IReadOnlyCollection<PillSlot?>? PillSlots = null)
 {
     /// <summary>The picture and portion stored: <see cref="PictureRules.Apply"/> on a new habit, so a picture without a portion gets its default.</summary>
     public HabitPictureState PictureState => PictureRules.Apply(default, Picture, PortionAmount, PortionUnit);
@@ -38,6 +40,7 @@ public sealed record HabitDefinition(
             Picture = picture,
             PortionAmount = portionAmount,
             PortionUnit = portionUnit,
+            PillSlots = picture == HabitPicture.Pills && PillSlots is not null ? PictureRules.NormalizePillSlots(PillSlots) : [],
         };
         if (ReminderTimes is not null) habit.ReminderTimes = HabitRules.NormalizeReminderTimes(ReminderTimes, habit.TimesPerDay);
         return habit;

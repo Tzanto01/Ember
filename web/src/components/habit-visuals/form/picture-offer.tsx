@@ -19,8 +19,8 @@ export interface PictureOfferProps<T extends PictureFieldState> {
 
 /**
  * The new-habit offer under the name: shown while picture suggestions are on, the habit is a build habit, still
- * plain and unanswered, and its name matches a picture on device. "Try the …" sets that picture and moves focus to it
- * in the picture field; "Keep it plain" hides the offer. Either answer marks the offer answered.
+ * plain and unanswered, and its name matches a picture on device. "Try the …" sets that picture and moves focus to its
+ * switch in the picture field; "Keep it plain" hides the offer. Either answer marks the offer answered.
  */
 export function PictureOffer<T extends PictureFieldState>({
   value,
@@ -54,7 +54,7 @@ export function PictureOffer<T extends PictureFieldState>({
           type="button"
           variant="secondary"
           onClick={() =>
-            answer(choosePicture(value, picture, units, true), `[data-picture-option="${picture}"]`)
+            answer(choosePicture(value, picture, units, true), `[data-picture-switch="${picture}"]`)
           }
         >
           {t(`habitVisuals.offer.try.${picture}`)}

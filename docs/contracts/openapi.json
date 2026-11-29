@@ -4201,6 +4201,15 @@
               "null",
               "boolean"
             ]
+          },
+          "pillSlots": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PillSlotRequest"
+            }
           }
         }
       },
@@ -4877,7 +4886,8 @@
           "picture",
           "portionAmount",
           "portionUnit",
-          "pictureOfferAnswered"
+          "pictureOfferAnswered",
+          "pillSlots"
         ],
         "type": "object",
         "properties": {
@@ -5015,6 +5025,12 @@
           },
           "pictureOfferAnswered": {
             "type": "boolean"
+          },
+          "pillSlots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PillSlot"
+            }
           }
         }
       },
@@ -5798,6 +5814,38 @@
           }
         }
       },
+      "PillSlot": {
+        "required": [
+          "name",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "PillSlotRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PortionUnit": {
         "enum": [
           "ml",
@@ -6509,6 +6557,15 @@
               "null",
               "boolean"
             ]
+          },
+          "pillSlots": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PillSlotRequest"
+            }
           }
         }
       },

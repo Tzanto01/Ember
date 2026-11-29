@@ -27,6 +27,12 @@ public enum PortionUnit
 }
 
 /// <summary>
+/// One pill box slot (<see cref="Habit.PillSlots"/>): an empty <c>Name</c> keeps the slot's default label, an empty <c>Note</c> shows
+/// none.
+/// </summary>
+public sealed record PillSlot(string Name, string Note);
+
+/// <summary>
 /// The server channels the bot dispatches by (<see cref="Discord"/>, <see cref="WebPush"/>) and the names of the deprecated
 /// <c>reminderChannels</c> field (v1.14 derives them, <see cref="Services.ReminderDestinations.LegacyChannels"/>).
 /// </summary>
@@ -114,6 +120,12 @@ public class Habit
 
     /// <summary>Whether the picture offer for this habit was answered (either way); once true it is never offered again.</summary>
     public bool PictureOfferAnswered { get; set; }
+
+    /// <summary>
+    /// The pill box slots' names and notes, entry i for slot i. Empty unless <see cref="Picture"/> is <see cref="HabitPicture.Pills"/>;
+    /// stored as <see cref="Rules.PictureRules.NormalizePillSlots"/> leaves them, in one <c>jsonb</c> column.
+    /// </summary>
+    public List<PillSlot> PillSlots { get; set; } = [];
 
     /// <summary>The routine this habit belongs to, if any.</summary>
     public int? RoutineId { get; set; }

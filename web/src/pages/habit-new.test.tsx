@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -147,13 +147,29 @@ describe('HabitNewPage', () => {
     const create = (user: ReturnType<typeof userEvent.setup>) =>
       user.click(screen.getByRole('button', { name: 'Create habit' }));
 
-    it('starts plain, sends nothing for it, and is not offered for a habit to let go of', async () => {
-      const { user, fetch } = await start('Evening glass');
-      expect(screen.getByRole('radio', { name: 'Plain' })).toBeChecked();
+    const pictureSwitch = /^Show as /;
+    const bottleSwitch = { name: 'Show as a bottle you fill up' };
 
-      await user.click(screen.getByRole('radio', { name: 'Pill box' }));
+    it('shows nothing about pictures for a name that matches none', async () => {
+      const { user, fetch } = await start('Journal');
+      expect(screen.queryByRole('switch', { name: pictureSwitch })).toBeNull();
+      expect(screen.queryByText('Tap it on Today to check in once.')).toBeNull();
+      await create(user);
+
+      expect((await fetch.next('POST', '/api/habits')).body).not.toHaveProperty('picture');
+    });
+
+    it('shows one switch, off, for the matched picture, and drops it for a habit to let go of', async () => {
+      const { user, fetch } = await start('Take vitamins');
+      expect(screen.getAllByRole('switch', { name: pictureSwitch })).toHaveLength(1);
+      const pills = screen.getByRole('switch', { name: 'Show as a pill box' });
+      expect(pills).not.toBeChecked();
+      expect(pills).toHaveAccessibleDescription('Tap it on Today to check in once.');
+
+      await user.click(pills);
+      expect(pills).toBeChecked();
       await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
-      expect(screen.queryByRole('radiogroup', { name: 'Picture on Today' })).toBeNull();
+      expect(screen.queryByRole('switch', { name: pictureSwitch })).toBeNull();
       await create(user);
 
       const body = (await fetch.next('POST', '/api/habits')).body;
@@ -161,9 +177,34 @@ describe('HabitNewPage', () => {
       expect(body).not.toHaveProperty('portionAmount');
     });
 
+    it('follows the name while off and keeps the chosen picture while on', async () => {
+      const { user, fetch } = await start('Drink water');
+      const name = screen.getByLabelText('Name', { exact: true });
+      expect(screen.getByRole('switch', bottleSwitch)).not.toBeChecked();
+
+      await user.clear(name);
+      expect(screen.queryByRole('switch', { name: pictureSwitch })).toBeNull();
+      await user.type(name, 'Read a book');
+      const shelf = screen.getByRole('switch', { name: 'Show as a shelf' });
+      expect(shelf).not.toBeChecked();
+      expect(screen.queryByLabelText('Each tap counts as')).toBeNull();
+
+      await user.click(shelf);
+      expect(screen.getByLabelText('Each tap counts as')).toHaveValue('15');
+      await user.clear(name);
+      await user.type(name, 'Journal');
+      expect(screen.getByRole('switch', { name: 'Show as a shelf' })).toBeChecked();
+      await create(user);
+
+      expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
+        name: 'Journal',
+        picture: 'shelf',
+      });
+    });
+
     it('sets times a day from a 2 L goal at 250 ml a tap, and sends the bottle with its portion in ml', async () => {
-      const { user, fetch } = await start('Evening glass');
-      await user.click(screen.getByRole('radio', { name: 'Bottle' }));
+      const { user, fetch } = await start('Drink water');
+      await user.click(screen.getByRole('switch', bottleSwitch));
 
       expect(screen.getByLabelText('Daily goal')).toHaveValue('2');
       expect(screen.getByLabelText('Each tap counts as')).toHaveValue('250');
@@ -187,7 +228,7 @@ describe('HabitNewPage', () => {
       await create(user);
 
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
-        name: 'Evening glass',
+        name: 'Drink water',
         frequency: 'daily',
         timesPerDay: 7,
         picture: 'bottle',
@@ -197,26 +238,119 @@ describe('HabitNewPage', () => {
     });
 
     it('gives back the earlier times a day when the bottle is switched off', async () => {
-      const { user, fetch } = await start('Evening glass');
+      const { user, fetch } = await start('Drink water');
       const times = screen.getByLabelText('Times a day');
-      await user.click(screen.getByRole('radio', { name: 'Bottle' }));
+      const bottle = screen.getByRole('switch', bottleSwitch);
+      await user.click(bottle);
       expect(times).toHaveValue('8');
 
-      await user.click(screen.getByRole('radio', { name: 'Shelf' }));
+      await user.click(bottle);
       expect(times).toHaveValue('1');
-      await user.click(screen.getByRole('radio', { name: 'Plain' }));
+      expect(screen.queryByLabelText('Daily goal')).toBeNull();
       await create(user);
 
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
-        name: 'Evening glass',
+        name: 'Drink water',
         frequency: 'daily',
         timesPerDay: 1,
       });
     });
 
+    describe('pill box slot names', () => {
+      const slotOptions = () =>
+        screen.getByText('Name each slot', { selector: 'summary span' }).closest('details')!;
+
+      it('folds them away under the switch only while it is on, and sends the typed ones in full', async () => {
+        const { user, fetch } = await start('Take vitamins');
+        expect(screen.queryByText('Name each slot')).toBeNull();
+        await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        expect(slotOptions()).not.toHaveAttribute('open');
+
+        await user.click(screen.getByText('Name each slot'));
+        expect(slotOptions()).toHaveAttribute('open');
+        expect(screen.getByLabelText('Name for 2nd slot')).toHaveAttribute('placeholder', '2nd');
+        await user.type(screen.getByLabelText('Name for 1st slot'), ' Morning ');
+        await user.type(screen.getByLabelText('Name for 3rd slot'), 'Bedtime');
+        await user.type(screen.getByLabelText('Note for 3rd slot'), 'Vitamin D');
+
+        await user.selectOptions(screen.getByLabelText('Times a day'), '1');
+        expect(screen.queryByLabelText('Name for 3rd slot')).toBeNull();
+        await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+        expect(screen.getByLabelText('Name for 3rd slot')).toHaveValue('Bedtime');
+        await create(user);
+
+        expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
+          picture: 'pills',
+          timesPerDay: 3,
+          pillSlots: [
+            { name: 'Morning', note: '' },
+            { name: '', note: '' },
+            { name: 'Bedtime', note: 'Vitamin D' },
+          ],
+        });
+      });
+
+      it('shows the reminder times as placeholders when there is one per slot, and sends no slots when none are named', async () => {
+        const { user, fetch } = await start('Take vitamins');
+        await user.selectOptions(screen.getByLabelText('Times a day'), '2');
+        fireEvent.change(screen.getByLabelText('Reminder time 1'), { target: { value: '08:00' } });
+        await user.click(screen.getByRole('button', { name: 'Add another time' }));
+        fireEvent.change(screen.getByLabelText('Reminder time 2'), { target: { value: '20:00' } });
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        await user.click(screen.getByText('Name each slot'));
+        expect(screen.getByLabelText('Name for 8:00 AM slot')).toHaveAttribute(
+          'placeholder',
+          '8:00 AM',
+        );
+        expect(screen.getByLabelText('Note for 8:00 PM slot')).toBeInTheDocument();
+        await create(user);
+
+        const body = (await fetch.next('POST', '/api/habits')).body;
+        expect(body).toMatchObject({ picture: 'pills' });
+        expect(body).not.toHaveProperty('pillSlots');
+      });
+
+      it('names every slot input after its column and the label Today gives the slot', async () => {
+        const { user } = await start('Take vitamins');
+        await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        await user.click(screen.getByText('Name each slot'));
+
+        const inputs = within(slotOptions()).getAllByRole('textbox');
+        expect(inputs.map((input) => input.getAttribute('aria-label'))).toEqual([
+          'Name for 1st slot',
+          'Note for 1st slot',
+          'Name for 2nd slot',
+          'Note for 2nd slot',
+          'Name for 3rd slot',
+          'Note for 3rd slot',
+        ]);
+        for (const input of inputs) expect(input).not.toHaveAttribute('aria-required');
+        expect(within(slotOptions()).getAllByText('(optional)')).toHaveLength(1);
+      });
+
+      it('stops a name at 24 characters and flags a note over 80', async () => {
+        const { user } = await start('Take vitamins');
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        await user.click(screen.getByText('Name each slot'));
+        const name = screen.getByLabelText('Name for 1st slot');
+        await user.type(name, 'a'.repeat(25));
+        expect(name).toHaveValue('a'.repeat(24));
+
+        const note = screen.getByLabelText('Note for 1st slot');
+        expect(note).toHaveAttribute('maxlength', '80');
+        fireEvent.change(note, { target: { value: 'b'.repeat(81) } });
+        expect(note).toHaveAttribute('aria-invalid', 'true');
+        expect(note).toHaveAccessibleDescription('Keep it to 80 characters or fewer.');
+        await create(user);
+        expect(note).toHaveFocus();
+      });
+    });
+
     it('keeps 10 taps for a 3 L goal and suggests a bigger portion, with no goal for a weekly habit', async () => {
-      const { user } = await start('Evening glass');
-      await user.click(screen.getByRole('radio', { name: 'Bottle' }));
+      const { user } = await start('Drink water');
+      await user.click(screen.getByRole('switch', bottleSwitch));
       const goal = screen.getByLabelText('Daily goal');
       await user.clear(goal);
       await user.type(goal, '3');
@@ -235,8 +369,8 @@ describe('HabitNewPage', () => {
 
     it('takes the portion in fl oz with imperial units and stores whole ml', async () => {
       auth.setMe({ ...me, units: 'imperial' });
-      const { user, fetch } = await start('Evening glass');
-      await user.click(screen.getByRole('radio', { name: 'Bottle' }));
+      const { user, fetch } = await start('Drink water');
+      await user.click(screen.getByRole('switch', bottleSwitch));
       expect(screen.getByLabelText('Daily goal')).toHaveValue('64');
       const portion = screen.getByLabelText('Each tap counts as');
       expect(portion).toHaveAccessibleDescription(/fl oz/);
@@ -259,8 +393,8 @@ describe('HabitNewPage', () => {
     });
 
     it('types a trail distance in km and stores meters', async () => {
-      const { user, fetch } = await start('Evening loop');
-      await user.click(screen.getByRole('radio', { name: 'Trail' }));
+      const { user, fetch } = await start('Evening walk');
+      await user.click(screen.getByRole('switch', { name: 'Show as a trail' }));
       expect(screen.getByLabelText('Each tap counts as')).toHaveValue('10');
       await user.selectOptions(screen.getByLabelText('Counted in'), 'm');
       const portion = screen.getByLabelText('Each tap counts as');
@@ -288,8 +422,11 @@ describe('HabitNewPage', () => {
 
       await user.click(screen.getByRole('button', { name: 'Try the bottle' }));
       expect(screen.queryByRole('button', { name: 'Try the bottle' })).toBeNull();
-      expect(screen.getByRole('radio', { name: 'Bottle' })).toBeChecked();
-      expect(screen.getByRole('radio', { name: 'Bottle' })).toHaveFocus();
+      expect(screen.queryByRole('group', offer)).toBeNull();
+      const bottle = screen.getByRole('switch', bottleSwitch);
+      expect(bottle).toBeChecked();
+      expect(bottle).toHaveFocus();
+      expect(screen.getByLabelText('Daily goal')).toHaveValue('2');
       await create(user);
 
       expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
@@ -321,11 +458,11 @@ describe('HabitNewPage', () => {
       });
     });
 
-    it('offers nothing with picture suggestions turned off', async () => {
+    it('offers nothing with picture suggestions turned off, and keeps the switch, off', async () => {
       auth.setMe({ ...me, suggestPictures: false });
       await start('Drink water');
       expect(screen.queryByRole('button', { name: 'Try the bottle' })).toBeNull();
-      expect(screen.getByRole('radio', { name: 'Plain' })).toBeChecked();
+      expect(screen.getByRole('switch', bottleSwitch)).not.toBeChecked();
     });
   });
 

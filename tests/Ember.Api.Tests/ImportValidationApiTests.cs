@@ -13,11 +13,12 @@ public class ImportValidationApiTests(PostgresFixture postgres) : ApiTestBase(po
 
     private static object Habit(int id, string name = "Water", string frequency = "daily", string? kind = null, int? weeklyTarget = null,
         string[]? days = null, int? timesPerDay = null, string[]? reminderTimes = null, int? timerMinutes = null, string? picture = null,
-        int? portionAmount = null, string? portionUnit = null)
+        int? portionAmount = null, string? portionUnit = null, object[]? pillSlots = null)
         => new
         {
             id, name, frequency, kind, weekly_target = weeklyTarget, days, times_per_day = timesPerDay, reminder_times = reminderTimes,
-            timer_minutes = timerMinutes, picture, portion_amount = portionAmount, portion_unit = portionUnit, created_at = Created,
+            timer_minutes = timerMinutes, picture, portion_amount = portionAmount, portion_unit = portionUnit, pill_slots = pillSlots,
+            created_at = Created,
         };
 
     private static object Doc(object[]? habits = null, object? settings = null, object[]? routines = null, object[]? moods = null,
@@ -160,6 +161,8 @@ public class ImportValidationApiTests(PostgresFixture postgres) : ApiTestBase(po
                 Habit(5, portionAmount: 15, portionUnit: "min"),
                 Habit(6, kind: "let_go", picture: "kindling"),
                 Habit(7, picture: "shelf", portionAmount: 20, portionUnit: "pages"),
+                Habit(8, picture: "shelf", pillSlots: [new { name = "Morning", note = "" }]),
+                Habit(9, picture: "pills", pillSlots: [new { name = "", note = new string('a', 81) }]),
             ]);
 
         await (await user.Post("/api/me/import", doc)).ExpectErrors("""
@@ -170,7 +173,9 @@ public class ImportValidationApiTests(PostgresFixture postgres) : ApiTestBase(po
               "habits[2].portion_unit":["Must be min or m for trail."],
               "habits[3].portion_amount":["Pills and kindling have no portion."],
               "habits[4].portion_amount":["Choose a picture first."],
-              "habits[5].picture":["Never set for let-go habits."]
+              "habits[5].picture":["Never set for let-go habits."],
+              "habits[7].pill_slots":["Only for the pills picture."],
+              "habits[8].pill_slots":["Each note is at most 80 characters."]
             }
             """);
         await AssertNothingImportedAsync(user);
@@ -190,6 +195,19 @@ public class ImportValidationApiTests(PostgresFixture postgres) : ApiTestBase(po
             .GetProperty("portionAmount").GetInt32().Should().Be(250);
         var me = await (await user.Get("/api/me")).ExpectJson();
         (me.GetProperty("suggestPictures").GetBoolean(), me.GetProperty("units").GetString()).Should().Be((true, "metric"));
+        habits.Should().OnlyContain(h => h.GetProperty("pillSlots").GetArrayLength() == 0);
+    }
+
+    [DockerFact]
+    public async Task Imported_pill_slots_are_stored_normalized()
+    {
+        var user = await Host.SignedInAsync();
+        await (await user.Post("/api/me/import", Doc(habits:
+            [Habit(1, "Vitamins", picture: "pills", pillSlots: [new { name = "", note = "Iron " }, new { name = " Bedtime", note = "" }, new { name = "", note = "" }])])))
+            .Expect(HttpStatusCode.NoContent);
+
+        (await (await user.Get("/api/habits")).ExpectJson())[0].GetProperty("pillSlots").GetRawText()
+            .Should().Be("""[{"name":"","note":"Iron"},{"name":"Bedtime","note":""}]""");
     }
 
     [DockerFact]

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Ember.Api.Auth;
+using Ember.Api.Habits;
 using Ember.Api.Hosting;
 using Ember.Api.Journal;
 using Ember.Core.Models;
@@ -27,7 +28,7 @@ internal static class ImportEndpoints
     public sealed record ImportHabit(int? Id, string? Name, string? Frequency, int? WeeklyTarget, TimeOnly? ReminderTime,
         DateOnly? PausedUntil, DateOnly? PausedFrom, DateTimeOffset? CreatedAt, string?[]? Days,
         int? TimesPerDay, int? RoutineId, int? RoutinePosition, TimeOnly[]? ReminderTimes, string? Kind, int? TimerMinutes,
-        string? Picture, int? PortionAmount, string? PortionUnit, bool? PictureOfferAnswered);
+        string? Picture, int? PortionAmount, string? PortionUnit, bool? PictureOfferAnswered, HabitEndpoints.PillSlotRequest?[]? PillSlots);
     public sealed record ImportLog(int? HabitId, DateOnly? Date, bool? Completed, int? Count, bool? Skipped);
     public sealed record ImportSlip(int? HabitId, DateOnly? Date, int? Count, List<string?>? Reasons);
     public sealed record ImportMadeItDay(int? HabitId, DateOnly? Date);
@@ -121,7 +122,7 @@ internal static class ImportEndpoints
             var reminderTimes = h.ReminderTimes ?? (h.ReminderTime is { } single ? [single] : []);
             var (definition, invalid) = HabitValidation.ValidateNew(new HabitDraft(h.Name, null, h.Frequency, h.WeeklyTarget, h.Days,
                 h.TimesPerDay, reminderTimes.Select(t => (string?)WireFormat.Time(t)).Distinct().ToArray(), h.Kind, h.TimerMinutes, h.Picture,
-                h.PortionAmount, h.PortionUnit), ExportBuilder.FileSpelling);
+                h.PortionAmount, h.PortionUnit, HabitEndpoints.PillSlotRequest.ToSlots(h.PillSlots)), ExportBuilder.FileSpelling);
             foreach (var (field, messages) in invalid) local[field] = messages;
             if (h.PausedFrom is not null && h.PausedUntil is null) local["paused_from"] = ["Needs paused_until."];
             else if (h.PausedFrom > h.PausedUntil) local["paused_from"] = ["Can't be after paused_until."];

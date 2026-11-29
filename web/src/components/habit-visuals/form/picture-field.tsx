@@ -5,20 +5,20 @@ import {
   GlassWater,
   LibraryBig,
   type LucideIcon,
-  Minus,
   Pill,
 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '@/components/form-field';
-import { optionClass } from '@/components/habits/option-class';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { NativeSelect } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { matchPicture } from '@/lib/habit-visuals/keywords';
 import { portionRanges } from '@/lib/local/picture-rules';
-import { type HabitPicture, habitPictures, type PortionUnit, type UnitSystem } from '@/lib/models';
+import type { HabitPicture, PortionUnit, TimeOfDay, UnitSystem } from '@/lib/models';
 import { cn } from '@/lib/utils';
+import { PillSlotsField } from './pill-slots-field';
 import {
   choosePicture,
   chooseUnit,
@@ -34,16 +34,13 @@ import {
   unitSymbol,
 } from './picture-form';
 
-const icons: Record<HabitPicture | 'plain', LucideIcon> = {
-  plain: Minus,
+const icons: Record<HabitPicture, LucideIcon> = {
   bottle: GlassWater,
   pills: Pill,
   kindling: Flame,
   shelf: LibraryBig,
   trail: Footprints,
 };
-
-const options = ['plain', ...habitPictures] as const;
 
 const unitNames = {
   ml: 'habitVisuals.form.unitName.ml',
@@ -56,10 +53,10 @@ const unitNames = {
 } as const satisfies Record<TypedUnit, string>;
 
 export interface PictureFieldProps<T extends PictureFieldState> {
-  /** The habit form; read for the picture fields, frequency and times per day. */
-  value: T & { kind: string };
+  /** The habit form; read for the name, the picture fields, frequency and times per day. */
+  value: T & { kind: string; name: string };
   /** Called with the whole form; a bottle goal or portion change also sets `timesPerDay`. */
-  onChange: (value: T & { kind: string }) => void;
+  onChange: (value: T & { kind: string; name: string }) => void;
   units: UnitSystem;
   /** Show the client messages (after a submit). */
   touched: boolean;
@@ -67,12 +64,17 @@ export interface PictureFieldProps<T extends PictureFieldState> {
   errors?: Record<string, string>;
   /** New habit: choosing the bottle at once a day starts from a 2 L goal (see `choosePicture`). */
   startGoal?: boolean;
+  /** The reminder times, sorted, for the pill box slot placeholders. */
+  reminderTimes?: readonly TimeOfDay[];
 }
 
 /**
- * "Picture on Today" for a build habit: plain (the default) or one of the five pictures, then what one tap counts as
- * (bottle, shelf and trail) in the display unit, and for a daily or weekday bottle the daily goal that sets times per
- * day, with the taps and the real total under it.
+ * The picture on Today for a build habit, as one switch row: the habit's picture if it has one, else the picture its
+ * name matches (see `matchPicture`), else nothing at all. Off is plain (the default). While off the row follows the
+ * name, except that a picture just switched off stays until the name changes. When on, what one tap counts as
+ * (bottle, shelf and trail) in the display unit follows, and for a daily or weekday bottle the daily goal that sets
+ * times per day, with the taps and the real total under it. The pill box gets its folded slot names and notes. The
+ * switch carries `data-picture-switch="<picture>"`.
  */
 export function PictureField<T extends PictureFieldState>({
   value,
@@ -81,12 +83,16 @@ export function PictureField<T extends PictureFieldState>({
   touched,
   errors = {},
   startGoal = false,
+  reminderTimes = [],
 }: PictureFieldProps<T>) {
   const { t } = useTranslation();
   const id = useId();
   const [portionLeft, setPortionLeft] = useState(false);
   const [goalLeft, setGoalLeft] = useState(false);
-  const labelId = `${id}-label`;
+  const [switchedOff, setSwitchedOff] = useState<{ picture: HabitPicture; name: string } | null>(
+    null,
+  );
+  const switchId = `${id}-switch`;
   const hintId = `${id}-hint`;
   const pictureError = errors['picture'] ?? null;
   const portionError =
@@ -100,54 +106,36 @@ export function PictureField<T extends PictureFieldState>({
   const portionUnit = value.picture ? value.portionUnit : null;
   const shownUnit = portionUnit ? typedUnit(portionUnit, units) : null;
   const decimal = shownUnit === 'fl oz' || shownUnit === 'km' || shownUnit === 'mi';
+  const picture =
+    value.picture ??
+    (switchedOff?.name === value.name ? switchedOff.picture : matchPicture(value.name));
+  if (!picture) return null;
+  const Icon = icons[picture];
+
+  const toggle = (on: boolean): void => {
+    setSwitchedOff(on ? null : { picture, name: value.name });
+    onChange(choosePicture(value, on ? picture : null, units, startGoal));
+  };
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <p id={labelId} className="font-medium">
-          {t('habitVisuals.form.label')}
-        </p>
-        <p id={hintId} className="-mt-1 text-[0.875rem] text-muted-foreground">
-          {t('habitVisuals.form.hint')}
-        </p>
-        <RadioGroup
-          aria-labelledby={labelId}
-          aria-describedby={cn(hintId, pictureError && `${id}-error`)}
-          value={value.picture ?? 'plain'}
-          onValueChange={(picture) =>
-            onChange(
-              choosePicture(
-                value,
-                picture === 'plain' ? null : (picture as HabitPicture),
-                units,
-                startGoal,
-              ),
-            )
-          }
-          className="grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]"
-        >
-          {options.map((option) => {
-            const Icon = icons[option];
-            return (
-              <Label
-                key={option}
-                htmlFor={`${id}-${option}`}
-                className={cn(optionClass, 'gap-2 px-3')}
-              >
-                <RadioGroupItem
-                  id={`${id}-${option}`}
-                  value={option}
-                  data-picture-option={option}
-                  aria-labelledby={`${id}-${option}-name`}
-                />
-                <Icon aria-hidden className="size-[1.25rem] shrink-0" />
-                <span id={`${id}-${option}-name`} className="[overflow-wrap:normal] hyphens-none">
-                  {t(`habitVisuals.picture.${option}`)}
-                </span>
-              </Label>
-            );
-          })}
-        </RadioGroup>
+        <div className="flex min-h-[44px] items-center gap-3">
+          <Icon aria-hidden className="size-[1.25rem] shrink-0 text-muted-foreground" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <Label htmlFor={switchId}>{t(`habitVisuals.form.show.${picture}`)}</Label>
+            <p id={hintId} className="text-[0.875rem] text-muted-foreground">
+              {t('habitVisuals.form.hint')}
+            </p>
+          </div>
+          <Switch
+            id={switchId}
+            data-picture-switch={picture}
+            aria-describedby={cn(hintId, pictureError && `${id}-error`)}
+            checked={value.picture !== null}
+            onCheckedChange={toggle}
+          />
+        </div>
         {pictureError && (
           <p
             id={`${id}-error`}
@@ -159,6 +147,15 @@ export function PictureField<T extends PictureFieldState>({
           </p>
         )}
       </div>
+
+      {value.picture === 'pills' && (
+        <PillSlotsField
+          value={value}
+          onChange={onChange}
+          reminderTimes={reminderTimes}
+          error={errors['pillSlots']}
+        />
+      )}
 
       {value.picture === 'bottle' && value.frequency !== 'weekly' && (
         <FormField label={t('habitVisuals.form.goal')} error={goalError}>

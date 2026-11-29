@@ -211,30 +211,95 @@ describe('HabitEditPage', () => {
       });
     });
 
-    it('sends another picture with its portion, and clears the picture when switched to plain', async () => {
-      const shelf: Habit = { ...bottle, picture: 'shelf', portionAmount: 15, portionUnit: 'min' };
+    it('shows the habit’s own picture switched on, and clears it when switched off', async () => {
       const { user, save } = await open(bottle);
-      expect(screen.getByRole('radio', { name: 'Bottle' })).toBeChecked();
+      const toggle = screen.getByRole('switch', { name: 'Show as a bottle you fill up' });
+      expect(toggle).toBeChecked();
 
-      await user.click(screen.getByRole('radio', { name: 'Shelf' }));
-      expect(await save(shelf)).toEqual({
-        picture: 'shelf',
-        portionAmount: 15,
-        portionUnit: 'min',
-      });
-
-      await user.click(screen.getByRole('radio', { name: 'Plain' }));
+      await user.click(toggle);
+      expect(toggle).not.toBeChecked();
+      expect(toggle).toHaveFocus();
       expect(screen.queryByLabelText('Each tap counts as')).toBeNull();
       expect(
-        await save({ ...shelf, picture: null, portionAmount: null, portionUnit: null }),
+        await save({ ...bottle, picture: null, portionAmount: null, portionUnit: null }),
       ).toEqual({ clearPicture: true });
     });
 
-    it('keeps times a day when the bottle is chosen, and restores it when a typed goal is switched off', async () => {
-      const { user, fetch } = await open(stretch);
-      const times = screen.getByLabelText('Times a day');
+    it('keeps kindling switchable off although no name matches it', async () => {
+      const kindling: Habit = { ...stretch, picture: 'kindling', pictureOfferAnswered: true };
+      const { user, save } = await open(kindling);
+      expect(screen.getAllByRole('switch', { name: /^Show as / })).toHaveLength(1);
+      const toggle = screen.getByRole('switch', { name: 'Show as kindling' });
+      expect(toggle).toBeChecked();
 
-      await user.click(screen.getByRole('radio', { name: 'Bottle' }));
+      await user.click(toggle);
+      expect(toggle).not.toBeChecked();
+      expect(toggle).toHaveFocus();
+      expect(await save({ ...kindling, picture: null })).toEqual({ clearPicture: true });
+    });
+
+    it('opens the slot names when the pill box has some, and sends them only once changed', async () => {
+      const pills: Habit = {
+        ...stretch,
+        name: 'Take vitamins',
+        timesPerDay: 2,
+        picture: 'pills',
+        pictureOfferAnswered: true,
+        pillSlots: [{ name: 'Morning', note: 'Vitamin D' }],
+      };
+      const { user, save } = await open(pills);
+      const options = screen
+        .getByText('Name each slot', { selector: 'summary span' })
+        .closest('details');
+      expect(options).toHaveAttribute('open');
+      expect(screen.getByLabelText('Name for 1st slot')).toHaveValue('Morning');
+      expect(screen.getByLabelText('Note for 1st slot')).toHaveValue('Vitamin D');
+
+      await user.type(screen.getByLabelText('Name', { exact: true }), ' daily');
+      expect(await save({ ...pills, name: 'Take vitamins daily' })).toEqual({
+        name: 'Take vitamins daily',
+      });
+
+      await user.type(screen.getByLabelText('Name for 2nd slot'), 'Evening');
+      expect(
+        await save({
+          ...pills,
+          pillSlots: [
+            { name: 'Morning', note: 'Vitamin D' },
+            { name: 'Evening', note: '' },
+          ],
+        }),
+      ).toEqual({
+        pillSlots: [
+          { name: 'Morning', note: 'Vitamin D' },
+          { name: 'Evening', note: '' },
+        ],
+      });
+    });
+
+    it('keeps the slot names folded for a pill box without any', async () => {
+      await open({
+        ...stretch,
+        name: 'Take vitamins',
+        picture: 'pills',
+        pictureOfferAnswered: true,
+      });
+      expect(
+        screen.getByText('Name each slot', { selector: 'summary span' }).closest('details'),
+      ).not.toHaveAttribute('open');
+    });
+
+    it('offers no picture for a plain habit whose name matches none', async () => {
+      await open(stretch);
+      expect(screen.queryByRole('switch', { name: /^Show as / })).toBeNull();
+    });
+
+    it('keeps times a day when the bottle is chosen, and restores it when a typed goal is switched off', async () => {
+      const { user, fetch } = await open({ ...stretch, name: 'Water' });
+      const times = screen.getByLabelText('Times a day');
+      const toggle = screen.getByRole('switch', { name: 'Show as a bottle you fill up' });
+
+      await user.click(toggle);
       expect(times).toHaveValue('1');
       expect(screen.getByLabelText('Daily goal')).toHaveValue('0.25');
       const goal = screen.getByLabelText('Daily goal');
@@ -242,7 +307,7 @@ describe('HabitEditPage', () => {
       await user.type(goal, '2');
       expect(times).toHaveValue('8');
 
-      await user.click(screen.getByRole('radio', { name: 'Plain' }));
+      await user.click(toggle);
       expect(times).toHaveValue('1');
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
       expect(await screen.findByText('Nothing has changed yet.')).toBeInTheDocument();

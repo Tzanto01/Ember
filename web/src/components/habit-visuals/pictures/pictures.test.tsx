@@ -219,7 +219,7 @@ describe('Pills', () => {
     today: { ...habit.today, state: 'partial', count: 2 },
   };
 
-  it('labels the slots with the reminder times when there is one per slot, and shows the count only', () => {
+  it('labels the slots with the reminder times when there is one per slot, and names the next one in the progress line', () => {
     show({ ...tablets, reminderTimes: ['08:00', '13:00', '20:00'] });
 
     expect(screen.getByRole('button', { name: 'Take tablets, 8:00 AM' })).toHaveAttribute(
@@ -230,7 +230,74 @@ describe('Pills', () => {
       'aria-pressed',
       'false',
     );
-    expect(screen.getByText('2 of 3')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByText('Next: 8:00 PM')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('labels a named slot with its name, shows its note under it and reads the note in its name', () => {
+    show({
+      ...tablets,
+      reminderTimes: ['08:00', '13:00', '20:00'],
+      pillSlots: [
+        { name: 'Morning', note: '' },
+        { name: '', note: '' },
+        { name: 'Bedtime', note: 'Vitamin D and magnesium' },
+      ],
+    });
+
+    const morning = screen.getByRole('button', { name: 'Take tablets, Morning' });
+    expect(morning).toHaveAttribute('aria-pressed', 'true');
+    expect(morning).toHaveTextContent('Morning');
+    expect(screen.getByRole('button', { name: 'Take tablets, 1:00 PM' })).toBeInTheDocument();
+    const bedtime = screen.getByRole('button', {
+      name: 'Take tablets, Bedtime, Vitamin D and magnesium',
+    });
+    expect(bedtime).toHaveTextContent('BedtimeVitamin D and magnesium');
+    expect(screen.getByText('Next: Bedtime')).toBeInTheDocument();
+  });
+
+  it('sits under the row at full width, unlike a picture that goes beside the check button', () => {
+    const { view } = show(tablets);
+    expect(view.container.querySelector('[data-picture="pills"]')).not.toHaveAttribute(
+      'data-picture-beside',
+    );
+
+    view.rerender(<HabitPictureControl habit={water} busy={false} onSetCount={vi.fn()} />);
+    expect(view.container.querySelector('[data-picture="bottle"]')).toHaveAttribute(
+      'data-picture-beside',
+    );
+  });
+
+  it('outlines only the next open slot, and says all taken once every slot is', () => {
+    const { view } = show({ ...tablets, today: { ...tablets.today, count: 1 } });
+    const marked = () =>
+      screen
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute('data-next'))
+        .map((button) => button.getAttribute('aria-label'));
+    expect(marked()).toEqual(['Take tablets, 2nd']);
+    expect(screen.getByText('Next: 2nd')).toBeInTheDocument();
+    expect(screen.queryByText(/1 of 3/)).toBeNull();
+
+    view.rerender(
+      <HabitPictureControl
+        habit={{ ...tablets, today: { ...tablets.today, state: 'done', count: 3 } }}
+        busy={false}
+        onSetCount={vi.fn()}
+      />,
+    );
+    expect(marked()).toEqual([]);
+    expect(screen.getByText('All taken')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button').every((b) => b.getAttribute('aria-pressed') === 'true'),
+    ).toBe(true);
+  });
+
+  it('keeps six slots in two rows of three', () => {
+    const { view } = show({ ...tablets, timesPerDay: 6 });
+    expect(screen.getAllByRole('button')).toHaveLength(6);
+    expect(view.container.querySelector('ul')).toHaveStyle({
+      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    });
   });
 
   it('labels the slots 1st, 2nd, 3rd otherwise, and 1., 2., 3. in German', async () => {
@@ -246,7 +313,7 @@ describe('Pills', () => {
     const { default: i18n } = await import('@/lib/i18n');
     await act(() => i18n.changeLanguage('de'));
     expect(screen.getByRole('button', { name: 'Take tablets, 3.' })).toBeInTheDocument();
-    expect(screen.getByText('2 von 3')).toBeInTheDocument();
+    expect(screen.getByText('Als Nächstes: 3.')).toBeInTheDocument();
   });
 
   it('checks in once from an open slot and undoes back to a taken one', async () => {
@@ -254,8 +321,17 @@ describe('Pills', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Take tablets, 3rd' }));
     expect(onSetCount).toHaveBeenLastCalledWith(3);
+    await userEvent.click(screen.getByRole('button', { name: 'Take tablets, 2nd' }));
+    expect(onSetCount).toHaveBeenLastCalledWith(1);
     await userEvent.click(screen.getByRole('button', { name: 'Take tablets, 1st' }));
     expect(onSetCount).toHaveBeenLastCalledWith(0);
+  });
+
+  it('ignores slot taps while the last one is still saving', async () => {
+    const { onSetCount } = show(tablets, true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Take tablets, 3rd' }));
+    expect(onSetCount).not.toHaveBeenCalled();
   });
 });
 

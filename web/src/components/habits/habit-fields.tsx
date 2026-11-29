@@ -14,12 +14,14 @@ import { NativeSelect } from '@/components/ui/select';
 import { t } from '@/lib/i18n';
 import { formatTime, weekdayLabels } from '@/lib/local-date';
 import { limits } from '@/lib/local/limits';
+import { normalizePillSlots } from '@/lib/local/picture-rules';
 import {
   type AnyHabit,
   type Frequency,
   type Habit,
   type HabitKind,
   type HabitPicture,
+  type PillSlot,
   type PortionUnit,
   reminderTimesOf,
   type TimeOfDay,
@@ -73,6 +75,8 @@ export interface HabitFormValue {
   /** Null for pictures without a portion, or when the typed portion isn't a number. */
   portionAmount: number | null;
   portionUnit: PortionUnit | null;
+  /** Null without the pills picture; else stored form (see `normalizePillSlots`), which may be empty. */
+  pillSlots: PillSlot[] | null;
   reminderTimes: TimeOfDay[];
 }
 
@@ -109,6 +113,8 @@ export function habitToForm(habit: AnyHabit, units: UnitSystem = 'metric'): Habi
     goalMl,
     timesBeforeGoal: null,
     pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
+    pillSlots:
+      (habit.kind === 'letGo' ? undefined : habit.pillSlots)?.map((slot) => ({ ...slot })) ?? [],
   };
 }
 
@@ -208,6 +214,7 @@ export function habitFormValue(
       picture: null,
       portionAmount: null,
       portionUnit: null,
+      pillSlots: null,
       reminderTimes: sortedTimes(state.reminderTimes).slice(0, 1),
     };
   }
@@ -224,6 +231,7 @@ export function habitFormValue(
     picture: state.picture,
     portionAmount: portion,
     portionUnit: portion === null ? null : state.portionUnit,
+    pillSlots: state.picture === 'pills' ? (normalizePillSlots(state.pillSlots) ?? []) : null,
     reminderTimes: sortedTimes(state.reminderTimes).slice(
       0,
       frequency === 'weekly' ? 1 : state.timesPerDay,
@@ -615,6 +623,7 @@ export function HabitFields({
           value={value}
           onChange={changeSchedule}
           startGoal={startBottleGoal}
+          reminderTimes={times}
           units={units}
           touched={touched}
           errors={errors}

@@ -31,9 +31,9 @@ public partial class HabitService
         FrequencyType frequency = FrequencyType.Daily, int? weeklyTarget = null, IReadOnlyCollection<string>? reminderExclusions = null,
         ScheduleDays? days = null, int timesPerDay = 1, IReadOnlyCollection<TimeOnly>? reminderTimes = null, HabitKind kind = HabitKind.Build,
         int? timerMinutes = null, HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null,
-        bool pictureOfferAnswered = false)
+        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null)
         => AddHabitAsync(userId, new HabitDefinition(name, kind, frequency, weeklyTarget, days, timesPerDay, reminderTime, reminderTimes,
-            timerMinutes, picture, portionAmount, portionUnit), reminderExclusions, pictureOfferAnswered);
+            timerMinutes, picture, portionAmount, portionUnit, pillSlots), reminderExclusions, pictureOfferAnswered);
 
     /// <summary>
     /// Creates the habit <paramref name="definition"/> makes (<see cref="HabitDefinition.ToHabit"/>) for the user. Needs the health-data
@@ -446,13 +446,16 @@ public partial class HabitService
     /// <remarks>
     /// The picture changes as <see cref="PictureRules.Apply"/> says: <paramref name="picture"/>, <paramref name="portionAmount"/> and
     /// <paramref name="portionUnit"/> set it, <paramref name="clearPicture"/> removes it. <paramref name="pictureOfferAnswered"/> true
-    /// sets <see cref="Habit.PictureOfferAnswered"/>; false changes nothing.
+    /// sets <see cref="Habit.PictureOfferAnswered"/>; false changes nothing. <paramref name="pillSlots"/> replace
+    /// <see cref="Habit.PillSlots"/> as <see cref="PictureRules.ApplyPillSlots"/> says, which also clears them when the picture is no
+    /// longer pills. Writing slot text the habit doesn't hold yet (<see cref="PictureRules.WritesPillSlotText"/>) needs the health-data
+    /// consent, as a new name does.
     /// </remarks>
     public async Task<(HabitWriteResult Result, Habit? Habit)> EditHabitAsync(Guid userId, int habitId, string? newName,
         TimeOnly? newReminderTime, bool clearReminder, IReadOnlyCollection<string>? reminderExclusions = null,
         IReadOnlyCollection<TimeOnly>? newReminderTimes = null, int? timerMinutes = null, bool clearTimer = false,
         HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null, bool clearPicture = false,
-        bool pictureOfferAnswered = false)
+        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null)
     {
         if (clearPicture && (picture is not null || portionAmount is not null || portionUnit is not null))
             throw new ArgumentException("Can't be combined with clearPicture.", nameof(picture));
@@ -462,8 +465,10 @@ public partial class HabitService
         if (habit is null) return (HabitWriteResult.NotFound, null);
         var pictureState = PictureRules.Apply(HabitPictureState.Of(habit), picture, portionAmount, portionUnit, clearPicture);
         ThrowIfInvalid(HabitValidation.CheckEdit(habit.Kind, newName, clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0,
-            clearTimer ? null : timerMinutes, pictureState));
-        if (newName is not null && newName != habit.Name && !await _consent.HasHealthDataConsentAsync(userId))
+            clearTimer ? null : timerMinutes, pictureState, pillSlots));
+        var storedPillSlots = PictureRules.ApplyPillSlots(habit.PillSlots, pictureState.Picture, pillSlots);
+        if (((newName is not null && newName != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, pictureState.Picture, pillSlots))
+            && !await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
 
         if (newName is not null) habit.Name = newName;
@@ -479,6 +484,7 @@ public partial class HabitService
             entry.Property(h => h.PortionUnit).IsModified = true;
         }
         if (pictureOfferAnswered) habit.PictureOfferAnswered = true;
+        if (!storedPillSlots.SequenceEqual(habit.PillSlots)) habit.PillSlots = storedPillSlots;
 
         if (clearReminder)
         {

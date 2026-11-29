@@ -34,20 +34,28 @@ internal static class HabitEndpoints
         DateOnly? PausedFrom, DateOnly? PausedUntil, bool PausedToday, DateTime CreatedAt, DateOnly StartDate,
         HabitTodayDto Today, HabitStatsDto Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, int? RoutineId,
         List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
-        HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered);
+        HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered, List<PillSlot> PillSlots);
 
     public sealed record TemplateDto(string Key, string Name, string Description, string SuggestedReminderTime,
         HabitTemplates.FrequencyHint Frequency, int? WeeklyTarget);
 
+    /// <summary>One pill box slot as sent; a missing or null name or note counts as empty.</summary>
+    public sealed record PillSlotRequest(string? Name = null, string? Note = null)
+    {
+        /// <summary>The slots of a request in Core types, a missing name or note as empty; null when none were sent.</summary>
+        public static PillSlot?[]? ToSlots(PillSlotRequest?[]? slots)
+            => slots?.Select(s => s is null ? null : new PillSlot(s.Name ?? "", s.Note ?? "")).ToArray();
+    }
+
     public sealed record CreateHabitRequest(string? Name, string? Frequency, string? ReminderTime = null, int? WeeklyTarget = null,
         string?[]? Days = null, int? TimesPerDay = null, string?[]? ReminderTimes = null, string?[]? ReminderExclusions = null,
         string? Kind = null, int? TimerMinutes = null, string? Picture = null, int? PortionAmount = null, string? PortionUnit = null,
-        bool? PictureOfferAnswered = null);
+        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null);
     public sealed record UpdateHabitRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
         string? Frequency = null, int? WeeklyTarget = null, string?[]? ReminderExclusions = null, string?[]? Days = null,
         int? TimesPerDay = null, string?[]? ReminderTimes = null, string? Kind = null, int? TimerMinutes = null, bool? ClearTimer = null,
         string? Picture = null, int? PortionAmount = null, string? PortionUnit = null, bool? ClearPicture = null,
-        bool? PictureOfferAnswered = null);
+        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null);
     public sealed record SlipRequest(string? Date, string? Reason);
     public sealed record PauseRequest(string? Until);
     public sealed record DayRequest(bool? Completed, int? Count);
@@ -75,7 +83,7 @@ internal static class HabitEndpoints
         {
             var (definition, errors) = HabitValidation.ValidateNew(new HabitDraft(request.Name, request.ReminderTime, request.Frequency,
                 request.WeeklyTarget, request.Days, request.TimesPerDay, request.ReminderTimes, request.Kind, request.TimerMinutes,
-                request.Picture, request.PortionAmount, request.PortionUnit));
+                request.Picture, request.PortionAmount, request.PortionUnit, PillSlotRequest.ToSlots(request.PillSlots)));
             var userId = principal.UserId();
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
             if (errors.Count > 0) return Problems.Validation(errors);
@@ -95,23 +103,25 @@ internal static class HabitEndpoints
             if (habit is null) return Problems.NotFound();
 
             var clearPicture = request.ClearPicture == true;
-            var ((name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit), errors) = HabitValidation.ValidateChange(
-                new HabitChange(request.Name, request.ReminderTime, request.ClearReminder == true, request.Frequency, request.WeeklyTarget,
-                    request.Days, request.TimesPerDay, request.ReminderTimes, request.Kind, request.TimerMinutes, request.ClearTimer == true,
-                    request.Picture, request.PortionAmount, request.PortionUnit, clearPicture), habit);
+            var ((name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit, nextPicture, pillSlots), errors) =
+                HabitValidation.ValidateChange(new HabitChange(request.Name, request.ReminderTime, request.ClearReminder == true,
+                    request.Frequency, request.WeeklyTarget, request.Days, request.TimesPerDay, request.ReminderTimes, request.Kind,
+                    request.TimerMinutes, request.ClearTimer == true, request.Picture, request.PortionAmount, request.PortionUnit, clearPicture,
+                    PillSlotRequest.ToSlots(request.PillSlots)), habit);
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
             if (errors.Count > 0) return Problems.Validation(errors);
-            if (name is not null && name != habit.Name && !await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
+            if (((name is not null && name != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, nextPicture, pillSlots))
+                && !await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
 
             if (frequency is not null || request.WeeklyTarget is not null || request.Days is not null || request.TimesPerDay is not null)
                 await habits.SetScheduleAsync(userId, id, frequency ?? habit.FrequencyType, request.WeeklyTarget ?? habit.WeeklyTarget, days,
                     timesPerDay);
             if ((name is not null || reminder is not null || reminderTimes is not null || request.ClearReminder == true || exclusions is not null
                     || request.TimerMinutes is not null || request.ClearTimer == true || picture is not null || request.PortionAmount is not null
-                    || portionUnit is not null || clearPicture || request.PictureOfferAnswered == true)
+                    || portionUnit is not null || clearPicture || request.PictureOfferAnswered == true || pillSlots is not null)
                 && (await habits.EditHabitAsync(userId, id, name, reminder, request.ClearReminder == true, exclusions, reminderTimes,
                     request.TimerMinutes, request.ClearTimer == true, picture, request.PortionAmount, portionUnit, clearPicture,
-                    request.PictureOfferAnswered == true)).Result
+                    request.PictureOfferAnswered == true, pillSlots)).Result
                     == HabitWriteResult.ConsentRequired)
                 return Problems.ConsentRequired();
 
@@ -322,7 +332,7 @@ internal static class HabitEndpoints
             habit.TimesPerDay, habit.RoutineId, habit.ReminderTimes.Select(Formats.Time).ToList(),
             habit.ReminderExclusions.Where(user.DestinationIds.Contains).ToList(), targets.Any,
             habit.Kind, habit.TimerMinutes,
-            habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered);
+            habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered, habit.PillSlots);
     }
 
     private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped);

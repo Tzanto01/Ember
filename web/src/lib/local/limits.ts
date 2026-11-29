@@ -10,6 +10,8 @@ export const limits = {
   habitNoteText: 280,
   todayOrder: 500,
   timesPerDay: 10,
+  pillSlotName: 24,
+  pillSlotNote: 80,
   timerMinutes: 240,
   weeklyTarget: 6,
   rangeDays: 366,

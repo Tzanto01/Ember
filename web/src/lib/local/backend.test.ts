@@ -610,6 +610,50 @@ describe('LocalBackend through ApiClient', () => {
     expect([kept.name, kept.picture, kept.portionAmount, kept.portionUnit, kept.pictureOfferAnswered]).toEqual(['Habit 1', 'shelf', 20, 'pages', true]);
   });
 
+  it('stores pill slots trimmed, keeps them when missing, clears them with [] and when the picture leaves pills', async () => {
+    await store.replace(seed());
+    const created = await api.createHabit({
+      name: 'Vitamins',
+      frequency: 'daily',
+      timesPerDay: 2,
+      picture: 'pills',
+      pillSlots: [{ name: ' Morning ', note: 'Vitamin D, magnesium' }, { name: '', note: ' ' }],
+    });
+    expect(created.pillSlots).toEqual([{ name: 'Morning', note: 'Vitamin D, magnesium' }]);
+
+    expect((await api.updateHabit(created.id, { name: 'Pills', timesPerDay: 1 })).pillSlots).toEqual([
+      { name: 'Morning', note: 'Vitamin D, magnesium' },
+    ]);
+    expect((await api.updateHabit(created.id, { pillSlots: [] })).pillSlots).toEqual([]);
+    await api.updateHabit(created.id, { pillSlots: [{ name: '', note: 'Iron' }] });
+    expect((await api.updateHabit(created.id, { picture: 'kindling' })).pillSlots).toEqual([]);
+    await api.updateHabit(created.id, { picture: 'pills', pillSlots: [{ name: 'Bedtime', note: '' }] });
+    expect((await api.updateHabit(created.id, { clearPicture: true })).pillSlots).toEqual([]);
+    expect((await store.load())?.habits.find((h) => h.id === created.id)).not.toHaveProperty('pillSlots');
+  });
+
+  it('refuses pill slots the API would refuse and writes nothing', async () => {
+    await store.replace(seed([localHabit(1, { picture: 'bottle', portionAmount: 250, portionUnit: 'ml' })]));
+    const refused = async (change: Promise<unknown>) => (await rejection(change)).problem?.errors;
+    const one = [{ name: 'Morning', note: '' }];
+
+    expect(await refused(api.updateHabit(1, { name: 'Drink', pillSlots: one }))).toEqual({ pillSlots: ['Only for the pills picture.'] });
+    expect(await refused(api.createHabit({ name: 'A', frequency: 'daily', pillSlots: one }))).toEqual({
+      pillSlots: ['Only for the pills picture.'],
+    });
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ name: `${i + 1}`, note: '' }));
+    expect(await refused(api.updateHabit(1, { picture: 'pills', pillSlots: eleven }))).toEqual({ pillSlots: ['At most 10 slots.'] });
+    expect(await refused(api.updateHabit(1, { picture: 'pills', pillSlots: [{ name: 'a'.repeat(25), note: '' }] }))).toEqual({
+      pillSlots: ['Each name is at most 24 characters.'],
+    });
+    expect(await refused(api.updateHabit(1, { picture: 'pills', pillSlots: [{ name: '', note: 'a'.repeat(81) }] }))).toEqual({
+      pillSlots: ['Each note is at most 80 characters.'],
+    });
+
+    const kept = await api.updateHabit(1, { pillSlots: [{ name: ' ', note: '' }] });
+    expect([kept.name, kept.picture, kept.pillSlots]).toEqual(['Habit 1', 'bottle', []]);
+  });
+
   it('keeps suggest pictures and units, defaulting to on and metric, and refuses another unit system', async () => {
     await store.replace(seed());
 

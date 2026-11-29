@@ -4678,6 +4678,7 @@ export interface components {
             portionAmount?: null | number;
             portionUnit?: null | string;
             pictureOfferAnswered?: null | boolean;
+            pillSlots?: null | components["schemas"]["PillSlotRequest"][];
         };
         CreateRoutineRequest: {
             name: null | string;
@@ -4854,6 +4855,7 @@ export interface components {
             portionAmount: null | number;
             portionUnit: null | components["schemas"]["PortionUnit"];
             pictureOfferAnswered: boolean;
+            pillSlots: components["schemas"]["PillSlot"][];
         };
         /** @enum {unknown} */
         HabitKind: "build" | "letGo";
@@ -5044,6 +5046,14 @@ export interface components {
             installId: null | string;
             label: null | string;
         };
+        PillSlot: {
+            name: string;
+            note: string;
+        };
+        PillSlotRequest: {
+            name?: null | string;
+            note?: null | string;
+        };
         /** @enum {unknown} */
         PortionUnit: "ml" | "min" | "pages" | "m" | null;
         /** @enum {string} */
@@ -5194,6 +5204,7 @@ export interface components {
             portionUnit?: null | string;
             clearPicture?: null | boolean;
             pictureOfferAnswered?: null | boolean;
+            pillSlots?: null | components["schemas"]["PillSlotRequest"][];
         };
         UpdateRoutineRequest: {
             name?: null | string;

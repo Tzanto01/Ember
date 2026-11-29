@@ -216,15 +216,42 @@ describe('Reminders', () => {
   });
 
   it('leaves pending reminders alone while the plan is unchanged, and replaces them when it changes', async () => {
-    await rebuildOnline([reminded]);
+    const first = await rebuildOnline([reminded]);
+    getPending.mockResolvedValue({ notifications: first.map(({ id }) => ({ id })) });
     await rebuildOnline([reminded]);
 
     expect(schedule).toHaveBeenCalledTimes(1);
-    expect(getPending).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
 
     await rebuildOnline([{ ...reminded, reminderTime: '21:00', reminderTimes: ['21:00'] }]);
 
     expect(schedule).toHaveBeenCalledTimes(2);
+  });
+
+  it('schedules an unchanged live plan again when the widget cancelled some of it and the day was undone since', async () => {
+    const first = await rebuildOnline([reminded]);
+    getPending.mockResolvedValue({ notifications: first.slice(1).map(({ id }) => ({ id })) });
+
+    await rebuildOnline([reminded]);
+
+    expect(schedule).toHaveBeenCalledTimes(2);
+    expect(schedule.mock.calls[1][0].notifications.map(({ id }) => id)).toEqual(first.map(({ id }) => id));
+  });
+
+  it('offline, keeps an unchanged plan as it is, since the cache may not have the check-in that cancelled some of it', async () => {
+    localStorage.setItem('ember.reminderPhone', JSON.stringify({ id: 'phone-5', enabled: true }));
+    const offline = async () => {
+      const done = reminders.rebuild('u1', zone);
+      (await mock.next('GET', '/api/habits')).fail();
+      await done;
+    };
+    await offline();
+    const first = schedule.mock.calls[0][0].notifications;
+    getPending.mockResolvedValue({ notifications: first.slice(1).map(({ id }) => ({ id })) });
+
+    await offline();
+
+    expect(schedule).toHaveBeenCalledTimes(1);
   });
 
   it('schedules one notification with Done per reminder time, keeps their ids across edits, and cancels them with the habit', async () => {
@@ -373,7 +400,8 @@ describe('Reminders', () => {
         serverReminders: false,
       };
       const evening: Routine = { ...routine, id: 5, name: 'Evening', habitIds: [2, 3] };
-      await rebuildOnline([morning, reading, stretch], [routine, evening]);
+      const planned = await rebuildOnline([morning, reading, stretch], [routine, evening]);
+      getPending.mockResolvedValue({ notifications: planned.map(({ id }) => ({ id })) });
       deliver(
         [11, { userId: 'u1', habitId: 1, date: '2026-11-01' }],
         [12, { userId: 'u1', habitId: 1, date: '2026-10-31' }],
@@ -565,7 +593,7 @@ describe('Reminders', () => {
     await phoneRegistered();
     await done;
 
-    expect(schedule.mock.calls[0][0].notifications[0].extra).toMatchObject({ routineId: 4 });
+    expect(schedule.mock.calls[0][0].notifications[0].extra).toMatchObject({ routineId: 4, habitIds: [1] });
     expect((await device.habits('u1'))?.routines).toEqual([routine]);
   });
 
@@ -596,6 +624,7 @@ describe('Reminders', () => {
       userId: 'u1',
       routineId: 4,
       date: '2026-11-01',
+      habitIds: [1],
     });
   });
 

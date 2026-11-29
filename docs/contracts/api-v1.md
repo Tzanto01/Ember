@@ -1,4 +1,6 @@
-# Ember API contract v1.30
+# Ember API contract v1.31
+
+v1.31 (Nico on the pill box: "you'd need a way to customize each part of the widget (aka the 1st, 2nd, 3rd)"): a habit with the pills picture can give each slot a name and a note (`pillSlots`), in the API, export and import. See "Pill slots (v1.1)" in `habit-visuals-v1.md`.
 
 Request and response shapes: `openapi.json` next to this file, written by the API build, is their source; this contract describes behavior.
 

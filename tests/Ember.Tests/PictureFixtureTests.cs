@@ -61,6 +61,47 @@ public class PictureFixtureTests
         }
     }
 
+    private sealed record PillSlotIn(string? Name, string? Note);
+
+    private sealed record PillSlotCase(string Name, string? Picture, List<PillSlotIn?> PillSlots, bool Valid, List<PillSlot>? Stored,
+        string? Field, string? Message);
+
+    [Fact]
+    public void Core_normalizes_and_checks_pill_slots_as_the_fixture_says()
+    {
+        var cases = Fixture()["pillSlotCases"]!.AsArray();
+        cases.Should().NotBeEmpty();
+
+        var failures = new List<string>();
+        foreach (var node in cases)
+        {
+            var c = node.Deserialize<PillSlotCase>(Json)!;
+            var picture = Parse<HabitPicture>(c.Picture);
+            var stored = PictureRules.NormalizePillSlots(c.PillSlots.Select(s => s is null ? null : new PillSlot(s.Name ?? "", s.Note ?? "")));
+            var actual = PictureRules.ValidatePillSlots(picture, stored);
+            var expected = c.Valid ? null : new PictureError(c.Field!, c.Message!);
+            if (actual != expected) failures.Add($"case \"{c.Name}\": expected {expected?.ToString() ?? "valid"} but Core gave {actual?.ToString() ?? "valid"}");
+            else if (c.Valid && !stored.SequenceEqual(c.Stored!))
+                failures.Add($"case \"{c.Name}\": expected [{string.Join(", ", c.Stored!)}] but Core stored [{string.Join(", ", stored)}]");
+        }
+
+        failures.Should().BeEmpty("pictures-v1.json is the truth for the pill slot rules");
+    }
+
+    [Fact]
+    public void Pill_slots_are_kept_only_while_the_picture_is_pills()
+    {
+        List<PillSlot> current = [new("Morning", "Iron")];
+
+        PictureRules.ApplyPillSlots(current, HabitPicture.Pills, null).Should().Equal(current);
+        PictureRules.ApplyPillSlots(current, HabitPicture.Pills, [new("Bedtime", "")]).Should().Equal(new PillSlot("Bedtime", ""));
+        PictureRules.ApplyPillSlots(current, HabitPicture.Pills, []).Should().BeEmpty();
+        PictureRules.ApplyPillSlots(current, HabitPicture.Bottle, null).Should().BeEmpty();
+        PictureRules.ApplyPillSlots(current, null, []).Should().BeEmpty();
+        var invalid = () => PictureRules.ApplyPillSlots(current, HabitPicture.Bottle, [new("Morning", "")]);
+        invalid.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("pillSlots");
+    }
+
     private static T? Parse<T>(string? name) where T : struct, Enum
         => name is null ? null
             : WireFormat.TryParse<T>(name, out var value) ? value : throw new InvalidOperationException($"Unknown name {name} in the fixture.");

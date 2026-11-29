@@ -7,7 +7,9 @@ async function createBottleHabit(page: Page): Promise<void> {
   await page.getByLabel('Name', { exact: true }).fill('Drink water');
   await expect(page.getByText('Want to see this one as a bottle you fill up?')).toBeVisible();
   await page.getByRole('button', { name: 'Try the bottle' }).click();
-  await expect(page.getByRole('radio', { name: 'Bottle' })).toBeChecked();
+  const bottle = page.getByRole('switch', { name: 'Show as a bottle you fill up' });
+  await expect(bottle).toBeChecked();
+  await expect(bottle).toBeFocused();
   await expect(page.getByLabel('Daily goal')).toHaveValue('2');
   await expect(page.getByLabel('Each tap counts as')).toHaveValue('250');
   await expect(page.getByText("That's 8 taps a day.")).toBeVisible();
@@ -54,6 +56,37 @@ test('a bottle habit goes from the new-habit offer to tapped, topped-up and undo
   await expect(page.locator('p[aria-live="polite"]').filter({ hasText: /^\d of 8, / })).toHaveText(
     '4 of 8, 1 L',
   );
+});
+
+test('a pill box slot named and noted under the folded options shows on Today', async ({
+  page,
+}) => {
+  await createWebUser(page);
+  await page.goto('/habits/new');
+  await page.getByRole('button', { name: 'Start from scratch' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Take vitamins');
+  await page.getByLabel('Times a day').selectOption('3');
+  await page.getByRole('button', { name: 'Try the pill box' }).click();
+  await expect(page.getByRole('switch', { name: 'Show as a pill box' })).toBeChecked();
+
+  const options = page.locator('details').filter({ hasText: 'Name each slot' });
+  await expect(options).not.toHaveAttribute('open');
+  await options.getByText('Name each slot').click();
+  const name = options.getByLabel('Name for 1st slot');
+  await expect(name).toHaveAttribute('placeholder', '1st');
+  await name.fill('Morning');
+  await options.getByLabel('Note for 1st slot').fill('Vitamin D and magnesium');
+  await page.getByRole('button', { name: 'Create habit' }).click();
+  await expect(page).toHaveURL(/\/today$/);
+
+  const morning = page.getByRole('button', {
+    name: 'Take vitamins, Morning, Vitamin D and magnesium',
+  });
+  await expect(morning).toContainText('Vitamin D and magnesium');
+  await expect(page.getByText('Next: Morning')).toBeVisible();
+  await morning.click();
+  await expect(morning).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Next: 2nd')).toBeVisible();
 });
 
 test('the same bottle journey works without an account', async ({ page }) => {
