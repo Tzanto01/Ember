@@ -528,8 +528,8 @@ export class Reminders {
 
   /**
    * True when each of `notifications` still due is pending, so an unchanged plan from the live habit list is scheduled
-   * again when the native side cancelled some of it (the widget clears a day's reminders once the server shows it done)
-   * and the day was undone since. An offline plan from the cached list never asks: the cache may not have that check-in yet.
+   * again when the native side cancelled some of it (a widget check-in, a day fetched by the widget or a reminder's Done
+   * clears that day's reminders for the habit) and the habit is open again, or that Done never landed. An offline plan from the cached list never asks: the cache may not have that check-in yet.
    */
   private async stillPending(
     plugin: LocalNotificationsPlugin,
