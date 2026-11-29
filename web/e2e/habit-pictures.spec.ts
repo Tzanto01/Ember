@@ -7,7 +7,9 @@ async function createBottleHabit(page: Page): Promise<void> {
   await page.getByLabel('Name', { exact: true }).fill('Drink water');
   await expect(page.getByText('Want to see this one as a bottle you fill up?')).toBeVisible();
   await page.getByRole('button', { name: 'Try the bottle' }).click();
-  await expect(page.getByRole('radio', { name: 'Bottle' })).toBeChecked();
+  const bottle = page.getByRole('switch', { name: 'Show as a bottle you fill up' });
+  await expect(bottle).toBeChecked();
+  await expect(bottle).toBeFocused();
   await expect(page.getByLabel('Daily goal')).toHaveValue('2');
   await expect(page.getByLabel('Each tap counts as')).toHaveValue('250');
   await expect(page.getByText("That's 8 taps a day.")).toBeVisible();
