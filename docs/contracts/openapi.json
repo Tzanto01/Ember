@@ -3723,9 +3723,13 @@
             "format": "int32"
           },
           "picture": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HabitPicture"
+              }
             ]
           },
           "portionAmount": {
@@ -3736,9 +3740,13 @@
             "format": "int32"
           },
           "portionUnit": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortionUnit"
+              }
             ]
           },
           "pictureOfferAnswered": {
@@ -3776,6 +3784,16 @@
             ]
           }
         }
+      },
+      "HabitPicture": {
+        "enum": [
+          "bottle",
+          "pills",
+          "kindling",
+          "shelf",
+          "trail",
+          null
+        ]
       },
       "HelpsRequest": {
         "required": [
@@ -4369,6 +4387,15 @@
             ]
           }
         }
+      },
+      "PortionUnit": {
+        "enum": [
+          "ml",
+          "min",
+          "pages",
+          "m",
+          null
+        ]
       },
       "PushKeysRequest": {
         "required": [

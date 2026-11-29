@@ -24,7 +24,10 @@ export type LocalDateString = string;
 export type TimeOfDay = string;
 
 /** A habit's reminder times: `reminderTimes`, or its single `reminderTime` from servers that don't send them. */
-export function reminderTimesOf(habit: { reminderTime: TimeOfDay | null; reminderTimes?: TimeOfDay[] }): TimeOfDay[] {
+export function reminderTimesOf(habit: {
+  reminderTime: TimeOfDay | null;
+  reminderTimes?: TimeOfDay[];
+}): TimeOfDay[] {
   return habit.reminderTimes ?? (habit.reminderTime ? [habit.reminderTime] : []);
 }
 
@@ -75,11 +78,17 @@ export interface MePatch {
 export type UnitSystem = 'metric' | 'imperial';
 
 /** v1.30 habit pictures Today can show for a build habit. */
-export const habitPictures = ['bottle', 'pills', 'kindling', 'shelf', 'trail'] as const;
+export const habitPictures = [
+  'bottle',
+  'pills',
+  'kindling',
+  'shelf',
+  'trail',
+] as const satisfies readonly NonNullable<Schemas['HabitPicture']>[];
 export type HabitPicture = (typeof habitPictures)[number];
 
 /** v1.30 canonical portion units: milliliters, minutes, pages, meters. */
-export type PortionUnit = 'ml' | 'min' | 'pages' | 'm';
+export type PortionUnit = NonNullable<Schemas['PortionUnit']>;
 
 /** The `secondReminderMinutes` choices; 0 is off. */
 export const secondReminderChoices = [0, 15, 30, 60, 120] as const;
@@ -136,8 +145,6 @@ type HabitFields = Narrowed<
   Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,
   {
     days: Weekday[] | null;
-    picture: HabitPicture | null;
-    portionUnit: PortionUnit | null;
     reminderChannels: ReminderChannel[];
   }
 >;
@@ -153,7 +160,15 @@ export interface Habit extends HabitFields {
 export type HabitKind = Schemas['HabitKind'];
 
 /** v1.21 slip reason ids, in the order the slip sheet offers them. */
-export const slipReasons = ['stressed', 'bored', 'tired', 'lonely', 'sad', 'aroundOthers', 'other'] as const;
+export const slipReasons = [
+  'stressed',
+  'bored',
+  'tired',
+  'lonely',
+  'sad',
+  'aroundOthers',
+  'other',
+] as const;
 export type SlipReason = (typeof slipReasons)[number];
 
 /** A let-go day: `beforestart` wins over `slipped`, which wins over `paused`, else `free`. */
@@ -355,7 +370,8 @@ export interface DayNote {
 export type StoredDayNote = DayNote | { date: LocalDateString; encrypted: EncryptedBlob };
 
 /** `PUT /api/day-notes/{date}` body: plaintext, or `{ encrypted }` while a journal key exists. */
-export type DayNoteBody = { text?: string | null; mood?: MoodKey | null } | { encrypted: EncryptedBlob };
+export type DayNoteBody =
+  { text?: string | null; mood?: MoodKey | null } | { encrypted: EncryptedBlob };
 
 /** A short note on one habit's day, as plaintext. `text` 1 to 280 characters after trimming. */
 export interface HabitNote {
@@ -365,7 +381,8 @@ export interface HabitNote {
 }
 
 /** A habit note as the API returns it: plaintext, or (private journal) only the ciphertext. */
-export type StoredHabitNote = HabitNote | { habitId: number; date: LocalDateString; encrypted: EncryptedBlob };
+export type StoredHabitNote =
+  HabitNote | { habitId: number; date: LocalDateString; encrypted: EncryptedBlob };
 
 /** `PUT /api/habits/{id}/notes/{date}` body: plaintext, or `{ encrypted }` while a journal key exists. */
 export type HabitNoteBody = { text: string } | { encrypted: EncryptedBlob };

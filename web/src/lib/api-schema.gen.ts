@@ -3822,10 +3822,10 @@ export interface components {
             kind: components["schemas"]["HabitKind"];
             /** Format: int32 */
             timerMinutes: null | number;
-            picture: null | string;
+            picture: null | components["schemas"]["HabitPicture"];
             /** Format: int32 */
             portionAmount: null | number;
-            portionUnit: null | string;
+            portionUnit: null | components["schemas"]["PortionUnit"];
             pictureOfferAnswered: boolean;
         };
         /** @enum {unknown} */
@@ -3834,6 +3834,8 @@ export interface components {
             text: null | string;
             encrypted: null | components["schemas"]["EncryptedDto"];
         };
+        /** @enum {unknown} */
+        HabitPicture: "bottle" | "pills" | "kindling" | "shelf" | "trail" | null;
         HelpsRequest: {
             encrypted: null | string;
             /** Format: int32 */
@@ -3972,6 +3974,8 @@ export interface components {
             installId: null | string;
             label: null | string;
         };
+        /** @enum {unknown} */
+        PortionUnit: "ml" | "min" | "pages" | "m" | null;
         PushKeysRequest: {
             p256dh: null | string;
             auth: null | string;
