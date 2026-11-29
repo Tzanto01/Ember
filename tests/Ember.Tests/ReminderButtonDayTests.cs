@@ -13,7 +13,7 @@ public class ReminderButtonDayTests
 {
     private const ulong UserId = 1701;
 
-    [Fact]
+    [DockerFact]
     public async Task ReminderButton_TappedTheNextMorning_LogsTheLocalDayTheReminderWasSentFor()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 20, 0, 0, TimeSpan.Zero));
@@ -33,7 +33,7 @@ public class ReminderButtonDayTests
         days!.Select(d => d.Completed).Should().Equal(true, null);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ReminderButton_FromBeforeTheHabitStarted_IsRefused()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 20, 0, 0, TimeSpan.Zero));
@@ -48,7 +48,7 @@ public class ReminderButtonDayTests
         result.Should().Be(DayEditResult.BeforeHabitStart);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task NextMorningSkipButton_LeavesADoneDayDone()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 20, 0, 0, TimeSpan.Zero));
@@ -68,7 +68,7 @@ public class ReminderButtonDayTests
         days![0].Completed.Should().BeTrue();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task SnoozeButton_ForAHabitWithoutAReminder_SchedulesNothing()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 20, 0, 0, TimeSpan.Zero));
@@ -82,7 +82,7 @@ public class ReminderButtonDayTests
         next.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task SnoozeButton_OnAReminderOlderThanTheSnoozeWindow_LeavesTheScheduleAlone()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 20, 0, 0, TimeSpan.Zero));
@@ -114,7 +114,7 @@ public class ReminderButtonDayTests
         return (await service.AddHabitAsync(await TestUsers.UserIdAsync(sp, UserId), "Stretch", null)).Habit!.Id;
     });
 
-    [Fact]
+    [DockerFact]
     public async Task SkipButton_OnTodaysReminder_DropsThePendingSecondReminder()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 20, 0, 0, TimeSpan.Zero));
@@ -133,7 +133,7 @@ public class ReminderButtonDayTests
         second.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task SnoozeButton_ThatWouldCrossLocalMidnight_IsRefused()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 20, 0, 0, TimeSpan.Zero));

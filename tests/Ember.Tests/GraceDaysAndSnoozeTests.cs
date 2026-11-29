@@ -24,7 +24,7 @@ public class GraceDaysAndSnoozeTests
             await db.SaveChangesAsync();
         });
 
-    [Fact]
+    [DockerFact]
     public async Task GraceDays_OfAnUnknownUser_DefaultToOne_AndSettingThemCreatesNoUser()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -39,7 +39,7 @@ public class GraceDaysAndSnoozeTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.CountAsync())).Should().Be(0);
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData(0)]
     [InlineData(2)]
     [InlineData(-3)]
@@ -54,7 +54,7 @@ public class GraceDaysAndSnoozeTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().GetGraceDaysAsync(UserId))).Should().Be(graceDays);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Snooze_OfALetGoHabitWithAReminder_IsRefusedAndLeavesTheScheduleAlone()
     {
         var due = Now.UtcDateTime.AddMinutes(-1);

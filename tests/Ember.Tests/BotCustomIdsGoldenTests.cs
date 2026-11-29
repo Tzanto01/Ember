@@ -57,7 +57,7 @@ public class BotCustomIdsGoldenTests
     /// <summary>Produced on buttons that are always disabled, so no handler serves it.</summary>
     private static readonly string[] Unserved = [HistoryIds.LetGo(Habit, Day)];
 
-    [Fact]
+    [DockerFact]
     public async Task Every_produced_custom_id_matches_the_reviewed_golden_and_reaches_a_handler()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);

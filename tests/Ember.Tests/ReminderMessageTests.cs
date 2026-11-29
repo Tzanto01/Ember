@@ -72,7 +72,7 @@ public class ReminderMessageTests
     private static IEnumerable<string?> ButtonIds(MessageComponent? components)
         => components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Select(b => b.CustomId);
 
-    [Fact]
+    [DockerFact]
     public async Task A_sent_reminder_is_remembered_and_closes_at_10_the_next_morning()
     {
         var time = new FakeTimeProvider(Now);
@@ -95,7 +95,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().ContainSingle().Which.Date.Should().Be(Today.AddDays(1));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_reminder_closes_as_logged_once_its_habit_is_done_on_the_web()
     {
         var time = new FakeTimeProvider(Now);
@@ -112,7 +112,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_let_go_habits_check_in_is_one_quiet_message_with_no_action_buttons_never_remembered_and_never_followed_by_a_second_reminder()
     {
         var time = new FakeTimeProvider(Now);
@@ -134,7 +134,7 @@ public class ReminderMessageTests
         host.Discord.Messages.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_remembered_reminder_is_deleted_with_its_habit()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now), 0, DueHabit(1));
@@ -145,7 +145,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Done_or_skip_after_10_the_next_morning_closes_the_message_instead_of_logging()
     {
         var time = new FakeTimeProvider(Now);
@@ -170,7 +170,7 @@ public class ReminderMessageTests
         (await ExpiredLine(sent)).Should().Be(ReminderDm.LoggedLine(Ember.Bot.BotTexts.English));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_second_reminder_follows_once_after_the_delay_and_replaces_the_first_message()
     {
         var time = new FakeTimeProvider(Now);
@@ -197,7 +197,7 @@ public class ReminderMessageTests
         host.Discord.Messages.Should().HaveCount(2);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_first_message_that_cannot_be_deleted_is_closed_instead()
     {
         var time = new FakeTimeProvider(Now);
@@ -215,7 +215,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().ContainSingle().Which.MessageId.Should().NotBe(first.MessageId);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task No_second_reminder_when_the_habit_was_done_or_paused_meanwhile_or_the_setting_is_off()
     {
         var time = new FakeTimeProvider(Now);
@@ -233,7 +233,7 @@ public class ReminderMessageTests
         (await SecondReminderAsync(host, 2)).Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_skip_for_today_from_any_channel_drops_the_pending_second_reminder_and_a_skip_for_yesterday_does_not()
     {
         var time = new FakeTimeProvider(Now);
@@ -256,7 +256,7 @@ public class ReminderMessageTests
             "🔔 One more nudge for **Habit 3**, in case the first one got buried. Did you get to it today?");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task No_second_reminder_once_a_weekly_habits_target_is_met_meanwhile()
     {
         var weekly = DueHabit(1);
@@ -278,7 +278,7 @@ public class ReminderMessageTests
         (await SecondReminderAsync(host, 1)).Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task No_second_reminder_is_planned_while_the_setting_is_off()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now), 0, DueHabit(1));
@@ -288,7 +288,7 @@ public class ReminderMessageTests
         (await SecondReminderAsync(host, 1)).Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_snooze_replaces_the_pending_second_reminder()
     {
         var time = new FakeTimeProvider(Now);
@@ -310,7 +310,7 @@ public class ReminderMessageTests
         host.Discord.Messages.Should().HaveCount(2);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task No_second_reminder_on_another_local_day()
     {
         var lateUtc = new DateTime(2027, 1, 15, 22, 45, 0, DateTimeKind.Utc);
@@ -331,7 +331,7 @@ public class ReminderMessageTests
         (await SecondReminderAsync(host, 2)).Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_routine_gets_one_second_reminder_listing_what_is_still_open_and_it_closes_once_all_are_done()
     {
         var time = new FakeTimeProvider(Now);
@@ -382,7 +382,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_routine_reminder_with_a_rest_day_member_closes_as_logged_once_the_members_due_today_are_done_on_the_web()
     {
         var time = new FakeTimeProvider(Now);
@@ -422,7 +422,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_routine_reminder_whose_open_habit_is_paused_meanwhile_has_nothing_left_due_and_closes_as_logged()
     {
         var time = new FakeTimeProvider(Now);
@@ -462,7 +462,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData("skip", false)]
     [InlineData("low", false)]
     [InlineData("done", true)]
@@ -510,7 +510,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task A_routine_reminder_whose_other_member_is_skipped_today_closes_as_logged_once_the_listed_one_is_done(bool doneListed)

@@ -4,32 +4,55 @@ using Ember.Bot.Notifications;
 using Ember.Bot.Services;
 using Ember.Core.Data;
 using FluentAssertions;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using Quartz;
 using Quartz.Impl.Matchers;
 using Quartz.Logging;
 
 namespace Ember.Tests;
 
+/// <summary>
+/// The bot host on Postgres, like production: on the database passed in, or else on a new migrated database of the shared
+/// <see cref="PostgresFixture"/> container. Tests using it need Docker (<see cref="DockerFactAttribute"/>).
+/// </summary>
 public sealed class IntegrationTestHost : IAsyncDisposable
 {
-    private readonly SqliteConnection? _connection;
+    private static readonly PostgresFixture Postgres = new();
+
+    private readonly string _connectionString;
     private IScheduler? _pausedScheduler;
 
-    private IntegrationTestHost(IHost host, SqliteConnection? connection, TestDiscordDmSender discord)
+    private IntegrationTestHost(IHost host, string connectionString, TestDiscordDmSender discord)
     {
         Host = host;
-        _connection = connection;
+        _connectionString = connectionString;
         Discord = discord;
     }
 
     public IHost Host { get; }
     public TestDiscordDmSender Discord { get; }
+
+    /// <summary>A new database with every migration applied, on the container shared by the test process.</summary>
+    public static async Task<string> CreateMigratedDatabaseAsync()
+    {
+        await Postgres.InitializeAsync();
+        return await Postgres.CreateMigratedDatabaseAsync();
+    }
+
+    /// <summary>
+    /// Empties the connection pool of <paramref name="connectionString"/>, so a finished test leaves no idle connections behind on the
+    /// shared container.
+    /// </summary>
+    public static void ClearPool(string connectionString)
+    {
+        using var connection = new NpgsqlConnection(connectionString);
+        NpgsqlConnection.ClearPool(connection);
+    }
 
     public static async Task<IntegrationTestHost> CreateAsync(
         bool initialize = true,
@@ -41,21 +64,14 @@ public sealed class IntegrationTestHost : IAsyncDisposable
         string? postgresConnectionString = null,
         bool includeDiscordGateway = false)
     {
-        SqliteConnection? connection = null;
-        if (postgresConnectionString is null)
-        {
-            connection = new SqliteConnection("Data Source=:memory:");
-            await connection.OpenAsync();
-        }
-
+        var connectionString = postgresConnectionString ?? await CreateMigratedDatabaseAsync();
         var discord = new TestDiscordDmSender();
         var host = AppHost.CreateHostBuilder([.. args ?? [], "--hostBuilder:reloadConfigOnChange=false"], new EmberHostOptions
         {
             IncludeDiscordGateway = includeDiscordGateway,
             ConfigureDbContext = (options, _) =>
             {
-                if (postgresConnectionString is null) options.UseSqlite(connection!);
-                else options.UseNpgsql(postgresConnectionString);
+                options.UseNpgsql(connectionString);
                 configureDb?.Invoke(options);
             },
             ConfigureServices = (services, _) =>
@@ -68,7 +84,7 @@ public sealed class IntegrationTestHost : IAsyncDisposable
             }
         }).Build();
 
-        var harness = new IntegrationTestHost(host, connection, discord);
+        var harness = new IntegrationTestHost(host, connectionString, discord);
 
         LogContext.SetCurrentLogProvider(host.Services.GetRequiredService<ILoggerFactory>());
 
@@ -183,7 +199,7 @@ public sealed class IntegrationTestHost : IAsyncDisposable
             await _pausedScheduler.Shutdown();
         Host.Dispose();
         LogContext.SetCurrentLogProvider(NullLoggerFactory.Instance);
-        if (_connection is not null) await _connection.DisposeAsync();
+        ClearPool(_connectionString);
     }
 }
 

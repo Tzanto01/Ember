@@ -42,7 +42,7 @@ public class DiscordReminderAskTests
     private static Task<User> UserAsync(IntegrationTestHost host, long id)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == TestUsers.Id(id)));
 
-    [Fact]
+    [DockerFact]
     public async Task Asks_once_only_linked_users_who_never_answered_and_have_a_reminder_time()
     {
         var routineOnly = DiscordUser(40, reminder: false);
@@ -64,7 +64,7 @@ public class DiscordReminderAskTests
         (await UserAsync(host, 10)).DiscordReminders.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_user_who_withdrew_their_consent_is_not_asked()
     {
         var withdrawn = DiscordUser(70);
@@ -77,7 +77,7 @@ public class DiscordReminderAskTests
         (await UserAsync(host, 70)).DiscordRemindersAskedAt.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task An_undelivered_ask_is_never_repeated()
     {
         await using var host = await CreateAsync(DiscordUser(10));
@@ -90,7 +90,7 @@ public class DiscordReminderAskTests
         (await UserAsync(host, 10)).DiscordRemindersAskedAt.Should().NotBeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task An_ask_that_fails_transiently_is_sent_again_next_run()
     {
         await using var host = await CreateAsync(DiscordUser(10));
@@ -105,7 +105,7 @@ public class DiscordReminderAskTests
         (await UserAsync(host, 10)).DiscordRemindersAskedAt.Should().NotBeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_reminder_set_through_the_bot_turns_unanswered_discord_reminders_on_and_tells_a_no_they_stay_off()
     {
         var unanswered = DiscordUser(10);
@@ -127,7 +127,7 @@ public class DiscordReminderAskTests
         (await UserAsync(host, 20)).DiscordReminders.Should().BeFalse();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Each_run_asks_at_most_twenty_users()
     {
         await using var host = await CreateAsync(Enumerable.Range(1, ReminderService.MaxDiscordAsksPerRun + 5).Select(i => DiscordUser(i)).ToArray());
@@ -139,7 +139,7 @@ public class DiscordReminderAskTests
         host.Discord.Messages.Select(m => m.UserId).Should().OnlyHaveUniqueItems().And.HaveCount(ReminderService.MaxDiscordAsksPerRun + 5);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Only_the_owner_can_answer_and_the_latest_answer_wins()
     {
         await using var host = await CreateAsync(DiscordUser(10));
@@ -157,7 +157,7 @@ public class DiscordReminderAskTests
             .Should().ContainSingle(b => b.CustomId == "discordreminders:yes:10");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_reminders_command_sets_the_answer_and_records_the_ask()
     {
         var earlier = Now.UtcDateTime.AddDays(-3);
@@ -179,7 +179,7 @@ public class DiscordReminderAskTests
         (await UserAsync(host, 20)).DiscordReminders.Should().BeTrue();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_reminders_command_creates_the_account_of_a_new_discord_user_in_their_language()
     {
         await using var host = await CreateAsync();
@@ -195,7 +195,7 @@ public class DiscordReminderAskTests
         (user.Language, user.DiscordReminders, user.DiscordRemindersAskedAt).Should().Be(("de", false, Now.UtcDateTime));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Turning_discord_off_leaves_browsers_phones_and_exclusions_as_they_were()
     {
         var user = DiscordUser(10, answer: true);

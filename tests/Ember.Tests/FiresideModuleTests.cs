@@ -55,7 +55,7 @@ public class FiresideModuleTests
             await db.SaveChangesAsync();
         });
 
-    [Fact]
+    [DockerFact]
     public async Task The_fireside_commands_answer_the_off_text_when_fireside_is_off_and_for_unknown_users()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -80,7 +80,7 @@ public class FiresideModuleTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().FiresideCodes.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_send_some_back_button_of_another_users_link_answers_the_generic_unavailable_text_and_do_nothing()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -107,7 +107,7 @@ public class FiresideModuleTests
         replies.Should().HaveCount(2).And.OnlyContain(r => r == BotTexts.English.Get("fireside.unavailable"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_owner_of_a_link_gets_the_message_picker_from_send_some_back()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -132,7 +132,7 @@ public class FiresideModuleTests
         replies.Should().ContainSingle().Which.Should().Be(BotTexts.English.Get("fireside.pick-message"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Okay_on_a_warmth_dm_dismisses_that_warmth_only_for_its_receiver_and_always_removes_the_buttons()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);

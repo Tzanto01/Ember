@@ -81,7 +81,7 @@ public class ConsentGateMatrixTests
             return (build.Id, letGo.Id);
         });
 
-    [Theory]
+    [DockerTheory]
     [InlineData("AddHabit", "ConsentRequired")]
     [InlineData("AddLetGoHabit", "ConsentRequired")]
     [InlineData("EditHabitRename", "ConsentRequired")]
@@ -141,7 +141,7 @@ public class ConsentGateMatrixTests
             return string.Join("|", dayNotes.Concat(habitNotes).Concat(moods).Concat(helps));
         });
 
-    [Theory]
+    [DockerTheory]
     [InlineData("SetDayNote", "ConsentRequired")]
     [InlineData("SetNewDayNote", "ConsentRequired")]
     [InlineData("SetHabitNote", "ConsentRequired")]
@@ -166,7 +166,7 @@ public class ConsentGateMatrixTests
         else (await JournalSnapshotAsync(host)).Should().NotBe(before, "a deletion without consent still deletes");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WithoutConsent_ReadsStillWork()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));

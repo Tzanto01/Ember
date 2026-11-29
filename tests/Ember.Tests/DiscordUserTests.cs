@@ -10,7 +10,7 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class DiscordUserTests
 {
-    [Fact]
+    [DockerFact]
     public async Task ResolveOrCreate_MakesABotOnlyIdentityUser_WithItsDiscordLogin()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -31,7 +31,7 @@ public class DiscordUserTests
         again.Should().Be(userId);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ReadsAndDelete_ForAnUnknownDiscordUser_NeverCreateAUser()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);

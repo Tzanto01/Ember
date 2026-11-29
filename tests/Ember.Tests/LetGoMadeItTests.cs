@@ -61,7 +61,7 @@ public class LetGoMadeItTests
 
     private static LetGoDay TodayOf(Habit habit) => LetGoRules.DayOn(habit, Today, TimeZoneInfo.Utc);
 
-    [Fact]
+    [DockerFact]
     public async Task Made_it_buttons_mark_the_local_today_and_answer_with_the_warm_line_and_an_undo_for_that_day()
     {
         await using var host = await HostAsync();
@@ -79,7 +79,7 @@ public class LetGoMadeItTests
         (await MarksAsync(host)).Select(m => (m.HabitId, m.Date)).Should().BeEquivalentTo([(fromList, Today), (inPlace, Today)]);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Made_it_on_a_build_habit_or_a_day_with_a_slip_writes_nothing_and_says_why()
     {
         await using var host = await HostAsync();
@@ -101,7 +101,7 @@ public class LetGoMadeItTests
         (await MarksAsync(host)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Made_it_without_health_data_consent_writes_nothing()
     {
         await using var host = await HostAsync();
@@ -113,7 +113,7 @@ public class LetGoMadeItTests
         (await MarksAsync(host)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Undo_removes_the_mark_of_that_day()
     {
         await using var host = await HostAsync();
@@ -125,7 +125,7 @@ public class LetGoMadeItTests
         (await MarksAsync(host)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Undo_with_a_mangled_date_or_from_another_user_keeps_the_mark()
     {
         await using var host = await HostAsync();

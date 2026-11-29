@@ -47,7 +47,7 @@ public class LocalDayTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task CheckIn_LateEveningAtUtcMinus8_LandsOnLocalDate()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero));
@@ -60,7 +60,7 @@ public class LocalDayTests
         date.Should().Be(new DateOnly(2026, 1, 14));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task CheckIn_AtUtcPlus10_LateEveningAndEarlyMorning_LandOnLocalDates()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero));
@@ -75,7 +75,7 @@ public class LocalDayTests
         morning.Should().Be(new DateOnly(2026, 1, 15));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task CheckIns_OnConsecutiveLocalDays_WithinOneUtcDay_KeepBothDaysAndTheStreak()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero));
@@ -91,7 +91,7 @@ public class LocalDayTests
         HabitRules.ConsecutiveStreak(habit, new DateOnly(2026, 1, 14), graceDays: 0, null).streak.Should().Be(2);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklySummaryJob_SendsOnlyToUsersWhoseLocalTimeIsSundayMorning()
     {
         // Sunday Jan 18 2026, 17:00 UTC = Sunday 09:00 in Los Angeles, Monday 03:00 in Brisbane.

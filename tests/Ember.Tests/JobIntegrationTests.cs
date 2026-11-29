@@ -15,7 +15,7 @@ public class JobIntegrationTests
     private static readonly DateTimeOffset SundayMorningUtc = new(2026, 1, 18, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset ReflectionHourUtc = new(2026, 1, 14, 10, 0, 0, TimeSpan.Zero);
 
-    [Theory]
+    [DockerTheory]
     [InlineData(true, "⬜⬜⬜⬜✅⬜✅ **2/7** · Streak: **2** days _(+1 flex)_")]
     [InlineData(false, "⬜⬜⬜⬜✅⬜✅ **2/7**")]
     public async Task WeeklySummaryJob_Triggered_SendsSummaryWithCountStreakAndToneLine(bool showStreaks, string expectedLine)
@@ -54,7 +54,7 @@ public class JobIntegrationTests
         field.Value.Should().Be(expectedLine);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklySummaryJob_LetGoHabit_AppearsAsADaysFreeLineWithoutSlipCounts_AndALetGoOnlyUserGetsNoRecap()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc));
@@ -84,7 +84,7 @@ public class JobIntegrationTests
         message.Embed.Fields.Should().ContainSingle().Which.Name.Should().Be("Meditate");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklySummaryJob_ZeroActivityUser_GetsGentleNudge_UsersWithNothingToSummarise_AreSkipped()
     {
         // Deliberate zero-activity handling (documented here per acceptance criteria):
@@ -130,7 +130,7 @@ public class JobIntegrationTests
         message.Embed.Footer!.Value.Text.Should().Be("No pressure. Progress happens at its own pace.");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklySummaryJob_UserWithMoreHabitsThanEmbedFieldLimit_StillGetsDmWithOverflowLine()
     {
         // Discord embeds cap at 25 fields; without the overflow guard, AddField throws
@@ -169,7 +169,7 @@ public class JobIntegrationTests
         overflowField.Value.Should().Contain("**6** more habits"); // 30 - 24 shown
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_Triggered_SendsOnlyForEligibleMissedHabit()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(ReflectionHourUtc));
@@ -218,7 +218,7 @@ public class JobIntegrationTests
         host.Discord.Messages[0].Embed!.Title.Should().Be("💙 A gentle check-in");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_MessagesOnlyUsersWhoseLocalHourIsTen()
     {
         // 01:00 UTC on Jan 14 is 10:00 in Tokyo and 01:00 in UTC.
@@ -245,7 +245,7 @@ public class JobIntegrationTests
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(1102);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_WeeklyHabitBehindTargetAtWeekEnd_GetsNudge()
     {
         // Sunday Jan 18, 10:00 UTC: yesterday was Saturday, one day left in the Mon–Sun week.
@@ -277,7 +277,7 @@ public class JobIntegrationTests
         CustomIds(message).Should().NotContain(id => id.StartsWith("reflect:log:"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_OnLocalMonday_DoesNotNudgeAboutTheFinishedWeek()
     {
         // 00:00 UTC Mon Jan 19 = 10:00 Monday in Brisbane (UTC+10); yesterday closed last week.
@@ -307,7 +307,7 @@ public class JobIntegrationTests
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(1302);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_UsesTheUsersLocalYesterday_NotTheUtcOne()
     {
         // 21:00 UTC Jan 13 = 10:00 Jan 14 in Auckland (UTC+13): local yesterday is Jan 13,
@@ -331,7 +331,7 @@ public class JobIntegrationTests
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(1401);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_InvitesToLogYesterday_WithoutMissedWording()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(ReflectionHourUtc));
@@ -352,7 +352,7 @@ public class JobIntegrationTests
         CustomIds(message).Should().Equal("reflect:log:1501:20260113", "reflect:low:1501:20260113", "reflect:dismiss:1501");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_SkipsUsersWhoseDmsArePaused()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(ReflectionHourUtc));
@@ -377,7 +377,7 @@ public class JobIntegrationTests
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(1602);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklySummaryJob_SkipsUsersWhoseDmsArePaused_AndLinksTheWebApp()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc),
@@ -404,7 +404,7 @@ public class JobIntegrationTests
         message.Embed!.Description.Should().EndWith("\n\n[See your week in the Ember web app](https://ember.example/today)");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklySummaryJob_RendersTheWholeRecap_TitleHeadlineLinkLetGoLinesHabitLinesAndFooter()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc),
@@ -441,7 +441,7 @@ public class JobIntegrationTests
         embed.Footer!.Value.Text.Should().Be("More than half, that's a win. Keep it up.");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklySummaryJob_RunningAgainLaterOnTheSameSunday_SendsNoSecondRecap()
     {
         var time = new FakeTimeProvider(SundayMorningUtc);
@@ -466,7 +466,7 @@ public class JobIntegrationTests
         host.Discord.Messages.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_DoesNotNudgeAWeeklyHabitDoneYesterday()
     {
         // Sunday Jan 18, 10:00 UTC: yesterday (Saturday) the weekly habit was done, still 1/3 for the week.
@@ -493,7 +493,7 @@ public class JobIntegrationTests
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(1702);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MissedDayReflectionJob_ReachesHalfHourTimezonesAtTenSharp_NotHalfAnHourLater()
     {
         // 05:00 UTC is 10:30 in Kolkata (UTC+5:30, already sent at 04:30) and 10:00 in Karachi (UTC+5).
@@ -518,7 +518,7 @@ public class JobIntegrationTests
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(1802);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task UsersWithHabits_WithALogCutoff_LoadOnlyTheRecentLogs()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(ReflectionHourUtc));

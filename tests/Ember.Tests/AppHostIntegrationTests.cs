@@ -14,7 +14,7 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class AppHostIntegrationTests
 {
-    [Fact]
+    [DockerFact]
     public async Task InitializeAsync_CreatesTheDatabase()
     {
         await using var host = await IntegrationTestHost.CreateAsync();
@@ -28,7 +28,7 @@ public class AppHostIntegrationTests
         canConnect.Should().BeTrue();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task InitializeAsync_FillsNextReminderForExistingHabits_WithoutPerHabitTriggers()
     {
         var now = new DateTimeOffset(2027, 1, 15, 12, 0, 0, TimeSpan.Zero);

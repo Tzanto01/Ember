@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Ember.Core.Data;
 using Ember.Core.Models;
 using Ember.Core.Services;
@@ -19,7 +18,7 @@ public class DoubleTapTests
 {
     internal sealed class RaceInterceptor : SaveChangesInterceptor
     {
-        public Func<DbConnection, Task>? Competitor { get; set; }
+        public Func<string, Task>? Competitor { get; set; }
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -27,20 +26,20 @@ public class DoubleTapTests
             var competitor = Competitor;
             Competitor = null;
             if (competitor is not null)
-                await competitor(eventData.Context!.Database.GetDbConnection());
+                await competitor(eventData.Context!.Database.GetConnectionString()!);
             return result;
         }
     }
 
-    private static async Task InsertFromOtherRequestAsync(DbConnection connection, Action<EmberDbContext> add)
+    private static async Task InsertFromOtherRequestAsync(string connectionString, Action<EmberDbContext> add)
     {
-        var options = new DbContextOptionsBuilder<EmberDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
         await using var other = new EmberDbContext(options);
         add(other);
         await other.SaveChangesAsync();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ResolveOrCreateDiscordUser_WhenAnotherRequestInsertedTheUserFirst_ReturnsThatUserAndKeepsOneRow()
     {
         var race = new RaceInterceptor();
@@ -55,7 +54,7 @@ public class DoubleTapTests
         count.Should().Be(1);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task CheckIn_WhenAnotherRequestLoggedTheSameDayFirst_UpdatesThatRowInsteadOfThrowing()
     {
         var race = new RaceInterceptor();
@@ -86,5 +85,34 @@ public class DoubleTapTests
         result.Should().Be(DayEditResult.Saved);
         var logs = await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().HabitLogs.Where(l => l.HabitId == habitId).ToListAsync());
         logs.Should().ContainSingle().Which.Completed.Should().BeTrue();
+    }
+
+    [DockerFact]
+    public async Task LowDay_WhenAnotherRequestMarkedTheSameDayFirst_StillSavesAndKeepsOneMark()
+    {
+        var race = new RaceInterceptor();
+        var day = new DateOnly(2026, 1, 14);
+        await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(new DateTimeOffset(2026, 1, 14, 12, 0, 0, TimeSpan.Zero)),
+            configureDb: o => o.AddInterceptors(race));
+        await host.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<EmberDbContext>();
+            db.Habits.Add(new Habit
+            {
+                User = new User
+                {
+                    Id = TestUsers.Id(702), Logins = TestUsers.Discord(702),
+                    HealthDataConsentAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), ConsentPolicyVersion = ConsentService.CurrentConsentPolicyVersion
+                }, Name = "Stretch", CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            });
+            await db.SaveChangesAsync();
+        });
+
+        race.Competitor = c => InsertFromOtherRequestAsync(c, db => db.DayMarks.Add(new DayMark { UserId = TestUsers.Id(702), Date = day, Kind = DayMarkKind.LowDay }));
+
+        var result = await host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().SetLowDayAsync(TestUsers.Id(702), day));
+
+        result.Should().Be(DayEditResult.Saved);
+        (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().DayMarks.CountAsync(m => m.Date == day))).Should().Be(1);
     }
 }

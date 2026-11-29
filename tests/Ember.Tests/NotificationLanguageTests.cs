@@ -62,7 +62,7 @@ public class NotificationLanguageTests
     private static IEnumerable<string> ButtonLabels(SentDiscordDm dm)
         => dm.Components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Select(b => b.Label);
 
-    [Fact]
+    [DockerFact]
     public async Task ScheduledReminder_ArrivesInEachUsersLanguage_WithTheHabitNameUntranslated()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now),
@@ -82,7 +82,7 @@ public class NotificationLanguageTests
         ButtonLabels(german).Should().Equal("Erledigt ✅", "Heute auslassen", "1 Std. später ⏰", "Discord-Erinnerungen stoppen");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task SecondReminder_IsInGerman_ForAGermanUser()
     {
         var time = new FakeTimeProvider(Now);
@@ -97,7 +97,7 @@ public class NotificationLanguageTests
             .Be("🔔 Noch ein kleiner Schubs für **Lesen**, falls der erste untergegangen ist. Bist du heute dazu gekommen?");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklySummary_IsInGerman_ForAGermanUser()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc));
@@ -126,7 +126,7 @@ public class NotificationLanguageTests
             .Which.Value.Should().Be("⬜⬜⬜⬜✅⬜✅ **2/7** · Streak: **2** Tage _(+1 Gnadentag)_");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WebPushReminder_IsInGerman_ForAGermanUser()
     {
         var push = new RecordingPushService();

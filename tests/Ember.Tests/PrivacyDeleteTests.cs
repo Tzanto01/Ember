@@ -49,7 +49,7 @@ public class PrivacyDeleteTests
                     await db.HabitLogs.CountAsync(l => l.Habit.UserId == TestUsers.Id(userId)));
         });
 
-    [Fact]
+    [DockerFact]
     public async Task ConfirmByOwner_DeletesTheUserWithAllHabitsAndLogs_AndLeavesOthersUntouched()
     {
         await using var host = await CreateHostWithTwoUsersAsync();
@@ -64,7 +64,7 @@ public class PrivacyDeleteTests
         orphanLogs.Should().Be(4);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DeleteUserData_RemovesRoutinesDayNotesMoodsAndTheJournalKey_AndLeavesOthersUntouched()
     {
         await using var host = await CreateHostWithTwoUsersAsync();
@@ -107,7 +107,7 @@ public class PrivacyDeleteTests
         counts.RoutineHabits.Should().Be(2);
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData("weekly")]
     [InlineData("reflection")]
     public async Task UserDeletedWhileAJobIsSendingDms_GetsNoMessage(string job)
@@ -154,7 +154,7 @@ public class PrivacyDeleteTests
         host.Discord.Messages.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ConfirmByAnotherUser_DeletesNothing()
     {
         await using var host = await CreateHostWithTwoUsersAsync();

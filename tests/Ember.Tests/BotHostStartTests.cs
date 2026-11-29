@@ -19,7 +19,7 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class BotHostStartTests
 {
-    [Fact]
+    [DockerFact]
     public async Task Every_scheduled_job_can_be_constructed_from_the_started_host()
     {
         await using var host = await IntegrationTestHost.CreateAsync();
@@ -39,7 +39,7 @@ public class BotHostStartTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task With_a_failing_Discord_login_the_host_still_starts_and_the_reminder_dispatch_still_runs()
     {
         var loginFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -72,7 +72,7 @@ public class BotHostStartTests
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(920UL);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task While_the_Discord_login_keeps_failing_a_due_Discord_reminder_and_the_Discord_ask_wait_without_counting_a_failure()
     {
         var loginFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -115,7 +115,7 @@ public class BotHostStartTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Deleting_an_account_through_the_hosts_habit_service_is_recorded_in_the_deletion_ledger()
     {
         var path = Path.Combine(Path.GetTempPath(), $"ember-ledger-{Guid.NewGuid():N}.jsonl");

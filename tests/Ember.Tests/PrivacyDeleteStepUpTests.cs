@@ -13,7 +13,7 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class PrivacyDeleteStepUpTests
 {
-    [Theory]
+    [DockerTheory]
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]

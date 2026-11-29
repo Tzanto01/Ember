@@ -169,8 +169,7 @@ public class ConsentService
     public async Task<bool> DeleteHealthDataAsync(Guid userId, DateTime cutoff, CancellationToken cancellationToken = default)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
-        if (_db.Database.IsNpgsql())
-            await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""", cancellationToken);
+        await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""", cancellationToken);
         if (!await _db.Users.AnyAsync(u => u.Id == userId && u.ConsentWithdrawnAt != null && u.ConsentWithdrawnAt <= cutoff, cancellationToken))
             return false;
 
@@ -187,8 +186,7 @@ public class ConsentService
     public async Task<bool> RepeatHealthDataDeletionAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
-        if (_db.Database.IsNpgsql())
-            await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""", cancellationToken);
+        await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""", cancellationToken);
         if (!await _db.Users.Where(u => u.Id == userId).AnyAsync(HoldsHealthData, cancellationToken)) return false;
 
         await DeleteHealthRowsAsync(userId, cancellationToken);

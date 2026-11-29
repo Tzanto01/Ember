@@ -11,7 +11,7 @@ public class DataLifecycleTests
     [Fact]
     public void Every_entity_type_of_the_model_is_registered_exactly_once()
     {
-        using var db = new EmberDbContext(new DbContextOptionsBuilder<EmberDbContext>().UseSqlite("Data Source=:memory:").Options);
+        using var db = new EmberDbContext(new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql().Options);
         var mapped = db.Model.GetEntityTypes().Select(t => t.ClrType).ToList();
 
         DataLifecycle.Entities.Select(e => e.Entity).Should().OnlyHaveUniqueItems()

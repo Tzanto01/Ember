@@ -88,7 +88,7 @@ public class HealthDataDeletionTests
     private static IEnumerable<string?> ButtonIds(MessageComponent? components)
         => components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Select(b => b.CustomId);
 
-    [Fact]
+    [DockerFact]
     public async Task Withdrawn_user_is_reminded_once_at_27_days_even_without_discord_reminders_and_deleted_at_30_days_keeping_account_and_routines()
     {
         var time = new FakeTimeProvider(Now);
@@ -116,7 +116,7 @@ public class HealthDataDeletionTests
         host.Discord.Messages.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Deletion_waits_three_days_after_a_late_reminder()
     {
         var time = new FakeTimeProvider(Now);
@@ -137,7 +137,7 @@ public class HealthDataDeletionTests
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.Where(u => u.Id == TestUsers.Id(id))
             .Select(u => u.DeletionReminderSentAt).SingleAsync());
 
-    [Fact]
+    [DockerFact]
     public async Task The_reminder_goes_to_every_enabled_push_subscription_of_a_user_without_discord()
     {
         var time = new FakeTimeProvider(Now);
@@ -152,7 +152,7 @@ public class HealthDataDeletionTests
         (await ClaimAsync(host, 14)).Should().Be(time.GetUtcNow().UtcDateTime);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Without_web_push_keys_a_user_with_only_push_subscriptions_has_no_target_and_keeps_the_claim()
     {
         var time = new FakeTimeProvider(Now);
@@ -169,7 +169,7 @@ public class HealthDataDeletionTests
         (await ClaimAsync(host, 18)).Should().Be(time.GetUtcNow().UtcDateTime);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_reminder_that_reaches_nobody_is_given_back_and_sent_on_the_next_run()
     {
         var time = new FakeTimeProvider(Now);
@@ -194,7 +194,7 @@ public class HealthDataDeletionTests
         (await CountsAsync(host, 15)).Habits.Should().Be(1);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_reminder_that_never_arrives_stops_holding_back_the_deletion_a_week_after_the_deletion_date()
     {
         var time = new FakeTimeProvider(Now);
@@ -217,7 +217,7 @@ public class HealthDataDeletionTests
         (await CountsAsync(host, 17)).Habits.Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_user_without_any_target_keeps_the_claim_and_is_deleted_three_days_later()
     {
         var time = new FakeTimeProvider(Now);
@@ -233,7 +233,7 @@ public class HealthDataDeletionTests
         (await CountsAsync(host, 16)).Habits.Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Agreeing_again_before_30_days_cancels_the_deletion()
     {
         var time = new FakeTimeProvider(Now);
@@ -250,7 +250,7 @@ public class HealthDataDeletionTests
         host.Discord.Messages.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DeleteHealthData_does_nothing_once_the_user_agreed_again()
     {
         var time = new FakeTimeProvider(Now);

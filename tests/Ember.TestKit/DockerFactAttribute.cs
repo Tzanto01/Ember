@@ -14,9 +14,21 @@ public sealed class DockerFactAttribute : FactAttribute
         TestcontainersSettings.OS.DockerEndpointAuthConfig is not null
         || string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase);
 
+    internal const string SkipReason = "Docker is not available (set CI=true to force these tests to run).";
+
     public DockerFactAttribute()
     {
         if (!ShouldRun)
-            Skip = "Docker is not available (set CI=true to force these tests to run).";
+            Skip = SkipReason;
+    }
+}
+
+/// <summary>Theory that needs Docker, skipped like <see cref="DockerFactAttribute"/>.</summary>
+public sealed class DockerTheoryAttribute : TheoryAttribute
+{
+    public DockerTheoryAttribute()
+    {
+        if (!DockerFactAttribute.ShouldRun)
+            Skip = DockerFactAttribute.SkipReason;
     }
 }

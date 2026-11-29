@@ -34,7 +34,7 @@ public class BotLanguageTests
 
     private static IDictionary<string, string>? Dictionary(IReadOnlyDictionary<string, string>? value) => value?.ToDictionary();
 
-    [Fact]
+    [DockerFact]
     public async Task Every_slash_command_group_option_and_choice_has_a_German_description_but_keeps_its_English_name()
     {
         var commands = (await RegisteredCommandsAsync()).Cast<SlashCommandProperties>().ToList();
@@ -74,7 +74,7 @@ public class BotLanguageTests
 
     private static readonly IConfiguration NoConfig = new ConfigurationBuilder().Build();
 
-    [Theory]
+    [DockerTheory]
     [InlineData("de", "en-US", "Ember: alle Befehle", "Erste Schritte")]
     [InlineData("en", "de", "Ember: Command Guide", "Getting started")]
     public async Task Help_follows_the_account_language_over_the_Discord_locale(string accountLanguage, string locale, string title, string firstSection)
@@ -91,7 +91,7 @@ public class BotLanguageTests
         embed.Fields[0].Name.Should().Be(firstSection);
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData("de", "Eine kurze Frage 💙", "Ich stimme zu, ich bin mindestens 16")]
     [InlineData("en-GB", "One quick question 💙", "I agree, I'm at least 16")]
     public async Task Consent_prompt_for_someone_Ember_does_not_know_yet_follows_their_Discord_locale(string locale, string title, string agree)
@@ -137,7 +137,7 @@ public class BotLanguageTests
         }
     }
 
-    [Theory]
+    [DockerTheory]
     [MemberData(nameof(Creators))]
     public async Task An_account_the_bot_creates_takes_the_language_of_the_Discord_locale_and_never_overwrites_it(string creator)
     {

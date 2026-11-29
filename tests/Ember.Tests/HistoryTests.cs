@@ -64,7 +64,7 @@ public class HistoryTests
         menu.Options.Where(o => o.Value != "20270117").Should().OnlyContain(o => o.Description == null);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task CycleDay_GoesFromNotLoggedToDoneToNotDoneAndBack()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -85,7 +85,7 @@ public class HistoryTests
         seen.Should().Equal(true, false, null);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task CycleDay_BeforeTheHabitStarted_IsRefused()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -98,7 +98,7 @@ public class HistoryTests
         result.Should().Be(DayEditResult.BeforeHabitStart);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ToggleLowDay_SetsThenClears_AndNeedsConsent()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -117,7 +117,7 @@ public class HistoryTests
         afterClear.Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task FixingLastWeekFromTheHistoryGrid_GivesTheHandCalculatedStreak()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 12, 0, 0, TimeSpan.Zero));

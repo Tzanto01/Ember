@@ -80,7 +80,7 @@ public class ReminderBoundaryTests
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Habits.Where(h => h.Id == habitId)
             .ExecuteUpdateAsync(s => s.SetProperty(h => h.SecondReminderUtc, at)));
 
-    [Fact]
+    [DockerFact]
     public async Task ReminderOverdueByTwoHoursAndOneSecond_IsAdvancedWithoutSending_WhileExactlyTwoHoursStillSends()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now), Berlin, 0,
@@ -94,7 +94,7 @@ public class ReminderBoundaryTests
         (await RemindersAsync(host, 2)).Next.Should().Be(Utc(1, 16, 8));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task SecondReminderOverdueByTwoHoursAndOneSecond_IsDroppedWithoutSending_WhileExactlyTwoHoursStillSends()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now), Berlin, 30,
@@ -110,7 +110,7 @@ public class ReminderBoundaryTests
         (await RemindersAsync(host, 2)).Second.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklyHabit_CountsOnlyTheLocalMondayToSundayWeek_SoNeighbouringSundayAndMondayLogsNeverTipItOver()
     {
         Habit Weekly(int id, params int[] days)
@@ -134,7 +134,7 @@ public class ReminderBoundaryTests
         (await RemindersAsync(host, 2)).Next.Should().Be(Utc(1, 16, 8));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklyHabit_OnTheLocalMondayWhileUtcIsStillSunday_StartsANewWeekAndSends()
     {
         var now = new DateTimeOffset(2027, 1, 17, 22, 0, 0, TimeSpan.Zero);
@@ -150,7 +150,7 @@ public class ReminderBoundaryTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task HabitPausedUntilYesterday_IsRemindedToday()
     {
         var paused = DueHabit(1, Now.UtcDateTime);
@@ -162,7 +162,7 @@ public class ReminderBoundaryTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ALetGoReminder_IgnoresADoneLogAndALowDay_ButNotAPause()
     {
         Habit LetGo(int id, DateOnly? pausedUntil = null)
@@ -186,7 +186,7 @@ public class ReminderBoundaryTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ADiscordReminderOfDayD_StaysOpenUntil1000LocalOnTheNextDay_InAHalfHourZone()
     {
         var sentAt = new DateTimeOffset(2027, 1, 15, 14, 30, 0, TimeSpan.Zero);
@@ -208,7 +208,7 @@ public class ReminderBoundaryTests
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DoneOrSkipOnAReminderOfDayD_IsExpiredFrom1000LocalOnTheNextDay_InAHalfHourZone()
     {
         var sentAt = new DateTimeOffset(2027, 1, 15, 14, 30, 0, TimeSpan.Zero);
@@ -230,7 +230,7 @@ public class ReminderBoundaryTests
         (await ExpiredLine()).Should().Be(ReminderDm.ClosedLine(Ember.Bot.BotTexts.English));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task TheWebPushDoneToken_ExpiresAt1000LocalOnTheNextLocalDay_InAHalfHourZone()
     {
         var sentAt = new DateTimeOffset(2027, 1, 15, 20, 0, 0, TimeSpan.Zero);
@@ -265,7 +265,7 @@ public class ReminderBoundaryTests
         token.ExpiresUtc.Should().Be(Utc(1, 17, 4, 30));
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData(17, 59, 59, 23, 29, true)]
     [InlineData(18, 0, 0, 23, 30, false)]
     public async Task SecondReminder_IsScheduledOnlyWhenItStillFallsOnTheSameLocalDay_InAHalfHourZone(
@@ -283,7 +283,7 @@ public class ReminderBoundaryTests
         secondAt.Should().Be(scheduled ? now.UtcDateTime.AddMinutes(30) : null);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklyNudge_AppearsWithTwoDaysLeftAtTheExactCount_AndNotWhenTheTargetIsMet_OrThePauseCoversYesterday()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 17, 10, 0, 0, TimeSpan.Zero));
@@ -318,7 +318,7 @@ public class ReminderBoundaryTests
         host.Discord.Messages.Single(m => m.UserId == 2001).Embed!.Description.Should().StartWith("You're at 2/3 for **Swim** this week.");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklyNudge_IsNotSentWithThreeDaysLeftInTheWeek()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 16, 10, 0, 0, TimeSpan.Zero));
@@ -341,7 +341,7 @@ public class ReminderBoundaryTests
         host.Discord.Messages.Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DailyHabitPausedUntilTheDayBeforeYesterday_IsListedAsOpen()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 17, 10, 0, 0, TimeSpan.Zero));
@@ -360,7 +360,7 @@ public class ReminderBoundaryTests
         host.Discord.Messages.Should().ContainSingle().Which.Embed!.Description.Should().Contain("Walk");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DailyHabitSkippedYesterday_IsNotListedAsOpen_AndAloneSendsNothing()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 17, 10, 0, 0, TimeSpan.Zero));

@@ -36,7 +36,7 @@ public class ConsentTests
     private static Task<bool> ClaimAsync(IntegrationTestHost host, ulong userId)
         => host.WithScopeAsync(async sp => await sp.GetRequiredService<ConsentService>().ClaimConsentPromptAsync(await TestUsers.UserIdAsync(sp, userId)));
 
-    [Fact]
+    [DockerFact]
     public async Task AddHabit_WithoutConsent_IsRefusedAndStoresNothing()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -47,7 +47,7 @@ public class ConsentTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task AgreeingByOwner_StoresTimestampAndPolicyVersion_AndUnlocksHabits()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -63,7 +63,7 @@ public class ConsentTests
         user.Habits.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DecliningOrSomeoneElsesClick_StoresNothing()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -78,7 +78,7 @@ public class ConsentTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ExistingUserWithoutConsent_IsPromptedOncePerLocalDay_AndNoLongerAfterAgreeing()
     {
         var time = new FakeTimeProvider(Now);
@@ -97,7 +97,7 @@ public class ConsentTests
         (await ClaimAsync(host, 1)).Should().BeFalse();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ConsentForAnOlderPolicyVersion_DoesNotCount()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -107,7 +107,7 @@ public class ConsentTests
         (await ClaimAsync(host, 1)).Should().BeTrue();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ReleasingTodaysClaim_AfterTheFollowUpFailed_LetsTheNextInteractionAskAgain()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -119,7 +119,7 @@ public class ConsentTests
         (await ClaimAsync(host, 1)).Should().BeTrue();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task UserWithoutHabits_IsNotPromptedAfterInteractions()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -128,7 +128,7 @@ public class ConsentTests
         (await ClaimAsync(host, 1)).Should().BeFalse();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task NoThanks_KeepsTheAutomaticPromptAwayFor30Days()
     {
         var time = new FakeTimeProvider(Now);
@@ -167,7 +167,7 @@ public class ConsentTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Withdrawing_BlocksEveryGatedWrite_AndStopsAllDueAndSecondReminders()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -206,7 +206,7 @@ public class ConsentTests
             .Select(u => u.UserId).Should().Equal(TestUsers.Id(2));
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task CheckInsAndSlips_AreRefusedWithoutCurrentConsent_WhileClearingStaysAllowed(bool withdrawn)
@@ -238,7 +238,7 @@ public class ConsentTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().HabitSlips.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Renaming_AHabit_NeedsConsent_ButItsRemindersCanStillChange()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -254,7 +254,7 @@ public class ConsentTests
         edited.ReminderTime.Should().Be(new TimeOnly(7, 0));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task NoThanks_WhenAlreadyWithdrawn_ChangesNothing_AndAnswersWithTheDeletionDay()
     {
         var time = new FakeTimeProvider(Now);
@@ -274,7 +274,7 @@ public class ConsentTests
         ConsentPrompt.DeclinedText(Ember.Bot.BotTexts.English, null, TimeZoneInfo.Utc).Should().Be(Ember.Bot.BotTexts.English.Get("consent.declined"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task NoThanks_ByAUserWithHabits_WithdrawsAndHoldsBackThePrompt_ButNotForSomeoneWithNothingStored()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -292,7 +292,7 @@ public class ConsentTests
         empty.ConsentPromptedOn.Should().NotBeNull("the back-off still applies");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task AgreeingAgain_ClearsTheWithdrawalAndTheDeletionReminderClaim_AndUnlocksWrites()
     {
         var time = new FakeTimeProvider(Now);
@@ -320,7 +320,7 @@ public class ConsentTests
             "your habit names, check-ins, low days, day notes, habit notes, moods, slips with the reasons you give, and your \"What helps me\" list");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task AskingAgainFromAddHabit_AfterNoThanks_KeepsTheBackOff()
     {
         var time = new FakeTimeProvider(Now);

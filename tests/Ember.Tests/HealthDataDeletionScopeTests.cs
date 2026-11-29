@@ -73,7 +73,7 @@ public class HealthDataDeletionScopeTests
                 await db.PushSubscriptions.CountAsync(), await db.Users.CountAsync());
         });
 
-    [Fact]
+    [DockerFact]
     public async Task DeletingHealthData_RemovesHabitsAndEverythingHangingOffThem_AndKeepsAccountSettingsRoutinesKeyPushAndFireside()
     {
         var time = new FakeTimeProvider(Now);
@@ -93,7 +93,7 @@ public class HealthDataDeletionScopeTests
         user.ConsentWithdrawnAt.Should().NotBeNull("the withdrawal stays recorded after the deletion");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DeletingHealthData_BeforeTheCutoffOfTheWithdrawal_DeletesNothing()
     {
         var time = new FakeTimeProvider(Now);
@@ -135,7 +135,7 @@ public class HealthDataDeletionScopeTests
         (await CountRowsAsync()).Should().OnlyContain(c => c.Value == 0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WithdrawalEmptiesEveryHealthTable()
     {
         var time = new FakeTimeProvider(Now);

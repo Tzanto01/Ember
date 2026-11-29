@@ -16,7 +16,7 @@ public class StreakStatsTests
     private static ButtonComponent Button(MessageComponent components) =>
         components.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Single();
 
-    [Fact]
+    [DockerFact]
     public async Task StreakReply_StartsWithoutStreaks_AndItsButtonTurnsThemOnAndOffAgain()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));

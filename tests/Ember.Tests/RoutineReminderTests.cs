@@ -57,7 +57,7 @@ public class RoutineReminderTests
     private static Task<DateTime?> RoutineNextReminderAsync(IntegrationTestHost host)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Routines.Select(r => r.NextReminderUtc).SingleAsync());
 
-    [Fact]
+    [DockerFact]
     public async Task DueRoutine_ListsOnlyPendingAndPartialMembersInOrder_WithADoneButtonEach()
     {
         var pending = Member(1, 1);
@@ -87,7 +87,7 @@ public class RoutineReminderTests
         host.Discord.Messages.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DueRoutineWithNothingPending_SendsNothing_AndAdvances()
     {
         var done = Member(1, 0);
@@ -103,7 +103,7 @@ public class RoutineReminderTests
         (await RoutineNextReminderAsync(host)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task AMembersOwnReminder_IsSuppressedWhileTheRoutineHasAReminder_AndFiresAgainOnceItHasNone()
     {
         var time = new FakeTimeProvider(Now);
@@ -128,7 +128,7 @@ public class RoutineReminderTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1").And.Contain("Did you follow this habit today?");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DueRoutineWhoseOnlyOpenMemberIsSkippedToday_SendsNothing_AndAdvances()
     {
         var skipped = Member(1, 0);
@@ -144,7 +144,7 @@ public class RoutineReminderTests
         (await RoutineNextReminderAsync(host)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DueRoutine_LeavesOutAMemberSkippedToday_ButListsOneCountedDownToZero()
     {
         var skipped = Member(1, 0);
@@ -160,7 +160,7 @@ public class RoutineReminderTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 2").And.Contain("Habit 3").And.NotContain("Habit 1");
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData(true, 0)]
     [InlineData(false, 1)]
     public async Task SecondRoutineReminder_IsNotSentWhenItsOnlyOpenMemberIsSkippedToday(bool skip, int expected)

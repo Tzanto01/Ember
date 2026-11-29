@@ -160,7 +160,7 @@ public class FeedbackBotStorageTests
             await sp.GetRequiredService<FeedbackService>().SaveFeedbackAsync(userId == Guid.Empty ? null : userId, "discord", null, text);
         });
 
-    [Fact]
+    [DockerFact]
     public async Task A_discord_user_with_an_account_has_their_feedback_linked_to_it()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -172,7 +172,7 @@ public class FeedbackBotStorageTests
         (item.UserId, item.Platform, item.Version, item.Text).Should().Be((userId, "discord", (string?)null, "linked"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task An_unknown_discord_user_has_their_feedback_stored_without_a_user_and_no_account_is_created()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -199,7 +199,7 @@ public class FeedbackDownloadTests
         }
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_picture_from_the_discord_cdn_within_its_declared_size_is_downloaded()
     {
         var cdn = new Cdn([1, 2, 3]);
@@ -208,7 +208,7 @@ public class FeedbackDownloadTests
             .Should().Equal(1, 2, 3);
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData("http://cdn.discordapp.com/a.png")]
     [InlineData("https://cdn.discordapp.com:8443/a.png")]
     [InlineData("https://evil.example/a.png")]
@@ -222,7 +222,7 @@ public class FeedbackDownloadTests
         cdn.Requested.Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_body_larger_than_the_declared_size_is_refused()
     {
         var cdn = new Cdn([1, 2, 3, 4]);

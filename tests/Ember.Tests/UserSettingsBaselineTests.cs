@@ -35,7 +35,7 @@ public class UserSettingsBaselineTests
         { "Asia/Kolkata", 2027, 1, 14, 18, 30, 0, 1, 15 },
     };
 
-    [Theory]
+    [DockerTheory]
     [MemberData(nameof(LocalDays))]
     public async Task LocalToday_FollowsTheStoredZone(
         string zone, int year, int month, int day, int hour, int minute, int second, int expectedMonth, int expectedDay)
@@ -48,7 +48,7 @@ public class UserSettingsBaselineTests
         (await InServiceAsync(host, s => s.GetLocalTodayAsync(UserId))).Should().Be(new DateOnly(expectedYear, expectedMonth, expectedDay));
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData("Mars/Olympus")]
     [InlineData("")]
     public async Task LocalToday_FallsBackToTheUtcDayForAnUnknownStoredZone(string zone)
@@ -59,7 +59,7 @@ public class UserSettingsBaselineTests
         (await InServiceAsync(host, s => s.GetLocalTodayAsync(UserId))).Should().Be(new DateOnly(2027, 1, 14));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task LocalToday_FallsBackToTheUtcDayForAMissingUser()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Utc(2027, 1, 14, 23, 30, 0)));
@@ -67,7 +67,7 @@ public class UserSettingsBaselineTests
         (await InServiceAsync(host, s => s.GetLocalTodayAsync(Guid.NewGuid()))).Should().Be(new DateOnly(2027, 1, 14));
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task DecliningTheConsentPrompt_HoldsItBackForThirtyLocalDaysCountedFromTheUsersLocalDay(bool holdsHabits)
@@ -81,7 +81,7 @@ public class UserSettingsBaselineTests
         promptedOn.Should().Be(new DateOnly(2027, 1, 15).AddDays(ConsentService.ConsentDeclineBackoffDays - 1));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WithdrawingConsent_HoldsTheConsentPromptBackFromTheUsersLocalDay()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Utc(2027, 1, 15, 3, 40, 0)));
@@ -94,7 +94,7 @@ public class UserSettingsBaselineTests
         promptedOn.Should().Be(new DateOnly(2027, 1, 15).AddDays(ConsentService.ConsentDeclineBackoffDays - 1));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task MarkingTheConsentPromptShown_RecordsTheUsersLocalDayNotTheUtcDay()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Utc(2027, 1, 14, 18, 40, 0)));
@@ -106,7 +106,7 @@ public class UserSettingsBaselineTests
         promptedOn.Should().Be(new DateOnly(2027, 1, 15));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Language_IsEnglishForAnUnknownUser_AndSettingItCreatesNoUser()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -121,7 +121,7 @@ public class UserSettingsBaselineTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Language_ReturnsWhatWasSetForTheUser()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -133,7 +133,7 @@ public class UserSettingsBaselineTests
         (await InServiceAsync(host, s => s.GetLanguageAsync(UserId))).Should().Be("de");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ShowStreaks_IsOffWithoutAnAccount_AndNeverAsksTheStreaksQuestion()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -149,7 +149,7 @@ public class UserSettingsBaselineTests
         });
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task SettingShowStreaksForANewDiscordUser_CreatesTheUserStoresTheChoiceAndMarksTheStreaksTipSeen(bool show)
@@ -170,7 +170,7 @@ public class UserSettingsBaselineTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task NeedsStreaksQuestion_IsTrueForAFreshAccountAndFalseOnceStreaksAreOnOrTheTipIsSeen()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -182,7 +182,7 @@ public class UserSettingsBaselineTests
         (await InServiceAsync(host, s => s.NeedsStreaksQuestionAsync(UserId))).Should().BeFalse();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task HasTimezoneSet_IsFalseForNoUserAndForUtc_AndTrueOnceARealZoneIsStored()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -198,7 +198,7 @@ public class UserSettingsBaselineTests
         (await InServiceAsync(host, s => s.HasTimezoneSetAsync(UserId))).Should().BeFalse();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task SettingTimezoneOrGraceDaysForANewDiscordUser_CreatesTheUserWithTheValue()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);

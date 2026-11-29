@@ -72,7 +72,7 @@ public class DiscordLoggedOutTests
     private static Task<T> DbAsync<T>(IntegrationTestHost host, Func<EmberDbContext, Task<T>> query)
         => host.WithScopeAsync(sp => query(sp.GetRequiredService<EmberDbContext>()));
 
-    [Fact]
+    [DockerFact]
     public async Task A_reminder_only_for_discord_waits_without_counting_a_failure_and_goes_out_once_the_login_succeeds()
     {
         var (host, push, time) = await CreateAsync();
@@ -98,7 +98,7 @@ public class DiscordLoggedOutTests
         (await DbAsync(host, db => db.Habits.Where(h => h.Id == 1).Select(h => h.NextReminderUtc).SingleAsync())).Should().BeAfter(time.GetUtcNow().UtcDateTime);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_reminder_with_web_push_too_still_goes_out_by_web_push_without_counting_a_discord_failure()
     {
         var (host, push, _) = await CreateAsync();
@@ -113,7 +113,7 @@ public class DiscordLoggedOutTests
         (await DbAsync(host, db => db.Users.Select(u => u.DmFailureCount).SingleAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_reminder_whose_web_push_fails_too_stays_due_and_goes_out_by_discord_once_the_login_succeeds()
     {
         var (host, push, _) = await CreateAsync();
@@ -132,7 +132,7 @@ public class DiscordLoggedOutTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_routine_reminder_only_for_discord_waits_and_goes_out_once_the_login_succeeds()
     {
         var (host, _, _) = await CreateAsync();
@@ -160,7 +160,7 @@ public class DiscordLoggedOutTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_deletion_reminder_for_a_discord_user_with_web_push_goes_out_by_web_push()
     {
         var (host, push, time) = await CreateAsync();
@@ -178,7 +178,7 @@ public class DiscordLoggedOutTests
         (await DbAsync(host, db => db.Users.Select(u => u.DeletionReminderSentAt).SingleAsync())).Should().NotBeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Open_reminder_messages_wait_to_be_closed_until_the_login_succeeds()
     {
         var (host, _, time) = await CreateAsync();
@@ -201,7 +201,7 @@ public class DiscordLoggedOutTests
         (await DbAsync(host, db => db.ReminderMessages.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_one_time_discord_ask_waits_until_the_login_succeeds()
     {
         var (host, _, _) = await CreateAsync();
@@ -220,7 +220,7 @@ public class DiscordLoggedOutTests
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(10UL);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_fireside_notice_for_a_discord_receiver_waits_unclaimed_while_one_for_a_web_only_receiver_goes_out_by_web_push()
     {
         var (host, push, _) = await CreateAsync();
@@ -264,7 +264,7 @@ public class DiscordLoggedOutTests
         push.Endpoints.Should().Equal("https://fcm.googleapis.com/send/u30", "https://fcm.googleapis.com/send/u10");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_deletion_reminder_for_a_discord_only_user_is_given_back_and_sent_once_the_login_succeeds()
     {
         var (host, push, time) = await CreateAsync();

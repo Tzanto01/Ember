@@ -30,7 +30,7 @@ public class PauseServiceTests
 {
     private const ulong UserId = 970;
 
-    [Fact]
+    [DockerFact]
     public async Task Pausing_StartsTheRangeToday_AndResumingKeepsThePastPausedDaysProtected()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -54,7 +54,7 @@ public class PauseServiceTests
         HabitRules.IsPausedOn(resumed, new DateOnly(2027, 1, 18)).Should().BeFalse();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task PausingAndResumingOnTheSameDay_LeavesNoPausedRange()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -88,7 +88,7 @@ public class PauseServiceTests
     private static Task<Habit?> PauseAsync(IntegrationTestHost host, int habitId, DateOnly? until)
         => host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().PauseHabitAsync(await TestUsers.UserIdAsync(sp, UserId), habitId, until));
 
-    [Fact]
+    [DockerFact]
     public async Task PausingAgainWhilePaused_KeepsTheOriginalStart_AndMovesTheEnd()
     {
         var (host, time, habitId) = await HostWithHabitAsync(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -101,7 +101,7 @@ public class PauseServiceTests
         (extended!.PausedFrom, extended.PausedUntil).Should().Be((new DateOnly(2027, 1, 10), new DateOnly(2027, 1, 20)));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task PausingAfterAnEarlierPauseEnded_StartsANewRangeToday()
     {
         var (host, time, habitId) = await HostWithHabitAsync(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -114,7 +114,7 @@ public class PauseServiceTests
         (again!.PausedFrom, again.PausedUntil).Should().Be((new DateOnly(2027, 1, 15), new DateOnly(2027, 1, 18)));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ResumingAfterThePauseAlreadyEnded_KeepsTheRecordedRange()
     {
         var (host, time, habitId) = await HostWithHabitAsync(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -127,7 +127,7 @@ public class PauseServiceTests
         (resumed!.PausedFrom, resumed.PausedUntil).Should().Be((new DateOnly(2027, 1, 10), new DateOnly(2027, 1, 12)));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ResumingAHabitThatWasNeverPaused_ChangesNothing()
     {
         var (host, _, habitId) = await HostWithHabitAsync(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -138,7 +138,7 @@ public class PauseServiceTests
         (resumed!.PausedFrom, resumed.PausedUntil).Should().Be(((DateOnly?)null, (DateOnly?)null));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task PausingAnotherUsersHabit_ReturnsNull()
     {
         var (host, _, habitId) = await HostWithHabitAsync(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -149,7 +149,7 @@ public class PauseServiceTests
         paused.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task PausedDays_AreProtectedInTheStreak_AndResumingKeepsThemProtected()
     {
         var (host, time, habitId) = await HostWithHabitAsync(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));

@@ -100,7 +100,7 @@ public class LowDayServiceTests
                 .Where(m => m.UserId == userId && m.Kind == DayMarkKind.LowDay).OrderBy(m => m.Date).Select(m => m.Date).ToListAsync();
         });
 
-    [Fact]
+    [DockerFact]
     public async Task LowDays_CanBeSetForTodayAndPastDays_OnlyOnce_AndRemovedAgain_ButNotForTheFuture()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -128,7 +128,7 @@ public class LowDayServiceTests
         (await StoredLowDaysAsync(host)).Should().Equal(today.AddDays(-30));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task LowDay_WithoutConsent_IsRefusedAndStoresNothing()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -139,7 +139,7 @@ public class LowDayServiceTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DeletingMyData_AlsoRemovesLowDays()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));

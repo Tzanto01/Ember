@@ -14,7 +14,7 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class HabitServiceIntegrationTests
 {
-    [Fact]
+    [DockerFact]
     public async Task AddHabitAsync_CreatesUserHabitAndSchedule()
     {
         await using var host = await IntegrationTestHost.CreateAsync();
@@ -41,7 +41,7 @@ public class HabitServiceIntegrationTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task EditHabitAsync_ClearingReminderClearsNextReminder()
     {
         await using var host = await IntegrationTestHost.CreateAsync();
@@ -65,7 +65,7 @@ public class HabitServiceIntegrationTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task PresetReminder_SetsTheTimeOnlyForTheClickingUsersOwnHabit()
     {
         var now = new DateTimeOffset(2027, 1, 15, 6, 0, 0, TimeSpan.Zero);
@@ -94,7 +94,7 @@ public class HabitServiceIntegrationTests
         byOwner.NextReminderUtc.Should().Be(new DateTime(2027, 1, 15, 7, 30, 0, DateTimeKind.Utc));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task CheckInAsync_UpsertsTodaysLogAndUpdatesGuild()
     {
         await using var host = await IntegrationTestHost.CreateAsync();
@@ -117,7 +117,7 @@ public class HabitServiceIntegrationTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task AddHabitAsync_BeyondThePerUserLimit_IsRefusedAndNothingIsAdded()
     {
         await using var host = await IntegrationTestHost.CreateAsync();
@@ -139,7 +139,7 @@ public class HabitServiceIntegrationTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task RemoveSlipsAsync_AlsoRemovesAMarkLeftBesideTheSlip_SoTheDayReadsFreeWithoutIt()
     {
         var now = new DateTimeOffset(2027, 1, 15, 9, 0, 0, TimeSpan.Zero);

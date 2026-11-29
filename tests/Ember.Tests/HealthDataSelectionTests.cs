@@ -30,7 +30,7 @@ public class HealthDataSelectionTests
     public void Seeds_cover_exactly_the_health_entities_a_user_owns_directly()
         => Seeds.Keys.Should().BeEquivalentTo(DataLifecycle.Entities.Where(e => e.HealthData && e.Owner == "UserId").Select(e => e.Entity));
 
-    [Fact]
+    [DockerFact]
     public async Task A_withdrawn_user_with_one_row_of_any_health_entity_is_due_for_the_reminder_and_then_the_deletion()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));

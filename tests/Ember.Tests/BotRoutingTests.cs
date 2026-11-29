@@ -130,7 +130,7 @@ public class BotRoutingTests
         return ids;
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Every_custom_id_the_bot_emits_resolves_to_a_registered_component_handler()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -149,7 +149,7 @@ public class BotRoutingTests
         emitted.Where(id => !patterns.Any(p => Matches(p, id))).Should().BeEmpty("every emitted custom id needs a handler");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_reflection_dm_carries_only_ids_a_handler_serves()
     {
         var hour = new DateTimeOffset(2026, 1, 14, 10, 0, 0, TimeSpan.Zero);
@@ -185,7 +185,7 @@ public class BotRoutingTests
                    + $"|user={string.Join(",", (await db.Users.AsNoTracking().ToListAsync()).Select(u => $"{u.ConsentWithdrawnAt}:{u.DiscordReminders}:{u.GraceDaysPerWeek}"))}";
         });
 
-    [Fact]
+    [DockerFact]
     public async Task A_click_by_someone_else_on_a_habit_button_changes_nothing()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -217,7 +217,7 @@ public class BotRoutingTests
         (await StateAsync(host)).Should().Be(before);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_malformed_id_on_a_habit_button_changes_nothing_and_asks_to_retry()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -256,7 +256,7 @@ public class BotRoutingTests
         checkIn.Sent.Should().HaveCount(2).And.OnlyContain(r => r.Text == English.Get("checkin.button-error"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Owner_bound_buttons_refuse_someone_elses_click_and_a_mangled_owner_id()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
@@ -301,7 +301,7 @@ public class BotRoutingTests
         refused.Should().HaveCount(2 * (5 + 3 + 3 + 2 + 1)).And.OnlyContain(t => t == English.Get("common.not-yours") || t == English.Get("common.retry.comma"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_consent_answer_by_someone_else_or_with_a_mangled_owner_id_stores_nothing()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));

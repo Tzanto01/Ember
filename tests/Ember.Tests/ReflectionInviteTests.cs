@@ -13,7 +13,7 @@ public class ReflectionInviteTests
 {
     private const ulong UserId = 1601;
 
-    [Fact]
+    [DockerFact]
     public async Task OpenHabits_ListsOnlyDailyHabitsStillToLogForThatDay()
     {
         var now = new DateTimeOffset(2026, 1, 14, 10, 0, 0, TimeSpan.Zero);

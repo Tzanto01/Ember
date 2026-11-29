@@ -63,8 +63,7 @@ public partial class AccountService
     private async Task<bool> DeleteUserAsync(Guid userId, bool onlyUnprotected)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync();
-        if (_db.Database.IsNpgsql())
-            await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""");
+        await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""");
         if (onlyUnprotected && await IsProtectedAccountAsync(userId)) return false;
 
         var refs = await _db.LookoutUserRefs.Where(r => r.UserId == userId).OrderBy(r => r.CreatedAt).ThenBy(r => r.Ref)

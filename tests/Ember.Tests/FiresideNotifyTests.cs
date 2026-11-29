@@ -93,7 +93,7 @@ public class FiresideNotifyTests
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().FiresideLinks
             .Where(l => l.OwnerId == TestUsers.Id(owner) && l.FriendId == TestUsers.Id(friend)).Select(l => l.Id).SingleAsync());
 
-    [Fact]
+    [DockerFact]
     public async Task New_warmth_reaches_a_receiver_with_notifications_on_by_discord_dm_and_web_push_exactly_once()
     {
         var (host, push) = await CreateAsync();
@@ -115,7 +115,7 @@ public class FiresideNotifyTests
         push.Endpoints.Should().Equal(Endpoint(10));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Without_web_push_keys_new_warmth_still_reaches_the_receiver_by_discord_dm_and_pushes_nothing()
     {
         var (host, push) = await CreateAsync(withVapid: false);
@@ -131,7 +131,7 @@ public class FiresideNotifyTests
         push.Endpoints.Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Nothing_is_sent_when_notifications_are_off_or_the_warmth_is_muted_dismissed_or_its_link_is_gone()
     {
         var (host, push) = await CreateAsync();
@@ -162,7 +162,7 @@ public class FiresideNotifyTests
         push.Endpoints.Should().Equal(Endpoint(10));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_senders_name_is_escaped_so_markdown_in_it_is_not_rendered_as_a_link()
     {
         var (host, _) = await CreateAsync();
@@ -179,7 +179,7 @@ public class FiresideNotifyTests
             .NotContain(markdown).And.NotContain("https://");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_joined_notice_goes_out_once_to_an_owner_with_notifications_on_with_only_the_okay_button()
     {
         var (host, _) = await CreateAsync();

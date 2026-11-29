@@ -36,7 +36,7 @@ public class ReminderSkipTests
     private static Task WithHabitsAsync(IntegrationTestHost host, Func<HabitService, Guid, Task> action)
         => host.WithScopeAsync(async sp => await action(sp.GetRequiredService<HabitService>(), await TestUsers.UserIdAsync(sp, DiscordUser)));
 
-    [Fact]
+    [DockerFact]
     public async Task Skipping_today_silences_that_evenings_reminder_and_the_next_day_reminds_again()
     {
         var time = new FakeTimeProvider(NineBerlin);
@@ -55,7 +55,7 @@ public class ReminderSkipTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Stretch");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Skipping_from_the_reminder_dm_after_a_partial_check_in_keeps_the_count_and_silences_the_later_reminder_times()
     {
         var time = new FakeTimeProvider(NineBerlin.AddMinutes(-30));
@@ -78,7 +78,7 @@ public class ReminderSkipTests
         (log.Count, log.Completed, log.Skipped).Should().Be((1, false, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Counting_the_day_down_to_zero_is_not_a_skip_and_the_evening_reminder_is_still_sent()
     {
         var time = new FakeTimeProvider(NineBerlin);
@@ -92,7 +92,7 @@ public class ReminderSkipTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Stretch");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Clearing_a_skipped_day_brings_the_evening_reminder_back()
     {
         var time = new FakeTimeProvider(NineBerlin);
@@ -108,7 +108,7 @@ public class ReminderSkipTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Stretch");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Skipping_yesterday_keeps_todays_second_reminder()
     {
         var time = new FakeTimeProvider(NineBerlin);
@@ -133,7 +133,7 @@ public class ReminderSkipTests
         host.Discord.Messages.Should().HaveCount(2);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_check_in_after_a_skip_brings_the_later_reminder_back()
     {
         var time = new FakeTimeProvider(NineBerlin);
@@ -149,7 +149,7 @@ public class ReminderSkipTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Stretch");
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData(true, 0)]
     [InlineData(false, 1)]
     public async Task Changing_the_reminder_times_after_a_skip_today_still_sends_nothing_that_day_but_a_count_of_zero_is_reminded(bool skip, int expected)

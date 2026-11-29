@@ -37,7 +37,7 @@ public class BackfillTests
             .Where(l => l.HabitId == habitId).OrderBy(l => l.Date).ToListAsync())
             .Select(l => (l.Date, l.Completed)).ToList());
 
-    [Fact]
+    [DockerFact]
     public async Task BackfillingPastDays_StoresThemOnThoseDates_AndHealsTheStreak()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
@@ -53,7 +53,7 @@ public class BackfillTests
         HabitRules.ConsecutiveStreak(habit!, today, graceDays: 0, null).streak.Should().Be(5);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task FutureDaysAndDaysBeforeTheHabitStarted_AreRejected_AndTheStartDayIsAllowed()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
@@ -68,7 +68,7 @@ public class BackfillTests
         (await LogsAsync(host, habitId)).Should().Equal((new DateOnly(2027, 1, 1), true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task EditingAPastDay_SetsDoneThenNotDoneThenClearsIt()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
@@ -89,7 +89,7 @@ public class BackfillTests
         (await LogsAsync(host, habitId)).Should().BeEmpty();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Backfill_AcrossATimezoneChange_UsesTheCurrentTimezoneForTheAllowedRange()
     {
         // Created at 11:00 UTC on Jan 10: already Jan 11 in Kiritimati (UTC+14), still Jan 10 in Los Angeles (UTC-8).

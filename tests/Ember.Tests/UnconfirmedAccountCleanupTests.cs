@@ -37,19 +37,19 @@ public class UnconfirmedAccountCleanupTests
         });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task An_unconfirmed_signup_older_than_seven_days_is_deleted()
         => (await SurvivesCleanupAsync(Signup(daysOld: 8))).Should().BeFalse();
 
-    [Fact]
+    [DockerFact]
     public async Task An_unconfirmed_signup_younger_than_seven_days_is_kept()
         => (await SurvivesCleanupAsync(Signup(daysOld: 6))).Should().BeTrue();
 
-    [Fact]
+    [DockerFact]
     public async Task A_confirmed_account_is_kept()
         => (await SurvivesCleanupAsync(Signup(daysOld: 8, confirmed: true))).Should().BeTrue();
 
-    [Fact]
+    [DockerFact]
     public async Task An_unconfirmed_account_with_a_Discord_login_is_kept()
     {
         var user = Signup(daysOld: 8);
@@ -58,7 +58,7 @@ public class UnconfirmedAccountCleanupTests
         (await SurvivesCleanupAsync(user)).Should().BeTrue();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task An_unconfirmed_account_with_a_habit_is_kept()
     {
         var user = Signup(daysOld: 8);

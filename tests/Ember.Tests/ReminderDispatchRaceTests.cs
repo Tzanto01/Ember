@@ -18,36 +18,19 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class ReminderDispatchRaceTests
 {
-    [Theory]
+    [DockerTheory]
     [InlineData(HabitEdit.Snooze)]
     [InlineData(HabitEdit.NewReminderTime)]
     public Task HabitEditedWhileItsReminderIsSent_KeepsTheEditedNextReminder(HabitEdit edit)
         => Race.HabitEditedDuringSendAsync(edit, postgres: null);
 
-    [Fact]
+    [DockerFact]
     public Task RoutineEditedWhileItsReminderIsSent_KeepsTheEditedNextReminder()
         => Race.RoutineEditedDuringSendAsync(postgres: null);
 
-    [Fact]
+    [DockerFact]
     public Task HabitSnoozedWhileItsReminderIsSent_SendsNoSecondReminder()
         => Race.HabitSnoozedDuringSendWithSecondReminderAsync(postgres: null);
-}
-
-/// <summary>The same races against Postgres, the production database, where the compare-and-set runs as real SQL.</summary>
-[Collection("Postgres")]
-public class ReminderDispatchRacePostgresTests(PostgresFixture postgres)
-{
-    [DockerFact]
-    public async Task HabitSnoozedWhileItsReminderIsSent_KeepsTheSnooze()
-        => await Race.HabitEditedDuringSendAsync(HabitEdit.Snooze, await postgres.CreateDatabaseAsync());
-
-    [DockerFact]
-    public async Task RoutineEditedWhileItsReminderIsSent_KeepsTheEditedNextReminder()
-        => await Race.RoutineEditedDuringSendAsync(await postgres.CreateDatabaseAsync());
-
-    [DockerFact]
-    public async Task HabitSnoozedWhileItsReminderIsSent_SendsNoSecondReminder()
-        => await Race.HabitSnoozedDuringSendWithSecondReminderAsync(await postgres.CreateDatabaseAsync());
 }
 
 public enum HabitEdit { Snooze, NewReminderTime }

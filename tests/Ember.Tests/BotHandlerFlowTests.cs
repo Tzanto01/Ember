@@ -80,7 +80,7 @@ public class BotHandlerFlowTests
     private static Task<User> AccountAsync(IntegrationTestHost host)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.AsNoTracking().SingleAsync());
 
-    [Theory]
+    [DockerTheory]
     [InlineData("today", 0)]
     [InlineData("3days", 2)]
     [InlineData("1week", 6)]
@@ -96,7 +96,7 @@ public class BotHandlerFlowTests
         (habit.PausedFrom, habit.PausedUntil).Should().Be((Today, Today.AddDays(daysThroughToday)));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Pause_resume_ends_a_running_pause_yesterday()
     {
         await using var host = await HostAsync();
@@ -110,7 +110,7 @@ public class BotHandlerFlowTests
         (habit.PausedFrom, habit.PausedUntil).Should().Be((Today.AddDays(-5), Today.AddDays(-1)));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Pause_for_a_habit_that_is_not_yours_or_has_a_broken_id_answers_without_pausing()
     {
         await using var host = await HostAsync();
@@ -124,7 +124,7 @@ public class BotHandlerFlowTests
         (await HabitAsync(host, habitId)).PausedUntil.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Delete_confirm_removes_only_the_clickers_own_habit()
     {
         await using var host = await HostAsync();
@@ -138,7 +138,7 @@ public class BotHandlerFlowTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Habits.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Slip_buttons_add_one_slip_to_todays_count_for_a_let_go_habit_only()
     {
         await using var host = await HostAsync();
@@ -159,7 +159,7 @@ public class BotHandlerFlowTests
         slips.Should().ContainSingle().Which.Should().Match<HabitSlip>(s => s.HabitId == letGoId && s.Date == Today && s.Count == 2);
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData("0", 0)]
     [InlineData("3", 3)]
     public async Task Grace_button_stores_zero_to_three_days(string days, int expected)
@@ -172,7 +172,7 @@ public class BotHandlerFlowTests
         (await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().GetGraceDaysAsync(await TestUsers.UserIdAsync(sp, User)))).Should().Be(expected);
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData("4")]
     [InlineData("-1")]
     [InlineData("many")]
@@ -187,7 +187,7 @@ public class BotHandlerFlowTests
         (await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().GetGraceDaysAsync(await TestUsers.UserIdAsync(sp, User)))).Should().Be(1);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Rename_modal_stores_the_trimmed_name_and_a_blank_one_changes_nothing()
     {
         await using var host = await HostAsync();
@@ -201,7 +201,7 @@ public class BotHandlerFlowTests
         (await HabitAsync(host, habitId)).Name.Should().Be("Evening walk");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Check_in_done_button_adds_a_check_in_for_today_and_skip_marks_the_day_skipped()
     {
         await using var host = await HostAsync();
@@ -219,7 +219,7 @@ public class BotHandlerFlowTests
         logs.Select(l => (l.HabitId, l.Date, l.Completed, l.Count, l.Skipped)).Should().Equal((doneId, Today, true, 1, false), (skipId, Today, false, 0, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Check_in_skip_button_and_reminder_skip_button_on_a_partly_done_day_both_skip_it_keeping_the_count()
     {
         await using var host = await HostAsync();
@@ -244,7 +244,7 @@ public class BotHandlerFlowTests
             .Should().Equal((checkinId, Today, false, 1, true), (reminderId, Today, false, 1, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Check_in_skip_button_on_a_done_day_keeps_it_done_and_unskipped()
     {
         await using var host = await HostAsync();
@@ -264,7 +264,7 @@ public class BotHandlerFlowTests
         (log.Date, log.Completed, log.Count, log.Skipped).Should().Be((Today, true, 1, false));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Check_in_skip_slip_and_rename_buttons_write_nothing_without_consent()
     {
         await using var host = await HostAsync();
@@ -278,7 +278,7 @@ public class BotHandlerFlowTests
         (await HabitAsync(host, buildId)).Name.Should().Be("Walk");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Frequency_weekly_button_sets_a_weekly_habit_with_the_chosen_target()
     {
         await using var host = await HostAsync();
@@ -290,7 +290,7 @@ public class BotHandlerFlowTests
         (habit.FrequencyType, habit.WeeklyTarget, habit.TimesPerDay).Should().Be((FrequencyType.Weekly, 4, 1));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Frequency_days_select_turns_the_chosen_weekdays_into_the_schedule_bitmask()
     {
         await using var host = await HostAsync();
@@ -302,7 +302,7 @@ public class BotHandlerFlowTests
         (habit.FrequencyType, habit.Days).Should().Be((FrequencyType.Weekdays, ScheduleDays.Mon | ScheduleDays.Wed | ScheduleDays.Sun));
     }
 
-    [Theory]
+    [DockerTheory]
     [InlineData("")]
     [InlineData("mon,tue,wed,thu,fri,sat,sun")]
     [InlineData("mon,funday")]
@@ -318,7 +318,7 @@ public class BotHandlerFlowTests
         (await HabitAsync(host, habitId)).FrequencyType.Should().Be(FrequencyType.Daily);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Frequency_times_select_sets_times_per_day_keeps_the_weekdays_and_refuses_values_above_the_maximum()
     {
         await using var host = await HostAsync();
@@ -333,7 +333,7 @@ public class BotHandlerFlowTests
         tooMany.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Get("freq.retry"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Frequency_times_select_on_a_weekly_habit_is_refused()
     {
         await using var host = await HostAsync();
@@ -346,7 +346,7 @@ public class BotHandlerFlowTests
         (await HabitAsync(host, habitId)).TimesPerDay.Should().Be(1);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Frequency_menu_offers_the_schedule_buttons_for_a_build_habit_and_only_the_web_hint_for_a_let_go_habit()
     {
         await using var host = await HostAsync();
@@ -366,7 +366,7 @@ public class BotHandlerFlowTests
         letGo.Sent.Single().Components.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Withdraw_command_asks_with_confirm_and_cancel_buttons_bound_to_the_asker()
     {
         await using var host = await HostAsync();
@@ -378,7 +378,7 @@ public class BotHandlerFlowTests
         BotHandlers.ButtonIds(reply.Components).Should().Equal($"privacy:withdraw:confirm:{User}", $"privacy:withdraw:cancel:{User}");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Withdraw_confirm_withdraws_the_consent_only_for_its_owner()
     {
         await using var host = await HostAsync();
@@ -392,7 +392,7 @@ public class BotHandlerFlowTests
         (await AccountAsync(host)).ConsentWithdrawnAt.Should().Be(Now.UtcDateTime);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Withdraw_confirm_for_an_account_without_consent_or_data_withdraws_nothing()
     {
         await using var host = await HostAsync();
@@ -403,7 +403,7 @@ public class BotHandlerFlowTests
         (await AccountAsync(host)).ConsentWithdrawnAt.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Delete_start_asks_for_confirmation_with_buttons_bound_to_the_owner_and_refuses_everyone_else()
     {
         await using var host = await HostAsync();
@@ -417,7 +417,7 @@ public class BotHandlerFlowTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.CountAsync())).Should().Be(1);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Delete_confirm_deletes_the_account_only_for_its_owner()
     {
         await using var host = await HostAsync();
@@ -430,7 +430,7 @@ public class BotHandlerFlowTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Export_command_builds_the_discord_csv_by_default_and_json_on_request()
     {
         await using var host = await HostAsync();
@@ -453,7 +453,7 @@ public class BotHandlerFlowTests
         jsonFile.Content.Should().NotContain("private words");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Export_command_for_an_unknown_user_says_there_is_nothing_to_export()
     {
         await using var host = await HostAsync();
@@ -464,7 +464,7 @@ public class BotHandlerFlowTests
         replies.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Get("export.nothing"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Timezone_set_stores_the_zone_and_reschedules_reminders_while_an_unknown_zone_changes_nothing()
     {
         await using var host = await HostAsync();
@@ -481,7 +481,7 @@ public class BotHandlerFlowTests
         (await HabitAsync(host, habitId)).NextReminderUtc.Should().Be(new DateTime(2027, 1, 15, 17, 0, 0, DateTimeKind.Utc));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Timezone_show_names_the_stored_zone()
     {
         await using var host = await HostAsync();
@@ -492,7 +492,7 @@ public class BotHandlerFlowTests
         replies.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Format("timezone.show", "Asia/Tokyo"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Onboarding_timezone_pick_stores_the_zone_and_an_unknown_zone_or_region_answers_without_storing()
     {
         await using var host = await HostAsync();

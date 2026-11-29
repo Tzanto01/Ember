@@ -42,7 +42,7 @@ public class CreateOnWriteTests
 
     private static Task<object?> NothingAsync(IServiceProvider sp) => Task.FromResult<object?>(null);
 
-    [Fact]
+    [DockerFact]
     public async Task Grace_button_from_an_unknown_discord_user_creates_the_user_with_the_locale_language_and_stores_the_days()
     {
         await using var host = await HostAsync();
@@ -52,7 +52,7 @@ public class CreateOnWriteTests
         (await OnlyUserAsync(host)).GraceDaysPerWeek.Should().Be(3);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Streaks_button_from_an_unknown_discord_user_creates_the_user_with_the_locale_language_and_stores_the_choice()
     {
         await using var host = await HostAsync();
@@ -62,7 +62,7 @@ public class CreateOnWriteTests
         (await OnlyUserAsync(host)).ShowStreaks.Should().BeTrue();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Streaks_tip_from_an_unknown_discord_user_creates_the_user_with_the_locale_language_and_stores_the_choice()
     {
         await using var host = await HostAsync();
@@ -72,7 +72,7 @@ public class CreateOnWriteTests
         (await OnlyUserAsync(host)).ShowStreaks.Should().BeTrue();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Timezone_set_from_an_unknown_discord_user_creates_the_user_with_the_locale_language_and_stores_the_zone()
     {
         await using var host = await HostAsync();
@@ -83,7 +83,7 @@ public class CreateOnWriteTests
         (await OnlyUserAsync(host)).Timezone.Should().Be("Europe/Berlin");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Onboarding_timezone_pick_from_an_unknown_discord_user_creates_the_user_with_the_locale_language_and_stores_the_zone()
     {
         await using var host = await HostAsync();
@@ -94,7 +94,7 @@ public class CreateOnWriteTests
         (await OnlyUserAsync(host)).Timezone.Should().Be("Pacific/Auckland");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Consent_agree_from_an_unknown_discord_user_creates_the_user_with_the_locale_language_and_records_the_consent()
     {
         await using var host = await HostAsync();
@@ -106,7 +106,7 @@ public class CreateOnWriteTests
         user.ConsentWithdrawnAt.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Second_reminder_from_an_unknown_discord_user_creates_the_user_with_the_locale_language_and_stores_the_delay()
     {
         await using var host = await HostAsync();

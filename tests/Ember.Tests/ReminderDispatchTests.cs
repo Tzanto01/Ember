@@ -62,7 +62,7 @@ public class ReminderDispatchTests
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Habits
             .Where(h => h.Id == habitId).Select(h => h.NextReminderUtc).SingleAsync());
 
-    [Fact]
+    [DockerFact]
     public async Task DueReminder_IsSentWithCheckInButtons_AndAdvancesToTheNextLocalOccurrence()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now), DueHabit(1, 10));
@@ -86,7 +86,7 @@ public class ReminderDispatchTests
         host.Discord.Messages.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ReminderOverdueByMoreThanTwoHours_IsAdvancedWithoutSending()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now),
@@ -100,7 +100,7 @@ public class ReminderDispatchTests
         (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task PausedOrAlreadyCompletedToday_IsAdvancedWithoutSending()
     {
         var paused = DueHabit(1, 10);
@@ -119,7 +119,7 @@ public class ReminderDispatchTests
         (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ALetGoReminder_IsSentEvenWithoutAnyLogAndSkippedOnAPausedDay_AndBothAdvanceToTheNextDay()
     {
         var quiet = DueHabit(1, 10);
@@ -137,7 +137,7 @@ public class ReminderDispatchTests
         (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task LowDay_SilencesThatDaysReminder_AdvancesIt_AndTheNextDayStillReminds()
     {
         var time = new FakeTimeProvider(Now);
@@ -160,7 +160,7 @@ public class ReminderDispatchTests
         host.Discord.Messages.Where(m => m.UserId == 10).Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeekdaysAndMultiCountHabits_RemindOnlyOnScheduledDaysThatAreNotDone()
     {
         var offday = DueHabit(1, 10);
@@ -184,7 +184,7 @@ public class ReminderDispatchTests
         (await NextReminderAsync(host, 3)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task WeeklyHabit_RemindsOnOpenDaysUntilTheWeeksTargetIsMet_ThenAgainFromMonday()
     {
         Habit Weekly(int id, params int[] days)
@@ -218,7 +218,7 @@ public class ReminderDispatchTests
         SentFor(2).Should().Be(1);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Snooze_SendsAgainAfterAnHour_ThenReturnsToTheDailyTime()
     {
         var time = new FakeTimeProvider(Now);
@@ -242,7 +242,7 @@ public class ReminderDispatchTests
         (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task TransientSendFailure_DoesNotBlockOthers_AndIsRetriedFiveMinutesLaterOnce()
     {
         var time = new FakeTimeProvider(Now);
@@ -273,7 +273,7 @@ public class ReminderDispatchTests
     internal static Task<User> UserAsync(IntegrationTestHost host, long userId)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.SingleAsync(u => u.Id == TestUsers.Id(userId)));
 
-    [Fact]
+    [DockerFact]
     public async Task ThreeUndeliverableReminders_PauseDmReminders_UntilTheUserIsReachableAgain()
     {
         var time = new FakeTimeProvider(Now);
@@ -303,7 +303,7 @@ public class ReminderDispatchTests
         (await UserAsync(host, 10)).DmRemindersPausedAt.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task UserWithoutDiscordLogin_IsAdvancedWithoutSending_AndNeverCountsAsADmFailure()
     {
         var time = new FakeTimeProvider(Now);
@@ -326,7 +326,7 @@ public class ReminderDispatchTests
         user.DmRemindersPausedAt.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task DeliveredReminder_ResetsTheConsecutiveFailureCount()
     {
         var time = new FakeTimeProvider(Now);
@@ -348,7 +348,7 @@ public class ReminderDispatchTests
         user.DmRemindersPausedAt.Should().BeNull();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ShutdownAfterASend_StillSavesTheAdvance_AndStopsBeforeTheNextHabit()
     {
         using var shutdown = new CancellationTokenSource();
@@ -366,7 +366,7 @@ public class ReminderDispatchTests
         next.Should().BeEquivalentTo(new DateTime?[] { TomorrowNineBerlin, Now.UtcDateTime });
     }
 
-    [Fact]
+    [DockerFact]
     public async Task GapShiftedDailyReminder_UsesTheRegularCopy_NotTheSnoozedOne()
     {
         // 02:30 doesn't exist in Berlin on 2027-03-28; the reminder fires at 03:00 CEST (01:00 UTC).
@@ -380,7 +380,7 @@ public class ReminderDispatchTests
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().NotContain("Snoozed");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task HabitThatFailsBeforeSending_StaysDueForThreeAttempts_ThenMovesToItsNextReminderTime_AndOthersStillGo()
     {
         var time = new FakeTimeProvider(Now.AddMinutes(5));
@@ -401,7 +401,7 @@ public class ReminderDispatchTests
         host.Discord.Messages.Should().ContainSingle();
     }
 
-    [Fact]
+    [DockerFact]
     public async Task TransientFailures_AreTriedThreeTimesFiveMinutesApart_ThenMoveOn_AndCountOnceTowardsThePause()
     {
         var time = new FakeTimeProvider(Now);
@@ -421,7 +421,7 @@ public class ReminderDispatchTests
         (await UserAsync(host, 10)).DmFailureCount.Should().Be(1);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task NonTransientSendFailure_IsNotRetried()
     {
         var time = new FakeTimeProvider(Now);
@@ -436,7 +436,7 @@ public class ReminderDispatchTests
         (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task UndeliverableDm_WhileAnotherChannelIsRetried_CountsOnceForTheReminder()
     {
         var time = new FakeTimeProvider(Now);
@@ -488,7 +488,7 @@ public class ReminderDispatchTests
         }
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ReminderChanges_KeepNextReminderInSyncWithTimeAndTimezone()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now));

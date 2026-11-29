@@ -95,7 +95,7 @@ public class ReminderTimesTests
     private static Task CheckInAsync(IntegrationTestHost host, int habitId)
         => host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().AddCheckInAsync(TestUsers.Id(DiscordUser), habitId, Today));
 
-    [Fact]
+    [DockerFact]
     public async Task A_three_times_habit_sends_at_each_time_while_open_and_stops_once_the_day_reaches_three()
     {
         var time = new FakeTimeProvider(Now);
@@ -119,7 +119,7 @@ public class ReminderTimesTests
         (await RemindersAsync(host, 1)).Next.Should().Be(Utc(1, 16, 7));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task The_second_reminder_is_skipped_when_the_next_regular_reminder_comes_first_or_at_the_same_time()
     {
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now), 30,
@@ -135,7 +135,7 @@ public class ReminderTimesTests
         (await RemindersAsync(host, 3)).Should().Be(((DateTime?)Utc(1, 15, 12), (DateTime?)Utc(1, 15, 7, 30)));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_low_day_marked_after_the_first_reminder_drops_the_second_reminder_unsent()
     {
         var time = new FakeTimeProvider(Now);

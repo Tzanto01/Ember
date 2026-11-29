@@ -9,7 +9,7 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class JobWiringGoldenTests
 {
-    [Fact]
+    [DockerFact]
     public async Task RegisteredQuartzJobs_KeepTheirTriggerKeysCronsTimeZonesAndConcurrencyRule()
     {
         await using var host = await IntegrationTestHost.CreateAsync();

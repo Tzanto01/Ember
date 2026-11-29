@@ -6,7 +6,6 @@ using Ember.Bot.Discord.Messages;
 using Ember.Core.Data;
 using Ember.Core.Models;
 using FluentAssertions;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,14 +22,13 @@ public class InteractionNoticeWiringTests
 {
     private const ulong DiscordId = 930;
 
-    [Fact]
+    [DockerFact]
     public async Task After_an_interaction_a_paused_user_without_consent_gets_the_dm_pause_notice_and_the_consent_prompt()
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        var connectionString = await IntegrationTestHost.CreateMigratedDatabaseAsync();
         using var host = AppHost.CreateHostBuilder([], new EmberHostOptions
         {
-            ConfigureDbContext = (options, _) => options.UseSqlite(connection),
+            ConfigureDbContext = (options, _) => options.UseNpgsql(connectionString),
         }).ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?> { ["BotToken"] = null }))
             .Build();
 

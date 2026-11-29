@@ -151,12 +151,9 @@ public class FiresideService
 
     private static string HashCode(string normalized) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
 
-    private async Task LockUsersAsync(Guid first, Guid second, CancellationToken cancellationToken = default)
-    {
-        if (_db.Database.IsNpgsql())
-            await _db.Database.ExecuteSqlAsync(
-                $"""SELECT 1 FROM "AspNetUsers" WHERE "Id" IN ({first}, {second}) ORDER BY "Id" FOR UPDATE""", cancellationToken);
-    }
+    private Task LockUsersAsync(Guid first, Guid second, CancellationToken cancellationToken = default)
+        => _db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "AspNetUsers" WHERE "Id" IN ({first}, {second}) ORDER BY "Id" FOR UPDATE""", cancellationToken);
 
     private static (DateTime Start, DateTime End) LocalDayUtc(string? timezone, TimeProvider time)
     {

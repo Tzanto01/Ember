@@ -15,7 +15,7 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class BotInteractionsGoldenTests
 {
-    [Fact]
+    [DockerFact]
     public async Task RegisteredSlashCommands_ComponentIds_AndModalIds_MatchTheReviewedGolden()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);

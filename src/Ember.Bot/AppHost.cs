@@ -146,10 +146,7 @@ public static class AppHost
     {
         using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<EmberDbContext>();
-        if (db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
-            await db.Database.EnsureCreatedAsync(cancellationToken);
-        else
-            await db.Database.MigrateAsync(cancellationToken);
+        await db.Database.MigrateAsync(cancellationToken);
 
         await scope.ServiceProvider.GetRequiredService<ReminderService>().BackfillNextRemindersAsync(cancellationToken);
     }

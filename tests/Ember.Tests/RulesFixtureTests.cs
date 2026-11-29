@@ -16,7 +16,7 @@ namespace Ember.Tests;
 /// <summary>
 /// Keeps docs/contracts/fixtures/rules-v1.json (the rules the no-account client reimplements) equal to what Core computes.
 /// With <c>EMBER_WRITE_FIXTURES=1</c> it rewrites each case's <c>expected</c> from the case's inputs instead of asserting.
-/// The edit cases run through <see cref="HabitService"/> on an in-memory SQLite host, hence the integration collection.
+/// The edit cases run through <see cref="HabitService"/> on a Postgres test host, hence the integration collection.
 /// </summary>
 [Collection("Integration")]
 public partial class RulesFixtureTests
@@ -115,7 +115,7 @@ public partial class RulesFixtureTests
         SaveOrAssert(root, failures);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Core_edits_match_the_shared_rules_fixtures()
     {
         var root = LoadFixture();
@@ -182,7 +182,7 @@ public partial class RulesFixtureTests
     public void Core_limits_match_the_shared_rules_fixtures()
     {
         var root = LoadFixture();
-        using var db = new EmberDbContext(new DbContextOptionsBuilder<EmberDbContext>().UseSqlite("Data Source=:memory:").Options);
+        using var db = new EmberDbContext(new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql().Options);
         int MaxLength<T>(string property) => db.Model.FindEntityType(typeof(T))!.FindProperty(property)!.GetMaxLength()!.Value;
 
         var computed = JsonSerializer.SerializeToNode(new

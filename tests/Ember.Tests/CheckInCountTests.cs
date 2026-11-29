@@ -37,7 +37,7 @@ public class CheckInCountTests
                 .Where(l => l.HabitId == habitId).OrderBy(l => l.Date).ToListAsync())
             .Select(l => (l.Date, l.Count, l.Completed)).ToList());
 
-    [Fact]
+    [DockerFact]
     public async Task AddCheckIn_CountsUpToTheTarget_AndStopsThere()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 3);
@@ -52,7 +52,7 @@ public class CheckInCountTests
         (await LogsAsync(host, habitId)).Should().Equal((Today, 3, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task SetCountAndCheckIn_KeepCompletedInLineWithTheCount()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 2);
@@ -78,7 +78,7 @@ public class CheckInCountTests
         (await LogsAsync(host, habitId)).Should().Equal((yesterday, 2, true), (Today, 1, false));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task RaisingTimesPerDay_KeepsPastDoneDaysAndTheStreak_AndRecomputesOnlyToday()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 1);
@@ -106,7 +106,7 @@ public class CheckInCountTests
         (await LogsAsync(host, habitId)).Should().Contain((days[0], 2, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task LoweringTimesPerDay_MakesPastCountsThatReachTheTargetDoneAndClampsThem()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 3);
@@ -128,7 +128,7 @@ public class CheckInCountTests
         (await LogsAsync(host, habitId)).Should().Equal((yesterday, 1, true), (Today, 1, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task LoweringTimesPerDay_OnASkippedPartlyDoneDay_MakesItDoneAndNoLongerSkipped()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 3);
@@ -150,7 +150,7 @@ public class CheckInCountTests
         (await SkipLogsAsync(host, habitId)).Should().Equal((yesterday, 2, true, false), (Today, 1, false, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ReminderDoneButton_AddsOneCheckIn()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 2);
@@ -176,7 +176,7 @@ public class CheckInCountTests
     private static Task WithServiceAsync(IntegrationTestHost host, Func<HabitService, Guid, Task> action)
         => host.WithScopeAsync(async sp => await action(sp.GetRequiredService<HabitService>(), await TestUsers.UserIdAsync(sp, UserId)));
 
-    [Fact]
+    [DockerFact]
     public async Task ReminderSkipButton_OnAPartlyDoneDay_KeepsTheCountAndMarksTheDaySkipped()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 3);
@@ -195,7 +195,7 @@ public class CheckInCountTests
         (await SkipLogsAsync(host, habitId)).Should().Equal((Today, 2, false, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task ReminderSkipButton_TappedTheNextDayOnAPartlyDoneDay_SkipsThatDayKeepingItsCount()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 3);
@@ -213,7 +213,7 @@ public class CheckInCountTests
         (await SkipLogsAsync(host, habitId)).Should().Equal((yesterday, 1, false, true));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Skip_MarksTheDaySkipped_AndEveryOtherWriteOfTheDayClearsTheMarker()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 2);

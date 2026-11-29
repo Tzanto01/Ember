@@ -13,7 +13,7 @@ public class HabitDaysTests
 {
     private const ulong UserId = 990;
 
-    [Fact]
+    [DockerFact]
     public async Task GetHabitDays_ReportsEachLocalDayOldestFirst()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
@@ -52,7 +52,7 @@ public class HabitDaysTests
             new HabitDay(new DateOnly(2027, 1, 18), DayState.Pending, null, 0));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task GetHabitDays_ForSomeoneElsesHabit_ReturnsNull()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero)));

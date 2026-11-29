@@ -100,7 +100,7 @@ public class WebPushReminderTests
         var builder = AppHost.CreateHostBuilder(["--WebPush:PublicKey=only-the-public-key"], new EmberHostOptions
         {
             IncludeDiscordGateway = false,
-            ConfigureDbContext = (options, _) => options.UseSqlite("Data Source=:memory:"),
+            ConfigureDbContext = (options, _) => options.UseNpgsql(),
         });
 
         var build = () => builder.Build();
@@ -108,7 +108,7 @@ public class WebPushReminderTests
         build.Should().Throw<InvalidOperationException>().WithMessage("*WebPush*");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task EachDueReminder_GoesOnlyToTheDestinationsNotExcludedThatTheUserCanReceive()
     {
         var (host, push, _) = await CreateAsync(
@@ -129,7 +129,7 @@ public class WebPushReminderTests
         (await UserAsync(host, 60)).DmFailureCount.Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task AReminderExcludedFromEveryServerDestination_SendsNeitherDiscordNorWebPush_AndStillAdvances()
     {
         var (host, push, _) = await CreateAsync(new Seed(10, [Endpoint("u10")], Discord: false, Push: false));
@@ -142,7 +142,7 @@ public class WebPushReminderTests
         (await NextReminderAsync(host, 10)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task RunningTheDispatchTwiceForTheSameDueTime_SendsOncePerChannel()
     {
         var (host, push, _) = await CreateAsync(new Seed(30, [Endpoint("u30")]));
@@ -156,7 +156,7 @@ public class WebPushReminderTests
         (await NextReminderAsync(host, 30)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task PushOutcomesNeverTouchTheDmFailureCount_AndDmPausedUsersStillGetPush()
     {
         var (host, push, time) = await CreateAsync(
@@ -183,7 +183,7 @@ public class WebPushReminderTests
         push.Endpoints.Count(e => e == Endpoint("u20")).Should().Be(4);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task SubscriptionsThePushServiceReportsGone_AreDeleted_AndTheRequestIsEncryptedAndVapidSigned()
     {
         var (host, push, _) = await CreateAsync(
@@ -211,7 +211,7 @@ public class WebPushReminderTests
         click.GetProperty("url").GetString().Should().Be("/today");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_single_habit_reminder_carries_a_one_time_done_token_and_a_routine_reminder_does_not()
     {
         var (host, push, _) = await CreateAsync(
@@ -266,7 +266,7 @@ public class WebPushReminderTests
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.SessionId, session.Id));
         });
 
-    [Fact]
+    [DockerFact]
     public async Task A_let_go_habits_push_opens_its_history_with_no_done_action_and_is_not_remembered_or_repeated()
     {
         var (host, push, time) = await CreateAsync(
@@ -292,7 +292,7 @@ public class WebPushReminderTests
         (await PushRemindersAsync(host)).Should().Be(1);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Only_subscriptions_of_a_live_session_get_the_done_token()
     {
         var (host, push, _) = await CreateAsync(new Seed(30, [Endpoint("live"), Endpoint("legacy"), Endpoint("expired")], Discord: false));
@@ -309,7 +309,7 @@ public class WebPushReminderTests
         bodyLength("expired").Should().Be(bodyLength("legacy"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Only_a_browser_that_opted_in_gets_the_habit_name()
     {
         var (host, push, _) = await CreateAsync(new Seed(30, [Endpoint("named"), Endpoint("generic")], Discord: false));
@@ -331,7 +331,7 @@ public class WebPushReminderTests
             - WebPushSender.BuildPayload("A gentle nudge from Ember", tag: tag).Length);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Without_any_live_session_no_token_is_created()
     {
         var (host, push, _) = await CreateAsync(new Seed(30, [Endpoint("legacy")], Discord: false));
@@ -343,7 +343,7 @@ public class WebPushReminderTests
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().ReminderActionTokens.CountAsync())).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Without_web_push_keys_a_due_reminder_is_still_sent_as_a_dm_and_stores_no_token_and_no_push_reminder()
     {
         var (host, push, _) = await CreateAsync(withVapid: false, new Seed(30, [Endpoint("live")]));
@@ -388,7 +388,7 @@ public class WebPushReminderTests
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.Where(u => u.Id == TestUsers.Id(id))
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.SecondReminderMinutes, minutes)));
 
-    [Fact]
+    [DockerFact]
     public async Task A_second_reminder_goes_out_over_web_push_with_the_second_payload()
     {
         var (host, push, time) = await CreateAsync(new Seed(20, [Endpoint("a")], Discord: false));
@@ -404,7 +404,7 @@ public class WebPushReminderTests
             .Be(WebPushReminderChannel.SecondPayload.Length - WebPushReminderChannel.Payload.Length);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task An_undeliverable_second_reminder_dm_does_not_count_as_another_dm_failure()
     {
         var (host, push, time) = await CreateAsync(new Seed(20, [Endpoint("a")]));
@@ -445,7 +445,7 @@ public class WebPushReminderTests
 
     private static readonly DateOnly Today = new(2027, 1, 15);
 
-    [Fact]
+    [DockerFact]
     public async Task Excluding_one_browser_still_reminds_the_others_first_and_second_time()
     {
         var (host, push, time) = await CreateAsync(new Seed(20, [Endpoint("a"), Endpoint("b")], Discord: false));
@@ -460,7 +460,7 @@ public class WebPushReminderTests
         push.Endpoints.Should().Equal(Endpoint("b"), Endpoint("b"));
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_browser_turned_off_gets_no_reminder_for_any_habit_while_discord_still_does()
     {
         var (host, push, _) = await CreateAsync(new Seed(20, [Endpoint("a")]));
@@ -483,7 +483,7 @@ public class WebPushReminderTests
         host.Discord.Messages.Should().HaveCount(2);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Discord_reminders_go_only_to_accounts_that_answered_yes()
     {
         var (host, _, _) = await CreateAsync(
@@ -498,7 +498,7 @@ public class WebPushReminderTests
         (await NextReminderAsync(host, 10)).Should().Be(TomorrowNineBerlin);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Logging_a_habit_sends_one_clear_push_with_its_tag_to_the_browsers_it_reminds_on()
     {
         var (host, push, _) = await CreateAsync(new Seed(20, [Endpoint("a"), Endpoint("b")], Discord: false));
@@ -533,7 +533,7 @@ public class WebPushReminderTests
         JsonNode.Parse(WebPushSender.BuildPayload("x", tag: "habit-3"))!["notification"]!["tag"]!.GetValue<string>().Should().Be("habit-3");
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_delivered_reminder_that_expires_unlogged_is_forgotten_without_a_push()
     {
         var (host, push, time) = await CreateAsync(new Seed(20, [Endpoint("a")], Discord: false));
@@ -552,7 +552,7 @@ public class WebPushReminderTests
         (await PushRemindersAsync(host)).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task Transient_discord_failures_next_to_a_delivered_push_never_pause_dm_reminders()
     {
         var (host, push, _) = await CreateAsync(new Seed(20, [Endpoint("a")]));
@@ -578,7 +578,7 @@ public class WebPushReminderTests
         user.DmFailureCount.Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_routine_reminder_with_a_rest_day_member_is_cleared_once_the_members_due_today_are_logged()
     {
         var (host, push, _) = await CreateAsync(new Seed(20, [Endpoint("a")], Discord: false));
@@ -616,7 +616,7 @@ public class WebPushReminderTests
         (await PushRemindersAsync(host)).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_routine_reminder_whose_other_member_is_skipped_today_is_cleared_once_the_listed_one_is_logged()
     {
         var (host, push, _) = await CreateAsync(new Seed(20, [Endpoint("a")], Discord: false));
@@ -656,7 +656,7 @@ public class WebPushReminderTests
         (await PushRemindersAsync(host)).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_routine_reminder_whose_members_are_all_skipped_is_cleared_with_nothing_left_instead_of_logged()
     {
         var (host, push, _) = await CreateAsync(new Seed(20, [Endpoint("a")], Discord: false));
@@ -697,7 +697,7 @@ public class WebPushReminderTests
         (await PushRemindersAsync(host)).Should().Be(0);
     }
 
-    [Fact]
+    [DockerFact]
     public async Task A_routine_reminder_delivered_by_web_push_is_cleared_once_when_every_member_is_logged()
     {
         var (host, push, _) = await CreateAsync(new Seed(20, [Endpoint("a")], Discord: false));
