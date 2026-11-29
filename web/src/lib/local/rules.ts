@@ -296,6 +296,7 @@ export function habitView(data: LocalData, habitId: number, today: LocalDateStri
       portionAmount: null,
       portionUnit: null,
       pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
+      pillSlots: [],
       routineId: null,
     };
   }
@@ -335,6 +336,7 @@ export function habitView(data: LocalData, habitId: number, today: LocalDateStri
     portionAmount: habit.portionAmount ?? null,
     portionUnit: habit.portionUnit ?? null,
     pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
+    pillSlots: habit.pillSlots ?? [],
     routineId: habit.routineId,
   };
 }

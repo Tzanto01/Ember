@@ -22,8 +22,8 @@ describe('picture taps', () => {
 describe('pill box', () => {
   it('labels slots with the reminder times when there is one per slot, else with ordinals', () => {
     expect(pillSlots({ timesPerDay: 2, reminderTimes: ['08:00', '20:00'] }, 1)).toEqual([
-      { index: 0, taken: true, label: { kind: 'time', time: '08:00' } },
-      { index: 1, taken: false, label: { kind: 'time', time: '20:00' } },
+      { index: 0, taken: true, label: { kind: 'time', time: '08:00' }, note: null },
+      { index: 1, taken: false, label: { kind: 'time', time: '20:00' }, note: null },
     ]);
     expect(
       pillSlots({ timesPerDay: 3, reminderTimes: ['08:00'] }, 0).map((slot) => slot.label),
@@ -31,6 +31,60 @@ describe('pill box', () => {
       { kind: 'ordinal', position: 1 },
       { kind: 'ordinal', position: 2 },
       { kind: 'ordinal', position: 3 },
+    ]);
+  });
+
+  it('labels a named slot with its name before its reminder time or ordinal and gives every slot its note', () => {
+    const pillSlotsOf = [
+      { name: 'Morning', note: 'Vitamin D, magnesium' },
+      { name: '', note: 'Iron' },
+    ];
+    expect(
+      pillSlots(
+        { timesPerDay: 3, reminderTimes: ['08:00', '13:00', '20:00'], pillSlots: pillSlotsOf },
+        0,
+      ),
+    ).toEqual([
+      {
+        index: 0,
+        taken: false,
+        label: { kind: 'name', name: 'Morning' },
+        note: 'Vitamin D, magnesium',
+      },
+      { index: 1, taken: false, label: { kind: 'time', time: '13:00' }, note: 'Iron' },
+      { index: 2, taken: false, label: { kind: 'time', time: '20:00' }, note: null },
+    ]);
+    expect(
+      pillSlots(
+        {
+          timesPerDay: 2,
+          reminderTimes: [],
+          pillSlots: [
+            { name: '', note: '' },
+            { name: 'Bedtime', note: '' },
+          ],
+        },
+        1,
+      ),
+    ).toEqual([
+      { index: 0, taken: true, label: { kind: 'ordinal', position: 1 }, note: null },
+      { index: 1, taken: false, label: { kind: 'name', name: 'Bedtime' }, note: null },
+    ]);
+  });
+
+  it('keeps slots beyond times per day out of the pill box', () => {
+    const slots = [
+      { name: 'Morning', note: '' },
+      { name: 'Noon', note: '' },
+      { name: 'Bedtime', note: 'Zinc' },
+    ];
+    expect(
+      pillSlots({ timesPerDay: 2, reminderTimes: [], pillSlots: slots }, 0).map(
+        (slot) => slot.label,
+      ),
+    ).toEqual([
+      { kind: 'name', name: 'Morning' },
+      { kind: 'name', name: 'Noon' },
     ]);
   });
 

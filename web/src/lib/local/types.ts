@@ -5,6 +5,7 @@ import type {
   HabitPicture,
   LocalDateString,
   MoodKey,
+  PillSlot,
   PortionUnit,
   ReminderChannel,
   SecondReminderMinutes,
@@ -39,6 +40,8 @@ export interface LocalHabit {
   portionUnit?: PortionUnit | null;
   /** The picture offer for this habit was answered; missing reads as false. */
   pictureOfferAnswered?: boolean;
+  /** The pill box slots, stored as `normalizePillSlots` leaves them; missing means none, always so unless the picture is pills. */
+  pillSlots?: PillSlot[];
   /** The first of `reminderTimes`, or null. */
   reminderTime: TimeOfDay | null;
   /** Sorted, unique, 0 to `timesPerDay`; absent on data saved before multi-time reminders (then `reminderTime` alone). */

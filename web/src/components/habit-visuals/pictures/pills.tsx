@@ -43,7 +43,11 @@ export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps)
     );
   };
   const slotText = ({ label }: PillSlot) =>
-    label.kind === 'time' ? formatTime(label.time, locale) : ordinal(label.position);
+    label.kind === 'name'
+      ? label.name
+      : label.kind === 'time'
+        ? formatTime(label.time, locale)
+        : ordinal(label.position);
 
   return (
     <div className="flex min-w-0 flex-col gap-1" data-picture-motion={animate ? '' : undefined}>

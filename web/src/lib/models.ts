@@ -101,6 +101,12 @@ export type HabitPicture = (typeof habitPictures)[number];
 /** v1.30 canonical portion units: milliliters, minutes, pages, meters. */
 export type PortionUnit = 'ml' | 'min' | 'pages' | 'm';
 
+/** v1.31 one pill box slot; an empty name keeps the slot's default label, an empty note shows none. */
+export interface PillSlot {
+  name: string;
+  note: string;
+}
+
 /** The `secondReminderMinutes` choices; 0 is off. */
 export const secondReminderChoices = [0, 15, 30, 60, 120] as const;
 export type SecondReminderMinutes = (typeof secondReminderChoices)[number];
@@ -177,6 +183,8 @@ export interface Habit {
   portionUnit?: PortionUnit | null;
   /** v1.30: the picture offer for this habit was answered either way; missing means not answered. */
   pictureOfferAnswered?: boolean;
+  /** v1.31: the pill box slots' names and notes, entry i for slot i; empty unless the picture is pills. Missing means none. */
+  pillSlots?: PillSlot[];
   /** The routine this habit belongs to, or null. */
   routineId: number | null;
   /** The first of `reminderTimes`, or null. */
@@ -283,6 +291,8 @@ export interface NewHabit {
   portionAmount?: number | null;
   portionUnit?: PortionUnit | null;
   pictureOfferAnswered?: boolean;
+  /** v1.31: pills only; names and notes are trimmed and trailing empty slots dropped. */
+  pillSlots?: PillSlot[];
 }
 
 /** `PATCH /api/habits/{id}` body. */
@@ -312,6 +322,8 @@ export interface HabitPatch {
   clearPicture?: boolean;
   /** v1.30: true records the answer; false changes nothing. */
   pictureOfferAnswered?: boolean;
+  /** v1.31: replaces the pill slots (pills only); `[]` clears, absent leaves them. A picture other than pills clears them. */
+  pillSlots?: PillSlot[];
   reminderChannels?: ReminderChannel[];
   /** v1.14: replaces the whole set; absent leaves it unchanged. */
   reminderExclusions?: string[];

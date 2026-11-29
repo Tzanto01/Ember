@@ -254,6 +254,29 @@ describe('BackupService', () => {
     expect(backup.parseBackup(fileText(letGo))).toHaveProperty('error');
   });
 
+  it('carries pill slots through a backup, reads a file without them as none, and refuses slots that break a rule', () => {
+    const slots = [
+      { name: '', note: 'Iron' },
+      { name: 'Bedtime', note: 'Zinc' },
+    ];
+    const doc = exportDocument({ ...sample(), habits: [habit(1, { picture: 'pills', pillSlots: slots })], logs: [], habitNotes: [] });
+    const habits = doc['habits'] as Record<string, unknown>[];
+    expect(habits[0]['pill_slots']).toEqual(slots);
+    expect(parsed(backup.parseBackup(fileText(doc))).data.habits[0]!.pillSlots).toEqual(slots);
+
+    const { pill_slots: _s, ...older } = habits[0]!;
+    expect(parsed(backup.parseBackup(fileText({ ...doc, habits: [older] }))).data.habits[0]).not.toHaveProperty('pillSlots');
+
+    for (const change of [
+      { picture: 'bottle', portion_amount: 250, portion_unit: 'ml' },
+      { pill_slots: [{ name: 'a'.repeat(25), note: '' }] },
+      { pill_slots: 'Morning' },
+      { pill_slots: [{ name: 1, note: '' }] },
+    ]) {
+      expect(backup.parseBackup(fileText({ ...doc, habits: [{ ...habits[0], ...change }] }))).toHaveProperty('error');
+    }
+  });
+
   it('reads reminder times sorted from reminder_times, and a file without them as its one reminder_time', () => {
     const doc = exportDocument(sample());
     const habits = doc['habits'] as Record<string, unknown>[];
