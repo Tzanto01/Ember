@@ -64,6 +64,20 @@ public static class ExportBuilder
         WriteIndented = true,
     };
 
+    /// <summary>The export file's spelling of a habit's kind: <c>build</c> or <c>let_go</c> (the API's is <c>letGo</c>).</summary>
+    public static string KindName(HabitKind kind) => kind == HabitKind.LetGo ? "let_go" : "build";
+
+    /// <summary>The kind a file spells <paramref name="name"/> as <see cref="KindName"/> does, build when missing; null for any other text.</summary>
+    public static HabitKind? ParseKind(string? name) => name switch
+    {
+        null or "build" => HabitKind.Build,
+        "let_go" => HabitKind.LetGo,
+        _ => null,
+    };
+
+    /// <summary>The file's spelling for <see cref="HabitValidation.ValidateNew"/>: its kind names and its <c>times_per_day</c> field.</summary>
+    public static readonly HabitSpelling FileSpelling = new(ParseKind, "Must be build or let_go.", "times_per_day");
+
     /// <summary>
     /// Settings, reminder delivery state and health-data consent of the exported user. Timestamps are UTC.
     /// <c>TwoFactorEnabled</c> only says whether two-factor sign-in is on; authenticator keys and recovery codes are never exported.
@@ -210,7 +224,7 @@ public static class ExportBuilder
                 h.Picture is { } picture ? PictureRules.Name(picture) : null, h.PortionAmount,
                 h.PortionUnit is { } unit ? PictureRules.Name(unit) : null, h.PictureOfferAnswered, h.RoutineId,
                 h.RoutineId is null ? null : h.RoutinePosition, h.ReminderTimes.ToList(),
-                h.Kind == HabitKind.LetGo ? "let_go" : "build")).ToList(),
+                KindName(h.Kind))).ToList(),
             habits.SelectMany(h => h.Logs.OrderBy(l => l.Date).Select(l => new LogRecord(
                 h.Id, l.Date, l.Completed, l.GuildId?.ToString(CultureInfo.InvariantCulture), l.Count, l.Skipped))).ToList(),
             user.DayMarks.OrderBy(m => m.Date).ThenBy(m => m.Kind)

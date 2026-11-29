@@ -32,7 +32,7 @@ internal static class RoutineEndpoints
             var name = HabitValidation.ValidName(request.Name, errors, Limits.RoutineNameLength);
             var reminder = HabitValidation.ParseReminder(request.ReminderTime, errors);
             var userId = principal.UserId();
-            var exclusions = await HabitValidation.ParseReminderExclusionsAsync(request.ReminderExclusions, reminders, userId, errors);
+            var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
             await ValidateHabitIdsAsync(request.HabitIds, habits, userId, errors);
             if (errors.Count > 0) return Problems.Validation(errors);
 
@@ -55,7 +55,7 @@ internal static class RoutineEndpoints
             if (request.ReminderTime is not null && request.ClearReminder == true)
                 errors["reminderTime"] = ["Can't be combined with clearReminder."];
             var userId = principal.UserId();
-            var exclusions = await HabitValidation.ParseReminderExclusionsAsync(request.ReminderExclusions, reminders, userId, errors);
+            var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
             await ValidateHabitIdsAsync(request.HabitIds, habits, userId, errors);
             if (errors.Count > 0) return Problems.Validation(errors);
 

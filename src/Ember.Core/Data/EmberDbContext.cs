@@ -112,10 +112,10 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         modelBuilder.Entity<DayNote>(entity =>
         {
             entity.HasKey(n => n.Id);
-            entity.Property(n => n.Text).HasMaxLength(2000);
+            entity.Property(n => n.Text).HasMaxLength(JournalLimits.TextLength);
             entity.Property(n => n.Mood).HasMaxLength(32);
             entity.Property(n => n.CipherIv).HasMaxLength(64);
-            entity.Property(n => n.CipherText).HasMaxLength(16384);
+            entity.Property(n => n.CipherText).HasMaxLength(JournalLimits.CipherTextLength);
             entity.HasIndex(n => new { n.UserId, n.Date }).IsUnique();
             entity.HasOne(n => n.User)
                   .WithMany(u => u.DayNotes)
@@ -126,10 +126,10 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         modelBuilder.Entity<Mood>(entity =>
         {
             entity.HasKey(m => m.Id);
-            entity.Property(m => m.Label).HasMaxLength(24);
-            entity.Property(m => m.Emoji).HasMaxLength(32);
+            entity.Property(m => m.Label).HasMaxLength(JournalLimits.LabelLength);
+            entity.Property(m => m.Emoji).HasMaxLength(JournalLimits.EmojiLength);
             entity.Property(m => m.CipherIv).HasMaxLength(64);
-            entity.Property(m => m.CipherText).HasMaxLength(16384);
+            entity.Property(m => m.CipherText).HasMaxLength(JournalLimits.CipherTextLength);
             entity.HasIndex(m => m.UserId);
             entity.HasOne(m => m.User)
                   .WithMany(u => u.Moods)
@@ -196,9 +196,9 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         modelBuilder.Entity<HabitNote>(entity =>
         {
             entity.HasKey(n => n.Id);
-            entity.Property(n => n.Text).HasMaxLength(280);
+            entity.Property(n => n.Text).HasMaxLength(JournalLimits.HabitNoteLength);
             entity.Property(n => n.CipherIv).HasMaxLength(64);
-            entity.Property(n => n.CipherText).HasMaxLength(4096);
+            entity.Property(n => n.CipherText).HasMaxLength(JournalLimits.HabitNoteCipherTextLength);
             entity.HasIndex(n => new { n.HabitId, n.Date }).IsUnique();
             entity.HasOne(n => n.Habit)
                   .WithMany(h => h.Notes)

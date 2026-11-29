@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace Ember.Core.Models;
 
@@ -10,8 +11,20 @@ public enum HabitKind { Build, LetGo }
 /// <summary>The picture Today shows for a build habit (<see cref="Habit.Picture"/>); stored as its integer value.</summary>
 public enum HabitPicture { Bottle, Pills, Kindling, Shelf, Trail }
 
-/// <summary>The canonical unit of a habit's portion (<see cref="Habit.PortionUnit"/>); stored as its integer value.</summary>
-public enum PortionUnit { Milliliters, Minutes, Pages, Meters }
+/// <summary>The canonical unit of a habit's portion (<see cref="Habit.PortionUnit"/>); stored as its integer value. On the wire each is its short unit.</summary>
+public enum PortionUnit
+{
+    [JsonStringEnumMemberName("ml")]
+    Milliliters,
+
+    [JsonStringEnumMemberName("min")]
+    Minutes,
+
+    Pages,
+
+    [JsonStringEnumMemberName("m")]
+    Meters,
+}
 
 /// <summary>
 /// The server channels the bot dispatches by (<see cref="Discord"/>, <see cref="WebPush"/>) and the names of the deprecated

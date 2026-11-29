@@ -36,7 +36,7 @@ public class PictureFixtureTests
         foreach (var node in cases)
         {
             var c = node.Deserialize<CaseInput>(Json)!;
-            var state = new HabitPictureState(Parse(c.Picture, PictureRules.ParsePicture), c.PortionAmount, Parse(c.PortionUnit, PictureRules.ParseUnit));
+            var state = new HabitPictureState(Parse<HabitPicture>(c.Picture), c.PortionAmount, Parse<PortionUnit>(c.PortionUnit));
             var kind = c.Kind == "letGo" ? HabitKind.LetGo : HabitKind.Build;
             var expected = c.Valid ? null : new PictureError(c.Field!, c.Message!);
             var actual = PictureRules.Validate(kind, state);
@@ -50,19 +50,20 @@ public class PictureFixtureTests
     public void A_picture_set_without_a_portion_gets_the_fixture_default()
     {
         var defaults = Fixture()["defaults"]!.AsObject();
-        defaults.Select(d => d.Key).Should().BeEquivalentTo(Enum.GetValues<HabitPicture>().Select(PictureRules.Name));
+        defaults.Select(d => d.Key).Should().BeEquivalentTo(Enum.GetValues<HabitPicture>().Select(WireFormat.Name));
 
         foreach (var (name, node) in defaults)
         {
-            var state = PictureRules.Apply(default, PictureRules.ParsePicture(name), null, null);
-            new PortionOut(state.PortionAmount, state.PortionUnit is { } unit ? PictureRules.Name(unit) : null)
+            var state = PictureRules.Apply(default, Parse<HabitPicture>(name), null, null);
+            new PortionOut(state.PortionAmount, state.PortionUnit is { } unit ? WireFormat.Name(unit) : null)
                 .Should().Be(node.Deserialize<PortionOut>(Json), name);
             PictureRules.Validate(HabitKind.Build, state).Should().BeNull(name);
         }
     }
 
-    private static T? Parse<T>(string? name, Func<string?, T?> parse) where T : struct
-        => name is null ? null : parse(name) ?? throw new InvalidOperationException($"Unknown name {name} in the fixture.");
+    private static T? Parse<T>(string? name) where T : struct, Enum
+        => name is null ? null
+            : WireFormat.TryParse<T>(name, out var value) ? value : throw new InvalidOperationException($"Unknown name {name} in the fixture.");
 
     private static string RepoRoot()
     {

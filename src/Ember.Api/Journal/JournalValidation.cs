@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 
 namespace Ember.Api.Journal;
@@ -9,13 +10,6 @@ namespace Ember.Api.Journal;
 /// <summary>The field checks of journal writes (day notes, habit notes, moods, the journal key), shared by the journal and import endpoints.</summary>
 internal static class JournalValidation
 {
-    public const int MaxTextLength = 2000;
-    public const int MaxLabelLength = 24;
-    public const int MaxEmojiLength = 32;
-    public const int MaxCipherTextLength = 16384;
-    public const int MaxHabitNoteLength = 280;
-    public const int MaxHabitNoteCipherTextLength = 4096;
-
     internal static readonly HashSet<string> BuiltInMoods = ["low", "meh", "okay", "good", "great"];
 
     /// <summary>
@@ -23,7 +17,7 @@ internal static class JournalValidation
     /// encrypted needs a key, plaintext (<paramref name="plaintextWrite"/>) is refused while a key exists and isn't turning off.
     /// </summary>
     internal static JournalCipher? WriteForm(JournalEndpoints.EncryptedDto? encrypted, bool plaintextGiven, bool plaintextWrite,
-        JournalKey? key, Dictionary<string, string[]> errors, int maxCipherTextLength = MaxCipherTextLength)
+        JournalKey? key, Dictionary<string, string[]> errors, int maxCipherTextLength = JournalLimits.CipherTextLength)
     {
         if (encrypted is null)
         {
@@ -55,7 +49,7 @@ internal static class JournalValidation
     }
 
     /// <summary>The trimmed journal text, null when empty; adds an error when it is longer than <paramref name="maxLength"/>.</summary>
-    internal static string? ValidText(string? text, Dictionary<string, string[]> errors, int maxLength = MaxTextLength)
+    internal static string? ValidText(string? text, Dictionary<string, string[]> errors, int maxLength = JournalLimits.TextLength)
     {
         var trimmed = text?.Trim() is { Length: > 0 } t ? t : null;
         if (trimmed?.Length > maxLength) errors["text"] = [$"Must be at most {maxLength} characters."];
@@ -65,8 +59,8 @@ internal static class JournalValidation
     internal static string? ValidLabel(string? label, Dictionary<string, string[]> errors)
     {
         var trimmed = label?.Trim();
-        if (trimmed is { Length: >= 1 and <= MaxLabelLength }) return trimmed;
-        errors["label"] = [$"Must be 1 to {MaxLabelLength} characters."];
+        if (trimmed is { Length: >= 1 and <= JournalLimits.LabelLength }) return trimmed;
+        errors["label"] = [$"Must be 1 to {JournalLimits.LabelLength} characters."];
         return null;
     }
 
@@ -79,7 +73,7 @@ internal static class JournalValidation
 
     private static bool IsEmoji(string value)
     {
-        if (value.Length is 0 or > MaxEmojiLength || new StringInfo(value).LengthInTextElements != 1) return false;
+        if (value.Length is 0 or > JournalLimits.EmojiLength || new StringInfo(value).LengthInTextElements != 1) return false;
         if (value[0] is (>= '0' and <= '9') or '#' or '*' && value.EndsWith('⃣')) return true;
         return Rune.DecodeFromUtf16(value, out var first, out _) == OperationStatus.Done
             && Rune.GetUnicodeCategory(first) is UnicodeCategory.OtherSymbol or UnicodeCategory.ModifierSymbol;

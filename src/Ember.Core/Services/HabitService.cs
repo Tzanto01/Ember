@@ -23,52 +23,38 @@ public partial class HabitService
     }
 
     /// <summary>
-    /// Creates a habit for the user. Needs the health-data consent (<see cref="HabitWriteResult.ConsentRequired"/>) and room under
-    /// <see cref="Limits.HabitsPerUser"/> (<see cref="HabitWriteResult.LimitReached"/>); the habit comes back with
-    /// <see cref="HabitWriteResult.Saved"/> only.
+    /// Creates a habit for the user as <see cref="AddHabitAsync(Guid, HabitDefinition, IReadOnlyCollection{string}?, bool)"/> does, from
+    /// the definition's fields.
     /// </summary>
-    /// <remarks>
-    /// <paramref name="days"/> is stored for <see cref="FrequencyType.Weekdays"/> habits only; weekly habits always get <paramref name="timesPerDay"/> 1.
-    /// <paramref name="reminderTimes"/>, when given, replaces <paramref name="reminderTime"/> and is kept as <see cref="HabitRules.NormalizeReminderTimes"/> does.
-    /// <paramref name="picture"/> without a portion gets its <see cref="PictureRules.DefaultPortion"/>.
-    /// </remarks>
-    /// <exception cref="ArgumentException">A <see cref="HabitKind.LetGo"/> habit that isn't daily, once a day, without weekly target, days or timer and with at most one reminder time;
-    /// or a picture and portion that fail <see cref="PictureRules.Validate"/>. Nothing is written.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timerMinutes"/> is outside 1 to <see cref="Limits.TimerMinutes"/>.</exception>
-    public async Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, string name, TimeOnly? reminderTime,
+    /// <exception cref="ArgumentException">The definition fails <see cref="HabitValidation.Check"/>; nothing is written.</exception>
+    public Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, string name, TimeOnly? reminderTime,
         FrequencyType frequency = FrequencyType.Daily, int? weeklyTarget = null, IReadOnlyCollection<string>? reminderExclusions = null,
         ScheduleDays? days = null, int timesPerDay = 1, IReadOnlyCollection<TimeOnly>? reminderTimes = null, HabitKind kind = HabitKind.Build,
         int? timerMinutes = null, HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null,
         bool pictureOfferAnswered = false)
+        => AddHabitAsync(userId, new HabitDefinition(name, kind, frequency, weeklyTarget, days, timesPerDay, reminderTime, reminderTimes,
+            timerMinutes, picture, portionAmount, portionUnit), reminderExclusions, pictureOfferAnswered);
+
+    /// <summary>
+    /// Creates the habit <paramref name="definition"/> makes (<see cref="HabitDefinition.ToHabit"/>) for the user. Needs the health-data
+    /// consent (<see cref="HabitWriteResult.ConsentRequired"/>) and room under <see cref="Limits.HabitsPerUser"/>
+    /// (<see cref="HabitWriteResult.LimitReached"/>); the habit comes back with <see cref="HabitWriteResult.Saved"/> only.
+    /// </summary>
+    /// <exception cref="ArgumentException">The definition fails <see cref="HabitValidation.Check"/>; nothing is written.</exception>
+    public async Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, HabitDefinition definition,
+        IReadOnlyCollection<string>? reminderExclusions, bool pictureOfferAnswered)
     {
-        ThrowIfTimerOutOfRange(timerMinutes);
-        LetGoRules.ThrowIfInvalid(kind, frequency, timesPerDay, weeklyTarget, days, reminderTimes?.Distinct().Count() ?? 0, timerMinutes);
-        var pictureState = PictureRules.Apply(default, picture, portionAmount, portionUnit);
-        PictureRules.ThrowIfInvalid(kind, pictureState);
+        ThrowIfInvalid(HabitValidation.Check(definition));
         if (!await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
         if (await _db.Habits.CountAsync(h => h.UserId == userId) >= Limits.HabitsPerUser)
             return (HabitWriteResult.LimitReached, null);
 
-        var habit = new Habit
-        {
-            UserId = userId,
-            Name = name,
-            Kind = kind,
-            ReminderTime = reminderTime,
-            FrequencyType = frequency,
-            WeeklyTarget = frequency == FrequencyType.Weekly ? (weeklyTarget ?? HabitRules.DefaultWeeklyTarget) : null,
-            Days = frequency == FrequencyType.Weekdays ? days : null,
-            TimesPerDay = frequency == FrequencyType.Weekly ? 1 : timesPerDay,
-            TimerMinutes = timerMinutes,
-            Picture = pictureState.Picture,
-            PortionAmount = pictureState.PortionAmount,
-            PortionUnit = pictureState.PortionUnit,
-            PictureOfferAnswered = pictureOfferAnswered,
-            ReminderExclusions = reminderExclusions?.Distinct().ToList() ?? [],
-            CreatedAt = _time.GetUtcNow().UtcDateTime
-        };
-        if (reminderTimes is not null) habit.ReminderTimes = HabitRules.NormalizeReminderTimes(reminderTimes, habit.TimesPerDay);
+        var habit = definition.ToHabit();
+        habit.UserId = userId;
+        habit.PictureOfferAnswered = pictureOfferAnswered;
+        habit.ReminderExclusions = reminderExclusions?.Distinct().ToList() ?? [];
+        habit.CreatedAt = _time.GetUtcNow().UtcDateTime;
         habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
         _db.Habits.Add(habit);
         await _db.SaveChangesAsync();
@@ -397,21 +383,15 @@ public partial class HabitService
     /// above a lowered target are clamped to it, and only the user's local today is recomputed against it. Reminder times beyond the
     /// new target are dropped, keeping the earliest. Null when the habit isn't the user's.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timesPerDay"/> is outside 1 to <see cref="Limits.TimesPerDay"/>.</exception>
-    /// <exception cref="ArgumentException">A weekdays habit without any <paramref name="days"/>, or a let-go habit that wouldn't stay daily once a day.</exception>
+    /// <exception cref="ArgumentException">The schedule fails <see cref="HabitValidation.CheckSchedule"/>; nothing is written.</exception>
     public async Task<Habit?> SetScheduleAsync(Guid userId, int habitId, FrequencyType type, int? weeklyTarget, ScheduleDays? days,
         int timesPerDay)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(timesPerDay, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(timesPerDay, Limits.TimesPerDay);
-        if (type == FrequencyType.Weekdays && days.GetValueOrDefault() == ScheduleDays.None)
-            throw new ArgumentException("A weekdays habit needs at least one day.", nameof(days));
-
         var habit = await _db.Habits
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
 
         if (habit is null) return null;
-        LetGoRules.ThrowIfInvalid(habit.Kind, type, timesPerDay, null, null, 0, null);
+        ThrowIfInvalid(HabitValidation.CheckSchedule(habit.Kind, type, weeklyTarget, days, timesPerDay));
 
         var target = type == FrequencyType.Weekly ? 1 : timesPerDay;
         var recompute = target != habit.TimesPerDay;
@@ -461,13 +441,12 @@ public partial class HabitService
     /// <see cref="HabitWriteResult.NotFound"/> when the habit isn't the user's; <see cref="HabitWriteResult.ConsentRequired"/>, writing
     /// nothing, for a new name without the current health-data consent.
     /// </summary>
-    /// <exception cref="ArgumentException">More than one reminder time or a timer for a let-go habit; nothing is written.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timerMinutes"/> is outside 1 to <see cref="Limits.TimerMinutes"/>; nothing is written.</exception>
+    /// <exception cref="ArgumentException">The result fails <see cref="HabitValidation.CheckEdit"/>, or <paramref name="clearPicture"/>
+    /// comes with a picture or portion; nothing is written.</exception>
     /// <remarks>
     /// The picture changes as <see cref="PictureRules.Apply"/> says: <paramref name="picture"/>, <paramref name="portionAmount"/> and
     /// <paramref name="portionUnit"/> set it, <paramref name="clearPicture"/> removes it. <paramref name="pictureOfferAnswered"/> true
-    /// sets <see cref="Habit.PictureOfferAnswered"/>; false changes nothing. A result that fails <see cref="PictureRules.Validate"/>, or
-    /// <paramref name="clearPicture"/> with a picture or portion, throws <see cref="ArgumentException"/> and nothing is written.
+    /// sets <see cref="Habit.PictureOfferAnswered"/>; false changes nothing.
     /// </remarks>
     public async Task<(HabitWriteResult Result, Habit? Habit)> EditHabitAsync(Guid userId, int habitId, string? newName,
         TimeOnly? newReminderTime, bool clearReminder, IReadOnlyCollection<string>? reminderExclusions = null,
@@ -475,17 +454,15 @@ public partial class HabitService
         HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null, bool clearPicture = false,
         bool pictureOfferAnswered = false)
     {
-        ThrowIfTimerOutOfRange(timerMinutes);
         if (clearPicture && (picture is not null || portionAmount is not null || portionUnit is not null))
             throw new ArgumentException("Can't be combined with clearPicture.", nameof(picture));
         var habit = await _db.Habits
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
 
         if (habit is null) return (HabitWriteResult.NotFound, null);
-        LetGoRules.ThrowIfInvalid(habit.Kind, FrequencyType.Daily, 1, null, null,
-            clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0, clearTimer ? null : timerMinutes);
         var pictureState = PictureRules.Apply(HabitPictureState.Of(habit), picture, portionAmount, portionUnit, clearPicture);
-        PictureRules.ThrowIfInvalid(habit.Kind, pictureState);
+        ThrowIfInvalid(HabitValidation.CheckEdit(habit.Kind, newName, clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0,
+            clearTimer ? null : timerMinutes, pictureState));
         if (newName is not null && newName != habit.Name && !await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
 
@@ -523,10 +500,13 @@ public partial class HabitService
         return (HabitWriteResult.Saved, habit);
     }
 
-    private static void ThrowIfTimerOutOfRange(int? timerMinutes)
+    /// <summary>Throws on the first error of a <see cref="HabitValidation"/> check: callers send only what the API, the bot or an import already validated.</summary>
+    /// <exception cref="ArgumentException">The first broken rule, its field as the parameter name.</exception>
+    private static void ThrowIfInvalid(Dictionary<string, string[]> errors)
     {
-        if (timerMinutes is < 1 or > Limits.TimerMinutes)
-            throw new ArgumentOutOfRangeException(nameof(timerMinutes), timerMinutes, $"Must be between 1 and {Limits.TimerMinutes}.");
+        if (errors.Count == 0) return;
+        var (field, messages) = errors.First();
+        throw new ArgumentException(messages[0], field);
     }
 
     /// <summary>

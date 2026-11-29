@@ -105,11 +105,11 @@ internal static class JournalEndpoints
 
             var errors = new Dictionary<string, string[]>();
             var cipher = JournalValidation.WriteForm(request.Encrypted, request.Text is not null, true, await journal.GetJournalKeyAsync(userId),
-                errors, JournalValidation.MaxHabitNoteCipherTextLength);
+                errors, JournalLimits.HabitNoteCipherTextLength);
             string? text = null;
             if (request.Encrypted is null)
             {
-                text = JournalValidation.ValidText(request.Text, errors, JournalValidation.MaxHabitNoteLength);
+                text = JournalValidation.ValidText(request.Text, errors, JournalLimits.HabitNoteLength);
                 if (text is null && !errors.ContainsKey("text")) errors["text"] = ["Set text or encrypted. Delete the note to clear it."];
             }
             if (errors.Count > 0) return Problems.Validation(errors);
