@@ -616,5 +616,44 @@
     "body": {
       "key": "string"
     }
+  },
+  "weekly.cookie-session-is-not-a-key": {
+    "method": "GET",
+    "route": "/api/widget/weekly",
+    "status": 401,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 401,
+      "title": "Unauthorized",
+      "type": "unauthenticated"
+    }
+  },
+  "weekly.no-header": {
+    "method": "GET",
+    "route": "/api/widget/weekly",
+    "status": 401,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 401,
+      "title": "Unauthorized",
+      "type": "unauthenticated"
+    }
+  },
+  "weekly.ok": {
+    "method": "GET",
+    "route": "/api/widget/weekly",
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "date": "date",
+      "footer": "string",
+      "headline": "string",
+      "show": "boolean",
+      "totalDone": "integer",
+      "totalPossible": "integer"
+    }
   }
 }

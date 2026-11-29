@@ -24,4 +24,10 @@
     <string name="moment_short_label">A moment</string>
     <string name="moment_widget_name">I need a moment</string>
     <string name="moment_widget_description">One tap to a calm moment. Shows nothing about you.</string>
+    <string name="weekly_cheer_title">Last 7 days</string>
+    <string name="weekly_cheer_channel">Weekly cheer</string>
+    <plurals name="weekly_cheer_partial">
+        <item quantity="one">%d check-in in the last 7 days. Every one of those counts.</item>
+        <item quantity="other">%d check-ins in the last 7 days. Every one of those counts.</item>
+    </plurals>
 </resources>

@@ -14,7 +14,7 @@ namespace Ember.Bot.Jobs;
 
 /// <summary>
 /// Runs every 15 minutes and sends to every user with at least one habit whose local time is in the first quarter hour of
-/// Sunday <see cref="LocalSendHour"/>:00, unless their DMs are paused.
+/// Sunday <see cref="LocalSendHour"/>:00, unless their DMs are paused or they turned the summary off (<see cref="User.DiscordWeeklySummary"/>).
 /// Sends a DM recapping the 7-day window ending the user's local yesterday (the last complete day):
 /// per-habit check-in counts, current streaks (only with <see cref="User.ShowStreaks"/>), a tone-appropriate line and, with <c>Ember:WebOrigin</c> set, a link to the web app.
 /// Let-go habits add one "{name}: {n} days free" line each (<see cref="WeeklySummary.LetGoLine"/>), never slip counts.
@@ -75,6 +75,7 @@ public class WeeklySummaryJob : IJob
             {
                 // Only Discord users get the summary DM; a web-only user has nowhere to receive it yet.
                 if (user.DiscordId() is not { } discordId
+                    || !user.DiscordWeeklySummary
                     || user.DmRemindersPausedAt is not null
                     || !await accounts.UserExistsAsync(user.Id, context.CancellationToken))
                     continue;

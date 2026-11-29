@@ -3,7 +3,9 @@ import type { AuthService } from './auth';
 import { isDayEdit } from './device-store';
 import { reminderNames } from './native/reminder-names';
 import { checkInTarget, doneAction, type Reminders } from './native/reminders';
+import { weeklyCheerOn, type WeeklyCheer } from './native/weekly-cheer';
 import { capacitorWidget } from './native/widget';
+import { localModeOn } from './local/mode';
 import { browserTimeZone } from './local-date';
 import { navigate } from './navigation';
 import type { OfflineQueue } from './offline-queue';
@@ -20,7 +22,8 @@ import type { HabitTimer } from './timer/habit-timer';
  * on this device (a failure waits for the next app start). Native "Done" taps on a reminder this app issued ({@link Reminders.wasIssued})
  * and widget row taps check in through {@link Reminders.checkIn} and open Today (a widget tap with `open: true` only opens Today
  * at that habit); a plain tap on a habit reminder opens Today
- * at that habit (`/today?habit=<id>`).
+ * at that habit (`/today?habit=<id>`). With `cheer` set it hands the weekly cheer to the phone along with every
+ * reminder rebuild, when the setting changes, on sign-out and whenever the app leaves the foreground.
  */
 export class DeviceSync {
   private userId: string | null = null;
@@ -31,6 +34,8 @@ export class DeviceSync {
 
   /** The device's habit timer, re-read when the app resumes; set by the composition root. */
   timer: Pick<HabitTimer, 'check'> | null = null;
+  /** Native build only: the weekly cheer, handed to the phone with the reminders and when the app leaves the foreground; set by the composition root. */
+  cheer: Pick<WeeklyCheer, 'push'> | null = null;
 
   /** Bumps after a replay sent or dropped something, so screens can reload. */
   readonly synced = new Store(0);
@@ -50,6 +55,7 @@ export class DeviceSync {
     if (reminders) {
       themeApplied.subscribe(() => this.rebuildReminders());
       reminderNames.subscribe(() => this.rebuildReminders());
+      weeklyCheerOn.subscribe(() => this.pushCheer());
     }
     this.follow();
   }
@@ -84,11 +90,25 @@ export class DeviceSync {
    * does nothing while the device is being wiped ({@link AuthService.leaving}).
    */
   rebuildReminders(): void {
+    this.pushCheer();
     const me = this.auth.me.get();
     if (!this.reminders || !me || this.auth.leaving) return;
     void (me.consent?.withdrawnAt
       ? this.reminders.pause()
       : this.reminders.rebuild(me.id, me.timezone, me.secondReminderMinutes, me.todayOrder ?? null));
+  }
+
+  /**
+   * Native build only: hands the weekly cheer to the phone for the signed-in user (no-account mode makes its text
+   * from the device data now), or turns it off when the setting is off, nobody is signed in for certain or the
+   * consent is withdrawn. While `me` hasn't loaded (an offline start) and while the device is being wiped (which
+   * clears the cheer with the widget) it leaves the phone's cheer as it is. Never throws.
+   */
+  pushCheer(): void {
+    if (!this.cheer || this.auth.leaving) return;
+    const me = this.auth.me.get();
+    if (!me && weeklyCheerOn.get() && !this.auth.knownSignedOut()) return;
+    void this.cheer.push(me && !me.consent?.withdrawnAt ? { timeZone: me.timezone, local: localModeOn() } : null);
   }
 
   private follow(): void {
@@ -101,6 +121,7 @@ export class DeviceSync {
       this.dropped.set(0);
       if (id) void this.queue.refreshCount(id).then(() => this.sync());
       if (id && !me?.timezoneSet) void this.claimTimeZone(id);
+      if (!id) this.pushCheer();
     }
     const timeZone = me?.timezone ?? null;
     const secondMinutes = me?.secondReminderMinutes ?? null;
@@ -127,6 +148,7 @@ export class DeviceSync {
 
   private async listenNative(): Promise<void> {
     const { App } = await import('@capacitor/app');
+    await App.addListener('pause', () => this.pushCheer());
     await App.addListener('resume', () => {
       this.timer?.check();
       void (async () => {

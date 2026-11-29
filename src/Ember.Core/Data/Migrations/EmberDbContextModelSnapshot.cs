@@ -1004,6 +1004,11 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateTime?>("DiscordRemindersAskedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("DiscordWeeklySummary")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<int>("DmFailureCount")
                         .HasColumnType("integer");
 

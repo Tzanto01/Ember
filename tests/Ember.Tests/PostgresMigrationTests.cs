@@ -586,6 +586,31 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task DiscordWeeklySummaryMigration_KeepsTheSummaryOnForExistingAccounts_AndNewRowsKeepWhatTheyAreGiven()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        var existingId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var newId = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+        await migrator.MigrateAsync();
+        db.Users.Add(new User { Id = existingId, DiscordWeeklySummary = false });
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync("20261129090000_AddPillSlots");
+        await migrator.MigrateAsync();
+        db.ChangeTracker.Clear();
+
+        (await db.Users.AsNoTracking().SingleAsync(u => u.Id == existingId)).DiscordWeeklySummary.Should().BeTrue();
+
+        db.Users.Add(new User { Id = newId, DiscordWeeklySummary = false });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        (await db.Users.AsNoTracking().SingleAsync(u => u.Id == newId)).DiscordWeeklySummary.Should().BeFalse();
+    }
+
+    [DockerFact]
     public async Task PillSlotsMigration_GivesExistingHabitsNoSlots_AndNewRowsKeepTheirSlots()
     {
         var connectionString = await postgres.CreateDatabaseAsync();
@@ -594,9 +619,10 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         var migrator = db.GetService<IMigrator>();
         var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
 
-        await migrator.MigrateAsync("20261128090000_AddHabitPictures");
+        await migrator.MigrateAsync();
         db.Users.Add(new User { Id = userId });
         await db.SaveChangesAsync();
+        await migrator.MigrateAsync("20261128090000_AddHabitPictures");
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO \"Habits\" (\"UserId\", \"Name\", \"FrequencyType\", \"Kind\", \"TimesPerDay\", \"RoutinePosition\", \"CreatedAt\", " +
             "\"ReminderTimes\", \"ReminderExclusions\", \"Picture\") VALUES ({0}, 'Meds', 0, 0, 2, 0, now(), '{{}}', '{{}}', 1)", userId);

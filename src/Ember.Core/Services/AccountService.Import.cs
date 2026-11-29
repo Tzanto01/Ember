@@ -16,7 +16,7 @@ public sealed record ImportData(
     IReadOnlyList<(DayNote Note, Mood? CustomMood)> DayNotes, JournalKey? JournalKey, int? GraceDaysPerWeek, string? Theme,
     int SecondReminderMinutes, bool? ShowStreaks = null, string? Language = null, bool? CalmMode = null,
     IReadOnlyList<string>? TipsSeen = null, bool? OfferHabitNote = null, IReadOnlyList<ImportTodayOrderEntry>? TodayOrder = null,
-    bool? SuggestPictures = null, UnitSystem? Units = null);
+    bool? SuggestPictures = null, UnitSystem? Units = null, bool? DiscordWeeklySummary = null);
 
 /// <summary>One entry of <see cref="ImportData.TodayOrder"/>: exactly one of a habit or a routine of the same <see cref="ImportData"/>.</summary>
 public sealed class ImportTodayOrderEntry
@@ -122,6 +122,7 @@ public partial class AccountService
         var offerHabitNote = data.OfferHabitNote;
         var suggestPictures = data.SuggestPictures;
         var units = data.Units;
+        var discordWeeklySummary = data.DiscordWeeklySummary;
         await _db.Users
             .Where(u => u.Id == userId)
             .ExecuteUpdateAsync(s => s
@@ -133,7 +134,8 @@ public partial class AccountService
                 .SetProperty(u => u.CalmMode, u => calmMode ?? u.CalmMode)
                 .SetProperty(u => u.OfferHabitNote, u => offerHabitNote ?? u.OfferHabitNote)
                 .SetProperty(u => u.SuggestPictures, u => suggestPictures ?? u.SuggestPictures)
-                .SetProperty(u => u.Units, u => units ?? u.Units));
+                .SetProperty(u => u.Units, u => units ?? u.Units)
+                .SetProperty(u => u.DiscordWeeklySummary, u => discordWeeklySummary ?? u.DiscordWeeklySummary));
         foreach (var tip in data.TipsSeen ?? []) await _settings.MarkTipSeenAsync(userId, tip);
         if (data.TodayOrder is { } order) await _settings.SetTodayOrderAsync(userId, order.Select(e => e.Key).ToList());
         await transaction.CommitAsync();

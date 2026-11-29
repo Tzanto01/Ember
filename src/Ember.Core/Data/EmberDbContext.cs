@@ -59,6 +59,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
             entity.Property(u => u.Language).HasMaxLength(8).IsRequired();
             entity.Property(u => u.SuggestPictures).HasDefaultValue(true).HasSentinel(true);
             entity.Property(u => u.Units).HasDefaultValue(UnitSystem.Metric);
+            entity.Property(u => u.DiscordWeeklySummary).HasDefaultValue(true).HasSentinel(true);
             entity.HasMany(u => u.Logins)
                   .WithOne()
                   .HasForeignKey(l => l.UserId)

@@ -12,6 +12,7 @@ public class PushContractTests(PostgresFixture postgres) : ContractTestBase(post
     private const string Done = "/api/reminders/done";
     private const string CheckIn = "/api/widget/check-in";
     private const string Today = "/api/widget/today";
+    private const string Weekly = "/api/widget/weekly";
 
     private sealed record Keys(string P256dh, string Auth);
 
@@ -29,9 +30,9 @@ public class PushContractTests(PostgresFixture postgres) : ContractTestBase(post
         return Host.NewClient().Http.SendAsync(request);
     }
 
-    private Task<HttpResponseMessage> WidgetToday(string? authorization)
+    private Task<HttpResponseMessage> WidgetToday(string? authorization, string path = Today)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, Today);
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (authorization is not null) request.Headers.TryAddWithoutValidation("Authorization", authorization);
         return Host.NewClient().Http.SendAsync(request);
     }
@@ -113,6 +114,10 @@ public class PushContractTests(PostgresFixture postgres) : ContractTestBase(post
         await Rec("today.wrong-scheme", Today, WidgetToday($"Bearer {key}"));
         await Rec("today.unknown-key", Today, WidgetToday("Widget unknown-key"));
         await Rec("today.cookie-session-is-not-a-key", Today, (await Host.SignedInAsync()).Get(Today));
+
+        await Rec("weekly.ok", Weekly, WidgetToday($"Widget {key}", Weekly));
+        await Rec("weekly.no-header", Weekly, WidgetToday(null, Weekly));
+        await Rec("weekly.cookie-session-is-not-a-key", Weekly, (await Host.SignedInAsync()).Get(Weekly));
 
         await bearer.Post("/api/auth/logout");
         await Rec("check-in.ended-session", CheckIn, WidgetCheckIn($"Widget {key}", new { habitId = habit, date = today }));

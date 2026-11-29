@@ -917,6 +917,7 @@
         "id": "null",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
@@ -964,6 +965,7 @@
         "id": "null",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
@@ -1023,6 +1025,7 @@
         "id": "null",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
@@ -1070,6 +1073,7 @@
         "id": "null",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
@@ -1117,6 +1121,7 @@
         "id": "null",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
@@ -1166,6 +1171,7 @@
         "id": "null",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
@@ -1283,6 +1289,7 @@
         "id": "null",
         "linked": "boolean"
       },
+      "discordWeeklySummary": "boolean",
       "dmReminders": {
         "paused": "boolean"
       },
