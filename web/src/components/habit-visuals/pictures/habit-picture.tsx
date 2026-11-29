@@ -26,7 +26,8 @@ export function showsPicture(habit: Habit): boolean {
 
 /**
  * A habit's picture on its Today row, or nothing when {@link showsPicture} says no. It sits under the row and, from
- * `sm`, beside the check button unless the row also has a timer. Taps ask `onSetCount` for an absolute count.
+ * `sm`, beside the check button unless the row also has a timer or it is the pill box, which always takes the full row
+ * width. Taps ask `onSetCount` for an absolute count.
  */
 export function HabitPictureControl({
   habit,
@@ -40,7 +41,7 @@ export function HabitPictureControl({
   const animate = !useReduceMotion();
   const Picture = habit.picture && pictures[habit.picture];
   if (!showsPicture(habit) || !Picture) return null;
-  const beside = habit.timerMinutes == null;
+  const beside = habit.timerMinutes == null && habit.picture !== 'pills';
   return (
     <div
       data-picture={habit.picture}

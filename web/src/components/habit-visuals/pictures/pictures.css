@@ -60,7 +60,8 @@
   }
 }
 
-.picture-grow {
+.picture-grow,
+.pill-lid {
   transform-box: fill-box;
   transform-origin: 50% 100%;
 }
