@@ -69,8 +69,8 @@ internal object DayReminders {
     /**
      * Clears the reminders of [userId] on [date] with nothing left to remind of: a habit's when it is in [settled], a
      * routine's when every habit it reminds of is. A delivered one leaves the shade and its record is forgotten the way the
-     * plugin does when the user dismisses one. A pending one loses its alarm and its record the way the plugin's `cancel`
-     * does, except the habit timer's. A failure leaves the rest in place.
+     * plugin does when the user dismisses one. A pending one, also one whose time has passed but whose inexact alarm hasn't
+     * fired yet, loses its alarm and its record the way the plugin's `cancel` does, except the habit timer's. A failure leaves the rest in place.
      */
     fun clear(context: Context, userId: String, date: String, settled: Set<Long>) {
         if (settled.isEmpty()) return
@@ -88,7 +88,7 @@ internal object DayReminders {
                 if (delivered != null) {
                     manager.cancel(delivered.tag, delivered.id)
                     if (LocalNotificationManager.isSafeToForget(record)) storage.deleteNotification(id)
-                } else if (record != null && !record.isTriggered() && !extra.optBoolean("timer")) {
+                } else if (record != null && !extra.optBoolean("timer")) {
                     cancelAlarm(context, number)
                     storage.deleteNotification(id)
                 }

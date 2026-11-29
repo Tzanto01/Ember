@@ -21,9 +21,9 @@ internal object PluginReminders {
         JSObject().put("userId", "user-1").put("routineId", routineId).put("date", date)
             .put("habitIds", JSONArray(habitIds.toList()))
 
-    fun schedule(context: Context, id: Int, extra: JSObject) {
+    fun schedule(context: Context, id: Int, extra: JSObject, at: String = "2099-01-01T07:00:00.000Z") {
         val record = JSObject().put("id", id).put("title", "Ember").put("body", "A gentle nudge")
-            .put("schedule", JSObject().put("at", "2099-01-01T07:00:00.000Z")).put("extra", extra)
+            .put("schedule", JSObject().put("at", at)).put("extra", extra)
         NotificationStorage(context).appendNotifications(listOf(LocalNotification.buildNotificationFromJSObject(record)))
         val intent = Intent(context, TimedNotificationPublisher::class.java).putExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, id)
         val alarm = PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE)

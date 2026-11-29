@@ -46,6 +46,15 @@ class DayRemindersTest {
     }
 
     @Test
+    fun aReminderWhoseTimeHasPassedButWhoseInexactAlarmHasNotFiredYetStopsToo() {
+        PluginReminders.schedule(context, 17, PluginReminders.habitExtra(5, host.today), at = "2000-01-01T07:00:00.000Z")
+
+        DayReminders.clear(context, "user-1", host.today, setOf(5))
+
+        assertEquals(emptySet<Int>(), pending(17))
+    }
+
+    @Test
     fun aRoutineReminderStopsOnlyOnceEveryHabitItRemindsOfIsSettled() {
         PluginReminders.schedule(context, 21, PluginReminders.routineExtra(7, host.today, 5, 6))
 
