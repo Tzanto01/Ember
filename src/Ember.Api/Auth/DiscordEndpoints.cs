@@ -51,7 +51,7 @@ internal static class DiscordEndpoints
     private static readonly TimeSpan NativeCodeLifetime = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan NativeTwoFactorLifetime = TimeSpan.FromMinutes(5);
 
-    public sealed record TwoFactorRequest(string? Code, string? RecoveryCode);
+    public sealed record TwoFactorRequest(string? Code = null, string? RecoveryCode = null);
 
     public sealed record LinkStartRequest(string? Password);
 

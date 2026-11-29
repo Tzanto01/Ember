@@ -4947,8 +4947,8 @@ export interface components {
             order: null | string[];
         };
         TwoFactorRequest: {
-            code: null | string;
-            recoveryCode: null | string;
+            code?: null | string;
+            recoveryCode?: null | string;
         };
         TwoFactorState: {
             enabled: boolean;
