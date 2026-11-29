@@ -20,7 +20,7 @@ public class ImportEmptinessPerTableTests(PostgresFixture postgres)
     private static readonly ImportData EmptyImport = new([], [], [], [], [], null, null, null, 0);
 
     /// <summary>The user's own row plus the single row of the entity, built for the user and a second user that may be needed as the friend.</summary>
-    private static readonly Dictionary<Type, Func<Guid, Guid, object[]>> Seeds = new()
+    internal static readonly Dictionary<Type, Func<Guid, Guid, object[]>> Seeds = new()
     {
         [typeof(User)] = (_, _) => [],
         [typeof(IdentityUserLogin<Guid>)] = (u, _) => [new IdentityUserLogin<Guid> { UserId = u, LoginProvider = "zz-provider", ProviderKey = u.ToString() }],

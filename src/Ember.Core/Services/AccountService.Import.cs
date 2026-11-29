@@ -1,4 +1,5 @@
 using Ember.Core.Models;
+using Ember.Core.Privacy;
 using Ember.Core.Rules;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,9 +57,9 @@ public partial class AccountService
 {
     /// <summary>Whether the user has no habits, routines, own moods, day notes or low days, so an import may write into the account.</summary>
     public async Task<bool> IsAccountEmptyAsync(Guid userId)
-        => !await _db.Habits.AnyAsync(h => h.UserId == userId) && !await _db.Routines.AnyAsync(r => r.UserId == userId)
-           && !await _db.Moods.AnyAsync(m => m.UserId == userId) && !await _db.DayNotes.AnyAsync(n => n.UserId == userId)
-           && !await _db.DayMarks.AnyAsync(d => d.UserId == userId);
+        => !await _db.Users.Where(u => u.Id == userId).AnyAsync(UserRows.HoldsAny(_db, ImportBlockers));
+
+    private static readonly Type[] ImportBlockers = UserRows.Matching(e => e.BlocksImport);
 
     /// <summary>
     /// Writes <paramref name="data"/> into the user's account in one transaction, all or nothing, with new ids. Reminders are

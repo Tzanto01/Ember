@@ -1,5 +1,6 @@
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Privacy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ember.Core.Services;
@@ -89,14 +90,13 @@ public partial class AccountService
     /// <summary>
     /// Permanently deletes email signups older than <see cref="UnconfirmedAccountLifetime"/> whose email was never confirmed and that
     /// hold nothing a user made: no Discord or other external login, habits, routines, day marks, notes, moods, push subscriptions
-    /// or journal key. The creation time is read from the account's UUIDv7 ID; an account with any other ID version is kept.
-    /// Returns how many accounts were deleted.
+    /// or journal key (the entities the registry marks <see cref="UserData.KeepsUnconfirmedSignup"/>). The creation time is read from
+    /// the account's UUIDv7 ID; an account with any other ID version is kept. Returns how many accounts were deleted.
     /// </summary>
     public async Task<int> DeleteStaleUnconfirmedAccountsAsync(CancellationToken cancellationToken = default)
     {
-        var deletable = _db.Users.Where(u => !u.EmailConfirmed && u.Email != null && u.PasswordHash != null
-            && !u.Logins.Any() && !u.Habits.Any() && !u.Routines.Any() && !u.DayMarks.Any() && !u.DayNotes.Any()
-            && !u.Moods.Any() && !u.PushSubscriptions.Any() && u.JournalKey == null);
+        var deletable = _db.Users.Where(u => !u.EmailConfirmed && u.Email != null && u.PasswordHash != null)
+            .Where(UserRows.HoldsNone(_db, UnconfirmedSignupKeepers));
 
         var cutoff = _time.GetUtcNow() - UnconfirmedAccountLifetime;
         var stale = (await deletable.Select(u => u.Id).ToListAsync(cancellationToken))
@@ -106,6 +106,8 @@ public partial class AccountService
 
         return await deletable.Where(u => stale.Contains(u.Id)).ExecuteDeleteAsync(cancellationToken);
     }
+
+    private static readonly Type[] UnconfirmedSignupKeepers = UserRows.Matching(e => e.KeepsUnconfirmedSignup);
 
     /// <summary>
     /// Deletes every expired sign-in session (<see cref="AuthSession"/>) and every phone whose session no longer exists. Returns how
