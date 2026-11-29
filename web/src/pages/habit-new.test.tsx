@@ -269,16 +269,15 @@ describe('HabitNewPage', () => {
 
         await user.click(screen.getByText('Name each slot'));
         expect(slotOptions()).toHaveAttribute('open');
-        const slot = (n: number) => within(screen.getByRole('group', { name: `Slot ${n}` }));
-        expect(slot(2).getByLabelText(/^Name/)).toHaveAttribute('placeholder', '2nd');
-        await user.type(slot(1).getByLabelText(/^Name/), ' Morning ');
-        await user.type(slot(3).getByLabelText(/^Name/), 'Bedtime');
-        await user.type(slot(3).getByLabelText(/^Note/), 'Vitamin D');
+        expect(screen.getByLabelText('Name for 2nd slot')).toHaveAttribute('placeholder', '2nd');
+        await user.type(screen.getByLabelText('Name for 1st slot'), ' Morning ');
+        await user.type(screen.getByLabelText('Name for 3rd slot'), 'Bedtime');
+        await user.type(screen.getByLabelText('Note for 3rd slot'), 'Vitamin D');
 
         await user.selectOptions(screen.getByLabelText('Times a day'), '1');
-        expect(screen.queryByRole('group', { name: 'Slot 3' })).toBeNull();
+        expect(screen.queryByLabelText('Name for 3rd slot')).toBeNull();
         await user.selectOptions(screen.getByLabelText('Times a day'), '3');
-        expect(slot(3).getByLabelText(/^Name/)).toHaveValue('Bedtime');
+        expect(screen.getByLabelText('Name for 3rd slot')).toHaveValue('Bedtime');
         await create(user);
 
         expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
@@ -300,10 +299,11 @@ describe('HabitNewPage', () => {
         fireEvent.change(screen.getByLabelText('Reminder time 2'), { target: { value: '20:00' } });
         await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
         await user.click(screen.getByText('Name each slot'));
-        const name = (n: number) =>
-          within(screen.getByRole('group', { name: `Slot ${n}` })).getByLabelText(/^Name/);
-        expect(name(1)).toHaveAttribute('placeholder', '8:00 AM');
-        expect(name(2)).toHaveAttribute('placeholder', '8:00 PM');
+        expect(screen.getByLabelText('Name for 8:00 AM slot')).toHaveAttribute(
+          'placeholder',
+          '8:00 AM',
+        );
+        expect(screen.getByLabelText('Note for 8:00 PM slot')).toBeInTheDocument();
         await create(user);
 
         const body = (await fetch.next('POST', '/api/habits')).body;
@@ -311,15 +311,34 @@ describe('HabitNewPage', () => {
         expect(body).not.toHaveProperty('pillSlots');
       });
 
+      it('names every slot input after its column and the label Today gives the slot', async () => {
+        const { user } = await start('Take vitamins');
+        await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        await user.click(screen.getByText('Name each slot'));
+
+        const inputs = within(slotOptions()).getAllByRole('textbox');
+        expect(inputs.map((input) => input.getAttribute('aria-label'))).toEqual([
+          'Name for 1st slot',
+          'Note for 1st slot',
+          'Name for 2nd slot',
+          'Note for 2nd slot',
+          'Name for 3rd slot',
+          'Note for 3rd slot',
+        ]);
+        for (const input of inputs) expect(input).not.toHaveAttribute('aria-required');
+        expect(within(slotOptions()).getAllByText('(optional)')).toHaveLength(1);
+      });
+
       it('stops a name at 24 characters and flags a note over 80', async () => {
         const { user } = await start('Take vitamins');
         await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
         await user.click(screen.getByText('Name each slot'));
-        const slot = within(screen.getByRole('group', { name: 'Slot 1' }));
-        await user.type(slot.getByLabelText(/^Name/), 'a'.repeat(25));
-        expect(slot.getByLabelText(/^Name/)).toHaveValue('a'.repeat(24));
+        const name = screen.getByLabelText('Name for 1st slot');
+        await user.type(name, 'a'.repeat(25));
+        expect(name).toHaveValue('a'.repeat(24));
 
-        const note = slot.getByLabelText(/^Note/);
+        const note = screen.getByLabelText('Note for 1st slot');
         expect(note).toHaveAttribute('maxlength', '80');
         fireEvent.change(note, { target: { value: 'b'.repeat(81) } });
         expect(note).toHaveAttribute('aria-invalid', 'true');

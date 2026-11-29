@@ -72,10 +72,10 @@ test('a pill box slot named and noted under the folded options shows on Today', 
   const options = page.locator('details').filter({ hasText: 'Name each slot' });
   await expect(options).not.toHaveAttribute('open');
   await options.getByText('Name each slot').click();
-  const first = options.getByRole('group', { name: 'Slot 1' });
-  await expect(first.getByLabel('Name')).toHaveAttribute('placeholder', '1st');
-  await first.getByLabel('Name').fill('Morning');
-  await first.getByLabel('Note').fill('Vitamin D and magnesium');
+  const name = options.getByLabel('Name for 1st slot');
+  await expect(name).toHaveAttribute('placeholder', '1st');
+  await name.fill('Morning');
+  await options.getByLabel('Note for 1st slot').fill('Vitamin D and magnesium');
   await page.getByRole('button', { name: 'Create habit' }).click();
   await expect(page).toHaveURL(/\/today$/);
 

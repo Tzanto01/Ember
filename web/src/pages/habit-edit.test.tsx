@@ -251,16 +251,15 @@ describe('HabitEditPage', () => {
         .getByText('Name each slot', { selector: 'summary span' })
         .closest('details');
       expect(options).toHaveAttribute('open');
-      const slot = (n: number) => within(screen.getByRole('group', { name: `Slot ${n}` }));
-      expect(slot(1).getByLabelText(/^Name/)).toHaveValue('Morning');
-      expect(slot(1).getByLabelText(/^Note/)).toHaveValue('Vitamin D');
+      expect(screen.getByLabelText('Name for 1st slot')).toHaveValue('Morning');
+      expect(screen.getByLabelText('Note for 1st slot')).toHaveValue('Vitamin D');
 
       await user.type(screen.getByLabelText('Name', { exact: true }), ' daily');
       expect(await save({ ...pills, name: 'Take vitamins daily' })).toEqual({
         name: 'Take vitamins daily',
       });
 
-      await user.type(slot(2).getByLabelText(/^Name/), 'Evening');
+      await user.type(screen.getByLabelText('Name for 2nd slot'), 'Evening');
       expect(
         await save({
           ...pills,
