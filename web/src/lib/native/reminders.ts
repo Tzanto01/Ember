@@ -91,7 +91,7 @@ function remindedOf(extra: unknown, userId: string): Pick<PlannedReminder, 'habi
  * phone's destination, registered on every online rebuild while notifications are allowed and cached for offline
  * ones), so they fire offline. The habit timer's notification ({@link timerNotificationId}) is left alone except by
  * {@link clearAll}. A rebuild whose plan differs from the last scheduled one replaces every
- * pending notification with it; an unchanged plan leaves them alone.
+ * pending notification with it; an unchanged plan leaves them alone while none of them went missing ({@link stillPending}).
  */
 export class Reminders {
   private chain: Promise<void> = Promise.resolve();
@@ -410,13 +410,13 @@ export class Reminders {
           ? { userId, habitId: reminder.habitId, date: reminder.date, letGo: true }
           : reminder.habitId !== undefined
             ? { userId, habitId: reminder.habitId, date: reminder.date }
-            : { userId, routineId: reminder.routineId, date: reminder.date },
+            : { userId, routineId: reminder.routineId, date: reminder.date, habitIds: reminder.habitIds },
         schedule: { at: new Date(reminder.at), allowWhileIdle: true },
         isExactNotification: exact,
       };
     });
     const planned = await digest(notifications);
-    if (localStorage.getItem(plannedKey) === planned) return;
+    if (localStorage.getItem(plannedKey) === planned && (!live || (await this.stillPending(plugin, notifications)))) return;
     const recent = addDays(today, -2);
     const issued = new Map<string, Issued>();
     for (const entry of [
@@ -524,6 +524,20 @@ export class Reminders {
       const notifications = delivered.filter(({ id }) => done.has(id));
       if (notifications.length) await plugin.removeDeliveredNotifications({ notifications });
     } catch {}
+  }
+
+  /**
+   * True when each of `notifications` still due is pending, so an unchanged plan from the live habit list is scheduled
+   * again when the native side cancelled some of it (a widget check-in, a day fetched by the widget or a reminder's Done
+   * clears that day's reminders for the habit) and the habit is open again, or that Done never landed. An offline plan from the cached list never asks: the cache may not have that check-in yet.
+   */
+  private async stillPending(
+    plugin: LocalNotificationsPlugin,
+    notifications: Array<{ id: number; schedule: { at: Date } }>,
+  ): Promise<boolean> {
+    const pending = new Set((await plugin.getPending()).notifications.map(({ id }) => id));
+    const now = Date.now();
+    return notifications.every(({ id, schedule }) => schedule.at.getTime() <= now || pending.has(id));
   }
 
   private toWidget(call: (widget: EmberWidgetPlugin) => Promise<void>): Promise<void> {
