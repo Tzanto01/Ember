@@ -158,6 +158,9 @@ public class User : IdentityUser<Guid>
     /// <summary>How portions and totals are shown. Display only: portions are always stored in canonical units.</summary>
     public UnitSystem Units { get; set; } = UnitSystem.Metric;
 
+    /// <summary>Whether a linked Discord account gets the Sunday weekly summary DM. On by default, also for accounts that existed when it was added.</summary>
+    public bool DiscordWeeklySummary { get; set; } = true;
+
     public ICollection<IdentityUserLogin<Guid>> Logins { get; set; } = new List<IdentityUserLogin<Guid>>();
     public ICollection<Habit> Habits { get; set; } = new List<Habit>();
     public ICollection<DayMark> DayMarks { get; set; } = new List<DayMark>();
