@@ -317,11 +317,11 @@ internal static class ImportEndpoints
             else if (habit is not null && date < HabitRules.StartDate(habit, tz)) local["date"] = ["Can't be before the habit's start."];
             else if (habit is not null && !habitNoted.Add((habit, date))) local["date"] = ["Only one note per habit and day."];
             var cipher = JournalValidation.WriteForm(n.Encrypted, n.Text is not null, true, key, local,
-                JournalValidation.MaxHabitNoteCipherTextLength);
+                JournalLimits.HabitNoteCipherTextLength);
             string? text = null;
             if (n.Encrypted is null)
             {
-                text = JournalValidation.ValidText(n.Text, local, JournalValidation.MaxHabitNoteLength);
+                text = JournalValidation.ValidText(n.Text, local, JournalLimits.HabitNoteLength);
                 if (text is null && !local.ContainsKey("text")) local["text"] = ["Set text or encrypted."];
             }
             habit?.Notes.Add(new HabitNote
