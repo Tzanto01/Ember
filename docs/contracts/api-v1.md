@@ -1,4 +1,6 @@
-# Ember API contract v1.31
+# Ember API contract v1.32
+
+v1.32 (2026-11-29, Nico on the minimum app version: "Yes, update screen"): an Android app below `Ember:Android:MinVersion` gets 426 `update_required` on every `/api` route and shows a full-screen update view. Unset, nothing changes. See "Minimum app version v1.32".
 
 v1.31 (Nico on the pill box: "you'd need a way to customize each part of the widget (aka the 1st, 2nd, 3rd)"): a habit with the pills picture can give each slot a name and a note (`pillSlots`), in the API, export and import. See "Pill slots (v1.1)" in `habit-visuals-v1.md`.
 
@@ -87,6 +89,7 @@ Shared interface between `src/Ember.Api` (producer, team `api`) and `web/` (cons
 | 401 | `invalid_code` | An emailed sign-up code that didn't work, for any reason (v1.11) |
 | 410 | `expired` | A reminder action token that can no longer be used (v1.10) |
 | 422 | `before_habit_start` / `in_future` | Day outside the editable range |
+| 426 | `update_required` | The Android app is below the minimum version; the client shows its update screen (v1.32) |
 | 413 | `too_large` | A diagnostics upload whose stored report would be over 64 000 bytes (v1.26) |
 | 429 | `rate_limited` | Too many attempts; `Retry-After` header set |
 | 500 | `internal` | No detail leaks |
@@ -249,6 +252,15 @@ Endpoints:
 ## Health
 
 - `GET /health` → 200 when the API and database are reachable.
+
+## Minimum app version v1.32
+
+- Config: `Ember:Android:MinVersion` (`Ember__Android__MinVersion`), an Android `versionName` such as `0.11.0` or `0.11.0-beta.2`. Unset or blank gates nothing. A value that isn't a version stops the API from starting.
+- Versions are 1 to 4 dot-separated numbers, then an optional `-` pre-release and an ignored `+` build suffix, ordered like SemVer: missing numbers count as 0 (`1.4` = `1.4.0`), and a pre-release comes before its release (`0.11.0-beta.2` < `0.11.0`).
+- Gate: a request to any `/api` route whose `X-Ember-Client` is `android/<v>` with `<v>` below the minimum gets 426 `update_required` (problem details, `Cache-Control: no-store`, the usual CORS headers), before rate limits and authentication. Nothing outside `/api` is gated: `/health`, the web app, `/download/latest.json` and `/release-notes.json` stay open. The update screen needs no API call.
+- Never gated: `web/*` and `discord/*` clients (the server serves the web build, so it is always current), a missing, repeated or unreadable header, and a version that doesn't parse. The Android widget's own fetches send no `X-Ember-Client`, so they are not gated either.
+- 426 sits outside every client branch that acts on an error: it ends no session (401), drops no offline edit (400, 404, 422), and isn't read as offline (status 0, the maintenance 503). Apps from before v1.32 show their generic error and keep their queue and session.
+- Client: any `update_required` answer replaces every screen with "Please update Ember", heading focused. The Play build links its Play listing (`app.ember.habits`). The sideloaded beta offers the newer build through its updater once `latest.json` names one, and links `/download` until then. Nothing on the device is cleared: the session, cached data and queued edits stay, and the updated app carries on. No-account mode answers `/api` on the device, so it is never gated; only its server-bound calls (feedback) can be.
 
 ## Test host (team `api` produces, team `web` and the department lead consume)
 
