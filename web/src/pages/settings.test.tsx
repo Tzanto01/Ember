@@ -323,13 +323,13 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     ['without an account on the web', 'local', false, false, localCards],
     ['without an account in the app', 'local', true, false, {
       ...localCards,
-      reminders: ['phone-reminders', 'second-reminder', 'timer'],
+      reminders: ['phone-reminders', 'second-reminder', 'timer', 'weekly-cheer'],
       appearance: ['appearance', 'calm', 'this-device', 'gentle'],
     }],
     ['signed in on the web', 'account', false, false, signedInCards],
     ['signed in in the beta Android app', 'account', true, true, {
       ...signedInCards,
-      reminders: ['push', 'phone-reminders', 'second-reminder', 'timer'],
+      reminders: ['push', 'phone-reminders', 'second-reminder', 'timer', 'weekly-cheer'],
       appearance: ['appearance', 'calm', 'this-device', 'gentle'],
       support: ['feedback', 'diagnostics', 'app-updates', 'whats-new', 'about'],
     }],
