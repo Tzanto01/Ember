@@ -36,7 +36,6 @@ import { isOffday } from '@/lib/calendar';
 import { type DayEdit, withDayEdit } from '@/lib/device-store';
 import { highlightMs } from '@/lib/guide/highlight';
 import { clampCount } from '@/lib/habit-visuals/progress';
-import { t } from '@/lib/i18n';
 import { addDays, formatDate } from '@/lib/local-date';
 import { pulse } from '@/lib/moment/voice';
 import {
@@ -45,7 +44,6 @@ import {
   isLetGo,
   type LocalDateString,
   type Routine,
-  type WeeklyStats,
 } from '@/lib/models';
 import { asApiError, problemToMessage } from '@/lib/problem';
 import { routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
@@ -70,6 +68,7 @@ import {
   type TodayItem,
 } from '@/lib/today-plan';
 import { cn } from '@/lib/utils';
+import { weeklyFooterShown, weeklyHeadline } from '@/lib/weekly';
 
 /** Today's body: one column, from `lg` the door, notices and habits left and the day's cards right. */
 const columns =
@@ -87,12 +86,6 @@ async function loadYesterdayOpen(yesterday: LocalDateString): Promise<boolean> {
     api.listLowDays(yesterday, yesterday),
   ]);
   return !!stat && !stat.showedUp && !lowDays.includes(yesterday);
-}
-
-/** The weekly card's first line: the count without a grade when some but not all check-ins happened. */
-function weeklyHeadline(weekly: WeeklyStats): string {
-  if (weekly.totalDone === 0 || weekly.totalDone >= weekly.totalPossible) return weekly.headline;
-  return t('weekly.partial', { count: weekly.totalDone });
 }
 
 async function loadToday(): Promise<TodayData> {
@@ -891,7 +884,7 @@ export default function TodayPage() {
                 {t('weekly.heading')}
               </h2>
               <p className="whitespace-pre-line">{weeklyHeadline(data.weekly)}</p>
-              {data.weekly.footer && weeklyHeadline(data.weekly) === data.weekly.headline && (
+              {weeklyFooterShown(data.weekly) && (
                 <p className="whitespace-pre-line text-[0.875rem] text-muted-foreground">
                   {data.weekly.footer}
                 </p>

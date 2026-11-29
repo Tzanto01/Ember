@@ -14,6 +14,7 @@ import { LocalStore } from './local/store';
 import { UpgradeService } from './local/upgrade';
 import { Reminders } from './native/reminders';
 import { TimerNotification } from './native/timer-notification';
+import { WeeklyCheer } from './native/weekly-cheer';
 import { capacitorSecureStore, TokenStore } from './native/token-store';
 import { OfflineQueue } from './offline-queue';
 import { PushService, serviceWorkerRegistration } from './push';
@@ -76,6 +77,7 @@ export const localStore = new LocalStore();
 export const localBackend = new LocalBackend(localStore, { native: env.native });
 /** Which data source the app runs on (account, device, or upgrading from device to account). */
 export const localMode = new LocalMode(localStore, localBackend, http, api, auth, { native: env.native });
+if (env.native) deviceSync.cheer = new WeeklyCheer((date) => localBackend.weeklyCheer(date));
 /** Backup files and the backup reminder of no-account mode. */
 export const backup = new BackupService(localStore);
 /** Moves the device data into the signed-in account. */

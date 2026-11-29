@@ -5,6 +5,7 @@ import {
   type DayNote,
   type Frequency,
   type HabitNote,
+  type LocalDateString,
   type Me,
   type MoodKey,
   type OwnMood,
@@ -21,6 +22,7 @@ import {
   tipIds,
   type Weekday,
   weekdays,
+  type WeeklyStats,
 } from '../models';
 import { deviceLanguage, isLanguage, rememberDeviceLanguage } from '../i18n';
 import { themes } from '../theme';
@@ -1126,6 +1128,21 @@ export class LocalBackend {
       return d;
     });
     return empty();
+  }
+
+  /**
+   * The weekly cheer for the Sunday `date` from the device data as it is now: the summary `GET /api/stats/weekly`
+   * would give on that day, and whether Today would show its card then (something to summarise and a habit started at
+   * least 7 days before). Device data only changes while the app runs, so this is exact for a Sunday still to come.
+   */
+  async weeklyCheer(date: LocalDateString): Promise<{ weekly: WeeklyStats; show: boolean }> {
+    const data = await this.data();
+    const weekly = weeklySummary(data, date);
+    const weekAgo = addDays(date, -7);
+    const show =
+      weekly.totalPossible > 0 &&
+      data.habits.some((habit) => !isLocalLetGo(habit) && habitStartDate(habit, data.profile.timezone) <= weekAgo);
+    return { weekly, show };
   }
 
   private async weekly(): Promise<Response> {

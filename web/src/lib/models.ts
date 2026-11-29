@@ -65,6 +65,8 @@ export interface Me {
   suggestPictures?: boolean;
   /** v1.30: how portions and totals are shown; missing from older servers, which means metric. */
   units?: UnitSystem;
+  /** v1.32: the Sunday weekly summary DM on Discord; missing from older servers and in no-account mode, which means true. */
+  discordWeeklySummary?: boolean;
 }
 
 /** v1.18 one-time tips, in priority order. */
@@ -89,6 +91,8 @@ export interface MePatch {
   suggestPictures?: boolean;
   /** v1.30. */
   units?: UnitSystem;
+  /** v1.32. */
+  discordWeeklySummary?: boolean;
 }
 
 /** v1.30 display unit systems; canonical units are always stored. */

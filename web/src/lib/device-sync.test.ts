@@ -7,6 +7,7 @@ import { DeviceStore } from './device-store';
 import { DeviceSync } from './device-sync';
 import { Http } from './http';
 import { reminderNames } from './native/reminder-names';
+import { type CheerTarget, weeklyCheerOn } from './native/weekly-cheer';
 import { Reminders } from './native/reminders';
 import { TokenStore } from './native/token-store';
 import { OfflineQueue } from './offline-queue';
@@ -83,6 +84,38 @@ describe('DeviceSync', () => {
     rebuild.mockClear();
     applyTheme('marigold');
     expect(rebuild).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the weekly cheer to the phone when the setting changes and when the app leaves the foreground, and turns it off on sign-out', async () => {
+    (globalThis as unknown as { indexedDB: unknown }).indexedDB = new IDBFactory();
+    mockFetch();
+    const http = new Http({ native: true, apiBase: '' });
+    const device = new DeviceStore();
+    const queue = new OfflineQueue(device);
+    const api = new ApiClient(http, queue);
+    const reminders = new Reminders(api, device);
+    vi.spyOn(reminders, 'rebuild').mockResolvedValue();
+    const tokens = new TokenStore(http, memorySecureStore().store);
+    const auth = new AuthService(api, queue, null, { tokens, reminders });
+    const sync = new DeviceSync(auth, api, queue, reminders);
+    const push = vi.fn(async (_target: CheerTarget | null) => undefined);
+    sync.cheer = { push };
+    sync.start();
+    await vi.waitFor(() => expect(native.listeners.has('pause')).toBe(true));
+    auth.setMe({ ...me, timezone: 'Europe/Berlin' });
+    push.mockClear();
+
+    weeklyCheerOn.set(true);
+    native.listeners.get('pause')?.(undefined);
+    auth.me.set(null);
+
+    expect(push.mock.calls.slice(0, 2)).toEqual([
+      [{ timeZone: 'Europe/Berlin', local: false }],
+      [{ timeZone: 'Europe/Berlin', local: false }],
+    ]);
+    expect(push.mock.calls.slice(2).every(([target]) => target === null)).toBe(true);
+    expect(push.mock.calls.length).toBeGreaterThan(2);
+    weeklyCheerOn.set(false);
   });
 
   it('pauses the phone reminders while the consent is withdrawn and rebuilds them after agreeing again', () => {
