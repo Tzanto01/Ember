@@ -120,7 +120,7 @@ internal static class ImportEndpoints
         {
             var reminderTimes = h.ReminderTimes ?? (h.ReminderTime is { } single ? [single] : []);
             var (definition, invalid) = HabitValidation.ValidateNew(new HabitDraft(h.Name, null, h.Frequency, h.WeeklyTarget, h.Days,
-                h.TimesPerDay, reminderTimes.Select(t => (string?)WireFormat.Time(t)).ToArray(), h.Kind, h.TimerMinutes, h.Picture,
+                h.TimesPerDay, reminderTimes.Select(t => (string?)WireFormat.Time(t)).Distinct().ToArray(), h.Kind, h.TimerMinutes, h.Picture,
                 h.PortionAmount, h.PortionUnit), ExportBuilder.FileSpelling);
             foreach (var (field, messages) in invalid) local[field] = messages;
             if (h.PausedFrom is not null && h.PausedUntil is null) local["paused_from"] = ["Needs paused_until."];

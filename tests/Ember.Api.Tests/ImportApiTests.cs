@@ -187,6 +187,23 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
             .Select(l => (l.Count, l.Completed, l.Skipped)).Should().Equal((0, false, false), (0, false, true), (1, false, true));
     }
 
+    [DockerFact]
+    public async Task Reminder_times_that_repeat_in_an_imported_file_are_kept_once()
+    {
+        var user = await Host.SignedInAsync();
+        var water = new
+        {
+            id = 1, name = "Water", frequency = "daily", times_per_day = 2, created_at = "2026-10-20T08:00:00Z",
+            reminder_times = new[] { "09:00:00", "09:00", "20:00:00" }
+        };
+
+        await (await Import(user, Doc(habits: [water]))).Expect(HttpStatusCode.NoContent);
+
+        var userId = await user.IdAsync();
+        (await Host.Db(db => db.Habits.Where(h => h.UserId == userId).Select(h => h.ReminderTimes).SingleAsync()))
+            .Select(t => t.ToString("HH:mm")).Should().Equal("09:00", "20:00");
+    }
+
     private static Task<HttpResponseMessage> SendFeedbackWithPicture(ApiClient user, string title)
         => user.Post("/api/feedback", new { title, text = "It closes right away", platform = "web", version = "1.2.3", images = new[] { SyntheticImages.Base64(SyntheticImages.Png()) } });
 
