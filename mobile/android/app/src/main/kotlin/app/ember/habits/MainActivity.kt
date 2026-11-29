@@ -25,6 +25,7 @@ import app.ember.habits.plugin.BackupFilePlugin
 import app.ember.habits.plugin.EmberDiagnosticsPlugin
 import app.ember.habits.plugin.EmberWidgetPlugin
 import app.ember.habits.plugin.FlavorPlugins
+import app.ember.habits.widget.DayReminders
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.WebViewListener
 import org.json.JSONObject
@@ -172,6 +173,7 @@ class MainActivity : BridgeActivity() {
             Log.i(LOG_TAG, describe("newIntent", intent, cold = false, saved = false))
             record(LaunchEvents.newIntent(LaunchSource.of(intent)))
         }
+        DayReminders.doneTapped(applicationContext, intent)
         super.onNewIntent(intent)
         route(intent, starting)
     }

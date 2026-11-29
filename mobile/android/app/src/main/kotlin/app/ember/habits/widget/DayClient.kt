@@ -17,12 +17,16 @@ internal object DayClient {
      * Fetches the key's day, waiting for it until [deadline] ([CheckInClient.call]), and stores it
      * ([WidgetStore.saveFetched]); true when stored. Sends nothing while no snapshot is stored. A 401 erases the key
      * and a 403 whose problem `type` is `consent_required` drops the snapshot; any other failure keeps what is
-     * stored. The answer and the drop apply only while the snapshot is unchanged since the request was sent.
+     * stored. The answer and the drop apply only while the snapshot is unchanged since the request was sent. A stored
+     * answer clears the reminders of the habits it shows as settled today, so a check-in made elsewhere stops them here
+     * ([DayReminders.clearSettled]).
      */
     fun fetch(context: Context, apiBase: String, key: String, deadline: Long): Boolean {
         val seen = WidgetStore.version(context) ?: return false
         val answer = CheckInClient.call(deadline) { open -> get(context, apiBase, key, seen, deadline, open) }
-        return answer != null && WidgetStore.saveFetched(context, answer, seen)
+        if (answer == null || !WidgetStore.saveFetched(context, answer, seen)) return false
+        WidgetStore.current(context)?.let { DayReminders.clearSettled(context, it.optString("userId"), it.optString("date")) }
+        return true
     }
 
     private fun get(

@@ -15,6 +15,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -125,6 +126,28 @@ class CheckInClientTest {
         val records = NotificationStorage(host.context)
         assertNull(records.getSavedNotificationAsJSObject("11"))
         assertNotNull(records.getSavedNotificationAsJSObject("12"))
+    }
+
+    @Test
+    fun aDoneAnswerCancelsThatHabitsPendingRemindersForThatDaySoNoNudgeFollowsTheCheckIn() {
+        PluginReminders.schedule(host.context, 21, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(host.context, 22, PluginReminders.habitExtra(6, host.today))
+        answer(200, confirmed)
+
+        send()
+
+        assertFalse(PluginReminders.pending(host.context, 21))
+        assertTrue(PluginReminders.pending(host.context, 22))
+    }
+
+    @Test
+    fun aPartialAnswerKeepsThePendingReminders() {
+        PluginReminders.schedule(host.context, 21, PluginReminders.habitExtra(5, host.today))
+        answer(200, """{"state":"partial","count":2,"timesPerDay":3}""")
+
+        send()
+
+        assertTrue(PluginReminders.pending(host.context, 21))
     }
 
     @Test

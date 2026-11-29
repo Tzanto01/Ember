@@ -1,0 +1,100 @@
+package app.ember.habits.widget
+
+import android.content.Intent
+import app.ember.habits.TodayHost
+import com.capacitorjs.plugins.localnotifications.LocalNotificationManager
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Clearing a day's pending reminders outside the app's JS: which ones a settled habit or routine stops, and which a
+ * reminder's "Done" tap stops before JS has checked it in.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30])
+class DayRemindersTest {
+
+    private lateinit var host: TodayHost
+    private val context get() = host.context
+
+    @Before
+    fun setUp() {
+        host = TodayHost()
+    }
+
+    private val tomorrow get() = LocalDate.parse(host.today).plusDays(1).toString()
+
+    private fun pending(vararg ids: Int) = ids.filter { PluginReminders.pending(context, it) }.toSet()
+
+    @Test
+    fun aSettledHabitLosesOnlyItsOwnPendingRemindersForThatDayNotTheTimers() {
+        PluginReminders.schedule(context, 11, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(context, 12, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(context, 13, PluginReminders.habitExtra(5, tomorrow))
+        PluginReminders.schedule(context, 14, PluginReminders.habitExtra(6, host.today))
+        PluginReminders.schedule(context, 15, PluginReminders.habitExtra(5, host.today, userId = "user-2"))
+        PluginReminders.schedule(context, 16, PluginReminders.habitExtra(5, host.today).put("timer", true))
+
+        DayReminders.clear(context, "user-1", host.today, setOf(5))
+
+        assertEquals(setOf(13, 14, 15, 16), pending(11, 12, 13, 14, 15, 16))
+    }
+
+    @Test
+    fun aRoutineReminderStopsOnlyOnceEveryHabitItRemindsOfIsSettled() {
+        PluginReminders.schedule(context, 21, PluginReminders.routineExtra(7, host.today, 5, 6))
+
+        DayReminders.clear(context, "user-1", host.today, setOf(5))
+        assertEquals(setOf(21), pending(21))
+
+        DayReminders.clear(context, "user-1", host.today, setOf(5, 6))
+        assertEquals(emptySet<Int>(), pending(21))
+    }
+
+    @Test
+    fun clearingTheSettledRowsOfTodaysSnapshotStopsTheirRemindersAndThoseOfTheCheckedInHabit() {
+        host.today(host.habit(5, "Walk", "done", 1, 1), host.habit(6, "Read", "partial", 1, 2), host.habit(8, "Stretch"))
+        PluginReminders.schedule(context, 31, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(context, 32, PluginReminders.habitExtra(6, host.today))
+        PluginReminders.schedule(context, 33, PluginReminders.habitExtra(8, host.today))
+
+        DayReminders.clearSettled(context, "user-1", host.today, 8)
+
+        assertEquals(setOf(32), pending(31, 32, 33))
+    }
+
+    private fun doneTap(id: Int, action: String = DayReminders.DONE_ACTION) = Intent(Intent.ACTION_MAIN)
+        .putExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, id)
+        .putExtra(LocalNotificationManager.ACTION_INTENT_KEY, action)
+
+    @Test
+    fun aDoneTapThatCompletesTheDayStopsThatHabitsOtherRemindersThatDay() {
+        host.today(host.habit(5, "Walk"), host.habit(6, "Water", "partial", 1, 3))
+        PluginReminders.schedule(context, 41, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(context, 42, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(context, 43, PluginReminders.habitExtra(6, host.today))
+        PluginReminders.schedule(context, 44, PluginReminders.habitExtra(6, host.today))
+
+        DayReminders.doneTapped(context, doneTap(41))
+        DayReminders.doneTapped(context, doneTap(43))
+
+        assertEquals(setOf(43, 44), pending(41, 42, 43, 44))
+    }
+
+    @Test
+    fun aPlainTapOrAnUnknownNotificationStopsNothing() {
+        host.today(host.habit(5, "Walk"))
+        PluginReminders.schedule(context, 51, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(context, 52, PluginReminders.habitExtra(5, host.today))
+
+        DayReminders.doneTapped(context, doneTap(51, action = "tap"))
+        DayReminders.doneTapped(context, doneTap(99))
+
+        assertEquals(setOf(51, 52), pending(51, 52))
+    }
+}

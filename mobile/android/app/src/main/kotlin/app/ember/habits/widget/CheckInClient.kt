@@ -42,8 +42,8 @@ internal object CheckInClient {
     /**
      * POSTs one check-in, waiting for it until [deadline] ([call]). A valid answer settles the pending entry and
      * updates the row while the snapshot is unchanged and no other request for that row is in flight or queued; a
-     * `done` answer also removes that habit's delivered reminders for [date] ([DeliveredReminders]). Callers hold this
-     * request's in-flight mark.
+     * `done` answer also clears that habit's reminders for [date], delivered and pending, with any others today's
+     * snapshot shows as settled ([DayReminders.clearSettled]). Callers hold this request's in-flight mark.
      */
     fun send(
         context: Context,
@@ -68,7 +68,7 @@ internal object CheckInClient {
             }
             WidgetStore.settlePending(context, userId, habitId, date, count)
         }
-        if (state == "done") DeliveredReminders.clear(context, userId, habitId, date)
+        if (state == "done") DayReminders.clearSettled(context, userId, date, habitId)
     }
 
     /**
