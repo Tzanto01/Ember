@@ -61,7 +61,9 @@ public class PictureFixtureTests
         }
     }
 
-    private sealed record PillSlotCase(string Name, string? Picture, List<PillSlot?> PillSlots, bool Valid, List<PillSlot>? Stored,
+    private sealed record PillSlotIn(string? Name, string? Note);
+
+    private sealed record PillSlotCase(string Name, string? Picture, List<PillSlotIn?> PillSlots, bool Valid, List<PillSlot>? Stored,
         string? Field, string? Message);
 
     [Fact]
@@ -75,7 +77,7 @@ public class PictureFixtureTests
         {
             var c = node.Deserialize<PillSlotCase>(Json)!;
             var picture = Parse(c.Picture, PictureRules.ParsePicture);
-            var stored = PictureRules.NormalizePillSlots(c.PillSlots);
+            var stored = PictureRules.NormalizePillSlots(c.PillSlots.Select(s => s is null ? null : new PillSlot(s.Name ?? "", s.Note ?? "")));
             var actual = PictureRules.ValidatePillSlots(picture, stored);
             var expected = c.Valid ? null : new PictureError(c.Field!, c.Message!);
             if (actual != expected) failures.Add($"case \"{c.Name}\": expected {expected?.ToString() ?? "valid"} but Core gave {actual?.ToString() ?? "valid"}");
