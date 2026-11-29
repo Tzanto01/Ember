@@ -10,8 +10,8 @@ namespace Ember.Api.Hosting;
 internal static class EmberOpenApi
 {
     /// <summary>
-    /// True while the build runs the app only to write the document: the build-time tool stops at <c>builder.Build()</c>, so the
-    /// host never starts and needs no production configuration.
+    /// True while the build runs the app only to write the document: the build-time tool maps the endpoints and reads them without
+    /// starting the host or serving a request, so it needs no production configuration.
     /// </summary>
     public static bool Generating => Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 
