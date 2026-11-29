@@ -585,6 +585,37 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         (await db.Users.AsNoTracking().SingleAsync(u => u.Id == newId)).SuggestPictures.Should().BeFalse();
     }
 
+    [DockerFact]
+    public async Task PillSlotsMigration_GivesExistingHabitsNoSlots_AndNewRowsKeepTheirSlots()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+        await migrator.MigrateAsync("20261128090000_AddHabitPictures");
+        db.Users.Add(new User { Id = userId });
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO \"Habits\" (\"UserId\", \"Name\", \"FrequencyType\", \"Kind\", \"TimesPerDay\", \"RoutinePosition\", \"CreatedAt\", " +
+            "\"ReminderTimes\", \"ReminderExclusions\", \"Picture\") VALUES ({0}, 'Meds', 0, 0, 2, 0, now(), '{{}}', '{{}}', 1)", userId);
+        await migrator.MigrateAsync();
+        db.ChangeTracker.Clear();
+
+        (await db.Habits.AsNoTracking().SingleAsync()).PillSlots.Should().BeEmpty();
+
+        db.Habits.Add(new Habit
+        {
+            UserId = userId, Name = "Vitamins", Picture = HabitPicture.Pills,
+            PillSlots = [new("Morning", "Vitamin D, magnesium"), new("", "")],
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        (await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Vitamins")).PillSlots
+            .Should().Equal(new PillSlot("Morning", "Vitamin D, magnesium"), new PillSlot("", ""));
+    }
+
     private static async Task<DateOnly> CurrentDateAsync(EmberDbContext db)
         => (await db.Database.SqlQueryRaw<DateOnly>("SELECT CURRENT_DATE AS \"Value\"").ToListAsync()).Single();
 

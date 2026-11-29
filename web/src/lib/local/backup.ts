@@ -15,7 +15,7 @@ import {
   parseWeekdays,
   validName,
 } from './backend';
-import { pictureError } from './picture-rules';
+import { normalizePillSlots, pictureError, pillSlotsError } from './picture-rules';
 import { habitStartDate, localToday } from './rules';
 import type { LocalStore } from './store';
 import type {
@@ -187,6 +187,8 @@ function parse(text: string): ParsedBackup {
     if (pictureError(kind === 'let_go' ? 'letGo' : 'build', picture, portionAmount, portionUnit)) damaged();
     const pictureOfferAnswered = field(h, 'picture_offer_answered') ?? false;
     if (typeof pictureOfferAnswered !== 'boolean') damaged();
+    const pillSlots = normalizePillSlots(field(h, 'pill_slots') ?? []) ?? damaged();
+    if (pillSlotsError(picture, pillSlots)) damaged();
     const habit: LocalHabit = {
       id: index + 1,
       name: validName(field(h, 'name'), limits.habitName) ?? damaged(),
@@ -199,6 +201,7 @@ function parse(text: string): ParsedBackup {
       portionAmount: portionAmount as LocalHabit['portionAmount'],
       portionUnit: portionUnit as LocalHabit['portionUnit'],
       pictureOfferAnswered,
+      ...(pillSlots.length ? { pillSlots } : {}),
       reminderTime: reminderTimes[0] ?? null,
       reminderTimes,
       reminderChannels: channels(field(h, 'reminder_channels')),

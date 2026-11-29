@@ -28,7 +28,7 @@ internal static class ImportEndpoints
     public sealed record ImportHabit(int? Id, string? Name, string? Frequency, int? WeeklyTarget, TimeOnly? ReminderTime,
         DateOnly? PausedUntil, DateOnly? PausedFrom, DateTimeOffset? CreatedAt, string?[]? Days,
         int? TimesPerDay, int? RoutineId, int? RoutinePosition, TimeOnly[]? ReminderTimes, string? Kind, int? TimerMinutes,
-        string? Picture, int? PortionAmount, string? PortionUnit, bool? PictureOfferAnswered);
+        string? Picture, int? PortionAmount, string? PortionUnit, bool? PictureOfferAnswered, HabitEndpoints.PillSlotRequest?[]? PillSlots);
     public sealed record ImportLog(int? HabitId, DateOnly? Date, bool? Completed, int? Count, bool? Skipped);
     public sealed record ImportSlip(int? HabitId, DateOnly? Date, int? Count, List<string?>? Reasons);
     public sealed record ImportMadeItDay(int? HabitId, DateOnly? Date);
@@ -146,6 +146,7 @@ internal static class ImportEndpoints
             HabitValidation.ValidateTimer(h.TimerMinutes, kind, local);
             var (picture, portionUnit) = HabitValidation.ValidatePicture(h.Picture, h.PortionAmount, h.PortionUnit, false, kind, default, local);
             var pictureState = PictureRules.Apply(default, picture, h.PortionAmount, portionUnit);
+            var pillSlots = HabitValidation.ValidatePillSlots(h.PillSlots, pictureState.Picture, local);
 
             var habit = new Habit
             {
@@ -163,6 +164,7 @@ internal static class ImportEndpoints
                 PortionAmount = pictureState.PortionAmount,
                 PortionUnit = pictureState.PortionUnit,
                 PictureOfferAnswered = h.PictureOfferAnswered == true,
+                PillSlots = pillSlots ?? [],
                 Routine = routine,
                 RoutinePosition = routine is null ? 0 : h.RoutinePosition ?? 0,
                 CreatedAt = createdAt,

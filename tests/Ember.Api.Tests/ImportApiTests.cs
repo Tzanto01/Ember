@@ -108,7 +108,11 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
             picture = "bottle", portionAmount = 500, portionUnit = "ml", pictureOfferAnswered = true
         }))
             .ExpectJson(HttpStatusCode.Created));
-        var gym = Id(await (await source.Post("/api/habits", new { name = "Gym", frequency = "weekdays", days = new[] { "mon", "wed", "fri" } }))
+        var gym = Id(await (await source.Post("/api/habits", new
+        {
+            name = "Gym", frequency = "weekdays", days = new[] { "mon", "wed", "fri" }, picture = "pills",
+            pillSlots = new[] { new { name = "", note = "Creatine" }, new { name = "After, cool down", note = "Magnesium" } }
+        }))
             .ExpectJson(HttpStatusCode.Created));
         var read = Id(await (await source.Post("/api/habits", new { name = "Read", frequency = "weekly", weeklyTarget = 2 }))
             .ExpectJson(HttpStatusCode.Created));
@@ -150,7 +154,9 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
             .And.Contain("\"language\":\"de\"").And.Contain("\"calm_mode\":true").And.Contain("\"count\":0,\"skipped\":true")
             .And.Contain("\"timer_minutes\":25").And.Contain("\"timer_minutes\":null")
             .And.Contain("\"timer_minutes\":25,\"picture\":\"bottle\",\"portion_amount\":500,\"portion_unit\":\"ml\",\"picture_offer_answered\":true")
-            .And.Contain("\"suggest_pictures\":false,\"units\":\"imperial\",\"discord_weekly_summary\":false");
+            .And.Contain("\"suggest_pictures\":false,\"units\":\"imperial\",\"discord_weekly_summary\":false")
+            .And.Contain("\"picture\":\"pills\",\"portion_amount\":null,\"portion_unit\":null,\"picture_offer_answered\":false,"
+                + "\"pill_slots\":[{\"name\":\"\",\"note\":\"Creatine\"},{\"name\":\"After, cool down\",\"note\":\"Magnesium\"}]");
         Comparable(reexported).Should().Be(expected);
     }
 
