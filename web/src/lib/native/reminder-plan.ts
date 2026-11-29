@@ -20,6 +20,8 @@ export interface PlannedReminder {
   id: number;
   habitId?: number;
   routineId?: number;
+  /** For a routine reminder: the members it reminds of, those still pending or partial on `date` and not skipped. */
+  habitIds?: number[];
   date: LocalDateString;
   /** UTC instant in milliseconds. */
   at: number;
@@ -276,9 +278,11 @@ export function planReminders(
     const members = habits.filter((habit) => routine.habitIds.includes(habit.id));
     for (let offset = 0; offset < planDays; offset++) {
       const date = addDays(today, offset);
-      if (low.has(date) || !members.some((habit) => pendingOn(habit, date) && !skippedOn(habit, date))) continue;
+      const open = members.filter((habit) => pendingOn(habit, date) && !skippedOn(habit, date));
+      if (low.has(date) || !open.length) continue;
       plan(routine, {
         routineId: routine.id,
+        habitIds: open.map(({ id }) => id),
         date,
         time: routine.reminderTime,
         at: zonedToUtc(date, routine.reminderTime, timeZone),
