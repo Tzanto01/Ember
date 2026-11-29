@@ -23,7 +23,7 @@ internal static class HabitEndpoints
         DateOnly? PausedFrom, DateOnly? PausedUntil, bool PausedToday, DateTime CreatedAt, DateOnly StartDate,
         object Today, object Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, int? RoutineId,
         List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
-        string? Picture, int? PortionAmount, string? PortionUnit, bool PictureOfferAnswered);
+        HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered);
 
     public sealed record TemplateDto(string Key, string Name, string Description, string SuggestedReminderTime,
         HabitTemplates.FrequencyHint Frequency, int? WeeklyTarget);
@@ -58,29 +58,14 @@ internal static class HabitEndpoints
         api.MapPost("/habits", async (CreateHabitRequest request, ClaimsPrincipal principal, HabitService habits, UserSettingsService settings,
             ReminderService reminders) =>
         {
-            var errors = new Dictionary<string, string[]>();
-            var name = HabitValidation.ValidName(request.Name, errors);
-            var reminder = request.ReminderTimes is null ? HabitValidation.ParseReminder(request.ReminderTime, errors) : null;
-            var frequency = HabitValidation.ParseFrequency(request.Frequency);
-            if (frequency is null) errors["frequency"] = [HabitValidation.FrequencyMessage];
-            HabitValidation.ValidateWeeklyTarget(request.WeeklyTarget, frequency, errors);
-            var days = HabitValidation.ValidateDays(request.Days, frequency, null, errors);
-            var timesPerDay = HabitValidation.ValidateTimesPerDay(request.TimesPerDay ?? 1, frequency, errors);
-            var reminderTimes = HabitValidation.ParseReminderTimes(request.ReminderTimes, timesPerDay, errors);
-            var kind = HabitValidation.ParseKind(request.Kind);
-            if (kind is null) errors["kind"] = [HabitValidation.KindMessage];
-            else if (kind == HabitKind.LetGo)
-                HabitValidation.ValidateLetGo(frequency, request.TimesPerDay, request.WeeklyTarget, request.Days, request.ReminderTimes?.Length, errors);
-            HabitValidation.ValidateTimer(request.TimerMinutes, kind, errors);
-            var (picture, portionUnit) = HabitValidation.ValidatePicture(request.Picture, request.PortionAmount, request.PortionUnit, false,
-                kind, default, errors);
+            var (definition, errors) = HabitValidation.ValidateNew(new HabitDraft(request.Name, request.ReminderTime, request.Frequency,
+                request.WeeklyTarget, request.Days, request.TimesPerDay, request.ReminderTimes, request.Kind, request.TimerMinutes,
+                request.Picture, request.PortionAmount, request.PortionUnit));
             var userId = principal.UserId();
-            var exclusions = await HabitValidation.ParseReminderExclusionsAsync(request.ReminderExclusions, reminders, userId, errors);
+            var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
             if (errors.Count > 0) return Problems.Validation(errors);
 
-            var (result, habit) = await habits.AddHabitAsync(userId, name!, reminder, frequency!.Value, request.WeeklyTarget,
-                exclusions, days, timesPerDay, reminderTimes, kind!.Value, request.TimerMinutes, picture, request.PortionAmount, portionUnit,
-                request.PictureOfferAnswered == true);
+            var (result, habit) = await habits.AddHabitAsync(userId, definition, exclusions, request.PictureOfferAnswered == true);
             if (result == HabitWriteResult.ConsentRequired) return Problems.ConsentRequired();
             if (result == HabitWriteResult.LimitReached) return Problems.HabitLimit();
 
@@ -94,35 +79,18 @@ internal static class HabitEndpoints
             var habit = await habits.GetHabitAsync(userId, id);
             if (habit is null) return Problems.NotFound();
 
-            var errors = new Dictionary<string, string[]>();
-            var name = request.Name is null ? null : HabitValidation.ValidName(request.Name, errors);
-            var reminder = request.ReminderTimes is null ? HabitValidation.ParseReminder(request.ReminderTime, errors) : null;
-            if (request.ReminderTime is not null && request.ClearReminder == true)
-                errors["reminderTime"] = ["Can't be combined with clearReminder."];
-            if (request.ReminderTimes is not null && request.ClearReminder == true)
-                errors["reminderTimes"] = ["Can't be combined with clearReminder."];
-            var frequency = HabitValidation.ParseFrequency(request.Frequency);
-            if (request.Frequency is not null && frequency is null) errors["frequency"] = [HabitValidation.FrequencyMessage];
-            var newFrequency = request.Frequency is null ? habit.FrequencyType : frequency;
-            HabitValidation.ValidateWeeklyTarget(request.WeeklyTarget, frequency ?? habit.FrequencyType, errors);
-            var days = HabitValidation.ValidateDays(request.Days, newFrequency, habit.Days, errors);
-            var timesPerDay = HabitValidation.ValidateTimesPerDay(
-                request.TimesPerDay ?? (newFrequency == FrequencyType.Weekly ? 1 : habit.TimesPerDay), newFrequency, errors);
-            var reminderTimes = HabitValidation.ParseReminderTimes(request.ReminderTimes, timesPerDay, errors);
-            if (request.Kind is not null && HabitValidation.ParseKind(request.Kind) != habit.Kind) errors["kind"] = ["Can't be changed."];
-            if (habit.Kind == HabitKind.LetGo)
-                HabitValidation.ValidateLetGo(frequency, request.TimesPerDay, request.WeeklyTarget, request.Days, request.ReminderTimes?.Length, errors);
-            HabitValidation.ValidateTimer(request.TimerMinutes, habit.Kind, errors);
-            if (request.TimerMinutes is not null && request.ClearTimer == true) errors["timerMinutes"] = ["Can't be combined with clearTimer."];
             var clearPicture = request.ClearPicture == true;
-            var (picture, portionUnit) = HabitValidation.ValidatePicture(request.Picture, request.PortionAmount, request.PortionUnit,
-                clearPicture, habit.Kind, HabitPictureState.Of(habit), errors);
-            var exclusions = await HabitValidation.ParseReminderExclusionsAsync(request.ReminderExclusions, reminders, userId, errors);
+            var ((name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit), errors) = HabitValidation.ValidateChange(
+                new HabitChange(request.Name, request.ReminderTime, request.ClearReminder == true, request.Frequency, request.WeeklyTarget,
+                    request.Days, request.TimesPerDay, request.ReminderTimes, request.Kind, request.TimerMinutes, request.ClearTimer == true,
+                    request.Picture, request.PortionAmount, request.PortionUnit, clearPicture), habit);
+            var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
             if (errors.Count > 0) return Problems.Validation(errors);
             if (name is not null && name != habit.Name && !await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
 
             if (frequency is not null || request.WeeklyTarget is not null || request.Days is not null || request.TimesPerDay is not null)
-                await habits.SetScheduleAsync(userId, id, newFrequency!.Value, request.WeeklyTarget ?? habit.WeeklyTarget, days, timesPerDay);
+                await habits.SetScheduleAsync(userId, id, frequency ?? habit.FrequencyType, request.WeeklyTarget ?? habit.WeeklyTarget, days,
+                    timesPerDay);
             if ((name is not null || reminder is not null || reminderTimes is not null || request.ClearReminder == true || exclusions is not null
                     || request.TimerMinutes is not null || request.ClearTimer == true || picture is not null || request.PortionAmount is not null
                     || portionUnit is not null || clearPicture || request.PictureOfferAnswered == true)
@@ -338,8 +306,7 @@ internal static class HabitEndpoints
             habit.TimesPerDay, habit.RoutineId, habit.ReminderTimes.Select(Formats.Time).ToList(),
             habit.ReminderExclusions.Where(user.DestinationIds.Contains).ToList(), targets.Any,
             habit.Kind, habit.TimerMinutes,
-            habit.Picture is { } picture ? PictureRules.Name(picture) : null, habit.PortionAmount,
-            habit.PortionUnit is { } unit ? PictureRules.Name(unit) : null, habit.PictureOfferAnswered);
+            habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered);
     }
 
     private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped);

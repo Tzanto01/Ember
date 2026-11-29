@@ -27,10 +27,10 @@ public static class PictureRules
     /// <summary>Message for a picture or portion on a let-go habit.</summary>
     public const string LetGoMessage = "Never set for let-go habits.";
 
-    /// <summary>The wire and export name of <paramref name="picture"/>.</summary>
+    /// <summary>The export file's name of <paramref name="picture"/>; the API spells it as <see cref="WireFormat"/> does.</summary>
     public static string Name(HabitPicture picture) => picture.ToString().ToLowerInvariant();
 
-    /// <summary>The wire and export name of <paramref name="unit"/>.</summary>
+    /// <summary>The export file's name of <paramref name="unit"/>; the API spells it as <see cref="WireFormat"/> does.</summary>
     public static string Name(PortionUnit unit) => unit switch
     {
         PortionUnit.Milliliters => "ml",
@@ -39,14 +39,6 @@ public static class PictureRules
         PortionUnit.Meters => "m",
         _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, null),
     };
-
-    /// <summary>The picture named <paramref name="name"/> (exact lowercase wire name), or null for any other text.</summary>
-    public static HabitPicture? ParsePicture(string? name) =>
-        Enum.GetValues<HabitPicture>().Cast<HabitPicture?>().FirstOrDefault(p => Name(p!.Value) == name);
-
-    /// <summary>The unit named <paramref name="name"/> (exact wire name), or null for any other text.</summary>
-    public static PortionUnit? ParseUnit(string? name) =>
-        Enum.GetValues<PortionUnit>().Cast<PortionUnit?>().FirstOrDefault(u => Name(u!.Value) == name);
 
     /// <summary>The units a portion of <paramref name="picture"/> may use; empty for pills and kindling, which take no portion.</summary>
     public static IReadOnlyList<PortionUnit> AllowedUnits(HabitPicture picture) => picture switch
@@ -112,15 +104,8 @@ public static class PictureRules
         if (amount is not { } value || unit is not { } portionUnit) return null;
         if (picture is not { } p) return new("portionAmount", "Choose a picture first.");
         if (!AllowedUnits(p).Contains(portionUnit))
-            return new("portionUnit", $"Must be {string.Join(" or ", AllowedUnits(p).Select(Name))} for {Name(p)}.");
+            return new("portionUnit", $"Must be {string.Join(" or ", AllowedUnits(p).Select(WireFormat.Name))} for {WireFormat.Name(p)}.");
         var (min, max) = Range(portionUnit);
         return value < min || value > max ? new("portionAmount", $"Must be between {min} and {max}.") : null;
-    }
-
-    /// <summary>Throws when <see cref="Validate"/> finds a broken rule.</summary>
-    /// <exception cref="ArgumentException">The first broken rule, its field as the parameter name.</exception>
-    public static void ThrowIfInvalid(HabitKind kind, HabitPictureState state)
-    {
-        if (Validate(kind, state) is { } error) throw new ArgumentException(error.Message, error.Field);
     }
 }

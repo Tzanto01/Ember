@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Ember.Api.Auth;
-using Ember.Api.Habits;
 using Ember.Api.Hosting;
 using Ember.Api.Journal;
 using Ember.Core.Models;
@@ -119,12 +118,11 @@ internal static class ImportEndpoints
         var habitById = new Dictionary<int, Habit>();
         foreach (var (h, path) in Items(doc.Habits, "habits", errors))
         {
-            var name = HabitValidation.ValidName(h.Name, local);
-            var frequency = HabitValidation.ParseFrequency(h.Frequency);
-            if (frequency is null) local["frequency"] = [HabitValidation.FrequencyMessage];
-            HabitValidation.ValidateWeeklyTarget(h.WeeklyTarget, frequency, local);
-            var days = HabitValidation.ValidateDays(h.Days, frequency, null, local);
-            var timesPerDay = HabitValidation.ValidateTimesPerDay(h.TimesPerDay ?? 1, frequency, local);
+            var reminderTimes = h.ReminderTimes ?? (h.ReminderTime is { } single ? [single] : []);
+            var (definition, invalid) = HabitValidation.ValidateNew(new HabitDraft(h.Name, null, h.Frequency, h.WeeklyTarget, h.Days,
+                h.TimesPerDay, reminderTimes.Select(t => (string?)WireFormat.Time(t)).ToArray(), h.Kind, h.TimerMinutes, h.Picture,
+                h.PortionAmount, h.PortionUnit), ExportBuilder.FileSpelling);
+            foreach (var (field, messages) in invalid) local[field] = messages;
             if (h.PausedFrom is not null && h.PausedUntil is null) local["paused_from"] = ["Needs paused_until."];
             else if (h.PausedFrom > h.PausedUntil) local["paused_from"] = ["Can't be after paused_until."];
             var createdAt = h.CreatedAt?.UtcDateTime ?? now;
@@ -132,41 +130,17 @@ internal static class ImportEndpoints
             Routine? routine = null;
             if (h.RoutineId is { } routineId && !routineById.TryGetValue(routineId, out routine))
                 local["routine_id"] = ["Must be the id of a routine in this file."];
+            if (h.RoutineId is not null && ExportBuilder.ParseKind(h.Kind) == HabitKind.LetGo)
+                local["routine_id"] = ["Let-go habits can't be in a routine."];
             if (h.RoutinePosition < 0) local["routine_position"] = ["Can't be negative."];
-            var reminderTimes = h.ReminderTimes ?? (h.ReminderTime is { } single ? [single] : []);
-            var timesTarget = frequency == FrequencyType.Weekly ? 1 : timesPerDay;
-            if (reminderTimes.Distinct().Count() > timesTarget) local["reminder_times"] = [$"At most {timesTarget}, the habit's times_per_day."];
-            HabitKind? kind = h.Kind switch { null or "build" => HabitKind.Build, "let_go" => HabitKind.LetGo, _ => null };
-            if (kind is null) local["kind"] = ["Must be build or let_go."];
-            else if (kind == HabitKind.LetGo)
-            {
-                HabitValidation.ValidateLetGo(frequency, h.TimesPerDay, h.WeeklyTarget, h.Days, reminderTimes.Distinct().Count(), local);
-                if (h.RoutineId is not null) local["routine_id"] = ["Let-go habits can't be in a routine."];
-            }
-            HabitValidation.ValidateTimer(h.TimerMinutes, kind, local);
-            var (picture, portionUnit) = HabitValidation.ValidatePicture(h.Picture, h.PortionAmount, h.PortionUnit, false, kind, default, local);
-            var pictureState = PictureRules.Apply(default, picture, h.PortionAmount, portionUnit);
 
-            var habit = new Habit
-            {
-                Name = name ?? "",
-                Kind = kind ?? HabitKind.Build,
-                ReminderTimes = HabitRules.NormalizeReminderTimes(reminderTimes, timesTarget),
-                PausedFrom = h.PausedFrom,
-                PausedUntil = h.PausedUntil,
-                FrequencyType = frequency ?? FrequencyType.Daily,
-                WeeklyTarget = frequency == FrequencyType.Weekly ? h.WeeklyTarget ?? HabitRules.DefaultWeeklyTarget : null,
-                Days = frequency == FrequencyType.Weekdays ? days : null,
-                TimesPerDay = frequency == FrequencyType.Weekly ? 1 : timesPerDay,
-                TimerMinutes = h.TimerMinutes,
-                Picture = pictureState.Picture,
-                PortionAmount = pictureState.PortionAmount,
-                PortionUnit = pictureState.PortionUnit,
-                PictureOfferAnswered = h.PictureOfferAnswered == true,
-                Routine = routine,
-                RoutinePosition = routine is null ? 0 : h.RoutinePosition ?? 0,
-                CreatedAt = createdAt,
-            };
+            var habit = definition.ToHabit();
+            habit.PausedFrom = h.PausedFrom;
+            habit.PausedUntil = h.PausedUntil;
+            habit.PictureOfferAnswered = h.PictureOfferAnswered == true;
+            habit.Routine = routine;
+            habit.RoutinePosition = routine is null ? 0 : h.RoutinePosition ?? 0;
+            habit.CreatedAt = createdAt;
             if (h.Id is { } id && !habitById.TryAdd(id, habit)) local["id"] = [UniqueId];
             habits.Add(habit);
             Nest(errors, path, local);

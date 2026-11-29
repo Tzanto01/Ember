@@ -1,0 +1,280 @@
+using Ember.Core.Models;
+
+namespace Ember.Core.Rules;
+
+/// <summary>A habit as a create or an import sends it, each field as sent (null when missing). <c>ReminderTimes</c>, when sent, replaces <c>ReminderTime</c>.</summary>
+public sealed record HabitDraft(
+    string? Name, string? ReminderTime, string? Frequency, int? WeeklyTarget, string?[]? Days, int? TimesPerDay, string?[]? ReminderTimes,
+    string? Kind, int? TimerMinutes, string? Picture, int? PortionAmount, string? PortionUnit);
+
+/// <summary>A change to a habit as a PATCH sends it, each field as sent (null keeps it); the clear flags remove the reminder, the timer or the picture.</summary>
+public sealed record HabitChange(
+    string? Name, string? ReminderTime, bool ClearReminder, string? Frequency, int? WeeklyTarget, string?[]? Days, int? TimesPerDay,
+    string?[]? ReminderTimes, string? Kind, int? TimerMinutes, bool ClearTimer, string? Picture, int? PortionAmount, string? PortionUnit,
+    bool ClearPicture);
+
+/// <summary>
+/// A <see cref="HabitChange"/> in Core types; null keeps the current value. <c>Frequency</c> is the sent one; <c>Days</c> and
+/// <c>TimesPerDay</c> are those of the schedule the change leads to.
+/// </summary>
+public sealed record HabitChangeValues(
+    string? Name, TimeOnly? ReminderTime, FrequencyType? Frequency, ScheduleDays? Days, int TimesPerDay, List<TimeOnly>? ReminderTimes,
+    HabitPicture? Picture, PortionUnit? PortionUnit);
+
+/// <summary>
+/// How a habit's kind is spelled where the habit comes from, and the name messages use for its times-per-day field. <see cref="Api"/> is
+/// the API's; the export file's is <c>ExportBuilder.FileSpelling</c>.
+/// </summary>
+/// <param name="ParseKind">The kind a sent name means (a missing one too), or null for an unknown name.</param>
+public sealed record HabitSpelling(Func<string?, HabitKind?> ParseKind, string KindMessage, string TimesPerDayField)
+{
+    /// <summary><c>build</c> (also when missing) or <c>letGo</c>, and <c>timesPerDay</c>.</summary>
+    public static readonly HabitSpelling Api = new(
+        name => name is null ? HabitKind.Build : Parse<HabitKind>(name), "Must be build or letGo.", "timesPerDay");
+
+    private static T? Parse<T>(string name) where T : struct, Enum => WireFormat.TryParse<T>(name, out var value) ? value : null;
+}
+
+/// <summary>
+/// The habit rules every write path checks: the API's create and PATCH and the import parse and check what they were sent here, and
+/// <see cref="Services.HabitService"/> checks what it is about to store. Errors are keyed by the API's field names (camelCase) in the
+/// order found, each with the API's message; an empty result means the write may happen.
+/// </summary>
+public static class HabitValidation
+{
+    private const string FrequencyMessage = "Must be daily, weekly or weekdays.";
+
+    /// <summary>
+    /// Parses and checks a new habit. The definition comes back either way: a field that fails falls back to its default (build,
+    /// daily, no days, reminder times or picture) so an import can still check what refers to the habit; only store it without errors.
+    /// </summary>
+    public static (HabitDefinition Definition, Dictionary<string, string[]> Errors) ValidateNew(HabitDraft draft, HabitSpelling? spelling = null)
+    {
+        spelling ??= HabitSpelling.Api;
+        var errors = new Dictionary<string, string[]>();
+        var name = ValidName(draft.Name, errors);
+        var reminder = draft.ReminderTimes is null ? ParseReminder(draft.ReminderTime, errors) : null;
+        var frequency = Parse<FrequencyType>(draft.Frequency);
+        if (frequency is null) errors["frequency"] = [FrequencyMessage];
+        ValidateWeeklyTarget(draft.WeeklyTarget, frequency, errors);
+        var days = ValidateDays(draft.Days, frequency, null, errors);
+        var timesPerDay = ValidateTimesPerDay(draft.TimesPerDay ?? 1, frequency, errors);
+        var reminderTimes = ParseReminderTimes(draft.ReminderTimes, timesPerDay, frequency, errors, spelling.TimesPerDayField);
+        var kind = spelling.ParseKind(draft.Kind);
+        if (kind is null) errors["kind"] = [spelling.KindMessage];
+        else if (kind == HabitKind.LetGo)
+            ValidateLetGo(frequency, draft.TimesPerDay, draft.WeeklyTarget, draft.Days is not null, draft.ReminderTimes?.Length, errors);
+        ValidateTimer(draft.TimerMinutes, kind, errors);
+        var (picture, portionUnit) = ValidatePicture(draft.Picture, draft.PortionAmount, draft.PortionUnit, false, kind, default, errors);
+        return (new HabitDefinition(name ?? "", kind ?? HabitKind.Build, frequency ?? FrequencyType.Daily, draft.WeeklyTarget, days, timesPerDay,
+            reminder, reminderTimes, draft.TimerMinutes, picture, draft.PortionAmount, portionUnit), errors);
+    }
+
+    /// <summary>
+    /// Parses and checks a change to <paramref name="current"/>. The kind can't change; a schedule field is checked against the
+    /// schedule the change leads to. Only apply the values without errors.
+    /// </summary>
+    public static (HabitChangeValues Values, Dictionary<string, string[]> Errors) ValidateChange(HabitChange change, Habit current)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var name = change.Name is null ? null : ValidName(change.Name, errors);
+        var reminder = change.ReminderTimes is null ? ParseReminder(change.ReminderTime, errors) : null;
+        if (change.ReminderTime is not null && change.ClearReminder) errors["reminderTime"] = ["Can't be combined with clearReminder."];
+        if (change.ReminderTimes is not null && change.ClearReminder) errors["reminderTimes"] = ["Can't be combined with clearReminder."];
+        var frequency = Parse<FrequencyType>(change.Frequency);
+        if (change.Frequency is not null && frequency is null) errors["frequency"] = [FrequencyMessage];
+        var schedule = change.Frequency is null ? current.FrequencyType : frequency;
+        ValidateWeeklyTarget(change.WeeklyTarget, frequency ?? current.FrequencyType, errors);
+        var days = ValidateDays(change.Days, schedule, current.Days, errors);
+        var timesPerDay = ValidateTimesPerDay(
+            change.TimesPerDay ?? (schedule == FrequencyType.Weekly ? 1 : current.TimesPerDay), schedule, errors);
+        var reminderTimes = ParseReminderTimes(change.ReminderTimes, timesPerDay, schedule, errors);
+        if (change.Kind is not null && Parse<HabitKind>(change.Kind) != current.Kind) errors["kind"] = ["Can't be changed."];
+        if (current.Kind == HabitKind.LetGo)
+            ValidateLetGo(frequency, change.TimesPerDay, change.WeeklyTarget, change.Days is not null, change.ReminderTimes?.Length, errors);
+        ValidateTimer(change.TimerMinutes, current.Kind, errors);
+        if (change.TimerMinutes is not null && change.ClearTimer) errors["timerMinutes"] = ["Can't be combined with clearTimer."];
+        var (picture, portionUnit) = ValidatePicture(change.Picture, change.PortionAmount, change.PortionUnit, change.ClearPicture,
+            current.Kind, HabitPictureState.Of(current), errors);
+        return (new HabitChangeValues(name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit), errors);
+    }
+
+    /// <summary>
+    /// The rules the habit <paramref name="definition"/> makes (<see cref="HabitDefinition.ToHabit"/>) breaks. Schedule fields its
+    /// frequency doesn't use are dropped, not refused, except on a let-go habit.
+    /// </summary>
+    public static Dictionary<string, string[]> Check(HabitDefinition definition)
+    {
+        var habit = definition.ToHabit();
+        var errors = CheckSchedule(definition.Kind, habit.FrequencyType, habit.WeeklyTarget, habit.Days, habit.TimesPerDay);
+        ValidName(definition.Name, errors);
+        if (definition.Kind == HabitKind.LetGo)
+            ValidateLetGo(definition.Frequency, definition.TimesPerDay, definition.WeeklyTarget, definition.Days is not null,
+                definition.ReminderTimes?.Distinct().Count(), errors);
+        ValidateTimer(definition.TimerMinutes, definition.Kind, errors);
+        AddPictureError(definition.Kind, definition.PictureState, errors);
+        return errors;
+    }
+
+    /// <summary>
+    /// The rules a new schedule breaks for a habit of <paramref name="kind"/>: the weekly target of a weekly habit, the days of a
+    /// weekdays habit, the times per day (always 1 for weekly habits), and a let-go habit stays daily and once a day.
+    /// </summary>
+    public static Dictionary<string, string[]> CheckSchedule(HabitKind kind, FrequencyType frequency, int? weeklyTarget, ScheduleDays? days,
+        int timesPerDay)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (frequency == FrequencyType.Weekly) ValidateWeeklyTarget(weeklyTarget, frequency, errors);
+        if (frequency == FrequencyType.Weekdays) ValidateDays(days is { } set ? ScheduleDayNames.ToNames(set) : null, frequency, null, errors);
+        ValidateTimesPerDay(frequency == FrequencyType.Weekly ? 1 : timesPerDay, frequency, errors);
+        if (kind == HabitKind.LetGo) ValidateLetGo(frequency, timesPerDay, null, false, null, errors);
+        return errors;
+    }
+
+    /// <summary>
+    /// The rules an edit's result breaks for a habit of <paramref name="kind"/>: a <paramref name="newName"/> when given, at most one of
+    /// <paramref name="reminderTimes"/> and no timer for a let-go habit, the <paramref name="timerMinutes"/> range and the picture rules.
+    /// </summary>
+    public static Dictionary<string, string[]> CheckEdit(HabitKind kind, string? newName, int reminderTimes, int? timerMinutes,
+        HabitPictureState picture)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (newName is not null) ValidName(newName, errors);
+        if (kind == HabitKind.LetGo) ValidateLetGo(null, null, null, false, reminderTimes, errors);
+        ValidateTimer(timerMinutes, kind, errors);
+        AddPictureError(kind, picture, errors);
+        return errors;
+    }
+
+    /// <summary>The trimmed <paramref name="name"/> of a habit (or, with its <paramref name="maxLength"/>, a routine), or null with an error on <c>name</c>.</summary>
+    public static string? ValidName(string? name, Dictionary<string, string[]> errors, int maxLength = Limits.HabitNameLength)
+    {
+        var trimmed = name?.Trim();
+        if (trimmed is { Length: >= 1 } && trimmed.Length <= maxLength) return trimmed;
+        errors["name"] = [$"Must be 1 to {maxLength} characters."];
+        return null;
+    }
+
+    /// <summary>The time of a <c>reminderTime</c> as <c>HH:mm</c>, or null when missing or malformed (with an error).</summary>
+    public static TimeOnly? ParseReminder(string? value, Dictionary<string, string[]> errors)
+    {
+        if (value is null) return null;
+        if (WireFormat.TryParseTime(value, out var time)) return time;
+        errors["reminderTime"] = ["Must be a time as HH:mm."];
+        return null;
+    }
+
+    private static T? Parse<T>(string? name) where T : struct, Enum => WireFormat.TryParse<T>(name, out var value) ? value : null;
+
+    /// <summary>
+    /// The reminder times in <paramref name="values"/> sorted ascending, or null when <paramref name="values"/> is null or invalid:
+    /// each must be HH:mm, without repeats, and at most <paramref name="timesPerDay"/> of them (one for a weekly habit). Empty clears
+    /// the reminder.
+    /// </summary>
+    private static List<TimeOnly>? ParseReminderTimes(string?[]? values, int timesPerDay, FrequencyType? frequency,
+        Dictionary<string, string[]> errors, string timesPerDayField = "timesPerDay")
+    {
+        if (values is null) return null;
+        var times = new List<TimeOnly>();
+        foreach (var value in values)
+        {
+            if (!WireFormat.TryParseTime(value, out var time))
+            {
+                errors["reminderTimes"] = ["Each must be a time as HH:mm."];
+                return null;
+            }
+            times.Add(time);
+        }
+
+        var max = frequency == FrequencyType.Weekly ? 1 : Math.Min(timesPerDay, Limits.TimesPerDay);
+        if (times.Distinct().Count() != times.Count) errors["reminderTimes"] = ["Each time can appear only once."];
+        else if (times.Count > max) errors["reminderTimes"] = [$"At most {max}, the habit's {timesPerDayField}."];
+        else return times.Order().ToList();
+        return null;
+    }
+
+    /// <summary>
+    /// The let-go constraints: daily, <paramref name="timesPerDay"/> 1 when given, no <paramref name="weeklyTarget"/> or days, at most
+    /// one of <paramref name="reminderTimes"/>. Each violation replaces the field's error.
+    /// </summary>
+    private static void ValidateLetGo(FrequencyType? frequency, int? timesPerDay, int? weeklyTarget, bool hasDays, int? reminderTimes,
+        Dictionary<string, string[]> errors)
+    {
+        if (frequency is not null and not FrequencyType.Daily) errors["frequency"] = ["Let-go habits are daily."];
+        if (timesPerDay is not null and not 1) errors["timesPerDay"] = ["Always 1 for let-go habits."];
+        if (weeklyTarget is not null) errors["weeklyTarget"] = ["Not for let-go habits."];
+        if (hasDays) errors["days"] = ["Not for let-go habits."];
+        if (reminderTimes > 1) errors["reminderTimes"] = ["At most one for let-go habits."];
+    }
+
+    /// <summary>
+    /// The days for <paramref name="frequency"/>: the parsed <paramref name="values"/> (1–6 distinct names, weekdays habits only),
+    /// else <paramref name="current"/> for a weekdays habit. Null for daily and weekly habits.
+    /// </summary>
+    private static ScheduleDays? ValidateDays(IReadOnlyList<string?>? values, FrequencyType? frequency, ScheduleDays? current,
+        Dictionary<string, string[]> errors)
+    {
+        if (frequency is null) return null;
+        if (values is null)
+        {
+            if (frequency != FrequencyType.Weekdays) return null;
+            if (current is not null and not ScheduleDays.None) return current;
+            errors["days"] = ["Required for weekdays habits."];
+            return null;
+        }
+
+        if (frequency != FrequencyType.Weekdays) errors["days"] = ["Only for weekdays habits."];
+        else if (!ScheduleDayNames.TryParse(values, out var days)) errors["days"] = ["Each must be one of mon, tue, wed, thu, fri, sat, sun, without repeats."];
+        else if (values.Count == 7) errors["days"] = ["All seven days: use daily instead."];
+        else if (values.Count == 0) errors["days"] = ["Pick 1 to 6 days."];
+        else return days;
+        return null;
+    }
+
+    private static int ValidateTimesPerDay(int timesPerDay, FrequencyType? frequency, Dictionary<string, string[]> errors)
+    {
+        if (frequency == FrequencyType.Weekly && timesPerDay != 1) errors["timesPerDay"] = ["Always 1 for weekly habits."];
+        else if (timesPerDay is < 1 or > Limits.TimesPerDay) errors["timesPerDay"] = [$"Must be between 1 and {Limits.TimesPerDay}."];
+        return timesPerDay;
+    }
+
+    private static void ValidateTimer(int? timerMinutes, HabitKind? kind, Dictionary<string, string[]> errors)
+    {
+        if (timerMinutes is null) return;
+        if (kind == HabitKind.LetGo) errors["timerMinutes"] = ["Never set for let-go habits."];
+        else if (timerMinutes is < 1 or > Limits.TimerMinutes) errors["timerMinutes"] = [$"Must be between 1 and {Limits.TimerMinutes}."];
+    }
+
+    /// <summary>
+    /// Checks a write of the picture fields against a habit of <paramref name="kind"/> whose picture is <paramref name="current"/>
+    /// (all null for a new one), adding at most one error on <c>picture</c>, <c>portionAmount</c> or <c>portionUnit</c>: an unknown
+    /// picture or unit name, <paramref name="clear"/> with a picture or portion, then the first rule <see cref="PictureRules.Validate"/>
+    /// finds in the state <see cref="PictureRules.Apply"/> leads to. Returns the parsed picture and unit; the rules are skipped while
+    /// <paramref name="kind"/> is unknown.
+    /// </summary>
+    private static (HabitPicture? Picture, PortionUnit? Unit) ValidatePicture(string? picture, int? portionAmount, string? portionUnit,
+        bool clear, HabitKind? kind, HabitPictureState current, Dictionary<string, string[]> errors)
+    {
+        var parsedPicture = Parse<HabitPicture>(picture);
+        var parsedUnit = Parse<PortionUnit>(portionUnit);
+        if (picture is not null && parsedPicture is null) errors["picture"] = [PictureRules.PictureMessage];
+        else if (portionUnit is not null && parsedUnit is null) errors["portionUnit"] = [PictureRules.UnitMessage];
+        else if (clear && (picture is not null || portionAmount is not null || portionUnit is not null))
+            errors["picture"] = ["Can't be combined with clearPicture."];
+        else if (kind is { } habitKind)
+            AddPictureError(habitKind, PictureRules.Apply(current, parsedPicture, portionAmount, parsedUnit, clear), errors);
+        return (parsedPicture, parsedUnit);
+    }
+
+    private static void AddPictureError(HabitKind kind, HabitPictureState state, Dictionary<string, string[]> errors)
+    {
+        if (PictureRules.Validate(kind, state) is { } error) errors[error.Field] = [error.Message];
+    }
+
+    private static void ValidateWeeklyTarget(int? weeklyTarget, FrequencyType? frequency, Dictionary<string, string[]> errors)
+    {
+        if (weeklyTarget is null) return;
+        if (frequency != FrequencyType.Weekly) errors["weeklyTarget"] = ["Only for weekly habits."];
+        else if (weeklyTarget is < 1 or > Limits.WeeklyTarget) errors["weeklyTarget"] = [$"Must be between 1 and {Limits.WeeklyTarget}."];
+    }
+}
