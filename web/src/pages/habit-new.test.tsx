@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -253,6 +253,79 @@ describe('HabitNewPage', () => {
         name: 'Drink water',
         frequency: 'daily',
         timesPerDay: 1,
+      });
+    });
+
+    describe('pill box slot names', () => {
+      const slotOptions = () =>
+        screen.getByText('Name each slot', { selector: 'summary span' }).closest('details')!;
+
+      it('folds them away under the switch only while it is on, and sends the typed ones in full', async () => {
+        const { user, fetch } = await start('Take vitamins');
+        expect(screen.queryByText('Name each slot')).toBeNull();
+        await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        expect(slotOptions()).not.toHaveAttribute('open');
+
+        await user.click(screen.getByText('Name each slot'));
+        expect(slotOptions()).toHaveAttribute('open');
+        const slot = (n: number) => within(screen.getByRole('group', { name: `Slot ${n}` }));
+        expect(slot(2).getByLabelText(/^Name/)).toHaveAttribute('placeholder', '2nd');
+        await user.type(slot(1).getByLabelText(/^Name/), ' Morning ');
+        await user.type(slot(3).getByLabelText(/^Name/), 'Bedtime');
+        await user.type(slot(3).getByLabelText(/^Note/), 'Vitamin D');
+
+        await user.selectOptions(screen.getByLabelText('Times a day'), '1');
+        expect(screen.queryByRole('group', { name: 'Slot 3' })).toBeNull();
+        await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+        expect(slot(3).getByLabelText(/^Name/)).toHaveValue('Bedtime');
+        await create(user);
+
+        expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
+          picture: 'pills',
+          timesPerDay: 3,
+          pillSlots: [
+            { name: 'Morning', note: '' },
+            { name: '', note: '' },
+            { name: 'Bedtime', note: 'Vitamin D' },
+          ],
+        });
+      });
+
+      it('shows the reminder times as placeholders when there is one per slot, and sends no slots when none are named', async () => {
+        const { user, fetch } = await start('Take vitamins');
+        await user.selectOptions(screen.getByLabelText('Times a day'), '2');
+        fireEvent.change(screen.getByLabelText('Reminder time 1'), { target: { value: '08:00' } });
+        await user.click(screen.getByRole('button', { name: 'Add another time' }));
+        fireEvent.change(screen.getByLabelText('Reminder time 2'), { target: { value: '20:00' } });
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        await user.click(screen.getByText('Name each slot'));
+        const name = (n: number) =>
+          within(screen.getByRole('group', { name: `Slot ${n}` })).getByLabelText(/^Name/);
+        expect(name(1)).toHaveAttribute('placeholder', '8:00 AM');
+        expect(name(2)).toHaveAttribute('placeholder', '8:00 PM');
+        await create(user);
+
+        const body = (await fetch.next('POST', '/api/habits')).body;
+        expect(body).toMatchObject({ picture: 'pills' });
+        expect(body).not.toHaveProperty('pillSlots');
+      });
+
+      it('stops a name at 24 characters and flags a note over 80', async () => {
+        const { user } = await start('Take vitamins');
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        await user.click(screen.getByText('Name each slot'));
+        const slot = within(screen.getByRole('group', { name: 'Slot 1' }));
+        await user.type(slot.getByLabelText(/^Name/), 'a'.repeat(25));
+        expect(slot.getByLabelText(/^Name/)).toHaveValue('a'.repeat(24));
+
+        const note = slot.getByLabelText(/^Note/);
+        expect(note).toHaveAttribute('maxlength', '80');
+        fireEvent.change(note, { target: { value: 'b'.repeat(81) } });
+        expect(note).toHaveAttribute('aria-invalid', 'true');
+        expect(note).toHaveAccessibleDescription('Keep it to 80 characters or fewer.');
+        await create(user);
+        expect(note).toHaveFocus();
       });
     });
 

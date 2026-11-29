@@ -18,6 +18,7 @@ import { PictureOffer } from '@/components/habit-visuals/form/picture-offer';
 import {
   habitGoalError,
   habitPictureError,
+  habitPillSlotsError,
   useUnits,
 } from '@/components/habit-visuals/form/picture-form';
 import {
@@ -135,7 +136,8 @@ export default function HabitNewPage() {
       habitDaysError(form) ||
       habitTimerError(form) ||
       habitGoalError(form, units) ||
-      habitPictureError(form, units)
+      habitPictureError(form, units) ||
+      habitPillSlotsError(form)
     ) {
       focusFirstInvalid(root.current);
       return;
@@ -151,6 +153,7 @@ export default function HabitNewPage() {
       body.portionAmount = value.portionAmount;
       body.portionUnit = value.portionUnit;
     }
+    if (value.pillSlots?.length) body.pillSlots = value.pillSlots;
     if (form.pictureOfferAnswered) body.pictureOfferAnswered = true;
     if (value.weeklyTarget !== null) body.weeklyTarget = value.weeklyTarget;
     if (reminders) {

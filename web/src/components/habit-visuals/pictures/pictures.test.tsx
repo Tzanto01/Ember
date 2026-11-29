@@ -230,7 +230,29 @@ describe('Pills', () => {
       'aria-pressed',
       'false',
     );
-    expect(screen.getByText('2 of 3 · 8:00 PM next')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByText('Next: 8:00 PM')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('labels a named slot with its name, shows its note under it and reads the note in its name', () => {
+    show({
+      ...tablets,
+      reminderTimes: ['08:00', '13:00', '20:00'],
+      pillSlots: [
+        { name: 'Morning', note: '' },
+        { name: '', note: '' },
+        { name: 'Bedtime', note: 'Vitamin D and magnesium' },
+      ],
+    });
+
+    const morning = screen.getByRole('button', { name: 'Take tablets, Morning' });
+    expect(morning).toHaveAttribute('aria-pressed', 'true');
+    expect(morning).toHaveTextContent('Morning');
+    expect(screen.getByRole('button', { name: 'Take tablets, 1:00 PM' })).toBeInTheDocument();
+    const bedtime = screen.getByRole('button', {
+      name: 'Take tablets, Bedtime, Vitamin D and magnesium',
+    });
+    expect(bedtime).toHaveTextContent('BedtimeVitamin D and magnesium');
+    expect(screen.getByText('Next: Bedtime')).toBeInTheDocument();
   });
 
   it('sits under the row at full width, unlike a picture that goes beside the check button', () => {
@@ -253,7 +275,8 @@ describe('Pills', () => {
         .filter((button) => button.hasAttribute('data-next'))
         .map((button) => button.getAttribute('aria-label'));
     expect(marked()).toEqual(['Take tablets, 2nd']);
-    expect(screen.getByText('1 of 3 · 2nd next')).toBeInTheDocument();
+    expect(screen.getByText('Next: 2nd')).toBeInTheDocument();
+    expect(screen.queryByText(/1 of 3/)).toBeNull();
 
     view.rerender(
       <HabitPictureControl
@@ -263,7 +286,7 @@ describe('Pills', () => {
       />,
     );
     expect(marked()).toEqual([]);
-    expect(screen.getByText('3 of 3 · all taken')).toBeInTheDocument();
+    expect(screen.getByText('All taken')).toBeInTheDocument();
     expect(
       screen.getAllByRole('button').every((b) => b.getAttribute('aria-pressed') === 'true'),
     ).toBe(true);
@@ -290,7 +313,7 @@ describe('Pills', () => {
     const { default: i18n } = await import('@/lib/i18n');
     await act(() => i18n.changeLanguage('de'));
     expect(screen.getByRole('button', { name: 'Take tablets, 3.' })).toBeInTheDocument();
-    expect(screen.getByText('2 von 3 · als Nächstes: 3.')).toBeInTheDocument();
+    expect(screen.getByText('Als Nächstes: 3.')).toBeInTheDocument();
   });
 
   it('checks in once from an open slot and undoes back to a taken one', async () => {

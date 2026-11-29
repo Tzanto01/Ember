@@ -16,8 +16,9 @@ import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { matchPicture } from '@/lib/habit-visuals/keywords';
 import { portionRanges } from '@/lib/local/picture-rules';
-import type { HabitPicture, PortionUnit, UnitSystem } from '@/lib/models';
+import type { HabitPicture, PortionUnit, TimeOfDay, UnitSystem } from '@/lib/models';
 import { cn } from '@/lib/utils';
+import { PillSlotsField } from './pill-slots-field';
 import {
   choosePicture,
   chooseUnit,
@@ -63,6 +64,8 @@ export interface PictureFieldProps<T extends PictureFieldState> {
   errors?: Record<string, string>;
   /** New habit: choosing the bottle at once a day starts from a 2 L goal (see `choosePicture`). */
   startGoal?: boolean;
+  /** The reminder times, sorted, for the pill box slot placeholders. */
+  reminderTimes?: readonly TimeOfDay[];
 }
 
 /**
@@ -70,7 +73,8 @@ export interface PictureFieldProps<T extends PictureFieldState> {
  * name matches (see `matchPicture`), else nothing at all. Off is plain (the default). While off the row follows the
  * name, except that a picture just switched off stays until the name changes. When on, what one tap counts as
  * (bottle, shelf and trail) in the display unit follows, and for a daily or weekday bottle the daily goal that sets
- * times per day, with the taps and the real total under it. The switch carries `data-picture-switch="<picture>"`.
+ * times per day, with the taps and the real total under it. The pill box gets its folded slot names and notes. The
+ * switch carries `data-picture-switch="<picture>"`.
  */
 export function PictureField<T extends PictureFieldState>({
   value,
@@ -79,6 +83,7 @@ export function PictureField<T extends PictureFieldState>({
   touched,
   errors = {},
   startGoal = false,
+  reminderTimes = [],
 }: PictureFieldProps<T>) {
   const { t } = useTranslation();
   const id = useId();
@@ -142,6 +147,15 @@ export function PictureField<T extends PictureFieldState>({
           </p>
         )}
       </div>
+
+      {value.picture === 'pills' && (
+        <PillSlotsField
+          value={value}
+          onChange={onChange}
+          reminderTimes={reminderTimes}
+          error={errors['pillSlots']}
+        />
+      )}
 
       {value.picture === 'bottle' && value.frequency !== 'weekly' && (
         <FormField label={t('habitVisuals.form.goal')} error={goalError}>

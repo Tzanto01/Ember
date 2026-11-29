@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { type PillSlot, pillSlots, slotTapCount } from '@/lib/habit-visuals/progress';
-import { currentLanguage } from '@/lib/i18n';
-import { formatTime } from '@/lib/local-date';
+import { pillSlots, slotTapCount } from '@/lib/habit-visuals/progress';
 import { cn } from '@/lib/utils';
-import { type PictureProps, ProgressText, usePictureText } from './shared';
+import { pillSlotText } from './pill-slot-text';
+import { type PictureProps, ProgressText } from './shared';
 
 /** One compartment of the box: lid closed over a pill while open, lid flipped back with a check once taken. */
 function Compartment({ taken }: { taken: boolean }) {
@@ -74,40 +73,18 @@ function columns(slots: number): number {
 
 /**
  * The pill box: a full-width day box under the habit's name with one toggle compartment per check-in, labelled with
- * the reminder times when there is one per slot, else "1st", "2nd", … An open slot checks in once (the next open slot
- * fills); a taken slot undoes back to it. The next open slot is outlined, and the progress line names it.
+ * the slot names the user gave, else the reminder times when there is one per slot, else "1st", "2nd", …, with a
+ * slot's note under its label. An open slot checks in once (the next open slot fills); a taken slot undoes back to
+ * it. The next open slot is outlined, and the line under the box names it (the row already shows the count).
  */
 export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps) {
   const { t } = useTranslation();
-  const { progress } = usePictureText(habit, count);
-  const locale = currentLanguage();
-  const ordinals = new Intl.PluralRules(locale, { type: 'ordinal' });
-  const ordinal = (position: number) => {
-    const form = ordinals.select(position);
-    return t(
-      `habitVisuals.today.ordinal.${form === 'one' || form === 'two' || form === 'few' ? form : 'other'}`,
-      {
-        n: position,
-      },
-    );
-  };
-  const slotText = ({ label }: PillSlot) => {
-    switch (label.kind) {
-      case 'name':
-        return label.name;
-      case 'time':
-        return formatTime(label.time, locale);
-      case 'ordinal':
-        return ordinal(label.position);
-    }
-  };
-
   const slots = pillSlots(habit, count);
   const next = slots.find((slot) => !slot.taken);
   const cols = columns(slots.length);
   const line = next
-    ? t('habitVisuals.today.pills.progressNext', { progress, slot: slotText(next) })
-    : t('habitVisuals.today.pills.progressAll', { progress });
+    ? t('habitVisuals.today.pills.progressNext', { slot: pillSlotText(next.label) })
+    : t('habitVisuals.today.pills.progressAll');
 
   return (
     <div
@@ -119,7 +96,7 @@ export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps)
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       >
         {slots.map((slot) => {
-          const text = slotText(slot);
+          const text = pillSlotText(slot.label);
           const isNext = slot === next;
           return (
             <li
@@ -134,13 +111,21 @@ export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps)
                 type="button"
                 aria-pressed={slot.taken}
                 aria-disabled={busy || undefined}
-                aria-label={t('habitVisuals.today.pills.slot', { name: habit.name, slot: text })}
+                aria-label={
+                  slot.note
+                    ? t('habitVisuals.today.pills.slotNote', {
+                        name: habit.name,
+                        slot: text,
+                        note: slot.note,
+                      })
+                    : t('habitVisuals.today.pills.slot', { name: habit.name, slot: text })
+                }
                 data-next={isNext ? '' : undefined}
                 onClick={() =>
                   !busy && onSetCount(slotTapCount(slot.index, count, habit.timesPerDay))
                 }
                 className={cn(
-                  'flex min-h-[76px] w-full min-w-0 touch-manipulation select-none flex-col items-center justify-center gap-1.5 rounded-lg px-1 pt-2 pb-1.5 text-center hover:bg-[color-mix(in_oklch,var(--foreground)_6%,transparent)] aria-disabled:cursor-progress',
+                  'flex min-h-[76px] w-full min-w-0 touch-manipulation select-none flex-col items-center justify-start gap-1.5 rounded-lg px-1 pt-2 pb-1.5 text-center hover:bg-[color-mix(in_oklch,var(--foreground)_6%,transparent)] aria-disabled:cursor-progress',
                   isNext &&
                     'bg-[color-mix(in_oklch,var(--primary)_10%,transparent)] shadow-[inset_0_0_0_2px_var(--primary)]',
                 )}
@@ -154,6 +139,11 @@ export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps)
                 >
                   {text}
                 </span>
+                {slot.note && (
+                  <span className="-mt-1 line-clamp-2 max-w-full text-[0.75rem] leading-tight text-muted-foreground [overflow-wrap:anywhere]">
+                    {slot.note}
+                  </span>
+                )}
               </button>
             </li>
           );

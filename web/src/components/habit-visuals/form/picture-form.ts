@@ -12,7 +12,8 @@ import { useStore } from '@/lib/store';
 import { currentLanguage, t } from '@/lib/i18n';
 import { limits } from '@/lib/local/limits';
 import { portionRanges } from '@/lib/local/picture-rules';
-import type { Frequency, HabitPicture, PortionUnit, UnitSystem } from '@/lib/models';
+import type { Frequency, HabitPicture, PillSlot, PortionUnit, UnitSystem } from '@/lib/models';
+import { fieldMessages } from '@/components/form-field';
 
 /** The unit a portion is typed in on the form: {@link inputUnit}, with metric distance in km. */
 export type TypedUnit = InputUnit | 'km';
@@ -33,6 +34,11 @@ export interface PictureFormState {
   timesBeforeGoal: number | null;
   /** The create-time picture offer was answered either way. */
   pictureOfferAnswered: boolean;
+  /**
+   * The pill box slot names and notes as typed, by slot; it may be longer than times per day, so lowering and then
+   * raising it keeps the names. Only sent with the pills picture.
+   */
+  pillSlots: PillSlot[];
 }
 
 /** The form state fields the picture field reads and changes. */
@@ -46,7 +52,52 @@ export const plainPicture: PictureFormState = {
   goalMl: null,
   timesBeforeGoal: null,
   pictureOfferAnswered: false,
+  pillSlots: [],
 };
+
+/** The pill box rows the form shows: one per check-in a day, empty where nothing is typed yet. */
+export function pillSlotRows(state: PictureFieldState): PillSlot[] {
+  const rows = state.frequency === 'weekly' ? 1 : state.timesPerDay;
+  return Array.from({ length: rows }, (_, i) => state.pillSlots[i] ?? { name: '', note: '' });
+}
+
+/** The state with slot `index`'s name or note changed. */
+export function typePillSlot<T extends PictureFormState>(
+  state: T,
+  index: number,
+  change: Partial<PillSlot>,
+): T {
+  const slots = Array.from(
+    { length: Math.max(state.pillSlots.length, index + 1) },
+    (_, i) => state.pillSlots[i] ?? { name: '', note: '' },
+  );
+  slots[index] = { ...slots[index]!, ...change };
+  return { ...state, pillSlots: slots };
+}
+
+/** The slot name's message when it is longer than the API takes after trimming, else null. */
+export function pillSlotNameError(name: string): string | null {
+  return name.trim().length > limits.pillSlotName
+    ? fieldMessages.maxLength(limits.pillSlotName)
+    : null;
+}
+
+/** The slot note's message when it is longer than the API takes after trimming, else null. */
+export function pillSlotNoteError(note: string): string | null {
+  return note.trim().length > limits.pillSlotNote
+    ? fieldMessages.maxLength(limits.pillSlotNote)
+    : null;
+}
+
+/** The first message of the pill box rows shown, or null; always null without the pills picture. */
+export function habitPillSlotsError(state: PictureFieldState & { kind: string }): string | null {
+  if (state.kind === 'letGo' || state.picture !== 'pills') return null;
+  for (const slot of pillSlotRows(state)) {
+    const error = pillSlotNameError(slot.name) ?? pillSlotNoteError(slot.note);
+    if (error) return error;
+  }
+  return null;
+}
 
 const fractionDigits: Record<TypedUnit, number> = {
   ml: 0,

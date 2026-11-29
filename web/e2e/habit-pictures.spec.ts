@@ -58,6 +58,37 @@ test('a bottle habit goes from the new-habit offer to tapped, topped-up and undo
   );
 });
 
+test('a pill box slot named and noted under the folded options shows on Today', async ({
+  page,
+}) => {
+  await createWebUser(page);
+  await page.goto('/habits/new');
+  await page.getByRole('button', { name: 'Start from scratch' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Take vitamins');
+  await page.getByLabel('Times a day').selectOption('3');
+  await page.getByRole('button', { name: 'Try the pill box' }).click();
+  await expect(page.getByRole('switch', { name: 'Show as a pill box' })).toBeChecked();
+
+  const options = page.locator('details').filter({ hasText: 'Name each slot' });
+  await expect(options).not.toHaveAttribute('open');
+  await options.getByText('Name each slot').click();
+  const first = options.getByRole('group', { name: 'Slot 1' });
+  await expect(first.getByLabel('Name')).toHaveAttribute('placeholder', '1st');
+  await first.getByLabel('Name').fill('Morning');
+  await first.getByLabel('Note').fill('Vitamin D and magnesium');
+  await page.getByRole('button', { name: 'Create habit' }).click();
+  await expect(page).toHaveURL(/\/today$/);
+
+  const morning = page.getByRole('button', {
+    name: 'Take vitamins, Morning, Vitamin D and magnesium',
+  });
+  await expect(morning).toContainText('Vitamin D and magnesium');
+  await expect(page.getByText('Next: Morning')).toBeVisible();
+  await morning.click();
+  await expect(morning).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Next: 2nd')).toBeVisible();
+});
+
 test('the same bottle journey works without an account', async ({ page }) => {
   await page.goto('/local');
   await page.getByRole('button', { name: 'Start without an account' }).click();

@@ -24,8 +24,10 @@ import {
 import {
   habitGoalError,
   habitPictureError,
+  habitPillSlotsError,
   useUnits,
 } from '@/components/habit-visuals/form/picture-form';
+import { normalizePillSlots } from '@/lib/local/picture-rules';
 import { routineTitle } from '@/components/routines/routine-title';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
@@ -143,7 +145,8 @@ export function DetailsSection({
       habitDaysError(form) ||
       habitTimerError(form) ||
       habitGoalError(form, units) ||
-      habitPictureError(form, units)
+      habitPictureError(form, units) ||
+      habitPillSlotsError(form)
     ) {
       focusFirstInvalid(root.current);
       return;
@@ -172,6 +175,11 @@ export function DetailsSection({
         patch.portionUnit = value.portionUnit;
       }
     }
+    if (
+      value.pillSlots !== null &&
+      JSON.stringify(value.pillSlots) !== JSON.stringify(normalizePillSlots(saved.pillSlots))
+    )
+      patch.pillSlots = value.pillSlots;
     if (value.reminderTimes.join() !== reminderTimesOf(habit).join())
       patch.reminderTimes = value.reminderTimes;
     if (Object.keys(patch).length === 0) {

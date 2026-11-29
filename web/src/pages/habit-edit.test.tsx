@@ -237,6 +237,58 @@ describe('HabitEditPage', () => {
       expect(await save({ ...kindling, picture: null })).toEqual({ clearPicture: true });
     });
 
+    it('opens the slot names when the pill box has some, and sends them only once changed', async () => {
+      const pills: Habit = {
+        ...stretch,
+        name: 'Take vitamins',
+        timesPerDay: 2,
+        picture: 'pills',
+        pictureOfferAnswered: true,
+        pillSlots: [{ name: 'Morning', note: 'Vitamin D' }],
+      };
+      const { user, save } = await open(pills);
+      const options = screen
+        .getByText('Name each slot', { selector: 'summary span' })
+        .closest('details');
+      expect(options).toHaveAttribute('open');
+      const slot = (n: number) => within(screen.getByRole('group', { name: `Slot ${n}` }));
+      expect(slot(1).getByLabelText(/^Name/)).toHaveValue('Morning');
+      expect(slot(1).getByLabelText(/^Note/)).toHaveValue('Vitamin D');
+
+      await user.type(screen.getByLabelText('Name', { exact: true }), ' daily');
+      expect(await save({ ...pills, name: 'Take vitamins daily' })).toEqual({
+        name: 'Take vitamins daily',
+      });
+
+      await user.type(slot(2).getByLabelText(/^Name/), 'Evening');
+      expect(
+        await save({
+          ...pills,
+          pillSlots: [
+            { name: 'Morning', note: 'Vitamin D' },
+            { name: 'Evening', note: '' },
+          ],
+        }),
+      ).toEqual({
+        pillSlots: [
+          { name: 'Morning', note: 'Vitamin D' },
+          { name: 'Evening', note: '' },
+        ],
+      });
+    });
+
+    it('keeps the slot names folded for a pill box without any', async () => {
+      await open({
+        ...stretch,
+        name: 'Take vitamins',
+        picture: 'pills',
+        pictureOfferAnswered: true,
+      });
+      expect(
+        screen.getByText('Name each slot', { selector: 'summary span' }).closest('details'),
+      ).not.toHaveAttribute('open');
+    });
+
     it('offers no picture for a plain habit whose name matches none', async () => {
       await open(stretch);
       expect(screen.queryByRole('switch', { name: /^Show as / })).toBeNull();
