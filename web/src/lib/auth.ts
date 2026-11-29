@@ -123,6 +123,11 @@ export class AuthService {
     return this.loaded && !!this.me.get();
   }
 
+  /** True when nobody is signed in for certain: `me` answered 401 or the session was cleared, not merely never loaded. */
+  knownSignedOut(): boolean {
+    return this.loaded && !this.me.get();
+  }
+
   /** Replaces the cached `me`, for example with the result of `PATCH /api/me`. */
   setMe(me: Me): void {
     this.me.set(me);

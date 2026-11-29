@@ -118,6 +118,32 @@ describe('DeviceSync', () => {
     weeklyCheerOn.set(false);
   });
 
+  it('leaves the phone cheer as it is when the app leaves the foreground before me could load', async () => {
+    (globalThis as unknown as { indexedDB: unknown }).indexedDB = new IDBFactory();
+    mockFetch();
+    const http = new Http({ native: true, apiBase: '' });
+    const device = new DeviceStore();
+    const queue = new OfflineQueue(device);
+    const api = new ApiClient(http, queue);
+    const reminders = new Reminders(api, device);
+    vi.spyOn(reminders, 'rebuild').mockResolvedValue();
+    const tokens = new TokenStore(http, memorySecureStore().store);
+    const auth = new AuthService(api, queue, null, { tokens, reminders });
+    weeklyCheerOn.set(true);
+    const sync = new DeviceSync(auth, api, queue, reminders);
+    const push = vi.fn(async (_target: CheerTarget | null) => undefined);
+    sync.cheer = { push };
+    sync.start();
+    await vi.waitFor(() => expect(native.listeners.has('pause')).toBe(true));
+
+    native.listeners.get('pause')?.(undefined);
+    sync.rebuildReminders();
+
+    expect(push).not.toHaveBeenCalled();
+    weeklyCheerOn.set(false);
+    expect(push).toHaveBeenCalledWith(null);
+  });
+
   it('pauses the phone reminders while the consent is withdrawn and rebuilds them after agreeing again', () => {
     (globalThis as unknown as { indexedDB: unknown }).indexedDB = new IDBFactory();
     mockFetch();

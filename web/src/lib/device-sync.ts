@@ -100,15 +100,15 @@ export class DeviceSync {
 
   /**
    * Native build only: hands the weekly cheer to the phone for the signed-in user (no-account mode makes its text
-   * from the device data now), or turns it off while nobody is signed in, the device is being wiped or the consent is
-   * withdrawn. Never throws.
+   * from the device data now), or turns it off when the setting is off, nobody is signed in for certain or the
+   * consent is withdrawn. While `me` hasn't loaded (an offline start) and while the device is being wiped (which
+   * clears the cheer with the widget) it leaves the phone's cheer as it is. Never throws.
    */
   pushCheer(): void {
-    if (!this.cheer) return;
+    if (!this.cheer || this.auth.leaving) return;
     const me = this.auth.me.get();
-    void this.cheer.push(
-      me && !this.auth.leaving && !me.consent?.withdrawnAt ? { timeZone: me.timezone, local: localModeOn() } : null,
-    );
+    if (!me && weeklyCheerOn.get() && !this.auth.knownSignedOut()) return;
+    void this.cheer.push(me && !me.consent?.withdrawnAt ? { timeZone: me.timezone, local: localModeOn() } : null);
   }
 
   private follow(): void {
