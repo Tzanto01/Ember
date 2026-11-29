@@ -1,8 +1,8 @@
 using System.Linq.Expressions;
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Privacy;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Query;
 
 namespace Ember.Core.Services;
 
@@ -43,7 +43,16 @@ public class ConsentService
         _time = time;
         _ledger = ledger;
         _settings = settings;
+        HoldsHealthData = UserRows.HoldsAny(db, HealthEntities);
     }
+
+    /// <summary>
+    /// The health entities a user owns directly; the rows below a habit (logs, slips, made-it days, notes) are health data too and go
+    /// with it.
+    /// </summary>
+    private static readonly Type[] HealthEntities = UserRows.Matching(e => e.HealthData);
+
+    private Expression<Func<User, bool>> HoldsHealthData { get; }
 
     /// <summary>Whether the user agreed to the current health-data consent (<see cref="CurrentConsentPolicyVersion"/>) and hasn't withdrawn it.</summary>
     public async Task<bool> HasHealthDataConsentAsync(Guid userId)
@@ -54,16 +63,8 @@ public class ConsentService
     public async Task<bool> HasHealthDataAsync(Guid userId)
         => await _db.Users.Where(u => u.Id == userId).AnyAsync(HoldsHealthData);
 
-    private static readonly Expression<Func<User, bool>> HoldsHealthData
-        = u => u.Habits.Any() || u.DayMarks.Any() || u.DayNotes.Any() || u.Moods.Any() || u.Helps != null;
-
     private static readonly Expression<Func<User, bool>> HasCurrentConsent
         = u => u.HealthDataConsentAt != null && u.ConsentPolicyVersion == CurrentConsentPolicyVersion;
-
-    private static Expression<Func<User, bool>> Or(Expression<Func<User, bool>> left, Expression<Func<User, bool>> right)
-        => Expression.Lambda<Func<User, bool>>(
-            Expression.OrElse(left.Body, ReplacingExpressionVisitor.Replace(right.Parameters[0], left.Parameters[0], right.Body)),
-            left.Parameters);
 
     /// <summary>
     /// Records the user's explicit consent (now, for <see cref="CurrentConsentPolicyVersion"/>) and cancels a pending deletion by clearing
@@ -93,7 +94,7 @@ public class ConsentService
         var lastQuietDay = (await _settings.GetLocalTodayAsync(userId)).AddDays(ConsentDeclineBackoffDays - 1);
         var withdrawn = await _db.Users
             .Where(u => u.Id == userId && u.ConsentWithdrawnAt == null)
-            .Where(Or(HasCurrentConsent, HoldsHealthData))
+            .Where(UserRows.Or(HasCurrentConsent, HoldsHealthData))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.ConsentWithdrawnAt, now)
                 .SetProperty(u => u.DeletionReminderSentAt, (DateTime?)null)
@@ -196,11 +197,7 @@ public class ConsentService
 
     private async Task DeleteHealthRowsAsync(Guid userId, CancellationToken cancellationToken)
     {
-        await _db.Habits.Where(h => h.UserId == userId).ExecuteDeleteAsync(cancellationToken);
-        await _db.DayMarks.Where(m => m.UserId == userId).ExecuteDeleteAsync(cancellationToken);
-        await _db.DayNotes.Where(n => n.UserId == userId).ExecuteDeleteAsync(cancellationToken);
-        await _db.Moods.Where(m => m.UserId == userId).ExecuteDeleteAsync(cancellationToken);
-        await _db.UserHelps.Where(h => h.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await UserRows.DeleteAsync(_db, HealthEntities, userId, cancellationToken);
     }
 
     /// <summary>

@@ -1,4 +1,6 @@
 using Ember.Core.Models;
+using Ember.Core.Privacy;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ember.Core.Services;
@@ -9,6 +11,13 @@ namespace Ember.Core.Services;
 /// </summary>
 public partial class AccountService
 {
+    /// <summary>
+    /// The entities the registry marks <see cref="MergeRule.Moves"/> whose rows go to the target as they are; the others have their own
+    /// rule below (only the Discord login moves, routines go after the target's, subscriptions and phones join the session and limit).
+    /// </summary>
+    private static readonly Type[] PlainMoves = UserRows.Matching(e => e.Merge == MergeRule.Moves)
+        .Except([typeof(IdentityUserLogin<Guid>), typeof(Routine), typeof(PushSubscription), typeof(ReminderPhone)]).ToArray();
+
     /// <summary>
     /// What merging <paramref name="sourceUserId"/> into <paramref name="targetUserId"/> would move, or null when it is no longer a bot-only account
     /// owning the Discord login of <paramref name="discordUserId"/>.
@@ -64,10 +73,6 @@ public partial class AccountService
             if (await _db.JournalKeys.CountAsync(k => k.UserId == targetUserId || k.UserId == sourceUserId, cancellationToken) == 2)
                 return AccountMergeResult.JournalConflict;
 
-            await _db.Habits
-                .Where(h => h.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(h => h.UserId, targetUserId), cancellationToken);
-
             var routineOffset = (await _db.Routines.Where(r => r.UserId == targetUserId)
                 .MaxAsync(r => (int?)r.Position, cancellationToken) ?? -1) + 1;
             await _db.Routines
@@ -85,9 +90,6 @@ public partial class AccountService
                 .Where(n => n.UserId == sourceUserId)
                 .ExecuteUpdateAsync(s => s.SetProperty(n => n.UserId, targetUserId), cancellationToken);
 
-            await _db.JournalKeys
-                .Where(k => k.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(k => k.UserId, targetUserId), cancellationToken);
             await _db.UserHelps
                 .Where(h => h.UserId == sourceUserId && !_db.UserHelps.Any(t => t.UserId == targetUserId))
                 .ExecuteUpdateAsync(s => s.SetProperty(h => h.UserId, targetUserId), cancellationToken);
@@ -125,16 +127,7 @@ public partial class AccountService
                 .Where(l => l.LoginProvider == DiscordLogin.Provider && l.ProviderKey == key)
                 .ExecuteUpdateAsync(s => s.SetProperty(l => l.UserId, targetUserId), cancellationToken);
 
-            await _db.ReminderMessages.Where(m => m.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(m => m.UserId, targetUserId), cancellationToken);
-            await _db.PushReminders.Where(r => r.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.UserId, targetUserId), cancellationToken);
-            await _db.ReminderActionTokens.Where(t => t.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(t => t.UserId, targetUserId), cancellationToken);
-            await _db.Feedback.Where(f => f.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(f => f.UserId, targetUserId), cancellationToken);
-            await _db.LookoutUserRefs.Where(r => r.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.UserId, targetUserId), cancellationToken);
+            await UserRows.MoveAsync(_db, PlainMoves, sourceUserId, targetUserId, cancellationToken);
 
             await _fireside.MergeFiresideAsync(targetUserId, sourceUserId, cancellationToken);
 
