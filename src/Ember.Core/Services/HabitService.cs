@@ -493,7 +493,8 @@ public partial class HabitService
         var pictureState = PictureRules.Apply(HabitPictureState.Of(habit), picture, portionAmount, portionUnit, clearPicture);
         PictureRules.ThrowIfInvalid(habit.Kind, pictureState);
         var storedPillSlots = PictureRules.ApplyPillSlots(habit.PillSlots, pictureState.Picture, pillSlots);
-        if (newName is not null && newName != habit.Name && !await _consent.HasHealthDataConsentAsync(userId))
+        if (((newName is not null && newName != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, pictureState.Picture, pillSlots))
+            && !await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
 
         if (newName is not null) habit.Name = newName;

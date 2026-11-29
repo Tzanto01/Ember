@@ -158,6 +158,19 @@ public static class PictureRules
     /// else the <paramref name="sent"/> slots normalized, or <paramref name="current"/> when none were sent.
     /// </summary>
     /// <exception cref="ArgumentException">The sent slots fail <see cref="ValidatePillSlots"/>; the parameter name is <c>pillSlots</c>.</exception>
+    /// <summary>
+    /// Whether writing <paramref name="sent"/> stores slot text the habit doesn't hold yet. Slot names and notes are free
+    /// text (often medication), so such a write needs health-data consent; clearing, shortening or resending the same
+    /// slots doesn't.
+    /// </summary>
+    public static bool WritesPillSlotText(IReadOnlyList<PillSlot> current, HabitPicture? picture, IEnumerable<PillSlot?>? sent)
+    {
+        if (sent is null || picture != HabitPicture.Pills) return false;
+        return NormalizePillSlots(sent)
+            .Where((slot, i) => (slot.Name.Length > 0 || slot.Note.Length > 0) && (i >= current.Count || current[i] != slot))
+            .Any();
+    }
+
     public static List<PillSlot> ApplyPillSlots(IReadOnlyList<PillSlot> current, HabitPicture? picture, IEnumerable<PillSlot?>? sent)
     {
         var slots = sent is null ? null : NormalizePillSlots(sent);

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Ember.Api.Tests;
 
@@ -105,6 +106,22 @@ public class HabitPicturesApiTests(PostgresFixture postgres) : ApiTestBase(postg
         await user.Patch(url, new { picture = "pills", pillSlots = new[] { new { name = "Morning", note = "" } } });
         (await SlotsAsync(await user.Patch(url, new { clearPicture = true }))).Should().Be("[]");
         (await SlotsAsync(await user.Get(url))).Should().Be("[]");
+    }
+
+    [DockerFact]
+    public async Task New_pill_slot_text_needs_consent_but_clearing_and_resending_the_same_slots_dont()
+    {
+        var user = await Host.SignedInAsync();
+        var userId = await user.IdAsync();
+        var morning = new[] { new { name = "Morning", note = "Vitamin D" } };
+        var url = $"/api/habits/{await CreateAsync(user, new { name = "Vitamins", frequency = "daily", picture = "pills", pillSlots = morning })}";
+        await Host.Db(db => db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.HealthDataConsentAt, (DateTime?)null)));
+
+        await (await user.Patch(url, new { pillSlots = new[] { new { name = "Morning", note = "Sertraline 50 mg" } } }))
+            .ExpectProblem(HttpStatusCode.Forbidden, "consent_required");
+        (await SlotsAsync(await user.Get(url))).Should().Be("""[{"name":"Morning","note":"Vitamin D"}]""");
+        (await SlotsAsync(await user.Patch(url, new { pillSlots = morning, timerMinutes = 5 }))).Should().Be("""[{"name":"Morning","note":"Vitamin D"}]""");
+        (await SlotsAsync(await user.Patch(url, new { pillSlots = Array.Empty<object>() }))).Should().Be("[]");
     }
 
     [DockerFact]

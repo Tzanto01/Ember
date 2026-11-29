@@ -118,7 +118,7 @@ Stored form, the same on every path (API, import, local store, backups): `name` 
 API:
 
 - Read: `HabitDto` gains `pillSlots` (always an array of `{ name, note }`, both always strings) after `pictureOfferAnswered`.
-- `POST /api/habits` and `PATCH /api/habits/{id}` accept optional `pillSlots`. Missing keeps the slots (empty on create); `[]` clears them. No consent is needed. An entry that isn't an object, or a field that isn't a string, is an unreadable body → 400, like any other wrong JSON type.
+- `POST /api/habits` and `PATCH /api/habits/{id}` accept optional `pillSlots`. Missing keeps the slots (empty on create); `[]` clears them. Slot names and notes are free text (often medication), so a write that stores slot text the habit doesn't hold yet needs health-data consent like a name change (403 `consent_required`, nothing written); clearing, dropping slots or resending the same slots doesn't. An entry that isn't an object, or a field that isn't a string, is an unreadable body → 400, like any other wrong JSON type.
 - The slots are checked against the picture the write leads to (the picture after this request's `picture` and `clearPicture`). Slots that are not empty after normalizing, for a habit whose resulting picture isn't `pills` (a let-go habit never has one) → 400. Sending `[]` (or only empty entries) is accepted on any habit, so an edit form that resends the whole body never fails.
 - A write that leaves the habit without the `pills` picture (`picture` set to another kind, or `clearPicture`) clears the slots.
 - Atomic like the picture: checked before the first write, so a rejected PATCH writes nothing.

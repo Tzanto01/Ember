@@ -121,11 +121,12 @@ internal static class HabitEndpoints
             var clearPicture = request.ClearPicture == true;
             var (picture, portionUnit) = HabitValidation.ValidatePicture(request.Picture, request.PortionAmount, request.PortionUnit,
                 clearPicture, habit.Kind, HabitPictureState.Of(habit), errors);
-            var pillSlots = HabitValidation.ValidatePillSlots(request.PillSlots,
-                PictureRules.Apply(HabitPictureState.Of(habit), picture, request.PortionAmount, portionUnit, clearPicture).Picture, errors);
+            var nextPicture = PictureRules.Apply(HabitPictureState.Of(habit), picture, request.PortionAmount, portionUnit, clearPicture).Picture;
+            var pillSlots = HabitValidation.ValidatePillSlots(request.PillSlots, nextPicture, errors);
             var exclusions = await HabitValidation.ParseReminderExclusionsAsync(request.ReminderExclusions, reminders, userId, errors);
             if (errors.Count > 0) return Problems.Validation(errors);
-            if (name is not null && name != habit.Name && !await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
+            if (((name is not null && name != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, nextPicture, pillSlots))
+                && !await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
 
             if (frequency is not null || request.WeeklyTarget is not null || request.Days is not null || request.TimesPerDay is not null)
                 await habits.SetScheduleAsync(userId, id, newFrequency!.Value, request.WeeklyTarget ?? habit.WeeklyTarget, days, timesPerDay);
