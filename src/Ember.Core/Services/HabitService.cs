@@ -30,21 +30,23 @@ public partial class HabitService
     /// <remarks>
     /// <paramref name="days"/> is stored for <see cref="FrequencyType.Weekdays"/> habits only; weekly habits always get <paramref name="timesPerDay"/> 1.
     /// <paramref name="reminderTimes"/>, when given, replaces <paramref name="reminderTime"/> and is kept as <see cref="HabitRules.NormalizeReminderTimes"/> does.
-    /// <paramref name="picture"/> without a portion gets its <see cref="PictureRules.DefaultPortion"/>.
+    /// <paramref name="picture"/> without a portion gets its <see cref="PictureRules.DefaultPortion"/>. <paramref name="pillSlots"/> are
+    /// stored as <see cref="PictureRules.ApplyPillSlots"/> says.
     /// </remarks>
     /// <exception cref="ArgumentException">A <see cref="HabitKind.LetGo"/> habit that isn't daily, once a day, without weekly target, days or timer and with at most one reminder time;
-    /// or a picture and portion that fail <see cref="PictureRules.Validate"/>. Nothing is written.</exception>
+    /// a picture and portion that fail <see cref="PictureRules.Validate"/>; or pill slots that fail <see cref="PictureRules.ValidatePillSlots"/>. Nothing is written.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timerMinutes"/> is outside 1 to <see cref="Limits.TimerMinutes"/>.</exception>
     public async Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, string name, TimeOnly? reminderTime,
         FrequencyType frequency = FrequencyType.Daily, int? weeklyTarget = null, IReadOnlyCollection<string>? reminderExclusions = null,
         ScheduleDays? days = null, int timesPerDay = 1, IReadOnlyCollection<TimeOnly>? reminderTimes = null, HabitKind kind = HabitKind.Build,
         int? timerMinutes = null, HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null,
-        bool pictureOfferAnswered = false)
+        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null)
     {
         ThrowIfTimerOutOfRange(timerMinutes);
         LetGoRules.ThrowIfInvalid(kind, frequency, timesPerDay, weeklyTarget, days, reminderTimes?.Distinct().Count() ?? 0, timerMinutes);
         var pictureState = PictureRules.Apply(default, picture, portionAmount, portionUnit);
         PictureRules.ThrowIfInvalid(kind, pictureState);
+        var storedPillSlots = PictureRules.ApplyPillSlots([], pictureState.Picture, pillSlots);
         if (!await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
         if (await _db.Habits.CountAsync(h => h.UserId == userId) >= Limits.HabitsPerUser)
@@ -65,6 +67,7 @@ public partial class HabitService
             PortionAmount = pictureState.PortionAmount,
             PortionUnit = pictureState.PortionUnit,
             PictureOfferAnswered = pictureOfferAnswered,
+            PillSlots = storedPillSlots,
             ReminderExclusions = reminderExclusions?.Distinct().ToList() ?? [],
             CreatedAt = _time.GetUtcNow().UtcDateTime
         };
@@ -468,12 +471,15 @@ public partial class HabitService
     /// <paramref name="portionUnit"/> set it, <paramref name="clearPicture"/> removes it. <paramref name="pictureOfferAnswered"/> true
     /// sets <see cref="Habit.PictureOfferAnswered"/>; false changes nothing. A result that fails <see cref="PictureRules.Validate"/>, or
     /// <paramref name="clearPicture"/> with a picture or portion, throws <see cref="ArgumentException"/> and nothing is written.
+    /// <paramref name="pillSlots"/> replace <see cref="Habit.PillSlots"/> as <see cref="PictureRules.ApplyPillSlots"/> says, which also
+    /// clears them when the picture is no longer pills; slots that fail <see cref="PictureRules.ValidatePillSlots"/> throw
+    /// <see cref="ArgumentException"/> and nothing is written.
     /// </remarks>
     public async Task<(HabitWriteResult Result, Habit? Habit)> EditHabitAsync(Guid userId, int habitId, string? newName,
         TimeOnly? newReminderTime, bool clearReminder, IReadOnlyCollection<string>? reminderExclusions = null,
         IReadOnlyCollection<TimeOnly>? newReminderTimes = null, int? timerMinutes = null, bool clearTimer = false,
         HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null, bool clearPicture = false,
-        bool pictureOfferAnswered = false)
+        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null)
     {
         ThrowIfTimerOutOfRange(timerMinutes);
         if (clearPicture && (picture is not null || portionAmount is not null || portionUnit is not null))
@@ -486,6 +492,7 @@ public partial class HabitService
             clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0, clearTimer ? null : timerMinutes);
         var pictureState = PictureRules.Apply(HabitPictureState.Of(habit), picture, portionAmount, portionUnit, clearPicture);
         PictureRules.ThrowIfInvalid(habit.Kind, pictureState);
+        var storedPillSlots = PictureRules.ApplyPillSlots(habit.PillSlots, pictureState.Picture, pillSlots);
         if (newName is not null && newName != habit.Name && !await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
 
@@ -502,6 +509,7 @@ public partial class HabitService
             entry.Property(h => h.PortionUnit).IsModified = true;
         }
         if (pictureOfferAnswered) habit.PictureOfferAnswered = true;
+        if (!storedPillSlots.SequenceEqual(habit.PillSlots)) habit.PillSlots = storedPillSlots;
 
         if (clearReminder)
         {

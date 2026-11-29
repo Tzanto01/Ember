@@ -157,6 +157,20 @@ internal static class HabitValidation
         return (parsedPicture, parsedUnit);
     }
 
+    /// <summary>
+    /// Checks sent pill slots against the picture the write leads to (<paramref name="picture"/>), adding the first rule
+    /// <see cref="PictureRules.ValidatePillSlots"/> finds on <c>pillSlots</c>. A missing or null name or note counts as empty. Returns
+    /// them normalized, or null when none were sent.
+    /// </summary>
+    internal static List<PillSlot>? ValidatePillSlots(HabitEndpoints.PillSlotRequest?[]? slots, HabitPicture? picture,
+        Dictionary<string, string[]> errors)
+    {
+        if (slots is null) return null;
+        var normalized = PictureRules.NormalizePillSlots(slots.Select(s => s is null ? null : new PillSlot(s.Name ?? "", s.Note ?? "")));
+        if (PictureRules.ValidatePillSlots(picture, normalized) is { } error) errors[error.Field] = [error.Message];
+        return normalized;
+    }
+
     internal static void ValidateWeeklyTarget(int? weeklyTarget, FrequencyType? frequency, Dictionary<string, string[]> errors)
     {
         if (weeklyTarget is null) return;

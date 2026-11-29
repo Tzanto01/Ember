@@ -334,6 +334,10 @@ namespace Ember.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<string>("PillSlots")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.Property<int?>("PortionAmount")
                         .HasColumnType("integer");
 

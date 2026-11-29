@@ -21,6 +21,12 @@ public static class Limits
     /// <summary>Longest timer a build habit can have, in minutes (<see cref="Models.Habit.TimerMinutes"/>), from 1.</summary>
     public const int TimerMinutes = 240;
 
+    /// <summary>Most characters in a pill box slot's name (<see cref="Models.Habit.PillSlots"/>), after trimming.</summary>
+    public const int PillSlotNameLength = 24;
+
+    /// <summary>Most characters in a pill box slot's note (<see cref="Models.Habit.PillSlots"/>), after trimming.</summary>
+    public const int PillSlotNoteLength = 80;
+
     /// <summary>Most characters in a habit name, after trimming.</summary>
     public const int HabitNameLength = 100;
 

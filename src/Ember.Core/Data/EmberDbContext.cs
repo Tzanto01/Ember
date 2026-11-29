@@ -1,7 +1,9 @@
+using System.Text.Json;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Ember.Core.Data;
 
@@ -11,6 +13,8 @@ namespace Ember.Core.Data;
 /// </summary>
 public class EmberDbContext : IdentityUserContext<User, Guid>
 {
+    private static readonly JsonSerializerOptions PillSlotJson = new(JsonSerializerDefaults.Web);
+
     public EmberDbContext(DbContextOptions<EmberDbContext> options) : base(options) { }
 
     public DbSet<Habit> Habits => Set<Habit>();
@@ -69,6 +73,15 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
             entity.HasIndex(h => h.SecondReminderUtc);
             entity.Property(h => h.TimesPerDay).HasDefaultValue(1);
             entity.Property(h => h.PictureOfferAnswered).HasDefaultValue(false);
+            entity.Property(h => h.PillSlots)
+                  .HasColumnType("jsonb")
+                  .HasConversion(
+                      slots => JsonSerializer.Serialize(slots, PillSlotJson),
+                      json => JsonSerializer.Deserialize<List<PillSlot>>(json, PillSlotJson) ?? new List<PillSlot>(),
+                      new ValueComparer<List<PillSlot>>(
+                          (a, b) => a!.SequenceEqual(b!),
+                          slots => slots.Aggregate(0, (hash, slot) => HashCode.Combine(hash, slot)),
+                          slots => slots.ToList()));
             entity.HasOne(h => h.User)
                   .WithMany(u => u.Habits)
                   .HasForeignKey(h => h.UserId)

@@ -81,6 +81,56 @@ public class HabitPicturesApiTests(PostgresFixture postgres) : ApiTestBase(postg
         (await PictureAsync(await user.Get(url))).Should().Be(new PictureView("shelf", 15, "min", false));
     }
 
+    private static async Task<string> SlotsAsync(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
+        => (await response.ExpectJson(status)).GetProperty("pillSlots").GetRawText();
+
+    [DockerFact]
+    public async Task Pill_slots_are_stored_trimmed_kept_when_missing_replaced_cleared_and_dropped_with_the_pills_picture()
+    {
+        var user = await Host.SignedInAsync();
+        var url = $"/api/habits/{await CreateAsync(user, new
+        {
+            name = "Vitamins", frequency = "daily", timesPerDay = 2, picture = "pills",
+            pillSlots = new object?[] { new { name = " Morning ", note = "Vitamin D, magnesium" }, null, new { name = "", note = " " } },
+        })}";
+        (await SlotsAsync(await user.Get(url))).Should().Be("""[{"name":"Morning","note":"Vitamin D, magnesium"}]""");
+
+        (await SlotsAsync(await user.Patch(url, new { name = "Pills", timesPerDay = 1 }))).Should().Be("""[{"name":"Morning","note":"Vitamin D, magnesium"}]""");
+        (await SlotsAsync(await user.Patch(url, new { pillSlots = new[] { new { name = "", note = "Iron" }, new { name = "Bedtime", note = "" } } })))
+            .Should().Be("""[{"name":"","note":"Iron"},{"name":"Bedtime","note":""}]""");
+        (await SlotsAsync(await user.Patch(url, new { pillSlots = Array.Empty<object>() }))).Should().Be("[]");
+
+        await user.Patch(url, new { pillSlots = new[] { new { name = "Morning", note = "" } } });
+        (await SlotsAsync(await user.Patch(url, new { picture = "kindling" }))).Should().Be("[]");
+        await user.Patch(url, new { picture = "pills", pillSlots = new[] { new { name = "Morning", note = "" } } });
+        (await SlotsAsync(await user.Patch(url, new { clearPicture = true }))).Should().Be("[]");
+        (await SlotsAsync(await user.Get(url))).Should().Be("[]");
+    }
+
+    [DockerFact]
+    public async Task Pill_slots_are_rejected_without_the_pills_picture_or_when_too_many_or_too_long_and_nothing_is_written()
+    {
+        var user = await Host.SignedInAsync();
+        var url = $"/api/habits/{await CreateAsync(user, new { name = "Water", frequency = "daily", picture = "bottle" })}";
+        var one = new[] { new { name = "Morning", note = "" } };
+
+        await ExpectError(await user.Patch(url, new { name = "Drink", pillSlots = one }), "pillSlots", "Only for the pills picture.");
+        await ExpectError(await user.Post("/api/habits", new { name = "Walk", frequency = "daily", pillSlots = one }), "pillSlots", "Only for the pills picture.");
+        await ExpectError(await user.Patch(url, new { clearPicture = true, pillSlots = one }), "pillSlots", "Only for the pills picture.");
+        (await SlotsAsync(await user.Patch(url, new { pillSlots = new[] { new { name = " ", note = "" } } }))).Should().Be("[]");
+
+        await ExpectError(await user.Patch(url, new { picture = "pills", pillSlots = Enumerable.Range(1, 11).Select(i => new { name = $"{i}", note = "" }) }),
+            "pillSlots", "At most 10 slots.");
+        await ExpectError(await user.Patch(url, new { picture = "pills", pillSlots = new[] { new { name = new string('a', 25), note = "" } } }),
+            "pillSlots", "Each name is at most 24 characters.");
+        await ExpectError(await user.Patch(url, new { picture = "pills", pillSlots = new[] { new { name = "", note = new string('a', 81) } } }),
+            "pillSlots", "Each note is at most 80 characters.");
+
+        var habit = await (await user.Get(url)).ExpectJson();
+        (habit.GetProperty("name").GetString(), habit.GetProperty("picture").GetString(), habit.GetProperty("pillSlots").GetRawText())
+            .Should().Be(("Water", "bottle", "[]"));
+    }
+
     [DockerFact]
     public async Task A_let_go_habit_never_gets_a_picture_but_records_the_offer_answer_and_clearPicture_changes_nothing()
     {
