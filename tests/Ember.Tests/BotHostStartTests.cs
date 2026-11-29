@@ -87,7 +87,7 @@ public class BotHostStartTests
                     sp.GetRequiredService<NoticePoller>(),
                     _ => { loginFailed.TrySetResult(); throw new HttpRequestException("Discord is unreachable"); }));
             });
-        var dueAt = DateTime.UtcNow.AddMinutes(-1);
+        var dueAt = DateTime.UnixEpoch.AddSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 60);
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
