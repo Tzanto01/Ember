@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace Ember.Api.Hosting;
@@ -16,11 +18,19 @@ internal static class EmberOpenApi
     public static bool Generating => Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 
     public static IServiceCollection AddEmberOpenApi(this IServiceCollection services)
-        => services.AddOpenApi(options => options.AddSchemaTransformer((schema, _, _) =>
+        => services.AddOpenApi(options =>
         {
-            NumbersAsWritten(schema);
-            return Task.CompletedTask;
-        }));
+            options.AddSchemaTransformer((schema, _, _) =>
+            {
+                NumbersAsWritten(schema);
+                return Task.CompletedTask;
+            });
+            options.AddDocumentTransformer(async (document, context, cancellationToken) =>
+            {
+                UnionsOfDerivedTypes(document);
+                await ProblemResponses(document, context, cancellationToken);
+            });
+        });
 
     /// <summary>
     /// The web serializer reads numbers from strings too, so the generator types every number as number-or-string with a digits
@@ -34,5 +44,72 @@ internal static class EmberOpenApi
 
         schema.Type = type & ~JsonSchemaType.String;
         schema.Pattern = null;
+    }
+
+    /// <summary>
+    /// A base type whose derived types have no type discriminator (<c>[JsonDerivedType(typeof(T))]</c>) is written as whichever
+    /// derived type it holds, with no <c>$type</c> property. The generator still declares a <c>$type</c> discriminator and copies
+    /// each derived type under the base's name (<c>BaseDerived</c>), so the document is rewritten to what goes on the wire: one
+    /// of the derived types, each under its own name.
+    /// </summary>
+    private static void UnionsOfDerivedTypes(OpenApiDocument document)
+    {
+        if (document.Components?.Schemas is not { } schemas) return;
+
+        foreach (var (baseId, schema) in schemas.ToList())
+        {
+            if (schema is not OpenApiSchema { Discriminator: { PropertyName: "$type", Mapping: null or { Count: 0 } }, AnyOf: { } members } union)
+                continue;
+
+            union.Discriminator = null;
+            union.Type = null;
+            union.AnyOf = members.Select(member =>
+            {
+                if (member is not OpenApiSchemaReference { Reference.Id: { } copyId } || !copyId.StartsWith(baseId, StringComparison.Ordinal)
+                    || !schemas.TryGetValue(copyId, out var copy) || copy is not OpenApiSchema derived)
+                    return member;
+
+                var id = copyId[baseId.Length..];
+                schemas.Remove(copyId);
+                if (!schemas.ContainsKey(id))
+                {
+                    derived.Type = JsonSchemaType.Object;
+                    schemas[id] = derived;
+                }
+                return (IOpenApiSchema)new OpenApiSchemaReference(id, document);
+            }).ToList();
+        }
+    }
+
+    /// <summary>
+    /// Every failed request answers with a problem body (<see cref="Problems"/>), so each operation gets it as its default response:
+    /// <see cref="HttpValidationProblemDetails"/>, whose <c>type</c> is one of the <c>ProblemType</c> codes or, from Identity,
+    /// another value.
+    /// </summary>
+    private static async Task ProblemResponses(OpenApiDocument document, OpenApiDocumentTransformerContext context,
+        CancellationToken cancellationToken)
+    {
+        document.AddComponent("ProblemType", new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Enum = Problems.Codes.Order(StringComparer.Ordinal).Select(code => (JsonNode)code).ToList(),
+        });
+        const string problemId = nameof(HttpValidationProblemDetails);
+        if (document.Components?.Schemas?.ContainsKey(problemId) != true)
+            document.AddComponent(problemId, await context.GetOrCreateSchemaAsync(typeof(HttpValidationProblemDetails), null, cancellationToken));
+
+        var operations = (document.Paths ?? []).Values.SelectMany(path => path.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>());
+        foreach (var operation in operations)
+        {
+            operation.Responses ??= [];
+            operation.Responses["default"] = new OpenApiResponse
+            {
+                Description = "A problem",
+                Content = new Dictionary<string, OpenApiMediaType>
+                {
+                    ["application/problem+json"] = new() { Schema = new OpenApiSchemaReference(problemId, document) },
+                },
+            };
+        }
     }
 }

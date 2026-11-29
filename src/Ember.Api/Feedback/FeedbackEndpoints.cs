@@ -11,7 +11,8 @@ namespace Ember.Api.Feedback;
 /// <summary>In-app feedback from the web and Android apps, signed in or not.</summary>
 internal static class FeedbackEndpoints
 {
-    public sealed record FeedbackRequest(string? Title, string? Text, string? Platform, string? Version, string?[]? Images = null, bool? Anonymous = null);
+    public sealed record FeedbackRequest(string? Title, string? Text, string? Platform, string? Version = null, string?[]? Images = null,
+        bool? Anonymous = null);
 
     public const int MaxVersionLength = 32;
 

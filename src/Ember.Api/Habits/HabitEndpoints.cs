@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using Ember.Api.Hosting;
 using Ember.Core.Models;
 using Ember.Core.Rules;
@@ -9,31 +10,44 @@ namespace Ember.Api.Habits;
 /// <summary>Habits, their days and the habit templates.</summary>
 internal static class HabitEndpoints
 {
-    public sealed record DayDto(DateOnly Date, DayState State, bool? Completed, int Count, bool Skipped);
+    /// <summary>A habit's <c>today</c>: a <see cref="DayDto"/> for a build habit, a <see cref="LetGoDayDto"/> for a let-go habit.</summary>
+    [JsonDerivedType(typeof(DayDto))]
+    [JsonDerivedType(typeof(LetGoDayDto))]
+    public abstract record HabitTodayDto;
+
+    /// <summary>A habit's <c>stats</c>: a <see cref="StatsDto"/> for a build habit, a <see cref="LetGoStatsDto"/> for a let-go habit.</summary>
+    [JsonDerivedType(typeof(StatsDto))]
+    [JsonDerivedType(typeof(LetGoStatsDto))]
+    public abstract record HabitStatsDto;
+
+    public sealed record DayDto(DateOnly Date, DayState State, bool? Completed, int Count, bool Skipped) : HabitTodayDto;
     public sealed record WeekDto(int Done, int Target);
-    public sealed record StatsDto(int? Streak, int? GraceUsed, int? BestStreak, int Last7, WeekDto? Week);
-    public sealed record LetGoDayDto(DateOnly Date, LetGoDayState State, int Slips, bool MadeIt);
-    public sealed record LetGoStatsDto(int DaysFree, int LongestStretch, int FreeDaysThisMonth, int SlipDaysLast30);
+    public sealed record StatsDto(int? Streak, int? GraceUsed, int? BestStreak, int Last7, WeekDto? Week) : HabitStatsDto;
+    public sealed record LetGoDayDto(DateOnly Date, LetGoDayState State, int Slips, bool MadeIt) : HabitTodayDto;
+    public sealed record LetGoStatsDto(int DaysFree, int LongestStretch, int FreeDaysThisMonth, int SlipDaysLast30) : HabitStatsDto;
     public sealed record SlipDto(DateOnly Date, int Count, List<string> Reasons);
     public sealed record MadeItDto(DateOnly Date);
 
-    /// <summary>A habit. <c>Today</c> is a <see cref="DayDto"/> and <c>Stats</c> a <see cref="StatsDto"/> for a build habit, a <see cref="LetGoDayDto"/> and a <see cref="LetGoStatsDto"/> for a let-go habit.</summary>
+    /// <summary>A habit; <see cref="Kind"/> says which forms of <see cref="Today"/> and <see cref="Stats"/> it carries.</summary>
     public sealed record HabitDto(
         int Id, string Name, FrequencyType Frequency, int? WeeklyTarget, string? ReminderTime,
         DateOnly? PausedFrom, DateOnly? PausedUntil, bool PausedToday, DateTime CreatedAt, DateOnly StartDate,
-        object Today, object Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, int? RoutineId,
+        HabitTodayDto Today, HabitStatsDto Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, int? RoutineId,
         List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
         HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered);
 
     public sealed record TemplateDto(string Key, string Name, string Description, string SuggestedReminderTime,
         HabitTemplates.FrequencyHint Frequency, int? WeeklyTarget);
 
-    public sealed record CreateHabitRequest(string? Name, string? ReminderTime, string? Frequency, int? WeeklyTarget,
-        string?[]? Days, int? TimesPerDay, string?[]? ReminderTimes, string?[]? ReminderExclusions, string? Kind, int? TimerMinutes,
-        string? Picture, int? PortionAmount, string? PortionUnit, bool? PictureOfferAnswered);
-    public sealed record UpdateHabitRequest(string? Name, string? ReminderTime, bool? ClearReminder, string? Frequency, int? WeeklyTarget,
-        string?[]? ReminderExclusions, string?[]? Days, int? TimesPerDay, string?[]? ReminderTimes, string? Kind, int? TimerMinutes, bool? ClearTimer,
-        string? Picture, int? PortionAmount, string? PortionUnit, bool? ClearPicture, bool? PictureOfferAnswered);
+    public sealed record CreateHabitRequest(string? Name, string? Frequency, string? ReminderTime = null, int? WeeklyTarget = null,
+        string?[]? Days = null, int? TimesPerDay = null, string?[]? ReminderTimes = null, string?[]? ReminderExclusions = null,
+        string? Kind = null, int? TimerMinutes = null, string? Picture = null, int? PortionAmount = null, string? PortionUnit = null,
+        bool? PictureOfferAnswered = null);
+    public sealed record UpdateHabitRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
+        string? Frequency = null, int? WeeklyTarget = null, string?[]? ReminderExclusions = null, string?[]? Days = null,
+        int? TimesPerDay = null, string?[]? ReminderTimes = null, string? Kind = null, int? TimerMinutes = null, bool? ClearTimer = null,
+        string? Picture = null, int? PortionAmount = null, string? PortionUnit = null, bool? ClearPicture = null,
+        bool? PictureOfferAnswered = null);
     public sealed record SlipRequest(string? Date, string? Reason);
     public sealed record PauseRequest(string? Until);
     public sealed record DayRequest(bool? Completed, int? Count);
@@ -280,7 +294,8 @@ internal static class HabitEndpoints
 
     private static HabitDto ToDto(Habit habit, UserDays user)
     {
-        object today, stats;
+        HabitTodayDto today;
+        HabitStatsDto stats;
         if (habit.Kind == HabitKind.LetGo)
         {
             var day = LetGoRules.DayOn(habit, user.Today, user.Tz);

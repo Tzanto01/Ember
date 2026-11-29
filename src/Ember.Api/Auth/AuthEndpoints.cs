@@ -50,7 +50,8 @@ internal static class AuthEndpoints
     /// An emailed sign-up code for the account with <see cref="Email"/> or <see cref="UserId"/>, with the sign-up key of the device
     /// that asked for the code or else the account's password.
     /// </summary>
-    public sealed record ConfirmEmailCodeRequest(string? Email, string? UserId, string? Code, string? SignupKey, string? Password);
+    public sealed record ConfirmEmailCodeRequest(string? Code, string? Email = null, string? UserId = null, string? SignupKey = null,
+        string? Password = null);
 
     public static RouteGroupBuilder MapAuth(this RouteGroupBuilder auth)
     {

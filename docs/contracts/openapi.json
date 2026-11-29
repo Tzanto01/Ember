@@ -33,6 +33,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -78,6 +88,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -104,6 +124,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AccessTokenResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -145,6 +175,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -165,6 +205,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -190,6 +240,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -229,6 +289,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -254,6 +324,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -303,6 +383,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -335,6 +425,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -375,6 +475,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -406,6 +516,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -418,6 +538,16 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -430,6 +560,16 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -442,6 +582,16 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -484,6 +634,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -496,6 +656,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -518,6 +688,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -539,6 +719,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -561,6 +751,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -583,6 +783,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -595,6 +805,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -607,6 +827,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -623,6 +853,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -653,6 +893,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -675,6 +925,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -697,6 +957,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -709,6 +979,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -721,6 +1001,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -743,6 +1033,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -755,6 +1055,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -776,6 +1086,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -788,6 +1108,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -810,6 +1140,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -832,6 +1172,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -851,6 +1201,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -867,6 +1227,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SetupDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -892,6 +1262,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -914,6 +1294,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -936,6 +1326,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -948,6 +1348,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -967,6 +1377,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -977,6 +1397,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -987,6 +1417,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1006,6 +1446,16 @@
                   "items": {
                     "$ref": "#/components/schemas/HabitDto"
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1033,6 +1483,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HabitDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1064,6 +1524,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HabitDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1106,6 +1576,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -1128,6 +1608,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1166,6 +1656,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HabitDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1214,6 +1714,16 @@
                   "items": {
                     "$ref": "#/components/schemas/DayDto"
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1266,6 +1776,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -1300,6 +1820,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HabitDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1351,6 +1881,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -1390,6 +1930,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1426,6 +1976,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HabitDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1477,6 +2037,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1513,6 +2083,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HabitDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1553,6 +2133,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1572,6 +2162,16 @@
                   "items": {
                     "$ref": "#/components/schemas/RoutineDto"
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1599,6 +2199,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RoutineDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1643,6 +2253,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -1665,6 +2285,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1687,6 +2317,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1706,6 +2346,16 @@
                   "items": {
                     "$ref": "#/components/schemas/ReminderDestinationDto"
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1748,6 +2398,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1774,6 +2434,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReminderDestinationDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1805,6 +2475,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1827,6 +2507,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -1847,6 +2537,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1874,7 +2574,27 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoredDayNoteDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1906,7 +2626,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredDayNoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -1927,6 +2664,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1962,7 +2709,27 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoredHabitNoteDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2004,7 +2771,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredHabitNoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2035,6 +2819,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2050,7 +2844,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoredMoodDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -2072,8 +2879,25 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredMoodDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2107,7 +2931,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredMoodDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2124,6 +2965,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JournalKeyDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -2154,6 +3005,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2180,6 +3041,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2215,6 +3086,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2227,6 +3108,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2247,6 +3138,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2257,6 +3158,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2273,6 +3184,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WeeklyDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -2303,7 +3224,27 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DayStatDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2316,6 +3257,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2336,6 +3287,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2348,6 +3309,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2358,6 +3329,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2380,6 +3361,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2414,6 +3405,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2448,6 +3449,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2477,6 +3488,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2511,6 +3532,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2535,6 +3566,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2547,6 +3588,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2557,6 +3608,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2579,6 +3640,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2591,6 +3662,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2613,6 +3694,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -2632,6 +3723,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2654,6 +3755,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2666,6 +3777,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2688,6 +3809,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2710,6 +3841,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2732,6 +3873,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2824,14 +3975,16 @@
       },
       "ConfirmEmailCodeRequest": {
         "required": [
-          "email",
-          "userId",
-          "code",
-          "signupKey",
-          "password"
+          "code"
         ],
         "type": "object",
         "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "email": {
             "type": [
               "null",
@@ -2839,12 +3992,6 @@
             ]
           },
           "userId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "code": {
             "type": [
               "null",
               "string"
@@ -2954,19 +4101,7 @@
       "CreateHabitRequest": {
         "required": [
           "name",
-          "reminderTime",
-          "frequency",
-          "weeklyTarget",
-          "days",
-          "timesPerDay",
-          "reminderTimes",
-          "reminderExclusions",
-          "kind",
-          "timerMinutes",
-          "picture",
-          "portionAmount",
-          "portionUnit",
-          "pictureOfferAnswered"
+          "frequency"
         ],
         "type": "object",
         "properties": {
@@ -2976,13 +4111,13 @@
               "string"
             ]
           },
-          "reminderTime": {
+          "frequency": {
             "type": [
               "null",
               "string"
             ]
           },
-          "frequency": {
+          "reminderTime": {
             "type": [
               "null",
               "string"
@@ -3071,10 +4206,7 @@
       },
       "CreateRoutineRequest": {
         "required": [
-          "name",
-          "reminderTime",
-          "reminderExclusions",
-          "habitIds"
+          "name"
         ],
         "type": "object",
         "properties": {
@@ -3143,12 +4275,33 @@
           }
         }
       },
-      "DayNoteRequest": {
+      "DayNoteDto": {
         "required": [
+          "date",
           "text",
-          "mood",
-          "encrypted"
+          "mood"
         ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mood": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DayNoteRequest": {
         "type": "object",
         "properties": {
           "text": {
@@ -3194,6 +4347,37 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "DayStatDto": {
+        "required": [
+          "date",
+          "scheduled",
+          "done",
+          "partial",
+          "showedUp"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "scheduled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partial": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "showedUp": {
+            "type": "boolean"
           }
         }
       },
@@ -3467,6 +4651,42 @@
           }
         }
       },
+      "EncryptedBlobDto": {
+        "required": [
+          "v",
+          "iv",
+          "ct"
+        ],
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "iv": {
+            "type": "string"
+          },
+          "ct": {
+            "type": "string"
+          }
+        }
+      },
+      "EncryptedDayNoteDto": {
+        "required": [
+          "date",
+          "encrypted"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "encrypted": {
+            "$ref": "#/components/schemas/EncryptedBlobDto"
+          }
+        }
+      },
       "EncryptedDto": {
         "required": [
           "v",
@@ -3496,12 +4716,52 @@
           }
         }
       },
+      "EncryptedHabitNoteDto": {
+        "required": [
+          "habitId",
+          "date",
+          "encrypted"
+        ],
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "encrypted": {
+            "$ref": "#/components/schemas/EncryptedBlobDto"
+          }
+        }
+      },
+      "EncryptedMoodDto": {
+        "required": [
+          "id",
+          "encrypted",
+          "archived"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "encrypted": {
+            "$ref": "#/components/schemas/EncryptedBlobDto"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
       "FeedbackRequest": {
         "required": [
           "title",
           "text",
-          "platform",
-          "version"
+          "platform"
         ],
         "type": "object",
         "properties": {
@@ -3669,8 +4929,12 @@
             "type": "string",
             "format": "date"
           },
-          "today": { },
-          "stats": { },
+          "today": {
+            "$ref": "#/components/schemas/HabitTodayDto"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/HabitStatsDto"
+          },
           "reminderChannels": {
             "type": "array",
             "items": {
@@ -3760,11 +5024,31 @@
           "letGo"
         ]
       },
-      "HabitNoteRequest": {
+      "HabitNoteDto": {
         "required": [
-          "text",
-          "encrypted"
+          "habitId",
+          "date",
+          "text"
         ],
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "HabitNoteRequest": {
         "type": "object",
         "properties": {
           "text": {
@@ -3793,6 +5077,26 @@
           "shelf",
           "trail",
           null
+        ]
+      },
+      "HabitStatsDto": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/StatsDto"
+          },
+          {
+            "$ref": "#/components/schemas/LetGoStatsDto"
+          }
+        ]
+      },
+      "HabitTodayDto": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DayDto"
+          },
+          {
+            "$ref": "#/components/schemas/LetGoDayDto"
+          }
         ]
       },
       "HelpsRequest": {
@@ -3941,9 +5245,7 @@
       "JournalKeyRequest": {
         "required": [
           "passphrase",
-          "recovery",
-          "password",
-          "ifVersion"
+          "recovery"
         ],
         "type": "object",
         "properties": {
@@ -3953,7 +5255,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/PassphraseDto"
+                "$ref": "#/components/schemas/PassphraseRequest"
               }
             ]
           },
@@ -3963,7 +5265,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/RecoveryDto"
+                "$ref": "#/components/schemas/RecoveryRequest"
               }
             ]
           },
@@ -4019,6 +5321,66 @@
             "type": "string"
           },
           "graceDaysPerWeek": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LetGoDayDto": {
+        "required": [
+          "date",
+          "state",
+          "slips",
+          "madeIt"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LetGoDayState"
+          },
+          "slips": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "madeIt": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LetGoDayState": {
+        "enum": [
+          "beforestart",
+          "free",
+          "slipped",
+          "paused"
+        ]
+      },
+      "LetGoStatsDto": {
+        "required": [
+          "daysFree",
+          "longestStretch",
+          "freeDaysThisMonth",
+          "slipDaysLast30"
+        ],
+        "type": "object",
+        "properties": {
+          "daysFree": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "longestStretch": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "freeDaysThisMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "slipDaysLast30": {
             "type": "integer",
             "format": "int32"
           }
@@ -4229,13 +5591,37 @@
           }
         }
       },
-      "MoodRequest": {
+      "MoodDto": {
         "required": [
+          "id",
           "label",
           "emoji",
-          "encrypted",
           "archived"
         ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "emoji": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MoodRequest": {
         "type": "object",
         "properties": {
           "label": {
@@ -4304,6 +5690,30 @@
         }
       },
       "PassphraseDto": {
+        "required": [
+          "salt",
+          "iterations",
+          "iv",
+          "wrapped"
+        ],
+        "type": "object",
+        "properties": {
+          "salt": {
+            "type": "string"
+          },
+          "iterations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "iv": {
+            "type": "string"
+          },
+          "wrapped": {
+            "type": "string"
+          }
+        }
+      },
+      "PassphraseRequest": {
         "required": [
           "salt",
           "iterations",
@@ -4397,6 +5807,29 @@
           null
         ]
       },
+      "ProblemType": {
+        "enum": [
+          "antiforgery",
+          "before_habit_start",
+          "busy",
+          "conflict",
+          "consent_required",
+          "expired",
+          "fireside_consent_required",
+          "forbidden",
+          "habit_limit",
+          "in_future",
+          "internal",
+          "invalid_code",
+          "not_found",
+          "password_required",
+          "rate_limited",
+          "too_large",
+          "unauthenticated",
+          "validation"
+        ],
+        "type": "string"
+      },
       "PushKeysRequest": {
         "required": [
           "p256dh",
@@ -4450,6 +5883,25 @@
         }
       },
       "RecoveryDto": {
+        "required": [
+          "salt",
+          "iv",
+          "wrapped"
+        ],
+        "type": "object",
+        "properties": {
+          "salt": {
+            "type": "string"
+          },
+          "iv": {
+            "type": "string"
+          },
+          "wrapped": {
+            "type": "string"
+          }
+        }
+      },
+      "RecoveryRequest": {
         "required": [
           "salt",
           "iv",
@@ -4736,6 +6188,83 @@
           }
         }
       },
+      "StatsDto": {
+        "required": [
+          "streak",
+          "graceUsed",
+          "bestStreak",
+          "last7",
+          "week"
+        ],
+        "type": "object",
+        "properties": {
+          "streak": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "graceUsed": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "bestStreak": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "last7": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "week": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WeekDto"
+              }
+            ]
+          }
+        }
+      },
+      "StoredDayNoteDto": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DayNoteDto"
+          },
+          {
+            "$ref": "#/components/schemas/EncryptedDayNoteDto"
+          }
+        ]
+      },
+      "StoredHabitNoteDto": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/HabitNoteDto"
+          },
+          {
+            "$ref": "#/components/schemas/EncryptedHabitNoteDto"
+          }
+        ]
+      },
+      "StoredMoodDto": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MoodDto"
+          },
+          {
+            "$ref": "#/components/schemas/EncryptedMoodDto"
+          }
+        ]
+      },
       "TemplateDto": {
         "required": [
           "key",
@@ -4864,25 +6393,6 @@
         }
       },
       "UpdateHabitRequest": {
-        "required": [
-          "name",
-          "reminderTime",
-          "clearReminder",
-          "frequency",
-          "weeklyTarget",
-          "reminderExclusions",
-          "days",
-          "timesPerDay",
-          "reminderTimes",
-          "kind",
-          "timerMinutes",
-          "clearTimer",
-          "picture",
-          "portionAmount",
-          "portionUnit",
-          "clearPicture",
-          "pictureOfferAnswered"
-        ],
         "type": "object",
         "properties": {
           "name": {
@@ -5003,13 +6513,6 @@
         }
       },
       "UpdateRoutineRequest": {
-        "required": [
-          "name",
-          "reminderTime",
-          "clearReminder",
-          "reminderExclusions",
-          "habitIds"
-        ],
         "type": "object",
         "properties": {
           "name": {
@@ -5062,6 +6565,23 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "WeekDto": {
+        "required": [
+          "done",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

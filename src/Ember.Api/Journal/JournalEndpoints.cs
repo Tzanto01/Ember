@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Ember.Api.Auth;
 using Ember.Api.Hosting;
 using Ember.Core.Models;
@@ -14,12 +15,40 @@ namespace Ember.Api.Journal;
 internal static class JournalEndpoints
 {
     public sealed record EncryptedDto(int? V, string? Iv, string? Ct);
-    public sealed record DayNoteRequest(string? Text, string? Mood, EncryptedDto? Encrypted);
-    public sealed record HabitNoteRequest(string? Text, EncryptedDto? Encrypted);
-    public sealed record MoodRequest(string? Label, string? Emoji, EncryptedDto? Encrypted, bool? Archived);
-    public sealed record PassphraseDto(string? Salt, int? Iterations, string? Iv, string? Wrapped);
-    public sealed record RecoveryDto(string? Salt, string? Iv, string? Wrapped);
-    public sealed record JournalKeyRequest(PassphraseDto? Passphrase, RecoveryDto? Recovery, string? Password, int? IfVersion);
+    public sealed record DayNoteRequest(string? Text = null, string? Mood = null, EncryptedDto? Encrypted = null);
+    public sealed record HabitNoteRequest(string? Text = null, EncryptedDto? Encrypted = null);
+    public sealed record MoodRequest(string? Label = null, string? Emoji = null, EncryptedDto? Encrypted = null, bool? Archived = null);
+    public sealed record PassphraseRequest(string? Salt, int? Iterations, string? Iv, string? Wrapped);
+    public sealed record RecoveryRequest(string? Salt, string? Iv, string? Wrapped);
+    public sealed record JournalKeyRequest(PassphraseRequest? Passphrase, RecoveryRequest? Recovery, string? Password = null,
+        int? IfVersion = null);
+
+    /// <summary>A stored ciphertext; Core writes its version, iv and ciphertext together.</summary>
+    public sealed record EncryptedBlobDto(int V, string Iv, string Ct);
+
+    /// <summary>A day note: <see cref="DayNoteDto"/> in plaintext, <see cref="EncryptedDayNoteDto"/> in the private journal.</summary>
+    [JsonDerivedType(typeof(DayNoteDto))]
+    [JsonDerivedType(typeof(EncryptedDayNoteDto))]
+    public abstract record StoredDayNoteDto;
+    public sealed record DayNoteDto(DateOnly Date, string? Text, string? Mood) : StoredDayNoteDto;
+    public sealed record EncryptedDayNoteDto(DateOnly Date, EncryptedBlobDto Encrypted) : StoredDayNoteDto;
+
+    /// <summary>A habit note: <see cref="HabitNoteDto"/> in plaintext, <see cref="EncryptedHabitNoteDto"/> in the private journal.</summary>
+    [JsonDerivedType(typeof(HabitNoteDto))]
+    [JsonDerivedType(typeof(EncryptedHabitNoteDto))]
+    public abstract record StoredHabitNoteDto;
+    public sealed record HabitNoteDto(int HabitId, DateOnly Date, string? Text) : StoredHabitNoteDto;
+    public sealed record EncryptedHabitNoteDto(int HabitId, DateOnly Date, EncryptedBlobDto Encrypted) : StoredHabitNoteDto;
+
+    /// <summary>An own mood: <see cref="MoodDto"/> in plaintext, <see cref="EncryptedMoodDto"/> in the private journal.</summary>
+    [JsonDerivedType(typeof(MoodDto))]
+    [JsonDerivedType(typeof(EncryptedMoodDto))]
+    public abstract record StoredMoodDto;
+    public sealed record MoodDto(int Id, string? Label, string? Emoji, bool Archived) : StoredMoodDto;
+    public sealed record EncryptedMoodDto(int Id, EncryptedBlobDto Encrypted, bool Archived) : StoredMoodDto;
+
+    public sealed record PassphraseDto(string Salt, int Iterations, string Iv, string Wrapped);
+    public sealed record RecoveryDto(string Salt, string Iv, string Wrapped);
     public sealed record JournalKeyDto(int Version, bool TurningOff, PassphraseDto Passphrase, RecoveryDto Recovery);
     public sealed record PasswordRequest(string? Password);
     public sealed record DeleteJournalKeyRequest(string? Password, bool? DiscardEncrypted);
@@ -36,7 +65,7 @@ internal static class JournalEndpoints
             if (errors.Count > 0) return Problems.Validation(errors);
 
             return Results.Ok((await journal.GetDayNotesAsync(userId, start, end)).Select(ToDto).ToList());
-        });
+        }).Produces<List<StoredDayNoteDto>>();
 
         api.MapPut("/day-notes/{date}", async (string date, DayNoteRequest request, ClaimsPrincipal principal, HabitService habits,
             UserSettingsService settings, ConsentService consent, JournalService journal) =>
@@ -66,8 +95,8 @@ internal static class JournalEndpoints
 
             var (result, note) = await journal.SetDayNoteAsync(userId, day, text, mood, cipher);
             if (result == NoteWriteResult.ConsentRequired) return Problems.ConsentRequired();
-            return Results.Ok(note is null ? new { date = day, text = (string?)null, mood = (string?)null } : ToDto(note));
-        });
+            return Results.Ok(note is null ? new DayNoteDto(day, null, null) : ToDto(note));
+        }).Produces<StoredDayNoteDto>();
 
         api.MapDelete("/day-notes/{date}", async (string date, ClaimsPrincipal principal, JournalService journal) =>
         {
@@ -87,7 +116,7 @@ internal static class JournalEndpoints
             if (errors.Count > 0) return Problems.Validation(errors);
 
             return Results.Ok((await journal.GetHabitNotesAsync(userId, start, end, habitId)).Select(ToDto).ToList());
-        });
+        }).Produces<List<StoredHabitNoteDto>>();
 
         api.MapPut("/habits/{id:int}/notes/{date}", async (int id, string date, HabitNoteRequest request, ClaimsPrincipal principal,
             HabitService habits, UserSettingsService settings, ConsentService consent, JournalService journal) =>
@@ -121,7 +150,7 @@ internal static class JournalEndpoints
                 NoteWriteResult.ConsentRequired => Problems.ConsentRequired(),
                 _ => Problems.NotFound(),
             };
-        });
+        }).Produces<StoredHabitNoteDto>();
 
         api.MapDelete("/habits/{id:int}/notes/{date}", async (int id, string date, ClaimsPrincipal principal, JournalService journal) =>
         {
@@ -156,7 +185,7 @@ internal static class JournalEndpoints
                 MoodWriteResult.ConsentRequired => Problems.ConsentRequired(),
                 _ => MoodLimit(),
             };
-        });
+        }).Produces<StoredMoodDto>(StatusCodes.Status201Created);
 
         api.MapPatch("/moods/{id:int}", async (int id, JsonElement body, ClaimsPrincipal principal, ConsentService consent,
             JournalService journal) =>
@@ -198,7 +227,7 @@ internal static class JournalEndpoints
                 MoodWriteResult.ConsentRequired => Problems.ConsentRequired(),
                 _ => Problems.NotFound(),
             };
-        });
+        }).Produces<StoredMoodDto>();
 
         api.MapGet("/me/journal-key", async (ClaimsPrincipal principal, JournalService journal) =>
             await journal.GetJournalKeyAsync(principal.UserId()) is { } key ? Results.Ok(ToDto(key)) : Problems.NotFound())
@@ -257,17 +286,17 @@ internal static class JournalEndpoints
         return await journal.GetMoodAsync(userId, id) is { CipherVersion: null } own && (!own.Archived || stored?.CipherVersion is not null);
     }
 
-    private static object ToDto(DayNote note) => note.CipherVersion is { } version
-        ? new { date = note.Date, encrypted = new EncryptedDto(version, note.CipherIv, note.CipherText) }
-        : new { date = note.Date, text = note.Text, mood = note.Mood };
+    private static StoredDayNoteDto ToDto(DayNote note) => note.CipherVersion is { } version
+        ? new EncryptedDayNoteDto(note.Date, new EncryptedBlobDto(version, note.CipherIv!, note.CipherText!))
+        : new DayNoteDto(note.Date, note.Text, note.Mood);
 
-    private static object ToDto(HabitNote note) => note.CipherVersion is { } version
-        ? new { habitId = note.HabitId, date = note.Date, encrypted = new EncryptedDto(version, note.CipherIv, note.CipherText) }
-        : new { habitId = note.HabitId, date = note.Date, text = note.Text };
+    private static StoredHabitNoteDto ToDto(HabitNote note) => note.CipherVersion is { } version
+        ? new EncryptedHabitNoteDto(note.HabitId, note.Date, new EncryptedBlobDto(version, note.CipherIv!, note.CipherText!))
+        : new HabitNoteDto(note.HabitId, note.Date, note.Text);
 
-    private static object ToDto(Mood mood) => mood.CipherVersion is { } version
-        ? new { id = mood.Id, encrypted = new EncryptedDto(version, mood.CipherIv, mood.CipherText), archived = mood.Archived }
-        : new { id = mood.Id, label = mood.Label, emoji = mood.Emoji, archived = mood.Archived };
+    private static StoredMoodDto ToDto(Mood mood) => mood.CipherVersion is { } version
+        ? new EncryptedMoodDto(mood.Id, new EncryptedBlobDto(version, mood.CipherIv!, mood.CipherText!), mood.Archived)
+        : new MoodDto(mood.Id, mood.Label, mood.Emoji, mood.Archived);
 
     private static JournalKeyDto ToDto(JournalKey key) => new(
         key.Version, key.TurningOff,
