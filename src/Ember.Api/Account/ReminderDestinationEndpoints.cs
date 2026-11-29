@@ -29,7 +29,8 @@ internal static partial class ReminderDestinationEndpoints
         api.MapGet("/me/reminder-destinations", async (ClaimsPrincipal principal, ReminderService reminders) =>
             await reminders.GetUserWithDestinationsAsync(principal.UserId()) is { } user
                 ? Results.Ok(ToDtos(user, AuthSessions.IdOf(principal)))
-                : Problems.Unauthenticated());
+                : Problems.Unauthenticated())
+            .Produces<List<ReminderDestinationDto>>();
 
         api.MapPatch("/me/reminder-destinations/{id}", async (string id, SetDestinationRequest request, ClaimsPrincipal principal,
             ReminderService reminders) =>
@@ -42,7 +43,7 @@ internal static partial class ReminderDestinationEndpoints
                 && ToDtos(user, AuthSessions.IdOf(principal)).FirstOrDefault(d => d.Id == id) is { } destination
                     ? Results.Ok(destination)
                     : Problems.NotFound();
-        });
+        }).Produces<ReminderDestinationDto>();
 
         api.MapPost("/me/phones", async (PhoneRequest request, ClaimsPrincipal principal, ReminderService reminders) =>
         {
@@ -59,7 +60,7 @@ internal static partial class ReminderDestinationEndpoints
             var phone = await reminders.SaveReminderPhoneAsync(principal.UserId(), request.InstallId!,
                 label.Length > 0 ? label : FallbackPhoneLabel, sessionId!.Value);
             return Results.Ok(new ReminderDestinationDto(ReminderDestinations.Phone(phone.Id), "phone", phone.Label, phone.Enabled, true));
-        });
+        }).Produces<ReminderDestinationDto>();
 
         return api;
     }

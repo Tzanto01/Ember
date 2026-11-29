@@ -186,6 +186,7 @@ class FakeServer {
         return call.respond(409, { type: 'conflict' });
       this.key = {
         version: (this.key?.version ?? 0) + 1,
+        turningOff: false,
         passphrase: body.passphrase!,
         recovery: body.recovery!,
       };
@@ -519,6 +520,7 @@ describe('JournalService', () => {
     const replaced = server.key!;
     server.key = {
       version: replaced.version + 1,
+      turningOff: false,
       passphrase: replaced.passphrase,
       recovery: { ...replaced.recovery, salt: toBase64(new Uint8Array(16).fill(7)) },
     };

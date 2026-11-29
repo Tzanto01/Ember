@@ -7,7 +7,15 @@ import type { Routine } from '@/lib/models';
 import { type FetchMock, habit, mockFetch } from '@/test/test-support';
 import RoutinesPage from './routines';
 
-const routine = (id: number, name: string): Routine => ({ id, name, reminderTime: null, reminderChannels: [], habitIds: [] });
+const routine = (id: number, name: string): Routine => ({
+  id,
+  name,
+  reminderTime: null,
+  reminderChannels: [],
+  habitIds: [],
+  reminderExclusions: [],
+  serverReminders: false,
+});
 const routines = [routine(1, 'Mental'), routine(2, 'Creative'), routine(3, 'Physical')];
 
 async function renderPage(): Promise<FetchMock> {

@@ -43,6 +43,9 @@ jobs:
       - name: Build
         run: dotnet build --no-restore -c Release
 
+      - name: OpenAPI document is current
+        run: git diff --exit-code -- docs/contracts/openapi.json || { echo "::error::docs/contracts/openapi.json is stale; build the API and commit it"; exit 1; }
+
       - name: Test
         run: dotnet test --no-build -c Release --verbosity normal
 
@@ -89,6 +92,9 @@ jobs:
 
       - name: Install
         run: bun install --frozen-lockfile
+
+      - name: API types are current
+        run: bun --bun run api:types:check
 
       - name: Lint
         run: bun --bun run lint --max-warnings 0

@@ -29,6 +29,8 @@ const routine = (id: number, habitIds: number[], reminderTime: string | null = n
   reminderTime,
   reminderChannels: [],
   habitIds,
+  reminderExclusions: [],
+  serverReminders: false,
 });
 
 const topKeys = (habits: Habit[], routines: Routine[] = [], order: string[] | null = null) =>

@@ -414,7 +414,15 @@ describe('TodayPage', () => {
     renderToday();
     await answerLoad(f, [habit, read, water], {
       routines: [
-        { id: 5, name: 'Morning', reminderTime: null, reminderChannels: [], habitIds: [3, 1] },
+        {
+          id: 5,
+          name: 'Morning',
+          reminderTime: null,
+          reminderChannels: [],
+          habitIds: [3, 1],
+          reminderExclusions: [],
+          serverReminders: false,
+        },
       ],
     });
 
@@ -585,7 +593,7 @@ describe('TodayPage', () => {
 
   it('asks to turn on reminders when a habit has a reminder time and no reminder destination is on', async () => {
     renderToday();
-    await answerLoad(f, [{ ...habit, reminderTime: '08:00' }]);
+    await answerLoad(f, [{ ...habit, reminderTime: '08:00', reminderTimes: ['08:00'] }]);
     (await f.next('GET', '/api/me/reminder-destinations')).respond(200, [
       discordUnanswered,
       browserOff,
@@ -606,7 +614,9 @@ describe('TodayPage', () => {
       discord: { ...me.discord, linked: true },
       dmReminders: { paused: true },
     });
-    (await f.next('GET', '/api/habits')).respond(200, [{ ...habit, reminderTime: '08:00' }]);
+    (await f.next('GET', '/api/habits')).respond(200, [
+      { ...habit, reminderTime: '08:00', reminderTimes: ['08:00'] },
+    ]);
     (await f.next('GET', '/api/low-days?from=2026-11-01&to=2026-11-01')).respond(200, []);
     (await f.next('GET', '/api/stats/weekly')).respond(200, weekly);
     (await f.next('GET', '/api/routines')).respond(200, []);
@@ -619,7 +629,7 @@ describe('TodayPage', () => {
 
   it('shows no reminder warning once any reminder destination is on', async () => {
     renderToday();
-    await answerLoad(f, [{ ...habit, reminderTime: '08:00' }]);
+    await answerLoad(f, [{ ...habit, reminderTime: '08:00', reminderTimes: ['08:00'] }]);
     (await f.next('GET', '/api/me/reminder-destinations')).respond(200, [
       discordUnanswered,
       { ...browserOff, enabled: true },
@@ -1087,6 +1097,8 @@ describe('TodayPage sections and order', () => {
       reminderTime: null,
       reminderChannels: [],
       habitIds: [3, 1, 2],
+      reminderExclusions: [],
+      serverReminders: false,
     };
     renderToday();
     await answerLoad(f, [at(1, 'Walk', null), at(2, 'Water', null), restDay(3, 'Gym')], {
@@ -1115,6 +1127,8 @@ describe('TodayPage sections and order', () => {
       reminderTime: '07:00',
       reminderChannels: [],
       habitIds: [1, 2],
+      reminderExclusions: [],
+      serverReminders: false,
     };
     renderToday();
     await answerLoad(f, [at(1, 'Walk', null), at(2, 'Water', null), at(3, 'Read', '21:00')], {
@@ -1404,6 +1418,8 @@ describe('TodayPage review fixes', () => {
       reminderTime: null,
       reminderChannels: [],
       habitIds: [1, 2, 3],
+      reminderExclusions: [],
+      serverReminders: false,
     };
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(['routines'], [routine]);
@@ -1481,6 +1497,8 @@ describe('TodayPage routine row', () => {
     reminderTime: null,
     reminderChannels: [],
     habitIds,
+    reminderExclusions: [],
+    serverReminders: false,
   });
   const toggle = () => screen.findByRole('button', { name: 'Morning' });
 

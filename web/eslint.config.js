@@ -6,7 +6,7 @@ const reactHooksRecommended = reactHooks.configs.flat['recommended-latest'];
 
 export default defineConfig(
   {
-    ignores: ['dist/**', 'playwright-report/**', 'test-results/**'],
+    ignores: ['dist/**', 'playwright-report/**', 'test-results/**', 'src/lib/api-schema.gen.ts'],
   },
   {
     // Playwright specs and bun scripts are outside tsconfig.json, which type-aware lint needs.

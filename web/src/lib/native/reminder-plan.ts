@@ -240,7 +240,7 @@ export function planReminders(
   const planned: Omit<PlannedReminder, 'id'>[] = [];
   const plan = (item: Remindable, reminder: Omit<PlannedReminder, 'id' | 'second'>, nextAt = Infinity) => {
     if (reminder.at > now) planned.push(reminder);
-    if (secondMinutes <= 0 || (target.mode === 'account' && item.serverReminders === true)) return;
+    if (secondMinutes <= 0 || (target.mode === 'account' && item.serverReminders)) return;
     const at = reminder.at + secondMinutes * 60_000;
     if (at > now && at < nextAt && localDate(at, timeZone) === reminder.date)
       planned.push({ ...reminder, at, second: true });

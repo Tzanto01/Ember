@@ -26,7 +26,8 @@ internal static class TwoFactorEndpoints
         api.MapGet("/me/2fa", async (ClaimsPrincipal principal, UserManager<User> users) =>
             await users.GetUserAsync(principal) is { } user
                 ? Results.Ok(new TwoFactorState(user.TwoFactorEnabled, await users.CountRecoveryCodesAsync(user)))
-                : Problems.Unauthenticated());
+                : Problems.Unauthenticated())
+            .Produces<TwoFactorState>();
 
         api.MapPost("/me/2fa/setup", async (ClaimsPrincipal principal, UserManager<User> users) =>
         {
@@ -39,7 +40,7 @@ internal static class TwoFactorEndpoints
             var key = (await users.GetAuthenticatorKeyAsync(user))!;
             var label = Uri.EscapeDataString("Ember:" + (user.Email ?? "Ember account"));
             return Results.Ok(new SetupDto(key, $"otpauth://totp/{label}?secret={key}&issuer=Ember&digits=6"));
-        }).RequireRateLimiting(RateLimits.AuthPolicy);
+        }).Produces<SetupDto>().RequireRateLimiting(RateLimits.AuthPolicy);
 
         api.MapPost("/me/2fa/enable", async (EnableRequest request, ClaimsPrincipal principal, UserManager<User> users, SignInManager<User> signIn) =>
         {

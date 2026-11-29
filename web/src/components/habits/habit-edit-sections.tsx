@@ -105,8 +105,8 @@ export function DetailsSection({
   const queryClient = useQueryClient();
   const here = useReminderDestinations(!local).data?.find((d) => d.current);
   const remindsHere = local
-    ? !!habit.reminderChannels?.includes(deviceChannel())
-    : !here || (here.enabled && !habit.reminderExclusions?.includes(here.id));
+    ? habit.reminderChannels.includes(deviceChannel())
+    : !here || (here.enabled && !habit.reminderExclusions.includes(here.id));
 
   const save = useMutation({
     mutationFn: async ({ patch, ask }: { patch: HabitPatch; ask: boolean }) => {

@@ -12,15 +12,25 @@ import {
 } from './reminder-plan';
 
 function habit(overrides: Partial<Habit> = {}): Habit {
+  const reminderTime = overrides.reminderTime === undefined ? '20:00' : overrides.reminderTime;
   return {
+    kind: 'build',
     id: 1,
     name: 'Walk',
     frequency: 'daily',
     weeklyTarget: null,
     days: null,
     timesPerDay: 1,
+    timerMinutes: null,
+    picture: null,
+    portionAmount: null,
+    portionUnit: null,
+    pictureOfferAnswered: false,
     routineId: null,
-    reminderTime: '20:00',
+    reminderTime,
+    reminderTimes: reminderTime ? [reminderTime] : [],
+    reminderExclusions: [],
+    serverReminders: false,
     pausedFrom: null,
     pausedUntil: null,
     pausedToday: false,
@@ -126,7 +136,7 @@ describe('planReminders', () => {
 
   it('plans nothing on a low day, for any habit or routine, but keeps the next day', () => {
     const low = { date: '2026-11-02', state: 'lowday' as const, completed: null, count: 0, skipped: false };
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [3] };
+    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [3], reminderExclusions: [], serverReminders: false };
 
     const plan = planReminders(
       [habit({ id: 1, today: low }), habit({ id: 2, today: low, reminderTime: '21:00' }), habit({ id: 3, today: low })],
@@ -185,6 +195,8 @@ describe('planReminders', () => {
       reminderTime: '18:00',
       reminderChannels: ['mobile'],
       habitIds: [1, 2],
+      reminderExclusions: [],
+      serverReminders: false,
     };
     const plan = planReminders(
       [habit({ id: 1 }), habit({ id: 2, reminderTime: null }), habit({ id: 3 })],
@@ -206,6 +218,8 @@ describe('planReminders', () => {
       reminderTime: '18:00',
       reminderChannels: ['mobile'],
       habitIds: [1, 2],
+      reminderExclusions: [],
+      serverReminders: false,
     };
     const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
     const rest = { date: '2026-11-02', state: 'offday' as const, completed: null, count: 0, skipped: false };
@@ -266,6 +280,8 @@ describe('planReminders', () => {
       reminderTime: '18:00',
       reminderChannels: ['mobile'],
       habitIds: [2],
+      reminderExclusions: [],
+      serverReminders: false,
     };
     const plan = planReminders(
       [habit({ id: 1 }), habit({ id: 2 })],
@@ -351,7 +367,7 @@ describe('planReminders', () => {
   });
 
   it('plans nothing more today for a partly done day that was skipped, nor its routine, and keeps tomorrow', () => {
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2] };
+    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2], reminderExclusions: [], serverReminders: false };
     const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
     const partSkipped = { date: '2026-11-02', state: 'partial' as const, completed: null, count: 1, skipped: true };
     const water = habit({ id: 3, timesPerDay: 3, reminderTime: null, reminderTimes: ['13:00', '20:00'], today: partSkipped });
@@ -385,7 +401,7 @@ describe('planReminders', () => {
   });
 
   it('plans no routine reminder today when its only open members are skipped, and plans it tomorrow', () => {
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2] };
+    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2], reminderExclusions: [], serverReminders: false };
     const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
     const skipped = { date: '2026-11-02', state: 'pending' as const, completed: false, count: 0, skipped: true };
 
@@ -429,7 +445,7 @@ describe('planReminders in the account mode', () => {
     mode: 'account',
     phone,
   });
-  const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: [], habitIds: [3] };
+  const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: [], habitIds: [3], reminderExclusions: [], serverReminders: false };
   const reminded = (target: ReminderTarget, habits: Habit[], routines: Routine[] = [], second = 0) =>
     new Set(planReminders(habits, zone, berlinMorning, routines, second, target).map((r) => r.habitId ?? -(r.routineId ?? 0)));
 
@@ -585,7 +601,7 @@ describe('zonedToUtc', () => {
 
 describe('settled', () => {
   it('settles a routine whose other members are done once the open one is skipped today, as the server does', () => {
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2] };
+    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2], reminderExclusions: [], serverReminders: false };
     const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
     const skipped = { date: '2026-11-02', state: 'pending' as const, completed: false, count: 0, skipped: true };
     const habits = [habit({ id: 1, today: done }), habit({ id: 2, today: skipped })];
@@ -595,7 +611,7 @@ describe('settled', () => {
   });
 
   it('keeps a routine open while a member that is not skipped is still open', () => {
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2] };
+    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2], reminderExclusions: [], serverReminders: false };
     const open = { date: '2026-11-02', state: 'pending' as const, completed: null, count: 0, skipped: false };
     const skipped = { date: '2026-11-02', state: 'pending' as const, completed: false, count: 0, skipped: true };
 

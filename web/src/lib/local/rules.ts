@@ -297,6 +297,8 @@ export function habitView(data: LocalData, habitId: number, today: LocalDateStri
       portionUnit: null,
       pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
       routineId: null,
+      reminderExclusions: [],
+      serverReminders: false,
     };
   }
   const logs = logsOf(data, habitId);
@@ -336,6 +338,8 @@ export function habitView(data: LocalData, habitId: number, today: LocalDateStri
     portionUnit: habit.portionUnit ?? null,
     pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
     routineId: habit.routineId,
+    reminderExclusions: [],
+    serverReminders: false,
   };
 }
 

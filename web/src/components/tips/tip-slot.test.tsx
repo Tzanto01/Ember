@@ -135,7 +135,7 @@ describe('TipSlot picture offer', () => {
     auth.clearSession();
   });
 
-  const offer = (id: string, suggestPictures?: boolean) =>
+  const offer = (id: string, suggestPictures = true) =>
     renderSlot(f, { ...me, id, tipsSeen: allSeen, suggestPictures }, () => (
       <TipSlot place="top" habits={[stretch, read, walk]} forToday={[stretch, read, walk]} />
     ));

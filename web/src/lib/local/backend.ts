@@ -388,6 +388,8 @@ function routineDto(data: LocalData, routine: LocalRoutine): Routine {
       .filter((h) => h.routineId === routine.id)
       .sort((a, b) => (a.routinePosition ?? 0) - (b.routinePosition ?? 0) || a.id - b.id)
       .map((h) => h.id),
+    reminderExclusions: [],
+    serverReminders: false,
   };
 }
 

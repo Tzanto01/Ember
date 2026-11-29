@@ -197,7 +197,8 @@ Web (from `web/`, using Bun 1.3.14):
 | Dev server on port 4200 | `bun --bun run dev` |
 | Unit tests | `bun --bun run test` |
 | Lint (ESLint, config `eslint.config.js`) | `bun --bun run lint` |
-| Local check before pushing: typecheck, lint and unit tests | `bun --bun run check` |
+| Local check before pushing: API types, typecheck, lint and unit tests | `bun --bun run check` |
+| Regenerate the API types (`src/lib/api-schema.gen.ts`) after the API build changed `docs/contracts/openapi.json` | `bun --bun run api:types` |
 | Production build (output `dist/ember-web/browser`) | `bun --bun run build` |
 | Mobile build (output `dist/ember-mobile/browser`) | `bun --bun run build:mobile` |
 | Sync the Android project | `bunx --bun cap sync android` |
@@ -208,7 +209,7 @@ Android (from `mobile/android`): run `./gradlew assembleDebug` to build a debug 
 
 Android tests and lint (from `mobile/android`, after the same two `web/` steps; Gradle finds the Android SDK through `ANDROID_HOME` or `sdk.dir` in `local.properties`): `./gradlew testBetaDebugUnitTest testPlayDebugUnitTest` runs the JVM unit tests, and `./gradlew lintBetaDebug lintPlayDebug` runs Android lint, which reports only issues missing from `app/lint-baseline.xml`. New tests go in Kotlin under `app/src/test/kotlin` (beta-only ones in `app/src/testBeta`, Play-only ones in `app/src/testPlay`). They run against Android's stub `android.jar` with default return values, use the real `org.json` library, and use `InMemoryContext` for code that reads SharedPreferences. After fixing a baselined lint issue, regenerate the baseline with `./gradlew updateLintBaselineBetaDebug` and keep its paths relative.
 
-The HTTP API is described in [docs/contracts/api-v1.md](docs/contracts/api-v1.md).
+The HTTP API is described in [docs/contracts/api-v1.md](docs/contracts/api-v1.md); its request and response shapes are in [docs/contracts/openapi.json](docs/contracts/openapi.json), which every build of `src/Ember.Api` rewrites. CI fails when either generated file is stale.
 
 CI (`.github/workflows/ci.yml`) runs on every push. For .NET it restores, checks for vulnerable packages, builds and runs the tests, the ops suite included. For the web it runs the unit tests and both builds. An Android job runs the JVM unit tests, and an end-to-end job runs the tests below and uploads the Playwright report, traces and test host log when they fail.
 
