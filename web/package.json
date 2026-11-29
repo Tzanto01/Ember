@@ -10,7 +10,7 @@
     "build:mobile": "tsc --noEmit -p tsconfig.json && vite build --mode mobile",
     "test": "vitest run",
     "lint": "eslint . --cache",
-    "check": "tsc --noEmit -p tsconfig.json && eslint . --cache && vitest run",
+    "check": "bun run api:types:check && tsc --noEmit -p tsconfig.json && eslint . --cache && vitest run",
     "guide:stamp": "bun scripts/guide-stamp.ts",
     "legal:stamp": "bun scripts/legal-stamp.ts",
     "api:types": "openapi-typescript ../docs/contracts/openapi.json -o src/lib/api-schema.gen.ts",
