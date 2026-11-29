@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Habit, LetGoHabit, Me } from '@/lib/models';
+import { type Habit, type LetGoHabit, type Me, tipIds } from '@/lib/models';
 import type { SecureStore } from '@/lib/native/token-store';
 
 /** One request seen by {@link mockFetch}, answered by the test. */
@@ -100,7 +100,7 @@ export function capacitorPlugin<T extends object>(methods: T): T {
   });
 }
 
-/** Synthetic signed-in user. */
+/** Synthetic signed-in user who has seen every tip. */
 export const me: Me = {
   id: 'u1',
   email: 'a@example.test',
@@ -118,20 +118,34 @@ export const me: Me = {
   journal: { encrypted: false, turningOff: false, plaintextLeft: 0, encryptedLeft: 0 },
   showStreaks: true,
   language: 'en',
+  calmMode: false,
+  tipsSeen: [...tipIds],
   todayOrder: null,
   offerHabitNote: false,
+  suggestPictures: true,
+  units: 'metric',
 };
 
 /** Synthetic habit, pending today (2026-11-01). */
 export const habit: Habit = {
+  kind: 'build',
   id: 1,
   name: 'Walk',
   frequency: 'daily',
   weeklyTarget: null,
   days: null,
   timesPerDay: 1,
+  timerMinutes: null,
+  picture: null,
+  portionAmount: null,
+  portionUnit: null,
+  pictureOfferAnswered: false,
   routineId: null,
   reminderTime: null,
+  reminderTimes: [],
+  reminderChannels: [],
+  reminderExclusions: [],
+  serverReminders: false,
   pausedFrom: null,
   pausedUntil: null,
   pausedToday: false,

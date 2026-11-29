@@ -13,6 +13,7 @@ const stretch: Habit = {
   id: 7,
   name: 'Stretch',
   reminderTime: '08:00',
+  reminderTimes: ['08:00'],
   reminderChannels: ['mobile'],
 };
 const discord: ReminderDestination = {

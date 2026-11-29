@@ -1,7 +1,21 @@
-/** Typed shapes of the Ember API contract v1 (`docs/contracts/api-v1.md`). Dates are `yyyy-MM-dd`, times `HH:mm`. */
+/**
+ * Typed shapes of the Ember API contract v1. Response shapes come from `api-schema.gen.ts`, generated from
+ * `docs/contracts/openapi.json` by `bun run api:types`; behavior is in `docs/contracts/api-v1.md`. The shapes declared
+ * here by hand are request bodies and the responses the server sends as untyped objects. Dates are `yyyy-MM-dd`,
+ * times `HH:mm`.
+ */
 
+import type { components } from './api-schema.gen';
 import type { ThemeId } from './theme';
 import type { Language } from './i18n';
+
+type Schemas = components['schemas'];
+
+/**
+ * `T` with the fields in `Fields` replaced: the API records type these fields as plain strings or numbers, and the
+ * contract limits them to the values given here.
+ */
+type Narrowed<T, Fields extends { [K in keyof T]?: unknown }> = Omit<T, keyof Fields> & Fields;
 
 /** A local calendar day, `yyyy-MM-dd`. */
 export type LocalDateString = string;
@@ -14,58 +28,24 @@ export function reminderTimesOf(habit: { reminderTime: TimeOfDay | null; reminde
   return habit.reminderTimes ?? (habit.reminderTime ? [habit.reminderTime] : []);
 }
 
-/** `GET /api/me`. */
-export interface Me {
-  id: string;
-  /** Null for accounts created through Discord. */
-  email: string | null;
-  emailConfirmed: boolean;
-  hasPassword: boolean;
-  discord: { linked: boolean; id: string | null };
-  /** IANA zone, for example `Europe/Berlin`. */
-  timezone: string;
-  timezoneSet: boolean;
-  /** The user's local today. Use this, never the browser clock, for data. */
-  localToday: LocalDateString;
-  graceDaysPerWeek: number;
-  /** v1.8: minutes after a reminder for one more nudge; 0 is off. */
-  secondReminderMinutes: SecondReminderMinutes;
-  /** The account's theme id; null when never chosen (the app shows the default). */
-  theme: ThemeId | null;
-  /**
-   * Health-data consent. `withdrawnAt` (ISO UTC) is set while consent is withdrawn or declined, and `given` is then
-   * false; `deletesAt` is when Ember deletes the health data, null when there is none to delete.
-   */
-  consent: {
-    given: boolean;
-    policyVersion: string | null;
-    currentPolicyVersion: string;
-    withdrawnAt: string | null;
-    deletesAt: string | null;
-  };
-  dmReminders: { paused: boolean };
-  /**
-   * v1.7 private journal: `encrypted` once a journal key exists; `turningOff` while a switch-off is under way;
-   * `plaintextLeft` / `encryptedLeft` entries and moods still to encrypt / decrypt.
-   */
-  journal: { encrypted: boolean; turningOff: boolean; plaintextLeft: number; encryptedLeft: number };
-  /** v1.16: whether the app shows streaks; false for accounts created from v1.16 on. */
-  showStreaks: boolean;
-  /** v1.17: the account's language; missing from servers before v1.17. */
-  language?: Language;
-  /** v1.17: calm mode (no motion, softer colours, fewer decorations); missing from servers before v1.17. */
-  calmMode?: boolean;
-  /** v1.18: the tips this account has answered or dismissed; missing from servers before v1.18. */
-  tipsSeen?: TipId[];
-  /** The account's own Today order (`h:<habitId>`, `r:<routineId>` keys); null sorts by reminder time. */
-  todayOrder: string[] | null;
-  /** Whether Today offers a short note after a check-in; Ember never asks otherwise. */
-  offerHabitNote: boolean;
-  /** v1.30: offer pictures for matching habits; missing from older servers, which means true. */
-  suggestPictures?: boolean;
-  /** v1.30: how portions and totals are shown; missing from older servers, which means metric. */
-  units?: UnitSystem;
-}
+/**
+ * `GET /api/me`. `email` is null for Discord accounts; `localToday` is the user's local today (use it, never the
+ * browser clock, for data); `theme` is null when never chosen; `todayOrder` holds `h:<habitId>` and `r:<routineId>`
+ * keys, null sorts by reminder time; `secondReminderMinutes` 0 is off. `consent.withdrawnAt` (ISO UTC) is set while
+ * consent is withdrawn or declined, and `given` is then false; `consent.deletesAt` is when Ember deletes the health
+ * data, null when there is none to delete. `journal.encrypted` once a journal key exists, `turningOff` while a
+ * switch-off is under way, `plaintextLeft` / `encryptedLeft` the entries and moods still to encrypt / decrypt.
+ */
+export type Me = Narrowed<
+  Schemas['MeDto'],
+  {
+    theme: ThemeId | null;
+    secondReminderMinutes: SecondReminderMinutes;
+    language: Language;
+    tipsSeen: TipId[];
+    units: UnitSystem;
+  }
+>;
 
 /** v1.18 one-time tips, in priority order. */
 export const tipIds = ['streaks', 'private-journal', 'routines', 'android', 'discord'] as const;
@@ -108,7 +88,7 @@ export type SecondReminderMinutes = (typeof secondReminderChoices)[number];
 /** The `graceDaysPerWeek` choices. */
 export const graceOptions = [0, 1, 2, 3];
 
-export type Frequency = 'daily' | 'weekly' | 'weekdays';
+export type Frequency = Schemas['FrequencyType'];
 
 /** A weekday key, Monday first. */
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
@@ -120,32 +100,18 @@ export const weekdays: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 
  * Core `DayState`. `notdone` is just an empty day, never "missed". `offday` is a day outside a `weekdays`
  * schedule (rest, never missed); `partial` is a multi-count day with `0 < count < timesPerDay`.
  */
-export type DayState =
-  | 'beforestart'
-  | 'done'
-  | 'notdone'
-  | 'pending'
-  | 'lowday'
-  | 'paused'
-  | 'offday'
-  | 'partial';
+export type DayState = Schemas['DayState'];
 
 export type ReminderChannel = 'discord' | 'webpush' | 'mobile';
 
-export interface DayEntry {
-  date: LocalDateString;
-  state: DayState;
-  completed: boolean | null;
-  /** Check-ins that day, 0 to `timesPerDay`. */
-  count: number;
-  /**
-   * v1.27: the day was skipped (web Not done `{completed:false}` at count 0, or a Discord skip keeping a partial
-   * count); never on a done day; any check-in, count or clear resets it. Missing from older servers and caches, where it
-   * means not skipped.
-   */
-  skipped: boolean;
-}
+/**
+ * One day of a build habit. `count` is the check-ins that day, 0 to `timesPerDay`. `skipped` (v1.27): the day was
+ * skipped (web Not done `{completed:false}` at count 0, or a Discord skip keeping a partial count); never on a done
+ * day; any check-in, count or clear resets it.
+ */
+export type DayEntry = Schemas['DayDto'];
 
+/** `stats` of a build habit; the API types `stats` as an untyped object. */
 export interface HabitStats {
   /** Null for weekly habits. */
   streak: number | null;
@@ -156,50 +122,35 @@ export interface HabitStats {
   week: { done: number; target: number } | null;
 }
 
-export interface Habit {
-  /** v1.21: absent on older servers and caches, which means `build`. */
-  kind?: 'build';
-  id: number;
-  name: string;
-  frequency: Frequency;
-  /** 1 to 6 for weekly habits, else null. */
-  weeklyTarget: number | null;
-  /** 1 to 6 distinct weekdays, Monday first, for `weekdays` habits; else null. */
-  days: Weekday[] | null;
-  /** 1 to 10 check-ins a day for `daily` and `weekdays`; always 1 for `weekly`. */
-  timesPerDay: number;
-  /** Length of its timer in whole minutes, 1 to 240, or null; always null for let-go habits. Missing from servers and caches before v1.28. */
-  timerMinutes?: number | null;
-  /** v1.30: the picture Today shows, or null (plain); always null for let-go habits. Missing from older servers and caches. */
-  picture?: HabitPicture | null;
-  /** v1.30: what one tap means in `portionUnit`; set together with `portionUnit`, else null. */
-  portionAmount?: number | null;
-  portionUnit?: PortionUnit | null;
-  /** v1.30: the picture offer for this habit was answered either way; missing means not answered. */
-  pictureOfferAnswered?: boolean;
-  /** The routine this habit belongs to, or null. */
-  routineId: number | null;
-  /** The first of `reminderTimes`, or null. */
-  reminderTime: TimeOfDay | null;
-  /** Sorted, unique, 0 to `timesPerDay`; absent from servers before multi-time reminders. */
-  reminderTimes?: TimeOfDay[];
-  pausedFrom: LocalDateString | null;
-  pausedUntil: LocalDateString | null;
-  pausedToday: boolean;
-  createdAt: string;
-  startDate: LocalDateString;
+/**
+ * The fields of every habit. `weeklyTarget` is 1 to 6 for weekly habits, else null; `days` 1 to 6 distinct weekdays,
+ * Monday first, for `weekdays` habits, else null; `timesPerDay` 1 to 10 for `daily` and `weekdays`, always 1 for
+ * `weekly`; `timerMinutes` 1 to 240 or null; `picture` the picture Today shows or null, with `portionAmount` and
+ * `portionUnit` set together or both null; `reminderTime` the first of `reminderTimes` (sorted, unique, 0 to
+ * `timesPerDay`); `reminderChannels` empty means no reminders, derived by the server in the account mode (v1.14);
+ * `reminderExclusions` the ids of the caller's {@link ReminderDestination}s this habit does not remind on;
+ * `serverReminders` true when a server destination (Discord or a browser) reminds for this habit, so the phone skips
+ * its second reminder.
+ */
+type HabitFields = Narrowed<
+  Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,
+  {
+    days: Weekday[] | null;
+    picture: HabitPicture | null;
+    portionUnit: PortionUnit | null;
+    reminderChannels: ReminderChannel[];
+  }
+>;
+
+/** A build habit. The API types `today` and `stats` as untyped objects; this is what it sends for a build habit. */
+export interface Habit extends HabitFields {
+  kind: 'build';
   today: DayEntry;
   stats: HabitStats;
-  /** Absent until the push slice lands. Empty means no reminders. In the account mode, derived by the server (v1.14). */
-  reminderChannels?: ReminderChannel[];
-  /** v1.14: ids of the caller's {@link ReminderDestination}s this habit does not remind on; absent from older servers. */
-  reminderExclusions?: string[];
-  /** v1.14: true when a server destination (Discord or a browser) reminds for this habit; the phone then skips its second reminder. */
-  serverReminders?: boolean;
 }
 
 /** v1.21 habit kinds: `build` (every habit before v1.21) or `letGo` (something to stop or do less). */
-export type HabitKind = 'build' | 'letGo';
+export type HabitKind = Schemas['HabitKind'];
 
 /** v1.21 slip reason ids, in the order the slip sheet offers them. */
 export const slipReasons = ['stressed', 'bored', 'tired', 'lonely', 'sad', 'aroundOthers', 'other'] as const;
@@ -228,19 +179,16 @@ export interface LetGoStats {
 }
 
 /** `GET /api/habits/{id}/slips` item: one day with at least one slip. */
-export interface SlipDay {
-  date: LocalDateString;
-  count: number;
-  reasons: SlipReason[];
-}
+export type SlipDay = Narrowed<Schemas['SlipDto'], { reasons: SlipReason[] }>;
 
 /** `GET /api/habits/{id}/made-it` item (v1.24): one day marked "made it". */
-export interface MadeItDay {
-  date: LocalDateString;
-}
+export type MadeItDay = Schemas['MadeItDto'];
 
-/** A v1.21 let-go habit: no check-ins, no streak, no schedule; `frequency` is always `daily` and `timesPerDay` 1. */
-export interface LetGoHabit extends Omit<Habit, 'kind' | 'today' | 'stats'> {
+/**
+ * A v1.21 let-go habit: no check-ins, no streak, no schedule; `frequency` is always `daily` and `timesPerDay` 1. The
+ * API types `today` and `stats` as untyped objects; this is what it sends for a let-go habit.
+ */
+export interface LetGoHabit extends HabitFields {
   kind: 'letGo';
   today: LetGoToday;
   stats: LetGoStats;
@@ -249,7 +197,7 @@ export interface LetGoHabit extends Omit<Habit, 'kind' | 'today' | 'stats'> {
 /** What the API returns for a habit: a build {@link Habit} or a {@link LetGoHabit}. */
 export type AnyHabit = Habit | LetGoHabit;
 
-/** True for a let-go habit; anything else (including a missing `kind`) is a build habit. */
+/** True for a let-go habit; anything else is a build habit. */
 export function isLetGo(habit: AnyHabit): habit is LetGoHabit {
   return habit.kind === 'letGo';
 }
@@ -317,43 +265,20 @@ export interface HabitPatch {
   reminderExclusions?: string[];
 }
 
-/** `GET /api/habit-templates` item. `name` includes its emoji. */
-export interface HabitTemplate {
-  key: string;
-  name: string;
-  description: string;
-  suggestedReminderTime: TimeOfDay;
-  frequency: Frequency;
-  weeklyTarget: number | null;
-  /** Set only on the app's own let-go templates; the server's templates are habits to build up. */
-  kind?: HabitKind;
-}
+/**
+ * `GET /api/habit-templates` item. `name` includes its emoji. `kind` is set only on the app's own let-go templates;
+ * the server's templates are habits to build up.
+ */
+export type HabitTemplate = Schemas['TemplateDto'] & { kind?: HabitKind };
 
-/** `GET /api/account/merge`. `kept` are the signed-in account's settings, which win. */
-export interface MergePreview {
-  habits: number;
-  logs: number;
-  dayMarks: number;
-  habitNames: string[];
-  kept: { timezone: string; graceDaysPerWeek: number };
-  /** v1.22: Fireside friends that won't come along. */
-  firesideDropped?: number;
-}
+/**
+ * `GET /api/account/merge`. `kept` are the signed-in account's settings, which win; `firesideDropped` (v1.22) the
+ * Fireside friends that won't come along.
+ */
+export type MergePreview = Schemas['MergePreviewDto'];
 
 /** `GET /api/stats/weekly`, the 7 days ending yesterday. */
-export interface WeeklyStats {
-  totalDone: number;
-  totalPossible: number;
-  headline: string;
-  footer: string;
-  habits: {
-    habitId: number;
-    name: string;
-    done: number;
-    possible: number;
-    streak: number | null;
-  }[];
-}
+export type WeeklyStats = Schemas['WeeklyDto'];
 
 export interface Credentials {
   email: string;
@@ -376,18 +301,11 @@ export type EmailCode = ({ email: string; userId?: never } | { userId: string; e
   password?: string;
 };
 
-/** `Routine` (v1.6). `habitIds` is ordered and sets membership. */
-export interface Routine {
-  id: number;
-  name: string;
-  reminderTime: TimeOfDay | null;
-  reminderChannels: ReminderChannel[];
-  habitIds: number[];
-  /** v1.14: see {@link Habit.reminderExclusions}. */
-  reminderExclusions?: string[];
-  /** v1.14: see {@link Habit.serverReminders}. */
-  serverReminders?: boolean;
-}
+/**
+ * `Routine` (v1.6). `habitIds` is ordered and sets membership; `reminderExclusions` and `serverReminders` (v1.14)
+ * mean what they mean on a {@link Habit}.
+ */
+export type Routine = Narrowed<Schemas['RoutineDto'], { reminderChannels: ReminderChannel[] }>;
 
 /** `POST /api/routines` body. */
 export interface NewRoutine {
@@ -483,14 +401,18 @@ export interface DayStat {
   showedUp: boolean;
 }
 
-/** `GET /api/me/journal-key` (binary fields base64). */
-export interface JournalKey {
-  version: number;
-  /** True after `POST /api/me/journal-key/turn-off`: plaintext writes are accepted again until the key is deleted. */
-  turningOff?: boolean;
-  passphrase: { salt: string; iterations: number; iv: string; wrapped: string };
-  recovery: { salt: string; iv: string; wrapped: string };
-}
+/**
+ * `GET /api/me/journal-key` (binary fields base64). `turningOff` is true after `POST /api/me/journal-key/turn-off`:
+ * plaintext writes are accepted again until the key is deleted. The API shares its key records with the request,
+ * where every field may be null; a stored key has them all.
+ */
+export type JournalKey = Narrowed<
+  Schemas['JournalKeyDto'],
+  {
+    passphrase: { salt: string; iterations: number; iv: string; wrapped: string };
+    recovery: { salt: string; iv: string; wrapped: string };
+  }
+>;
 
 /** `PUT /api/me/journal-key` body. `ifVersion` when replacing; `password` when the account has one. */
 export interface JournalKeyPut {
@@ -501,23 +423,12 @@ export interface JournalKeyPut {
 }
 
 /** `GET /api/me/2fa`. */
-export interface TwoFactorStatus {
-  enabled: boolean;
-  recoveryCodesLeft: number;
-}
+export type TwoFactorStatus = Schemas['TwoFactorState'];
 
-/** `POST /api/me/2fa/setup`. */
-export interface TwoFactorSetup {
-  sharedKey: string;
-  /** `otpauth://` URI, issuer `Ember`. */
-  authenticatorUri: string;
-}
+/** `POST /api/me/2fa/setup`. `authenticatorUri` is an `otpauth://` URI, issuer `Ember`. */
+export type TwoFactorSetup = Schemas['SetupDto'];
 
-export interface ResetPasswordRequest {
-  email: string;
-  resetCode: string;
-  newPassword: string;
-}
+export type ResetPasswordRequest = Schemas['ResetPasswordRequest'];
 
 /** `POST /api/me/delete`. `password` when the account has one, else `confirm: "DELETE"`. */
 export interface DeleteAccountRequest {
@@ -537,13 +448,10 @@ export interface PushSubscriptionRequest {
  * v1.14 `GET /api/me/reminder-destinations` item: where the account's reminders can go. `id` is `discord`,
  * `browser-<n>` or `phone-<n>`; `current` marks the browser or phone registered by this sign-in session.
  */
-export interface ReminderDestination {
-  id: string;
-  kind: 'discord' | 'browser' | 'phone';
-  label: string;
-  enabled: boolean;
-  current: boolean;
-}
+export type ReminderDestination = Narrowed<
+  Schemas['ReminderDestinationDto'],
+  { kind: 'discord' | 'browser' | 'phone' }
+>;
 
 /** `POST /api/feedback` body (v1.15): `version` only when the app knows it. */
 export interface FeedbackRequest {

@@ -116,6 +116,7 @@ describe('RoutineEditPage (edit)', () => {
       reminderChannels: ['discord'],
       habitIds: [habit.id, water.id],
       reminderExclusions: [],
+      serverReminders: false,
     };
     const discord: ReminderDestination = { id: 'discord', kind: 'discord', label: 'Discord DMs', enabled: true, current: false };
     const f = mockFetch();

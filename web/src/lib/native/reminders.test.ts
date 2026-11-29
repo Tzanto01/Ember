@@ -16,7 +16,7 @@ import { doneActionType, Reminders, reminderBody, secondReminderBody } from './r
 import type { EmberWidgetPlugin, WidgetSnapshot } from './widget';
 
 const zone = 'Europe/Berlin';
-const reminded: Habit = { ...habit, reminderTime: '20:00', reminderChannels: ['mobile'] };
+const reminded: Habit = { ...habit, reminderTime: '20:00', reminderTimes: ['20:00'], reminderChannels: ['mobile'] };
 
 describe('Reminders', () => {
   let mock: FetchMock;
@@ -222,7 +222,7 @@ describe('Reminders', () => {
     expect(schedule).toHaveBeenCalledTimes(1);
     expect(getPending).toHaveBeenCalledTimes(1);
 
-    await rebuildOnline([{ ...reminded, reminderTime: '21:00' }]);
+    await rebuildOnline([{ ...reminded, reminderTime: '21:00', reminderTimes: ['21:00'] }]);
 
     expect(schedule).toHaveBeenCalledTimes(2);
   });
@@ -354,7 +354,7 @@ describe('Reminders', () => {
     const doneToday = { date: '2026-11-01', state: 'done', completed: true, count: 1, skipped: false } as const;
 
     it("removes a done habit's and a finished routine's reminder for that day, not the timer's, even when the plan is unchanged", async () => {
-      const morning: Habit = { ...reminded, reminderTime: '08:30' };
+      const morning: Habit = { ...reminded, reminderTime: '08:30', reminderTimes: ['08:30'] };
       const reading: Habit = {
         ...reminded,
         id: 2,
@@ -363,7 +363,15 @@ describe('Reminders', () => {
         today: { date: '2026-11-01', state: 'partial', completed: null, count: 1, skipped: false },
       };
       const stretch: Habit = { ...reminded, id: 3, name: 'Stretch', today: doneToday };
-      const routine: Routine = { id: 4, name: 'Start', reminderTime: '08:00', reminderChannels: ['mobile'], habitIds: [3] };
+      const routine: Routine = {
+        id: 4,
+        name: 'Start',
+        reminderTime: '08:00',
+        reminderChannels: ['mobile'],
+        habitIds: [3],
+        reminderExclusions: [],
+        serverReminders: false,
+      };
       const evening: Routine = { ...routine, id: 5, name: 'Evening', habitIds: [2, 3] };
       await rebuildOnline([morning, reading, stretch], [routine, evening]);
       deliver(
@@ -454,7 +462,7 @@ describe('Reminders', () => {
 
   it('gives a let-go habit one quiet check-in a day with no Done action and no second reminder', async () => {
     reminderNames.set(true);
-    const coffee = { ...letGoHabit, reminderTime: '21:00', reminderChannels: ['mobile'] };
+    const coffee = { ...letGoHabit, reminderTime: '21:00', reminderTimes: ['21:00'], reminderChannels: ['mobile'] };
     const done = reminders.rebuild('u1', zone, 30);
     (await mock.next('GET', '/api/habits')).respond(200, [coffee]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
@@ -474,7 +482,9 @@ describe('Reminders', () => {
   });
 
   it('keeps the habit name out of a let-go check-in while "Show habit names" is off', async () => {
-    const [first] = await rebuildOnline([{ ...letGoHabit, reminderTime: '21:00', reminderChannels: ['mobile'] }]);
+    const [first] = await rebuildOnline([
+      { ...letGoHabit, reminderTime: '21:00', reminderTimes: ['21:00'], reminderChannels: ['mobile'] },
+    ]);
 
     expect(first.title).toBe('Ember');
     expect(first.body).toBe('A quiet check-in. If anything happened today, you can note it in Ember.');
@@ -544,6 +554,8 @@ describe('Reminders', () => {
       reminderTime: '19:00',
       reminderChannels: ['mobile'],
       habitIds: [1],
+      reminderExclusions: [],
+      serverReminders: false,
     };
     await device.saveHabits({ userId: 'u1', timeZone: zone, habits: [reminded], routines: [routine] });
 
@@ -563,7 +575,17 @@ describe('Reminders', () => {
       userId: 'u1',
       timeZone: zone,
       habits: [reminded],
-      routines: [{ id: 4, name: 'Evening', reminderTime: '19:00', reminderChannels: ['mobile'], habitIds: [1] }],
+      routines: [
+        {
+          id: 4,
+          name: 'Evening',
+          reminderTime: '19:00',
+          reminderChannels: ['mobile'],
+          habitIds: [1],
+          reminderExclusions: [],
+          serverReminders: false,
+        },
+      ],
     });
 
     const done = reminders.rebuild('u1', zone);

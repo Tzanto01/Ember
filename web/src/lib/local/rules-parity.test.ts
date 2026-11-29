@@ -162,7 +162,15 @@ describe('client rules match the Core rules fixture', () => {
       expect(pending).toEqual(
         (c.expected.routinePending as Record<string, number[]>)[String(r.id)],
       );
-      const routine = { id: r.id, name: `Routine ${r.id}`, reminderTime: null, reminderChannels: [], habitIds: r.habitIds };
+      const routine = {
+        id: r.id,
+        name: `Routine ${r.id}`,
+        reminderTime: null,
+        reminderChannels: [],
+        habitIds: r.habitIds,
+        reminderExclusions: [],
+        serverReminders: false,
+      };
       const views = c.habits.map((h) => habitView(data, h.id, c.today));
       expect(settled(views, [routine], { routineId: r.id, date: c.today })).toBe(
         (c.expected.routineDone as Record<string, boolean>)[String(r.id)],

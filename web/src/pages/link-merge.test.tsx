@@ -13,6 +13,7 @@ const preview: MergePreview = {
   dayMarks: 1,
   habitNames: ['Stretch', 'Read a page'],
   kept: { timezone: 'Europe/Berlin', graceDaysPerWeek: 1 },
+  firesideDropped: 0,
 };
 
 describe('LinkMergePage', () => {

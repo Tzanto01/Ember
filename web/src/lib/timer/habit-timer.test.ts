@@ -198,7 +198,7 @@ describe('HabitTimer', () => {
   });
 
   it.each([null, undefined, 0, 241, 1.5])('starts nothing with a length of %s', (timerMinutes) => {
-    timer.start({ id: 1, name: 'Walk', timerMinutes });
+    timer.start({ id: 1, name: 'Walk', timerMinutes: timerMinutes as number | null });
     expect(phase()).toBeNull();
   });
 

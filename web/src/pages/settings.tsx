@@ -447,7 +447,7 @@ export default function SettingsPage() {
       case 'habit-pictures':
         return (
           <HabitPicturesRow
-            checked={suggestPictures ?? me.suggestPictures !== false}
+            checked={suggestPictures ?? me.suggestPictures}
             onCheckedChange={changeSuggestPictures}
           />
         );
@@ -481,7 +481,7 @@ export default function SettingsPage() {
           <AppearanceCard
             title={title('appearance')}
             local={local}
-            calm={calm ?? me.calmMode === true}
+            calm={calm ?? me.calmMode}
             onCalmChange={changeCalm}
           />
         );
