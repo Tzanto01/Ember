@@ -18,7 +18,7 @@ class EmberWidgetPluginTest {
             .toSet()
         val called = setOf(
             "update", "clear", "setKey", "hasKey", "takePending", "setLanguage", "setStyle",
-            "canOpenScreenTime", "openScreenTime", "takeLaunchAction",
+            "canOpenScreenTime", "openScreenTime", "takeLaunchAction", "setWeeklyCheer",
         )
         assertEquals(called, exposed)
     }
