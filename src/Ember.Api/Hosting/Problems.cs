@@ -12,6 +12,7 @@ internal static class Problems
         "validation", "unauthenticated", "forbidden", "consent_required", "antiforgery", "not_found",
         "habit_limit", "conflict", "before_habit_start", "in_future", "rate_limited", "internal",
         "invalid_code", "password_required", "fireside_consent_required", "expired", "too_large", "busy",
+        "update_required",
     ];
 
     /// <summary>
@@ -94,6 +95,9 @@ internal static class Problems
 
     /// <summary>A queue that is full for now; the client tries again later.</summary>
     public static IResult Busy() => Problem(StatusCodes.Status503ServiceUnavailable, "busy");
+
+    /// <summary>An Android app below the minimum version (<see cref="ClientVersionGate"/>); the app shows its update screen.</summary>
+    public static IResult UpdateRequired() => Problem(StatusCodes.Status426UpgradeRequired, "update_required");
 
     /// <summary>The problem for a day edit that wasn't saved; null for <see cref="DayEditResult.Saved"/>.</summary>
     public static IResult? DayEdit(DayEditResult result) => result switch

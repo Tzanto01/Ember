@@ -105,8 +105,8 @@ async function readJson(response: Response): Promise<unknown> {
  * Web: same-origin cookies and `X-XSRF-TOKEN` on relative mutating requests; a 403 `antiforgery` refreshes the
  * token and retries once. Native: no cookies, `Authorization: Bearer` on own `/api` calls and one single-flight
  * refresh plus retry on a 401 outside `/api/auth/*`. Both: a 401 outside `/api/auth/*` while signed in ends the
- * session and routes to `/login?returnUrl=…&reason=session`; 403 `consent_required` routes to `/consent`. Those two
- * errors are marked `handled`. A successful non-GET write to `/api/habits`, `/api/routines` or `/api/low-days` that isn't a replay calls `onHabitWrite`.
+ * session and routes to `/login?returnUrl=…&reason=session`; 403 `consent_required` routes to `/consent`; 426
+ * `update_required` sets {@link Http.updateRequired} and keeps the session. Those three errors are marked `handled`. A successful non-GET write to `/api/habits`, `/api/routines` or `/api/low-days` that isn't a replay calls `onHabitWrite`.
  * A request that gets no answer within its timeout ({@link requestTimeoutMs} by default) fails with status 0.
  * Own `/api` calls carry `X-Ember-Client: {platform}/{version}`: `android` with the app version (asked once), else `web` with the
  * build's {@link __EMBER_VERSION__}.
@@ -129,6 +129,8 @@ export class Http {
   offlineCache: OfflineCache | null = null;
   /** True while a screen shows an answer from {@link offlineCache}; false again once that URL loads from the server. */
   readonly offlineData = new Store(false);
+  /** True once the server answered 426 `update_required`: this app is below the minimum version and shows the update screen. */
+  readonly updateRequired = new Store(false);
   private readonly staleUrls = new Set<string>();
   private client: string | null | undefined;
   private clientLoad: Promise<void> | null = null;
@@ -226,6 +228,9 @@ export class Http {
       error.handled = true;
       const here = currentUrl();
       if (!here.startsWith('/consent')) navigate(`/consent?${queryString({ returnUrl: here })}`);
+    } else if (error.status === 426 && error.type === 'update_required') {
+      error.handled = true;
+      this.updateRequired.set(true);
     }
     throw error;
   }
