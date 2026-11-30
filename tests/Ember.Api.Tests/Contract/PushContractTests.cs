@@ -66,9 +66,9 @@ public class PushContractTests(PostgresFixture postgres) : ContractTestBase(post
     {
         var user = await Host.SignedInAsync();
         var userId = await user.IdAsync();
-        var habit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetInt32();
-        var letGo = (await (await user.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
-        Task<string> Token(int id, DateOnly day)
+        var habit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetGuid();
+        var letGo = (await (await user.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        Task<string> Token(Guid id, DateOnly day)
             => Host.Service<ReminderService, string>(r => r.CreateReminderActionTokenAsync(userId, id, day));
 
         var anonymous = Host.NewClient();
@@ -91,8 +91,8 @@ public class PushContractTests(PostgresFixture postgres) : ContractTestBase(post
     private async Task Widget()
     {
         var bearer = await Host.BearerAsync();
-        var habit = (await (await bearer.Post("/api/habits", new { name = "Pills", frequency = "daily", timesPerDay = 2 })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
-        var letGo = (await (await bearer.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+        var habit = (await (await bearer.Post("/api/habits", new { name = "Pills", frequency = "daily", timesPerDay = 2 })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        var letGo = (await (await bearer.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
         var key = (await (await bearer.Post("/api/me/widget-key")).ExpectJson()).GetProperty("key").GetString();
         var today = Host.Today.Iso();
 
@@ -126,7 +126,7 @@ public class PushContractTests(PostgresFixture postgres) : ContractTestBase(post
 
     private async Task<HttpResponseMessage> WidgetLowDay(ApiClient bearer, string key)
     {
-        var rest = (await (await bearer.Post("/api/habits", new { name = "Stretch", frequency = "daily", timesPerDay = 2 })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+        var rest = (await (await bearer.Post("/api/habits", new { name = "Stretch", frequency = "daily", timesPerDay = 2 })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
         await bearer.Put($"/api/low-days/{Host.Today.Iso()}");
         return await WidgetCheckIn($"Widget {key}", new { habitId = rest, date = Host.Today.Iso() });
     }

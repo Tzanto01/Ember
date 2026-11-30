@@ -12,7 +12,7 @@ public class SecurityTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var client = await Host.SignedInAsync();
         var original = $"Original {Guid.NewGuid():N}";
-        var id = (await client.CreateHabitAsync(original)).GetProperty("id").GetInt32();
+        var id = (await client.CreateHabitAsync(original)).GetProperty("id").GetGuid();
         var token = client.Csrf;
         client.Csrf = null;
 

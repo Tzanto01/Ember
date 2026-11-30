@@ -9,7 +9,7 @@ namespace Ember.Api.Tests;
 
 public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
-    private Task<DateTime?> NextReminder(int habitId) => Host.Db(db => db.Habits.Where(h => h.Id == habitId).Select(h => h.NextReminderUtc).SingleAsync());
+    private Task<DateTime?> NextReminder(Guid habitId) => Host.Db(db => db.Habits.Where(h => h.Id == habitId).Select(h => h.NextReminderUtc).SingleAsync());
 
     [DockerFact]
     public async Task Patching_me_with_an_invalid_zone_or_grace_value_is_a_400_and_writes_nothing()
@@ -70,7 +70,7 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var user = await Host.SignedInAsync();
         var id = (await (await user.Post("/api/habits", new { name = "Water", frequency = "daily", reminderTime = "09:00" })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
         (await NextReminder(id)).Should().Be(new DateTime(2026, 11, 2, 9, 0, 0, DateTimeKind.Utc));
 
         var me = await (await user.Patch("/api/me", new { timezone = "Asia/Tokyo" })).ExpectJson();
@@ -84,7 +84,7 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Habit_days_default_to_the_14_days_ending_today_and_reject_bad_ranges()
     {
         var user = await Host.SignedInAsync();
-        var id = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var id = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         var today = Host.Today;
         string Url(DateOnly from, DateOnly to) => $"/api/habits/{id}/days?from={from.Iso()}&to={to.Iso()}";
 
@@ -105,7 +105,7 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Pausing_validates_the_date_marks_today_paused_and_null_resumes()
     {
         var user = await Host.SignedInAsync();
-        var id = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var id = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         var until = Host.Today.AddDays(3);
 
         await (await user.Post($"/api/habits/{id}/pause", new { until = Host.Today.AddDays(-1).Iso() })).ExpectProblem(HttpStatusCode.BadRequest, "validation");
@@ -139,7 +139,7 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Skipping_today_on_the_web_drops_the_habits_pending_second_reminder()
     {
         var user = await Host.SignedInAsync();
-        var id = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var id = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         var second = Host.Time.GetUtcNow().UtcDateTime.AddMinutes(15);
         await Host.Db(db => db.Habits.Where(h => h.Id == id).ExecuteUpdateAsync(s => s.SetProperty(h => h.SecondReminderUtc, second)));
 
@@ -153,7 +153,7 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var user = await Host.SignedInAsync();
         var id = (await (await user.Post("/api/habits", new { name = "Water", frequency = "daily", timesPerDay = 2 })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
         Host.Time.Advance(TimeSpan.FromDays(2));
         var today = Host.Today.Iso();
         var yesterday = Host.Today.AddDays(-1).Iso();
@@ -175,9 +175,9 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Weekly_stats_report_both_habit_kinds_with_a_plain_text_headline()
     {
         var user = await Host.SignedInAsync();
-        var daily = (await user.CreateHabitAsync("Daily")).GetProperty("id").GetInt32();
+        var daily = (await user.CreateHabitAsync("Daily")).GetProperty("id").GetGuid();
         var weekly = (await (await user.Post("/api/habits", new { name = "Weekly", frequency = "weekly", weeklyTarget = 3 })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
         Host.Time.Advance(TimeSpan.FromDays(3));
         await (await user.Put($"/api/habits/{daily}/days/{Host.Today.AddDays(-2).Iso()}", new { completed = true })).ExpectJson();
 
@@ -188,7 +188,7 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var headline = stats.GetProperty("headline").GetString()!;
         headline.Should().Contain("1 check-in").And.NotContain("**");
         stats.GetProperty("footer").GetString().Should().NotBeNullOrEmpty();
-        var habits = stats.GetProperty("habits").EnumerateArray().ToDictionary(h => h.GetProperty("habitId").GetInt32());
+        var habits = stats.GetProperty("habits").EnumerateArray().ToDictionary(h => h.GetProperty("habitId").GetGuid());
         habits[daily].GetProperty("done").GetInt32().Should().Be(1);
         habits[daily].GetProperty("possible").GetInt32().Should().Be(2);
         habits[daily].GetProperty("streak").ValueKind.Should().Be(JsonValueKind.Number);

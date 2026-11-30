@@ -126,7 +126,7 @@ public class ReminderDestinationsApiTests(PostgresFixture postgres) : ApiTestBas
         var b = await Host.SignedInAsync();
         var own = await SubscribeAsync(a);
         var foreign = await SubscribeAsync(b);
-        var habit = (await a.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var habit = (await a.CreateHabitAsync()).GetProperty("id").GetGuid();
 
         var everywhere = await (await a.Get($"/api/habits/{habit}")).ExpectJson();
         everywhere.GetProperty("serverReminders").GetBoolean().Should().BeTrue();
@@ -157,7 +157,7 @@ public class ReminderDestinationsApiTests(PostgresFixture postgres) : ApiTestBas
     {
         var user = await Host.SignedInAsync();
         var browser = await SubscribeAsync(user);
-        var habit = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var habit = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         await (await user.Patch($"/api/habits/{habit}", new { reminderExclusions = new[] { browser } })).ExpectJson();
         var userId = await user.IdAsync();
 
@@ -235,7 +235,7 @@ public class ReminderDestinationsApiTests(PostgresFixture postgres) : ApiTestBas
         var browser = await SubscribeAsync(user);
         var install = InstallId();
         await (await user.Post("/api/me/phones", new { installId = install, label = "Pixel 8" })).ExpectJson();
-        var habit = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var habit = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         await (await user.Patch($"/api/habits/{habit}", new { reminderExclusions = new[] { browser } })).ExpectJson();
 
         var export = await (await user.Get("/api/me/export?format=json")).ExpectJson();

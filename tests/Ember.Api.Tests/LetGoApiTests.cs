@@ -7,8 +7,8 @@ namespace Ember.Api.Tests;
 /// <summary>Let-go habits (contract "Let go habits v1.21").</summary>
 public class LetGoApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
-    private static async Task<int> CreateLetGoAsync(ApiClient user, string name = "Coffee")
-        => (await (await user.Post("/api/habits", new { name, kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+    private static async Task<Guid> CreateLetGoAsync(ApiClient user, string name = "Coffee")
+        => (await (await user.Post("/api/habits", new { name, kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
     private static async Task ExpectFieldAsync(HttpResponseMessage response, string field)
         => (await response.ExpectProblem(HttpStatusCode.BadRequest, "validation")).GetProperty("errors").Has(field).Should().BeTrue();
@@ -52,7 +52,7 @@ public class LetGoApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await ExpectFieldAsync(await user.Patch($"/api/habits/{id}", new { timesPerDay = 3 }), "timesPerDay");
         await ExpectFieldAsync(await user.Patch($"/api/habits/{id}", new { reminderTimes = new[] { "20:00", "21:00" } }), "reminderTimes");
         await ExpectFieldAsync(await user.Patch($"/api/habits/{id}", new { kind = "build" }), "kind");
-        var build = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var build = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         await ExpectFieldAsync(await user.Patch($"/api/habits/{build}", new { kind = "letGo" }), "kind");
 
         var quiet = await (await user.Patch($"/api/habits/{id}", new { reminderTime = "21:30", kind = "letGo" })).ExpectJson();
@@ -87,7 +87,7 @@ public class LetGoApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var user = await Host.SignedInAsync();
         var id = await CreateLetGoAsync(user);
-        var build = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var build = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
 
         await ExpectFieldAsync(await user.Post($"/api/habits/{id}/slips", new { date = Host.Today.Iso(), reason = "hungry" }), "reason");
         await ExpectFieldAsync(await user.Post($"/api/habits/{id}/slips", new { date = Host.Today.AddDays(1).Iso() }), "date");
@@ -154,11 +154,11 @@ public class LetGoApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var user = await Host.SignedInAsync();
         var letGo = await CreateLetGoAsync(user);
-        var build = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var build = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
 
         await ExpectFieldAsync(await user.Post("/api/routines", new { name = "Morning", habitIds = new[] { build, letGo } }), "habitIds");
         var routine = (await (await user.Post("/api/routines", new { name = "Morning", habitIds = new[] { build } })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
         await ExpectFieldAsync(await user.Patch($"/api/routines/{routine}", new { habitIds = new[] { build, letGo } }), "habitIds");
 
         (await (await user.Get("/api/routines")).ExpectJson()).EnumerateArray().Single().GetProperty("habitIds").GetArrayLength().Should().Be(1);
@@ -168,7 +168,7 @@ public class LetGoApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Weekly_and_year_stats_ignore_let_go_habits_even_with_slips()
     {
         var user = await Host.SignedInAsync();
-        var build = (await user.CreateHabitAsync("Water")).GetProperty("id").GetInt32();
+        var build = (await user.CreateHabitAsync("Water")).GetProperty("id").GetGuid();
         var letGo = await CreateLetGoAsync(user);
         Host.Time.Advance(TimeSpan.FromDays(3));
         var today = Host.Today;
@@ -178,7 +178,7 @@ public class LetGoApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var weekly = await (await user.Get("/api/stats/weekly")).ExpectJson();
         var days = await (await user.Get($"/api/stats/days?from={today.AddDays(-2).Iso()}&to={today.AddDays(-1).Iso()}")).ExpectJson();
 
-        weekly.GetProperty("habits").EnumerateArray().Select(h => h.GetProperty("habitId").GetInt32()).Should().Equal(build);
+        weekly.GetProperty("habits").EnumerateArray().Select(h => h.GetProperty("habitId").GetGuid()).Should().Equal(build);
         weekly.GetProperty("totalDone").GetInt32().Should().Be(1);
         weekly.GetProperty("totalPossible").GetInt32().Should().Be(2);
         days.EnumerateArray().Select(d => (d.GetProperty("scheduled").GetInt32(), d.GetProperty("done").GetInt32(), d.GetProperty("showedUp").GetBoolean()))

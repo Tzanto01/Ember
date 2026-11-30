@@ -38,7 +38,7 @@ public class AccountContractTests(PostgresFixture postgres) : ContractTestBase(p
     private async Task SettingsScenario()
     {
         var user = await Host.SignedInAsync();
-        var habit = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var habit = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         await Rec("me.get.ok", "/api/me", user.Get("/api/me"));
         await Rec("me.patch.ok", "/api/me", user.Patch("/api/me", new
         {

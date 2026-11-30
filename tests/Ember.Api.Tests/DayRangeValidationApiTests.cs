@@ -12,7 +12,7 @@ public class DayRangeValidationApiTests(PostgresFixture postgres) : ApiTestBase(
 
     private sealed record Range(string Name, string Url, string? TooLong, bool FutureTo);
 
-    private sealed record Setup(ApiClient User, DateOnly Today, int BuildId, int LetGoId)
+    private sealed record Setup(ApiClient User, DateOnly Today, Guid BuildId, Guid LetGoId)
     {
         public Range[] Ranges =>
         [
@@ -30,9 +30,9 @@ public class DayRangeValidationApiTests(PostgresFixture postgres) : ApiTestBase(
     {
         var user = await Host.SignedInAsync();
         var userId = await user.IdAsync();
-        var build = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var build = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         var letGo = (await (await user.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
         await Host.Db(db => db.Habits.Where(h => h.UserId == userId)
             .ExecuteUpdateAsync(s => s.SetProperty(h => h.CreatedAt, h => h.CreatedAt.AddDays(-400))));
         var today = DateOnly.Parse((await (await user.Get("/api/me")).ExpectJson()).GetProperty("localToday").GetString()!);

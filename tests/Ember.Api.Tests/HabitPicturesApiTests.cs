@@ -18,8 +18,8 @@ public class HabitPicturesApiTests(PostgresFixture postgres) : ApiTestBase(postg
             habit.GetProperty("portionUnit").GetString(), habit.GetProperty("pictureOfferAnswered").GetBoolean());
     }
 
-    private static async Task<int> CreateAsync(ApiClient user, object body)
-        => (await (await user.Post("/api/habits", body)).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+    private static async Task<Guid> CreateAsync(ApiClient user, object body)
+        => (await (await user.Post("/api/habits", body)).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
     private static async Task ExpectError(HttpResponseMessage response, string field, string message)
         => await response.ExpectErrors($$"""{"{{field}}":["{{message}}"]}""");

@@ -15,14 +15,14 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
     private const string MadeItDays = "/api/habits/{id:int}/made-it";
     private const string MadeIt = "/api/habits/{id:int}/made-it/{date}";
 
-    private static async Task<int> IdOf(HttpResponseMessage response)
-        => (await response.ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+    private static async Task<Guid> IdOf(HttpResponseMessage response)
+        => (await response.ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
-    private string DayUrl(int id, int daysAgo) => $"/api/habits/{id}/days/{Host.Today.AddDays(-daysAgo).Iso()}";
+    private string DayUrl(Guid id, int daysAgo) => $"/api/habits/{id}/days/{Host.Today.AddDays(-daysAgo).Iso()}";
 
-    private string SlipUrl(int id, int daysAgo) => $"/api/habits/{id}/slips/{Host.Today.AddDays(-daysAgo).Iso()}";
+    private string SlipUrl(Guid id, int daysAgo) => $"/api/habits/{id}/slips/{Host.Today.AddDays(-daysAgo).Iso()}";
 
-    private string MadeItUrl(int id, int daysAgo) => $"/api/habits/{id}/made-it/{Host.Today.AddDays(-daysAgo).Iso()}";
+    private string MadeItUrl(Guid id, int daysAgo) => $"/api/habits/{id}/made-it/{Host.Today.AddDays(-daysAgo).Iso()}";
 
     [DockerFact]
     public async Task Habit_exchanges_match_the_golden()
@@ -46,7 +46,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         Verify();
     }
 
-    private sealed record Created(int Daily, int Weekly, int Weekdays, int Multi, int LetGo);
+    private sealed record Created(Guid Daily, Guid Weekly, Guid Weekdays, Guid Multi, Guid LetGo);
 
     private async Task<Created> Creating(ApiClient user)
     {
@@ -140,8 +140,8 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("day.put.before-start", Day, user.Put(DayUrl(ids.Daily, 30), new { completed = true }));
         await Rec("day.put.in-future", Day, user.Put($"{Habits}/{ids.Daily}/days/{Host.Today.AddDays(1).Iso()}", new { completed = true }));
         await Rec("day.put.let-go", Day, user.Put(DayUrl(ids.LetGo, 1), new { completed = true }));
-        await Rec("day.put.not-found", Day, user.Put(DayUrl(9999, 1), new { completed = true }));
-        await Rec("day.put.count.not-found", Day, user.Put(DayUrl(9999, 1), new { count = 1 }));
+        await Rec("day.put.not-found", Day, user.Put(DayUrl(Guid.Empty, 1), new { completed = true }));
+        await Rec("day.put.count.not-found", Day, user.Put(DayUrl(Guid.Empty, 1), new { count = 1 }));
 
         await Rec("days.get.after", Days, user.Get($"{Habits}/{ids.Multi}/days"));
         await Rec("get.build.after", One, user.Get($"{Habits}/{ids.Daily}"));
@@ -149,7 +149,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("day.delete.bad-date", Day, user.Delete($"{Habits}/{ids.Daily}/days/never"));
         await Rec("day.delete.before-start", Day, user.Delete(DayUrl(ids.Daily, 30)));
         await Rec("day.delete.in-future", Day, user.Delete($"{Habits}/{ids.Daily}/days/{Host.Today.AddDays(1).Iso()}"));
-        await Rec("day.delete.not-found", Day, user.Delete(DayUrl(9999, 1)));
+        await Rec("day.delete.not-found", Day, user.Delete(DayUrl(Guid.Empty, 1)));
 
         await Rec("low-day.protects-today", "/api/low-days/{date}", user.Put($"/api/low-days/{Host.Today.Iso()}"));
         await Rec("get.build.low-day", One, user.Get($"{Habits}/{ids.Weekly}"));
@@ -175,7 +175,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("slip.delete.nothing-there", Slip, user.Delete(SlipUrl(ids.LetGo, 2)));
         await Rec("slip.delete.bad-date", Slip, user.Delete($"{Habits}/{ids.LetGo}/slips/never"));
         await Rec("slip.delete.build-habit", Slip, user.Delete(SlipUrl(ids.Daily, 1)));
-        await Rec("slip.delete.not-found", Slip, user.Delete(SlipUrl(9999, 1)));
+        await Rec("slip.delete.not-found", Slip, user.Delete(SlipUrl(Guid.Empty, 1)));
     }
 
     private async Task MadeItOfLetGo(ApiClient user, Created ids)
@@ -193,7 +193,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("made-it.put.in-future", MadeIt, user.Put(MadeItUrl(ids.LetGo, -1)));
         await Rec("made-it.put.before-start", MadeIt, user.Put(MadeItUrl(ids.LetGo, 30)));
         await Rec("made-it.put.build-habit", MadeIt, user.Put(MadeItUrl(ids.Daily, 1)));
-        await Rec("made-it.put.not-found", MadeIt, user.Put(MadeItUrl(9999, 1)));
+        await Rec("made-it.put.not-found", MadeIt, user.Put(MadeItUrl(Guid.Empty, 1)));
         await user.Put(MadeItUrl(ids.LetGo, 3));
         await Rec("made-it.cleared-by-slip", Slips, user.Post($"{Habits}/{ids.LetGo}/slips", new { date = Host.Today.AddDays(-3).Iso() }));
         await Rec("made-it.get.after-slip", MadeItDays, user.Get($"{Habits}/{ids.LetGo}/made-it"));
@@ -202,7 +202,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("made-it.delete.nothing-there", MadeIt, user.Delete(MadeItUrl(ids.LetGo, 2)));
         await Rec("made-it.delete.bad-date", MadeIt, user.Delete($"{Habits}/{ids.LetGo}/made-it/never"));
         await Rec("made-it.delete.build-habit", MadeIt, user.Delete(MadeItUrl(ids.Daily, 1)));
-        await Rec("made-it.delete.not-found", MadeIt, user.Delete(MadeItUrl(9999, 1)));
+        await Rec("made-it.delete.not-found", MadeIt, user.Delete(MadeItUrl(Guid.Empty, 1)));
     }
 
     private async Task Pausing(ApiClient user, Created ids)
@@ -226,7 +226,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("create.consent-required", Habits, withoutConsent.Post(Habits, new { name = "Water", frequency = "daily" }));
 
         var withdrawn = await Host.SignedInAsync();
-        var id = (await withdrawn.CreateHabitAsync("Water")).GetProperty("id").GetInt32();
+        var id = (await withdrawn.CreateHabitAsync("Water")).GetProperty("id").GetGuid();
         var letGo = await IdOf(await withdrawn.Post(Habits, new { name = "Coffee", kind = "letGo", frequency = "daily" }));
         Host.Time.Advance(TimeSpan.FromDays(1));
         await Rec("consent.get.ok", One, withdrawn.Get($"{Habits}/{id}"));

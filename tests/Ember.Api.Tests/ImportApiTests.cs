@@ -101,7 +101,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
             graceDaysPerWeek = 2, theme = "tidepool", secondReminderMinutes = 30, showStreaks = true, language = "de", calmMode = true,
             suggestPictures = false, units = "imperial", discordWeeklySummary = false
         })).Expect(HttpStatusCode.OK);
-        int Id(JsonElement e) => e.GetProperty("id").GetInt32();
+        Guid Id(JsonElement e) => e.GetProperty("id").GetGuid();
         var water = Id(await (await source.Post("/api/habits", new
         {
             name = "Water", frequency = "daily", timesPerDay = 3, timerMinutes = 25, reminderTimes = new[] { "20:00", "09:00" },
@@ -273,7 +273,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var source = await Host.SignedInAsync();
         var id = (await (await source.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
         await Host.Db(db => db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.CreatedAt, h => h.CreatedAt.AddDays(-10))));
         var today = Host.Today;
         await (await source.Post($"/api/habits/{id}/slips", new { date = today.AddDays(-3).Iso(), reason = "tired" })).ExpectJson();
@@ -282,7 +282,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var exported = await (await source.Get("/api/me/export?format=json")).ExpectJson();
 
         exported.GetProperty("habits").EnumerateArray().Single().GetProperty("kind").GetString().Should().Be("let_go");
-        exported.GetProperty("slips").EnumerateArray().Select(s => (s.GetProperty("habit_id").GetInt32(), s.GetProperty("count").GetInt32()))
+        exported.GetProperty("slips").EnumerateArray().Select(s => (s.GetProperty("habit_id").GetGuid(), s.GetProperty("count").GetInt32()))
             .Should().Equal((id, 2), (id, 1));
 
         var target = await Host.SignedInAsync();
@@ -292,7 +292,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         habit.GetProperty("kind").GetString().Should().Be("letGo");
         habit.GetProperty("today").GetProperty("state").GetString().Should().Be("slipped");
         habit.GetProperty("stats").GetProperty("slipDaysLast30").GetInt32().Should().Be(2);
-        var slips = await (await target.Get($"/api/habits/{habit.GetProperty("id").GetInt32()}/slips?from={today.AddDays(-5).Iso()}")).ExpectJson();
+        var slips = await (await target.Get($"/api/habits/{habit.GetProperty("id").GetGuid()}/slips?from={today.AddDays(-5).Iso()}")).ExpectJson();
         slips.EnumerateArray().Select(s => (s.GetProperty("date").GetString(), s.GetProperty("count").GetInt32(), string.Join(",", s.GetProperty("reasons").EnumerateArray().Select(r => r.GetString()))))
             .Should().Equal((today.AddDays(-3).Iso(), 2, "tired,bored"), (today.Iso(), 1, ""));
     }
@@ -309,7 +309,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var source = await Host.SignedInAsync();
         var id = (await (await source.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
         await Host.Db(db => db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.CreatedAt, h => h.CreatedAt.AddDays(-10))));
         var today = Host.Today;
         await (await source.Post($"/api/habits/{id}/slips", new { date = today.AddDays(-3).Iso() })).ExpectJson();
@@ -322,7 +322,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 
         var habit = (await (await target.Get("/api/habits")).ExpectJson()).EnumerateArray().Single();
         habit.GetProperty("today").GetProperty("madeIt").GetBoolean().Should().BeTrue();
-        var days = await (await target.Get($"/api/habits/{habit.GetProperty("id").GetInt32()}/made-it?from={today.AddDays(-5).Iso()}")).ExpectJson();
+        var days = await (await target.Get($"/api/habits/{habit.GetProperty("id").GetGuid()}/made-it?from={today.AddDays(-5).Iso()}")).ExpectJson();
         days.EnumerateArray().Select(d => d.GetProperty("date").GetString()).Should().Equal(today.AddDays(-2).Iso(), today.Iso());
     }
 
@@ -364,7 +364,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Habit_notes_the_offer_setting_and_the_today_order_follow_their_habits_new_ids()
     {
         var source = await Host.SignedInAsync();
-        int Id(JsonElement e) => e.GetProperty("id").GetInt32();
+        Guid Id(JsonElement e) => e.GetProperty("id").GetGuid();
         var walk = Id(await source.CreateHabitAsync("Walk"));
         var read = Id(await source.CreateHabitAsync("Read"));
         await Host.Db(db => db.Habits.Where(h => h.Id == walk || h.Id == read)
@@ -389,7 +389,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         me.GetProperty("todayOrder").EnumerateArray().Select(k => k.GetString())
             .Should().Equal($"h:{newId["Read"]}", $"h:{newId["Walk"]}");
         var notes = (await (await target.Get("/api/habit-notes")).ExpectJson()).EnumerateArray()
-            .Select(n => (names[n.GetProperty("habitId").GetInt32()], n.GetProperty("date").GetString(), n.GetProperty("text").GetString()));
+            .Select(n => (names[n.GetProperty("habitId").GetGuid()], n.GetProperty("date").GetString(), n.GetProperty("text").GetString()));
         notes.Should().Equal(("Walk", today.AddDays(-2).Iso(), "Short loop"), ("Read", today.Iso(), "Two chapters"));
     }
 
@@ -411,8 +411,8 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
             new { id = 7, name = "Mornings" }))).Expect(HttpStatusCode.NoContent);
 
         var habits = (await (await user.Get("/api/habits")).ExpectJson()).EnumerateArray()
-            .ToDictionary(h => h.GetProperty("name").GetString()!, h => h.GetProperty("id").GetInt32());
-        var routine = (await (await user.Get("/api/routines")).ExpectJson()).EnumerateArray().Single().GetProperty("id").GetInt32();
+            .ToDictionary(h => h.GetProperty("name").GetString()!, h => h.GetProperty("id").GetGuid());
+        var routine = (await (await user.Get("/api/routines")).ExpectJson()).EnumerateArray().Single().GetProperty("id").GetGuid();
         var me = await (await user.Get("/api/me")).ExpectJson();
         me.GetProperty("todayOrder").EnumerateArray().Select(k => k.GetString())
             .Should().Equal($"h:{habits["Read"]}", $"r:{routine}", $"h:{habits["Water"]}");
@@ -475,9 +475,9 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 
         await (await Import(user, WithHabitNotes(Doc(journalKey: Key), Note(ct)))).Expect(HttpStatusCode.NoContent);
 
-        var habitId = (await (await user.Get("/api/habits")).ExpectJson()).EnumerateArray().Single().GetProperty("id").GetInt32();
+        var habitId = (await (await user.Get("/api/habits")).ExpectJson()).EnumerateArray().Single().GetProperty("id").GetGuid();
         var stored = (await (await user.Get("/api/habit-notes")).ExpectJson()).EnumerateArray().Single();
-        stored.GetProperty("habitId").GetInt32().Should().Be(habitId);
+        stored.GetProperty("habitId").GetGuid().Should().Be(habitId);
         stored.GetProperty("date").GetString().Should().Be("2026-10-25");
         stored.Has("text").Should().BeFalse();
         var encrypted = stored.GetProperty("encrypted");
@@ -532,7 +532,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var habit = await user.CreateHabitAsync();
         var today = DateOnly.Parse((await (await user.Get("/api/me")).ExpectJson()).GetProperty("localToday").GetString()!);
         await (await user.Put($"/api/low-days/{today.Iso()}")).Expect(HttpStatusCode.NoContent);
-        await (await user.Delete($"/api/habits/{habit.GetProperty("id").GetInt32()}")).Expect(HttpStatusCode.NoContent);
+        await (await user.Delete($"/api/habits/{habit.GetProperty("id").GetGuid()}")).Expect(HttpStatusCode.NoContent);
 
         await (await Import(user, Doc())).ExpectProblem(HttpStatusCode.Conflict, "conflict");
 

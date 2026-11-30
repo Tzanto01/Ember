@@ -113,6 +113,6 @@ public class OwnerAgnosticLoaderTests
 
     private static class LoaderCaller
     {
-        public static Func<ReminderService, Task> Call => async reminders => await reminders.GetHabitWithUserAsync(1);
+        public static Func<ReminderService, Task> Call => async reminders => await reminders.GetHabitWithUserAsync(Guid.NewGuid());
     }
 }

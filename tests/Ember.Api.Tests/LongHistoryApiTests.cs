@@ -12,13 +12,13 @@ namespace Ember.Api.Tests;
 /// </summary>
 public class LongHistoryApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
-    private async Task StartedDaysAgoAsync(int habitId, int days)
+    private async Task StartedDaysAgoAsync(Guid habitId, int days)
     {
         var createdAt = Host.Today.AddDays(-days).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
         await Host.Db(db => db.Habits.Where(h => h.Id == habitId).ExecuteUpdateAsync(s => s.SetProperty(h => h.CreatedAt, createdAt)));
     }
 
-    private async Task LogDoneAsync(int habitId, int fromDaysAgo, int toDaysAgo)
+    private async Task LogDoneAsync(Guid habitId, int fromDaysAgo, int toDaysAgo)
     {
         await Host.Db(async db =>
         {
@@ -35,7 +35,7 @@ public class LongHistoryApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     {
         var user = await Host.SignedInAsync();
         await (await user.Patch("/api/me", new { graceDaysPerWeek = 0 })).Expect(HttpStatusCode.OK);
-        var id = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var id = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         await StartedDaysAgoAsync(id, 900);
         await LogDoneAsync(id, 899, 480);
         await LogDoneAsync(id, 400, 0);
@@ -56,7 +56,7 @@ public class LongHistoryApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     {
         var user = await Host.SignedInAsync();
         var id = (await (await user.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
         await StartedDaysAgoAsync(id, 900);
         await Host.Db(async db =>
         {

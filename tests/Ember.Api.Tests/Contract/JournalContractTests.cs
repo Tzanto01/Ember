@@ -33,14 +33,14 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
 
     private string Url(string template, int daysAgo) => template.Replace("{date}", Host.Today.AddDays(-daysAgo).Iso());
 
-    private static async Task<int> IdOf(HttpResponseMessage response)
-        => (await response.ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+    private static async Task<Guid> IdOf(HttpResponseMessage response)
+        => (await response.ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
     [DockerFact]
     public async Task Journal_exchanges_match_the_golden()
     {
         var user = await Host.SignedInAsync();
-        var habit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetInt32();
+        var habit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetGuid();
         Host.Time.Advance(TimeSpan.FromDays(3));
 
         await Stats(user, habit);
@@ -51,7 +51,7 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         Verify();
     }
 
-    private async Task Stats(ApiClient user, int habit)
+    private async Task Stats(ApiClient user, Guid habit)
     {
         await Rec("stats.weekly.no-checkins", "/api/stats/weekly", user.Get("/api/stats/weekly"));
         await user.Put($"/api/habits/{habit}/days/{Host.Today.AddDays(-1).Iso()}", new { completed = true });
@@ -65,7 +65,7 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         await Rec("stats.days.too-long", "/api/stats/days", user.Get($"/api/stats/days?from={Host.Today.AddDays(-500).Iso()}"));
     }
 
-    private async Task<int> Plaintext(ApiClient user, int habit)
+    private async Task<Guid> Plaintext(ApiClient user, Guid habit)
     {
         await Rec("day-notes.get.empty", DayNotes, user.Get(DayNotes));
         await Rec("moods.get.empty", Moods, user.Get(Moods));
@@ -135,7 +135,7 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         return mood;
     }
 
-    private async Task Encrypted(ApiClient user, int habit, int plainMood)
+    private async Task Encrypted(ApiClient user, Guid habit, Guid plainMood)
     {
         await Rec("journal-key.get.none", JournalKey, user.Get(JournalKey));
         await Rec("journal-key.put.invalid", JournalKey, user.Put(JournalKey, Key(iterations: 1000)));

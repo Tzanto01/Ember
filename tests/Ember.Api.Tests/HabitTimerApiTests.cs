@@ -17,8 +17,8 @@ public class HabitTimerApiTests(PostgresFixture postgres) : ApiTestBase(postgres
         error.Value.EnumerateArray().Select(e => e.GetString()).Should().Equal(message);
     }
 
-    private static async Task<int> CreateAsync(ApiClient user, object body)
-        => (await (await user.Post("/api/habits", body)).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+    private static async Task<Guid> CreateAsync(ApiClient user, object body)
+        => (await (await user.Post("/api/habits", body)).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
     private static async Task<int?> TimerAsync(HttpResponseMessage response)
     {

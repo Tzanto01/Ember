@@ -9,9 +9,9 @@ public class WeeklyCheerApiTests(PostgresFixture postgres) : ApiTestBase(postgre
 {
     private const string Weekly = "/api/widget/weekly";
 
-    private static async Task<int> HabitAsync(ApiClient user, string name)
+    private static async Task<Guid> HabitAsync(ApiClient user, string name)
         => (await (await user.Post("/api/habits", new { name, frequency = "daily" })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
 
     private static async Task<string> IssueAsync(ApiClient bearer)
         => (await (await bearer.Post("/api/me/widget-key")).ExpectJson()).GetProperty("key").GetString()!;
@@ -23,7 +23,7 @@ public class WeeklyCheerApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         return Host.NewClient().Http.SendAsync(request);
     }
 
-    private Task Backdate(int habitId, int days) => Host.Db(db => db.Habits.Where(h => h.Id == habitId)
+    private Task Backdate(Guid habitId, int days) => Host.Db(db => db.Habits.Where(h => h.Id == habitId)
         .ExecuteUpdateAsync(s => s.SetProperty(h => h.CreatedAt, h => h.CreatedAt.AddDays(-days))));
 
     [DockerFact]

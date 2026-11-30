@@ -62,7 +62,7 @@ public class ReminderTimesApiTests(PostgresFixture postgres) : ApiTestBase(postg
 
         Times(created).Should().Equal("08:00", "13:00", "20:00");
         created.GetProperty("reminderTime").GetString().Should().Be("08:00");
-        var id = created.GetProperty("id").GetInt32();
+        var id = created.GetProperty("id").GetGuid();
         (await Host.Db(db => db.Habits.Where(h => h.Id == id).Select(h => h.ReminderTimes).SingleAsync()))
             .Should().Equal(new TimeOnly(8, 0), new TimeOnly(13, 0), new TimeOnly(20, 0));
     }
@@ -74,7 +74,7 @@ public class ReminderTimesApiTests(PostgresFixture postgres) : ApiTestBase(postg
         var created = await (await user.Post("/api/habits", new { name = "Water", frequency = "daily", timesPerDay = 3, reminderTime = "09:00" }))
             .ExpectJson(HttpStatusCode.Created);
         Times(created).Should().Equal("09:00");
-        var id = created.GetProperty("id").GetInt32();
+        var id = created.GetProperty("id").GetGuid();
 
         await (await user.Patch($"/api/habits/{id}", new { reminderTimes = new[] { "08:00", "20:00" } })).ExpectJson();
         var single = await (await user.Patch($"/api/habits/{id}", new { reminderTime = "07:15" })).ExpectJson();
@@ -93,7 +93,7 @@ public class ReminderTimesApiTests(PostgresFixture postgres) : ApiTestBase(postg
     {
         var user = await Host.SignedInAsync();
         var id = (await (await user.Post("/api/habits", new { name = "Water", frequency = "daily", timesPerDay = 1, reminderTime = "09:00" }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
         await ExpectFieldError(await user.Patch($"/api/habits/{id}", new { reminderTimes = new[] { "08:00", "20:00" } }), "reminderTimes");
         await ExpectFieldError(await user.Patch($"/api/habits/{id}", new { reminderTimes = new[] { "08:00" }, clearReminder = true }), "reminderTimes");
@@ -118,7 +118,7 @@ public class ReminderTimesApiTests(PostgresFixture postgres) : ApiTestBase(postg
         created.GetProperty("reminderChannels").EnumerateArray().Select(c => c.GetString()).Should().Equal("mobile");
         created.GetProperty("reminderExclusions").GetArrayLength().Should().Be(0);
         created.GetProperty("serverReminders").GetBoolean().Should().BeFalse();
-        var id = created.GetProperty("id").GetInt32();
+        var id = created.GetProperty("id").GetGuid();
         (await Host.Db(db => db.Habits.Where(h => h.Id == id).Select(h => h.ReminderExclusions).SingleAsync())).Should().BeEmpty();
     }
 }

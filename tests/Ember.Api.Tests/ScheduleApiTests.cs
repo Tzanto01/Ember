@@ -39,7 +39,7 @@ public class ScheduleApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         created.GetProperty("timesPerDay").GetInt32().Should().Be(2);
         created.GetProperty("stats").GetProperty("streak").ValueKind.Should().Be(JsonValueKind.Number);
         created.GetProperty("stats").GetProperty("week").ValueKind.Should().Be(JsonValueKind.Null);
-        var id = created.GetProperty("id").GetInt32();
+        var id = created.GetProperty("id").GetGuid();
 
         var patched = await (await user.Patch($"/api/habits/{id}", new { days = new[] { "wed" } })).ExpectJson();
         patched.GetProperty("days").EnumerateArray().Select(d => d.GetString()).Should().Equal("wed");
@@ -59,7 +59,7 @@ public class ScheduleApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var user = await Host.SignedInAsync();
         var id = (await (await user.Post("/api/habits", new { name = "Water", frequency = "daily", timesPerDay = 3 }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
         var today = (await (await user.Put($"/api/habits/{id}/days/{Host.Today.Iso()}", new { count = 5 })).ExpectJson()).GetProperty("today");
 
@@ -71,7 +71,7 @@ public class ScheduleApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var user = await Host.SignedInAsync();
         var id = (await (await user.Post("/api/habits", new { name = "Water", frequency = "daily", timesPerDay = 3 }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
         var url = $"/api/habits/{id}/days/{Host.Today.Iso()}";
 
         var habit = await (await user.Put(url, new { count = 2 })).ExpectJson();
@@ -95,7 +95,7 @@ public class ScheduleApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var user = await Host.SignedInAsync();
         var today = Host.Today;
         var id = (await (await user.Post("/api/habits", new { name = "Water", frequency = "daily", timesPerDay = 2 }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
         await (await user.Put($"/api/habits/{id}/days/{today.Iso()}", new { count = 1 })).ExpectJson();
 
         var days = await (await user.Get($"/api/stats/days?from={today.AddDays(-1).Iso()}&to={today.Iso()}")).ExpectJson();

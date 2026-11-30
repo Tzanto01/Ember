@@ -20,14 +20,14 @@ public class WidgetCheckInApiTests(PostgresFixture postgres) : ApiTestBase(postg
         return (bearer, await bearer.IdAsync());
     }
 
-    private static async Task<int> HabitAsync(ApiClient user, int timesPerDay = 1)
+    private static async Task<Guid> HabitAsync(ApiClient user, int timesPerDay = 1)
         => (await (await user.Post("/api/habits", new { name = "Walk", frequency = "daily", timesPerDay })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
 
     private static async Task<string> IssueAsync(ApiClient bearer)
         => (await (await bearer.Post(WidgetKey)).ExpectJson()).GetProperty("key").GetString()!;
 
-    private Task<HttpResponseMessage> CheckIn(string? authorization, int habitId, DateOnly? date = null)
+    private Task<HttpResponseMessage> CheckIn(string? authorization, Guid habitId, DateOnly? date = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/widget/check-in")
         {
@@ -37,7 +37,7 @@ public class WidgetCheckInApiTests(PostgresFixture postgres) : ApiTestBase(postg
         return Host.NewClient().Http.SendAsync(request);
     }
 
-    private Task<int?> CountAsync(int habitId)
+    private Task<int?> CountAsync(Guid habitId)
         => Host.Db(db => db.HabitLogs.Where(l => l.HabitId == habitId && l.Date == Host.Today).Select(l => (int?)l.Count).SingleOrDefaultAsync());
 
     private static async Task ExpectUnauthorized(HttpResponseMessage response)

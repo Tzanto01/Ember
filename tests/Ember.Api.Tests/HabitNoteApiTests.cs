@@ -19,8 +19,8 @@ public class HabitNoteApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         password = ApiClient.Passphrase,
     };
 
-    private static async Task<int> HabitIdAsync(ApiClient user, string? name = null)
-        => (await user.CreateHabitAsync(name)).GetProperty("id").GetInt32();
+    private static async Task<Guid> HabitIdAsync(ApiClient user, string? name = null)
+        => (await user.CreateHabitAsync(name)).GetProperty("id").GetGuid();
 
     private static async Task<List<JsonElement>> NotesAsync(ApiClient user, string query = "")
         => (await (await user.Get($"/api/habit-notes{query}")).ExpectJson()).EnumerateArray().ToList();
@@ -42,16 +42,16 @@ public class HabitNoteApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var saved = await (await user.Put($"/api/habits/{walk}/notes/{today}", new { text = "  Short loop.\nRain.  " })).ExpectJson();
         await (await user.Put($"/api/habits/{read}/notes/{today}", new { text = "Two chapters" })).Expect(HttpStatusCode.OK);
 
-        saved.GetProperty("habitId").GetInt32().Should().Be(walk);
+        saved.GetProperty("habitId").GetGuid().Should().Be(walk);
         saved.GetProperty("date").GetString().Should().Be(today);
         saved.GetProperty("text").GetString().Should().Be("Short loop.\nRain.");
         (await NotesAsync(user)).Should().HaveCount(2);
         var filtered = (await NotesAsync(user, $"?habitId={read}")).Single();
-        filtered.GetProperty("habitId").GetInt32().Should().Be(read);
+        filtered.GetProperty("habitId").GetGuid().Should().Be(read);
         filtered.GetProperty("text").GetString().Should().Be("Two chapters");
 
         await (await user.Delete($"/api/habits/{walk}/notes/{today}")).Expect(HttpStatusCode.NoContent);
-        (await NotesAsync(user)).Select(n => n.GetProperty("habitId").GetInt32()).Should().Equal(read);
+        (await NotesAsync(user)).Select(n => n.GetProperty("habitId").GetGuid()).Should().Equal(read);
     }
 
     [DockerFact]
@@ -84,7 +84,7 @@ public class HabitNoteApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 
         saved.Has("text").Should().BeFalse();
         var note = (await NotesAsync(user)).Single();
-        note.GetProperty("habitId").GetInt32().Should().Be(habit);
+        note.GetProperty("habitId").GetGuid().Should().Be(habit);
         note.GetProperty("encrypted").GetProperty("v").GetInt32().Should().Be(1);
         note.GetProperty("encrypted").GetProperty("ct").GetString().Should().Be(B64(32));
         note.Has("text").Should().BeFalse();
@@ -164,7 +164,7 @@ public class HabitNoteApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await (await user.Send(HttpMethod.Delete, "/api/me/journal-key", new { password = ApiClient.Passphrase, discardEncrypted = true }))
             .Expect(HttpStatusCode.NoContent);
 
-        (await NotesAsync(user)).Select(n => n.GetProperty("habitId").GetInt32()).Should().Equal(plain);
+        (await NotesAsync(user)).Select(n => n.GetProperty("habitId").GetGuid()).Should().Equal(plain);
         (await JournalAsync(user)).GetProperty("encryptedLeft").GetInt32().Should().Be(0);
     }
 
@@ -198,7 +198,7 @@ public class HabitNoteApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var csv = await (await user.Get("/api/me/export?format=csv")).Expect(HttpStatusCode.OK);
 
         var note = json.GetProperty("habit_notes").EnumerateArray().Single();
-        note.GetProperty("habit_id").GetInt32().Should().Be(habit);
+        note.GetProperty("habit_id").GetGuid().Should().Be(habit);
         note.GetProperty("date").GetString().Should().Be(today);
         note.GetProperty("text").GetString().Should().Be("Felt good");
         csv.Split("\r\n").Should().ContainSingle(l => l.StartsWith("habit_note,") && l.Contains($",{today},") && l.Contains(",Felt good,"));

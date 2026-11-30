@@ -160,7 +160,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var user = await Host.SignedInAsync();
         var userId = await user.IdAsync();
         var today = Host.Today.Iso();
-        var ownHabit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetInt32();
+        var ownHabit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetGuid();
         await (await user.Put($"/api/habits/{ownHabit}/days/{today}", new { completed = true })).ExpectJson();
         await (await user.Put($"/api/low-days/{today}")).Expect(HttpStatusCode.NoContent);
         var bot = await BotOnlyAsync(["Water", "Read", "Meds"], 0, -1);

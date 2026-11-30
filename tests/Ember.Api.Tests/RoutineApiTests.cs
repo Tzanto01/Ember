@@ -8,15 +8,15 @@ namespace Ember.Api.Tests;
 /// <summary>Routines (contract "Features v1.6 &gt; Routines").</summary>
 public class RoutineApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
-    private static async Task<int> HabitIdAsync(ApiClient user) => (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+    private static async Task<Guid> HabitIdAsync(ApiClient user) => (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
 
-    private static int[] HabitIds(JsonElement routine)
-        => routine.GetProperty("habitIds").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+    private static Guid[] HabitIds(JsonElement routine)
+        => routine.GetProperty("habitIds").EnumerateArray().Select(e => e.GetGuid()).ToArray();
 
-    private static async Task<Dictionary<int, int?>> RoutineIdsByHabitAsync(ApiClient user)
+    private static async Task<Dictionary<Guid, Guid?>> RoutineIdsByHabitAsync(ApiClient user)
         => (await (await user.Get("/api/habits")).ExpectJson()).EnumerateArray().ToDictionary(
-            h => h.GetProperty("id").GetInt32(),
-            h => h.GetProperty("routineId").ValueKind == JsonValueKind.Null ? (int?)null : h.GetProperty("routineId").GetInt32());
+            h => h.GetProperty("id").GetGuid(),
+            h => h.GetProperty("routineId").ValueKind == JsonValueKind.Null ? (Guid?)null : h.GetProperty("routineId").GetGuid());
 
     [DockerFact]
     public async Task Create_sets_ordered_members_reminds_everywhere_and_habits_show_their_routine()
@@ -28,7 +28,7 @@ public class RoutineApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 
         var response = await user.Post("/api/routines", new { name = "  Morning  ", reminderTime = "07:30", habitIds = new[] { b, a } });
         var created = await response.ExpectJson(HttpStatusCode.Created);
-        var id = created.GetProperty("id").GetInt32();
+        var id = created.GetProperty("id").GetGuid();
 
         response.Headers.Location!.ToString().Should().Be($"/api/routines/{id}");
         created.GetProperty("name").GetString().Should().Be("Morning");
@@ -37,7 +37,7 @@ public class RoutineApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         created.GetProperty("reminderExclusions").GetArrayLength().Should().Be(0);
         HabitIds(created).Should().Equal(b, a);
         HabitIds((await (await user.Get("/api/routines")).ExpectJson()).EnumerateArray().Single()).Should().Equal(b, a);
-        (await RoutineIdsByHabitAsync(user)).Should().BeEquivalentTo(new Dictionary<int, int?> { [a] = id, [b] = id, [loose] = null });
+        (await RoutineIdsByHabitAsync(user)).Should().BeEquivalentTo(new Dictionary<Guid, Guid?> { [a] = id, [b] = id, [loose] = null });
     }
 
     [DockerFact]
@@ -48,10 +48,10 @@ public class RoutineApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var h2 = await HabitIdAsync(user);
         var h3 = await HabitIdAsync(user);
         var first = (await (await user.Post("/api/routines", new { name = "First", habitIds = new[] { h1, h2 } }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
         var second = (await (await user.Post("/api/routines", new { name = "Second", habitIds = new[] { h2, h3 } }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
         var routines = (await (await user.Get("/api/routines")).ExpectJson()).EnumerateArray().ToList();
         HabitIds(routines[0]).Should().Equal(h1);
@@ -60,7 +60,7 @@ public class RoutineApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var patched = await (await user.Patch($"/api/routines/{second}", new { habitIds = new[] { h3 } })).ExpectJson();
 
         HabitIds(patched).Should().Equal(h3);
-        (await RoutineIdsByHabitAsync(user)).Should().BeEquivalentTo(new Dictionary<int, int?> { [h1] = first, [h2] = null, [h3] = second });
+        (await RoutineIdsByHabitAsync(user)).Should().BeEquivalentTo(new Dictionary<Guid, Guid?> { [h1] = first, [h2] = null, [h3] = second });
     }
 
     [DockerFact]
@@ -69,11 +69,11 @@ public class RoutineApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var user = await Host.SignedInAsync();
         var habit = await HabitIdAsync(user);
         var id = (await (await user.Post("/api/routines", new { name = "Evening", habitIds = new[] { habit } }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
         await (await user.Delete($"/api/routines/{id}")).Expect(HttpStatusCode.NoContent);
 
-        (await RoutineIdsByHabitAsync(user)).Should().BeEquivalentTo(new Dictionary<int, int?> { [habit] = null });
+        (await RoutineIdsByHabitAsync(user)).Should().BeEquivalentTo(new Dictionary<Guid, Guid?> { [habit] = null });
         (await (await user.Get("/api/routines")).ExpectJson()).GetArrayLength().Should().Be(0);
         await (await user.Delete($"/api/routines/{id}")).ExpectProblem(HttpStatusCode.NotFound, "not_found");
     }
@@ -102,7 +102,7 @@ public class RoutineApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
             .ExpectProblem(HttpStatusCode.NotFound, "not_found");
         (await Host.Db(db => db.Routines.CountAsync())).Should().Be(0);
 
-        var id = (await (await user.Post("/api/routines", new { name = "Mine" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+        var id = (await (await user.Post("/api/routines", new { name = "Mine" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
         await (await user.Patch($"/api/routines/{id}", new { name = "Renamed", habitIds = new[] { own, foreign } }))
             .ExpectProblem(HttpStatusCode.NotFound, "not_found");
         await (await user.Patch($"/api/routines/{id}", new { name = "Renamed", habitIds = new[] { own, own } }))
@@ -114,8 +114,8 @@ public class RoutineApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         (await Host.Db(db => db.Habits.CountAsync(h => h.RoutineId != null))).Should().Be(0);
     }
 
-    private static async Task<int> RoutineIdAsync(ApiClient user, string name)
-        => (await (await user.Post("/api/routines", new { name })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+    private static async Task<Guid> RoutineIdAsync(ApiClient user, string name)
+        => (await (await user.Post("/api/routines", new { name })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
     private static async Task<string?[]> RoutineNamesAsync(ApiClient user)
         => (await (await user.Get("/api/routines")).ExpectJson()).EnumerateArray().Select(r => r.GetProperty("name").GetString()).ToArray();

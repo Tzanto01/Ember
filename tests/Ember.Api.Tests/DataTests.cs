@@ -14,7 +14,7 @@ public class DataTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var a = await Host.SignedInAsync();
         var b = await Host.SignedInAsync();
         var name = $"A-secret-{Guid.NewGuid():N}";
-        var id = (await a.CreateHabitAsync(name)).GetProperty("id").GetInt32();
+        var id = (await a.CreateHabitAsync(name)).GetProperty("id").GetGuid();
         var today = Host.Today.Iso();
         await (await a.Put($"/api/habits/{id}/days/{today}", new { completed = true })).ExpectJson();
         await (await a.Put($"/api/low-days/{today}")).Expect(HttpStatusCode.NoContent);
@@ -87,9 +87,9 @@ public class DataTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Withdrawing_consent_blocks_writes_shows_the_deletion_date_and_agreeing_again_cancels_it()
     {
         var user = await Host.SignedInAsync();
-        var habitId = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var habitId = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         var letGoId = (await (await user.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
         await (await user.Post("/api/me/consent/withdraw")).Expect(HttpStatusCode.NoContent);
         await (await user.Post("/api/me/consent/withdraw")).Expect(HttpStatusCode.NoContent);
@@ -142,7 +142,7 @@ public class DataTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var response = await user.Post("/api/habits", new { name = "  Water  ", frequency = "daily", reminderTime = "09:00" });
 
         var habit = await response.ExpectJson(HttpStatusCode.Created);
-        response.Headers.Location!.OriginalString.Should().Be($"/api/habits/{habit.GetProperty("id").GetInt32()}");
+        response.Headers.Location!.OriginalString.Should().Be($"/api/habits/{habit.GetProperty("id").GetGuid()}");
         habit.GetProperty("name").GetString().Should().Be("Water");
         habit.GetProperty("frequency").GetString().Should().Be("daily");
         habit.GetProperty("reminderTime").GetString().Should().Be("09:00");
@@ -158,7 +158,7 @@ public class DataTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Checking_in_today_marks_the_day_done_counts_the_streak_and_clearing_undoes_it()
     {
         var user = await Host.SignedInAsync();
-        var id = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var id = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         var today = Host.Today.Iso();
 
         var done = await (await user.Put($"/api/habits/{id}/days/{today}", new { completed = true })).ExpectJson();
@@ -179,7 +179,7 @@ public class DataTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Days_outside_the_editable_range_are_422_and_write_nothing()
     {
         var user = await Host.SignedInAsync();
-        var id = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var id = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         var tomorrow = Host.Today.AddDays(1).Iso();
         var yesterday = Host.Today.AddDays(-1).Iso();
 
@@ -208,7 +208,7 @@ public class DataTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task Patching_with_one_invalid_field_writes_nothing_and_a_valid_patch_applies()
     {
         var user = await Host.SignedInAsync();
-        var id = (await user.CreateHabitAsync("Water")).GetProperty("id").GetInt32();
+        var id = (await user.CreateHabitAsync("Water")).GetProperty("id").GetGuid();
 
         var problem = await (await user.Patch($"/api/habits/{id}", new { name = "Renamed", reminderTime = "25:99" })).ExpectProblem(HttpStatusCode.BadRequest, "validation");
 

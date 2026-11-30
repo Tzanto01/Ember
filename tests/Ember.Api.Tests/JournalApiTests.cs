@@ -35,9 +35,9 @@ public class JournalApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     private static async Task ExpectFieldError(HttpResponseMessage response, string field)
         => (await response.ExpectProblem(HttpStatusCode.BadRequest, "validation")).GetProperty("errors").Has(field).Should().BeTrue();
 
-    private static async Task<int> CreateMoodAsync(ApiClient user, string label = "Tired", object? encrypted = null)
+    private static async Task<Guid> CreateMoodAsync(ApiClient user, string label = "Tired", object? encrypted = null)
         => (await (await user.Post("/api/moods", encrypted is null ? new { label } : new { encrypted })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
 
     private static async Task<JsonElement> JournalAsync(ApiClient user)
         => (await (await user.Get("/api/me")).ExpectJson()).GetProperty("journal");
@@ -162,7 +162,7 @@ public class JournalApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var today = (await TodayAsync(user)).Iso();
         await (await user.Put($"/api/day-notes/{today}", new { text = "Hi" })).Expect(HttpStatusCode.OK);
         foreach (var habit in (await (await user.Get("/api/habits")).ExpectJson()).EnumerateArray())
-            await (await user.Delete($"/api/habits/{habit.GetProperty("id").GetInt32()}")).Expect(HttpStatusCode.NoContent);
+            await (await user.Delete($"/api/habits/{habit.GetProperty("id").GetGuid()}")).Expect(HttpStatusCode.NoContent);
 
         await (await user.Put($"/api/day-notes/{today}", new { text = "Hello" })).Expect(HttpStatusCode.OK);
         await (await user.Put($"/api/day-notes/{(await TodayAsync(user)).AddDays(-1).Iso()}", new { text = "New" }))
@@ -185,7 +185,7 @@ public class JournalApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var user = await Host.SignedInAsync();
         var created = await (await user.Post("/api/moods", new { label = "  Tired  ", emoji = "😴" })).ExpectJson(HttpStatusCode.Created);
-        var id = created.GetProperty("id").GetInt32();
+        var id = created.GetProperty("id").GetGuid();
         created.GetProperty("label").GetString().Should().Be("Tired");
 
         var renamed = await (await user.Patch($"/api/moods/{id}", new { label = "Sleepy" })).ExpectJson();

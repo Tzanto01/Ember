@@ -28,7 +28,7 @@ public class AccountTests(PostgresFixture postgres) : ApiTestBase(postgres)
     {
         var user = await Host.SignedInAsync();
         var userId = await user.IdAsync();
-        var habitId = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var habitId = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         var today = Host.Today.Iso();
         await (await user.Put($"/api/habits/{habitId}/days/{today}", new { completed = true })).ExpectJson();
         await (await user.Put($"/api/low-days/{today}")).Expect(HttpStatusCode.NoContent);

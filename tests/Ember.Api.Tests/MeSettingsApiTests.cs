@@ -99,11 +99,11 @@ public class MeSettingsApiTests(PostgresFixture postgres) : ApiTestBase(postgres
     public async Task A_habit_added_after_saving_the_today_order_stays_out_of_the_stored_order()
     {
         var user = await Host.SignedInAsync();
-        var first = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
-        var second = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var first = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
+        var second = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
         await (await user.Put("/api/me/today-order", new { order = new[] { $"h:{second}", $"h:{first}" } })).Expect(HttpStatusCode.OK);
 
-        var added = (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var added = (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
 
         var order = (await MeAsync(user)).GetProperty("todayOrder").EnumerateArray().Select(k => k.GetString()).ToArray();
         order.Should().Equal($"h:{second}", $"h:{first}");

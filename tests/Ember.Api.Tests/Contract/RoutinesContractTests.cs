@@ -18,15 +18,15 @@ public class RoutinesContractTests(PostgresFixture postgres) : ContractTestBase(
 
     private sealed record PushKeys(string P256dh, string Auth);
 
-    private static async Task<int> IdOf(HttpResponseMessage response)
-        => (await response.ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+    private static async Task<Guid> IdOf(HttpResponseMessage response)
+        => (await response.ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
     [DockerFact]
     public async Task Routine_exchanges_match_the_golden()
     {
         var user = await Host.SignedInAsync();
-        var habit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetInt32();
-        var letGo = (await (await user.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+        var habit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetGuid();
+        var letGo = (await (await user.Post("/api/habits", new { name = "Coffee", kind = "letGo", frequency = "daily" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
         var destination = await DestinationScenario(user);
         await RoutineScenario(user, habit, letGo, destination);
         await LowDaysScenario(user);
@@ -59,7 +59,7 @@ public class RoutinesContractTests(PostgresFixture postgres) : ContractTestBase(
         return browser;
     }
 
-    private async Task RoutineScenario(ApiClient user, int habit, int letGo, string destination)
+    private async Task RoutineScenario(ApiClient user, Guid habit, Guid letGo, string destination)
     {
         await Rec("habit.with-exclusions", "/api/habits", user.Post("/api/habits", new { name = "Quiet", frequency = "weekly", weeklyTarget = 2, reminderTime = "08:00", reminderExclusions = new[] { destination } }));
         await Rec("list.empty", Routines, user.Get(Routines));

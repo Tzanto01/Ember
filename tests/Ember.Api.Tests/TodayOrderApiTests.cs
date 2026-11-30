@@ -7,8 +7,8 @@ namespace Ember.Api.Tests;
 /// <summary>The account's Today order (<c>PUT /api/me/today-order</c>) and the habit-note offer setting on <c>/api/me</c>.</summary>
 public class TodayOrderApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
-    private static async Task<int> HabitIdAsync(ApiClient user)
-        => (await user.CreateHabitAsync()).GetProperty("id").GetInt32();
+    private static async Task<Guid> HabitIdAsync(ApiClient user)
+        => (await user.CreateHabitAsync()).GetProperty("id").GetGuid();
 
     private static async Task<JsonElement> MeAsync(ApiClient user) => await (await user.Get("/api/me")).ExpectJson();
 
@@ -26,7 +26,7 @@ public class TodayOrderApiTests(PostgresFixture postgres) : ApiTestBase(postgres
         var solo = await HabitIdAsync(user);
         var member = await HabitIdAsync(user);
         var routine = (await (await user.Post("/api/routines", new { name = "Morning", habitIds = new[] { member } }))
-            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetInt32();
+            .ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
         var foreign = await HabitIdAsync(other);
 
         var saved = await OrderAsync(await user.Put("/api/me/today-order", new

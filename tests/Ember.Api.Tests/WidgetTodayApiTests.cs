@@ -10,9 +10,9 @@ public class WidgetTodayApiTests(PostgresFixture postgres) : ApiTestBase(postgre
 {
     private const string Today = "/api/widget/today";
 
-    private static async Task<int> HabitAsync(ApiClient user, string name, int timesPerDay = 1, string kind = "build")
+    private static async Task<Guid> HabitAsync(ApiClient user, string name, int timesPerDay = 1, string kind = "build")
         => (await (await user.Post("/api/habits", new { name, frequency = "daily", timesPerDay, kind })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
 
     private static async Task<string> IssueAsync(ApiClient bearer)
         => (await (await bearer.Post("/api/me/widget-key")).ExpectJson()).GetProperty("key").GetString()!;
@@ -24,7 +24,7 @@ public class WidgetTodayApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         return Host.NewClient().Http.SendAsync(request);
     }
 
-    private Task<HttpResponseMessage> CheckIn(string key, int habitId, DateOnly date)
+    private Task<HttpResponseMessage> CheckIn(string key, Guid habitId, DateOnly date)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/widget/check-in") { Content = JsonContent.Create(new { habitId, date = date.Iso() }) };
         request.Headers.TryAddWithoutValidation("Authorization", $"Widget {key}");
@@ -36,7 +36,7 @@ public class WidgetTodayApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     private static async Task ExpectUnauthorized(HttpResponseMessage response)
         => (await response.ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated")).Has("detail").Should().BeFalse();
 
-    private static IEnumerable<int> Ids(JsonElement day) => day.GetProperty("habits").EnumerateArray().Select(h => h.GetProperty("id").GetInt32());
+    private static IEnumerable<Guid> Ids(JsonElement day) => day.GetProperty("habits").EnumerateArray().Select(h => h.GetProperty("id").GetGuid());
 
     private static string Rows(JsonElement day)
         => string.Join(", ", day.GetProperty("habits").EnumerateArray().Select(h =>
@@ -52,7 +52,7 @@ public class WidgetTodayApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         await HabitAsync(bearer, "Coffee", kind: "letGo");
         var brush = await HabitAsync(bearer, "Brush");
         var routine = (await (await bearer.Post("/api/routines", new { name = "Morning", habitIds = new[] { brush } })).ExpectJson(HttpStatusCode.Created))
-            .GetProperty("id").GetInt32();
+            .GetProperty("id").GetGuid();
         await (await bearer.Put("/api/me/today-order", new { order = new[] { $"h:{walk}", $"r:{routine}", $"h:{pills}" } })).Expect(HttpStatusCode.OK);
         var key = await IssueAsync(bearer);
         var me = await (await bearer.Get("/api/me")).ExpectJson();
@@ -177,13 +177,13 @@ public class WidgetTodayApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     {
         var bearer = await Host.BearerAsync();
         await (await bearer.Patch("/api/me", new { timezone = "Europe/Berlin" })).Expect(HttpStatusCode.OK);
-        async Task<int> WeeklyAsync(string name)
+        async Task<Guid> WeeklyAsync(string name)
             => (await (await bearer.Post("/api/habits", new { name, frequency = "weekly", weeklyTarget = 2 })).ExpectJson(HttpStatusCode.Created))
-                .GetProperty("id").GetInt32();
+                .GetProperty("id").GetGuid();
         var met = await WeeklyAsync("Met");
         var carried = await WeeklyAsync("Carried");
         var key = await IssueAsync(bearer);
-        async Task CheckInOn(DateOnly day, int habitId)
+        async Task CheckInOn(DateOnly day, Guid habitId)
         {
             Host.Time.SetUtcNow(new DateTimeOffset(day.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero));
             await (await CheckIn(key, habitId, day)).Expect(HttpStatusCode.OK);

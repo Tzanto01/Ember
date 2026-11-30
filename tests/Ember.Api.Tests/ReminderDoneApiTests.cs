@@ -12,18 +12,18 @@ public class ReminderDoneApiTests(PostgresFixture postgres) : ApiTestBase(postgr
 {
     private const string Done = "/api/reminders/done";
 
-    private async Task<(ApiClient User, Guid UserId, int HabitId)> HabitAsync(int timesPerDay = 1)
+    private async Task<(ApiClient User, Guid UserId, Guid HabitId)> HabitAsync(int timesPerDay = 1)
     {
         var user = await Host.SignedInAsync();
         var habit = await (await user.Post("/api/habits", new { name = "Walk", frequency = "daily", timesPerDay })).ExpectJson(HttpStatusCode.Created);
-        return (user, await user.IdAsync(), habit.GetProperty("id").GetInt32());
+        return (user, await user.IdAsync(), habit.GetProperty("id").GetGuid());
     }
 
     /// <summary>A token for the habit on the host's today, expiring like a reminder: 10:00 local the next day.</summary>
-    private Task<string> TokenAsync(Guid userId, int habitId)
+    private Task<string> TokenAsync(Guid userId, Guid habitId)
         => Host.Service<ReminderService, string>(r => r.CreateReminderActionTokenAsync(userId, habitId, Host.Today));
 
-    private Task<int?> CountAsync(int habitId, DateOnly day)
+    private Task<int?> CountAsync(Guid habitId, DateOnly day)
         => Host.Db(db => db.HabitLogs.Where(l => l.HabitId == habitId && l.Date == day).Select(l => (int?)l.Count).SingleOrDefaultAsync());
 
     [DockerFact]
