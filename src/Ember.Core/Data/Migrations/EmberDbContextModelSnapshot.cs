@@ -112,8 +112,8 @@ namespace Ember.Core.Data.Migrations
                         .HasColumnType("date");
 
                     b.Property<string>("Mood")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("Text")
                         .HasMaxLength(2000)
@@ -294,11 +294,8 @@ namespace Ember.Core.Data.Migrations
 
             modelBuilder.Entity("Ember.Core.Models.Habit", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -352,8 +349,8 @@ namespace Ember.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("time without time zone[]");
 
-                    b.Property<int?>("RoutineId")
-                        .HasColumnType("integer");
+                    b.Property<Guid?>("RoutineId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("RoutinePosition")
                         .HasColumnType("integer");
@@ -408,8 +405,8 @@ namespace Ember.Core.Data.Migrations
                     b.Property<long?>("GuildId")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("HabitId")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid");
 
                     b.Property<bool>("Skipped")
                         .HasColumnType("boolean");
@@ -444,8 +441,8 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
-                    b.Property<int>("HabitId")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Text")
                         .HasMaxLength(280)
@@ -473,8 +470,8 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
-                    b.Property<int>("HabitId")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid");
 
                     b.PrimitiveCollection<List<string>>("Reasons")
                         .IsRequired()
@@ -658,8 +655,8 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
-                    b.Property<int>("HabitId")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -671,11 +668,8 @@ namespace Ember.Core.Data.Migrations
 
             modelBuilder.Entity("Ember.Core.Models.Mood", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
 
                     b.Property<bool>("Archived")
                         .HasColumnType("boolean");
@@ -723,11 +717,11 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
-                    b.Property<int?>("HabitId")
-                        .HasColumnType("integer");
+                    b.Property<Guid?>("HabitId")
+                        .HasColumnType("uuid");
 
-                    b.Property<int?>("RoutineId")
-                        .HasColumnType("integer");
+                    b.Property<Guid?>("RoutineId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
@@ -811,8 +805,8 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateTime>("ExpiresUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("HabitId")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid");
 
                     b.Property<byte[]>("TokenHash")
                         .IsRequired()
@@ -853,14 +847,14 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
-                    b.Property<int?>("HabitId")
-                        .HasColumnType("integer");
+                    b.Property<Guid?>("HabitId")
+                        .HasColumnType("uuid");
 
                     b.Property<decimal>("MessageId")
                         .HasColumnType("numeric(20,0)");
 
-                    b.Property<int?>("RoutineId")
-                        .HasColumnType("integer");
+                    b.Property<Guid?>("RoutineId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
@@ -922,11 +916,8 @@ namespace Ember.Core.Data.Migrations
 
             modelBuilder.Entity("Ember.Core.Models.Routine", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

@@ -8,7 +8,7 @@ if (args is ["--migrate-only"])
 {
     using var migrator = AppHost.CreateHostBuilder([]).Build();
     using var scope = migrator.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<EmberDbContext>().Database.MigrateAsync();
+    await AppHost.MigrateAsync(scope.ServiceProvider.GetRequiredService<EmberDbContext>());
     return;
 }
 

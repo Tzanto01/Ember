@@ -145,11 +145,23 @@ public static class AppHost
     public static async Task InitializeAsync(IHost host, CancellationToken cancellationToken = default)
     {
         using var scope = host.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<EmberDbContext>();
-        await db.Database.MigrateAsync(cancellationToken);
+        await MigrateAsync(scope.ServiceProvider.GetRequiredService<EmberDbContext>(), cancellationToken);
 
         await scope.ServiceProvider.GetRequiredService<ReminderService>().BackfillNextRemindersAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Applies the pending migrations with a command timeout of <see cref="MigrationCommandTimeout"/>, since a key migration rewrites
+    /// whole tables while api and bot are stopped.
+    /// </summary>
+    public static async Task MigrateAsync(EmberDbContext db, CancellationToken cancellationToken = default)
+    {
+        db.Database.SetCommandTimeout(MigrationCommandTimeout);
+        await db.Database.MigrateAsync(cancellationToken);
+    }
+
+    /// <summary>How long one migration command may run.</summary>
+    public static readonly TimeSpan MigrationCommandTimeout = TimeSpan.FromMinutes(15);
 
     private sealed class NullDiscordDmSender : IDiscordDmSender
     {
