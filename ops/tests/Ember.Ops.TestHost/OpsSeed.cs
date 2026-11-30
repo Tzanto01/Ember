@@ -47,9 +47,9 @@ public static class OpsSeed
                 }, ct, returning: null);
         }
 
-        var routines = new List<(int Id, Guid User)>();
+        var routines = new List<(object Id, Guid User)>();
         for (var i = 0; i < 4; i++)
-            routines.Add(((int)(await rows.InsertAsync("Routines", new()
+            routines.Add(((await rows.InsertAsync("Routines", new()
             {
                 ["UserId"] = users[i],
                 ["Name"] = $"Seed routine {i}",
@@ -59,7 +59,7 @@ public static class OpsSeed
                 ["Position"] = 0,
             }, ct))!, users[i]));
 
-        var buildHabits = new List<(int Id, Guid User)>();
+        var buildHabits = new List<(object Id, Guid User)>();
         for (var i = 0; i < Users; i++)
         {
             var firstDay = 5 + i * 6;
@@ -80,7 +80,7 @@ public static class OpsSeed
                     ["TimesPerDay"] = 1,
                 };
                 if (v2) habit["Kind"] = letGo ? 1 : 0;
-                var id = (int)(await rows.InsertAsync("Habits", habit, ct))!;
+                var id = (await rows.InsertAsync("Habits", habit, ct))!;
                 if (!letGo) buildHabits.Add((id, users[i]));
             }
         }

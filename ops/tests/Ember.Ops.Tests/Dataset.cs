@@ -10,8 +10,6 @@ public sealed class Dataset
 {
     public List<Guid> UserIds { get; } = [];
 
-    public int[] HabitIds { get; private set; } = [];
-
     public static async Task<Dataset> InsertAsync(string superuserEmberConnection, DateOnly today, bool includeV2)
     {
         var data = new Dataset();
@@ -70,7 +68,7 @@ public sealed class Dataset
             (4, 20, false, (null, today.AddDays(3)), null, null), // h7: u5 first habit, week of 2026-10-26; paused
             (4, 15, true, null, null, null),                // h8: let go
         };
-        var ids = new List<int>();
+        var ids = new List<object>();
         foreach (var h in habits)
         {
             var habit = new Dictionary<string, object?>
@@ -84,8 +82,7 @@ public sealed class Dataset
             if (includeV2) habit["Kind"] = h.LetGo ? 1 : 0;
             ids.Add(await rows.AddReturningIdAsync("Habits", habit));
         }
-        data.HabitIds = [.. ids];
-        int H(int n) => ids[n - 1];
+        object H(int n) => ids[n - 1];
 
         // sign-in sessions as (user, created, last seen); Berlin is UTC+1, so the 7-day window opens 2026-11-11 23:00Z and the 14-day window 2026-11-04 23:00Z,
         // today's day 2026-11-17 23:00Z and this week 2026-11-15 23:00Z.

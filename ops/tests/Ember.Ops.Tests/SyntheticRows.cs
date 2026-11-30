@@ -9,8 +9,9 @@ public sealed class SyntheticRows(NpgsqlConnection connection)
 
     public Task AddAsync(string table, Dictionary<string, object?> values) => RunAsync(table, values, "1");
 
-    public async Task<int> AddReturningIdAsync(string table, Dictionary<string, object?> values) =>
-        (int)(await RunAsync(table, values, "\"Id\""))!;
+    /// <summary>Adds a row and returns its <c>"Id"</c>: an int on the production schema, a UUID once habits and routines have UUID ids.</summary>
+    public async Task<object> AddReturningIdAsync(string table, Dictionary<string, object?> values) =>
+        (await RunAsync(table, values, "\"Id\""))!;
 
     private async Task<object?> RunAsync(string table, Dictionary<string, object?> values, string returning)
     {
