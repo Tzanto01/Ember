@@ -1,4 +1,5 @@
 import { registerSW } from 'virtual:pwa-register';
+import { migrateDevice } from './device-migration';
 import { type DeviceStore, withDayEdit } from './device-store';
 import { env } from './env';
 import { deviceToday, forgetUnreachable, rememberMe } from './guards';
@@ -9,7 +10,7 @@ import { capacitorWidget } from './native/widget';
 import { applyLanguage, currentLanguage, deviceLanguage, heldLanguage, isLanguage, type Language, onLanguageChange, rememberDeviceLanguage } from './i18n';
 import { navigate } from './navigation';
 import { refreshNoticesUnreachable, startNotices } from './notices';
-import { auth, deviceStore, deviceSync, habitTimer, http, localMode, push } from './services';
+import { auth, deviceStore, deviceSync, habitTimer, http, localMode, localStore, push } from './services';
 import { Store } from './store';
 import {
   applyCalm,
@@ -185,7 +186,7 @@ function followCalm(): void {
 }
 
 /**
- * App start, called once by `main.tsx` before the first render: restores no-account mode, asks for the antiforgery
+ * App start, called once by `main.tsx` before the first render: brings device data to UUID ids ({@link migrateDevice}), restores no-account mode, asks for the antiforgery
  * token without waiting for it (web, not in no-account mode; `Http` refreshes and retries on a 403 `antiforgery`),
  * starts the device sync, the habit timer and the live notices (`notices.ts`, fetched again whenever the API is unreachable), and on the web keeps `me` and the habit list on the device for an offline cold start (only
  * for a user who chose to stay signed in; the habit list is deleted when the user signs out or the session ends),
@@ -195,6 +196,7 @@ function followCalm(): void {
  * warm start navigates there. Never throws.
  */
 export async function startApp(): Promise<void> {
+  await migrateDevice(deviceStore, localStore);
   await localMode.init();
   followLanguage();
   followCalm();
