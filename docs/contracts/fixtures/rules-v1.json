@@ -11,7 +11,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -87,7 +87,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -189,7 +189,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 12,
             "graceUsed": 1,
             "bestStreak": 12,
@@ -306,8 +306,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 6,
               "possible": 7,
               "streak": 12
@@ -325,7 +325,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -396,7 +396,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -498,7 +498,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 7,
             "graceUsed": 1,
             "bestStreak": 7,
@@ -615,8 +615,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 6,
               "possible": 7,
               "streak": 7
@@ -634,7 +634,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -710,7 +710,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -812,7 +812,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 5,
             "graceUsed": 0,
             "bestStreak": 7,
@@ -929,8 +929,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 6,
               "possible": 7,
               "streak": 5
@@ -948,7 +948,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -1021,7 +1021,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -1102,7 +1102,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -1202,7 +1202,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -1304,14 +1304,14 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 12,
             "graceUsed": 0,
             "bestStreak": 12,
             "last7": 5,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 12,
             "graceUsed": 0,
             "bestStreak": 12,
@@ -1428,15 +1428,15 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 6,
               "possible": 7,
               "streak": 12
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 6,
               "possible": 7,
               "streak": 12
@@ -1456,7 +1456,7 @@
       ],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -1532,7 +1532,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -1634,7 +1634,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 12,
             "graceUsed": 0,
             "bestStreak": 12,
@@ -1751,8 +1751,8 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 6,
               "possible": 6,
               "streak": 12
@@ -1770,7 +1770,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -1833,7 +1833,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -1899,7 +1899,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -1999,7 +1999,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -2101,14 +2101,14 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 10,
             "graceUsed": 0,
             "bestStreak": 10,
             "last7": 3,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 10,
             "graceUsed": 0,
             "bestStreak": 10,
@@ -2225,15 +2225,15 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 4,
               "possible": 4,
               "streak": 10
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 4,
               "possible": 4,
               "streak": 10
@@ -2251,7 +2251,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -2298,7 +2298,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -2350,7 +2350,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -2402,7 +2402,7 @@
           ]
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -2447,7 +2447,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -2547,7 +2547,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -2647,7 +2647,7 @@
               "skipped": false
             }
           ],
-          "3": [
+          "fde3d181-c679-876d-80a4-f88d69a22465": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -2747,7 +2747,7 @@
               "skipped": false
             }
           ],
-          "4": [
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -2849,28 +2849,28 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 6,
             "graceUsed": 0,
             "bestStreak": 6,
             "last7": 3,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 7,
             "graceUsed": 0,
             "bestStreak": 7,
             "last7": 3,
             "week": null
           },
-          "3": {
+          "fde3d181-c679-876d-80a4-f88d69a22465": {
             "streak": 6,
             "graceUsed": 0,
             "bestStreak": 6,
             "last7": 3,
             "week": null
           },
-          "4": {
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": {
             "streak": 3,
             "graceUsed": 0,
             "bestStreak": 3,
@@ -2987,29 +2987,29 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 3,
               "possible": 3,
               "streak": 6
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 3,
               "possible": 3,
               "streak": 7
             },
             {
-              "habitId": 3,
-              "name": "Habit 3",
+              "habitId": "fde3d181-c679-876d-80a4-f88d69a22465",
+              "name": "Habit fde3d181-c679-876d-80a4-f88d69a22465",
               "done": 3,
               "possible": 3,
               "streak": 6
             },
             {
-              "habitId": 4,
-              "name": "Habit 4",
+              "habitId": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
+              "name": "Habit 7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "done": 3,
               "possible": 3,
               "streak": 3
@@ -3027,7 +3027,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -3113,7 +3113,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -3215,7 +3215,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 11,
@@ -3332,8 +3332,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 6,
               "possible": 7,
               "streak": 1
@@ -3351,7 +3351,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -3402,7 +3402,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -3455,7 +3455,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 6,
             "graceUsed": 0,
             "bestStreak": 6,
@@ -3523,8 +3523,8 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 6,
               "possible": 6,
               "streak": 6
@@ -3542,7 +3542,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -3593,7 +3593,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -3646,7 +3646,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 3,
             "graceUsed": 0,
             "bestStreak": 3,
@@ -3714,8 +3714,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 4,
               "possible": 5,
               "streak": 3
@@ -3733,7 +3733,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "weekly",
           "weeklyTarget": 3,
           "days": null,
@@ -3771,7 +3771,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "weekly",
           "weeklyTarget": 2,
           "days": null,
@@ -3792,7 +3792,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -3864,7 +3864,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-08",
               "state": "notdone",
@@ -3938,7 +3938,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -3948,7 +3948,7 @@
               "target": 3
             }
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -4040,15 +4040,15 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 4,
               "possible": 4,
               "streak": null
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 0,
               "possible": 2,
               "streak": null
@@ -4066,7 +4066,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4102,7 +4102,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-07",
               "state": "beforestart",
@@ -4162,7 +4162,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 4,
             "graceUsed": 0,
             "bestStreak": 4,
@@ -4237,8 +4237,8 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 4,
               "possible": 4,
               "streak": 4
@@ -4258,7 +4258,7 @@
       ],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4286,7 +4286,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "weekly",
           "weeklyTarget": 2,
           "days": null,
@@ -4304,7 +4304,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4322,7 +4322,7 @@
           ]
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -4349,7 +4349,7 @@
           ]
         },
         {
-          "id": 5,
+          "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4380,7 +4380,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -4431,7 +4431,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-08",
               "state": "notdone",
@@ -4482,7 +4482,7 @@
               "skipped": false
             }
           ],
-          "3": [
+          "fde3d181-c679-876d-80a4-f88d69a22465": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -4533,7 +4533,7 @@
               "skipped": false
             }
           ],
-          "4": [
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -4584,7 +4584,7 @@
               "skipped": false
             }
           ],
-          "5": [
+          "4ef82761-2a68-8077-bbd6-0741c06e2c92": [
             {
               "date": "2027-03-08",
               "state": "beforestart",
@@ -4637,14 +4637,14 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 1,
             "graceUsed": 1,
             "bestStreak": 2,
             "last7": 4,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -4654,21 +4654,21 @@
               "target": 2
             }
           },
-          "3": {
+          "fde3d181-c679-876d-80a4-f88d69a22465": {
             "streak": 1,
             "graceUsed": 1,
             "bestStreak": 1,
             "last7": 2,
             "week": null
           },
-          "4": {
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": {
             "streak": 2,
             "graceUsed": 1,
             "bestStreak": 2,
             "last7": 3,
             "week": null
           },
-          "5": {
+          "4ef82761-2a68-8077-bbd6-0741c06e2c92": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
@@ -4736,36 +4736,36 @@
           "footer": "Small steps still move forward. You\u0027ve got this.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 3,
               "possible": 6,
               "streak": 1
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 1,
               "possible": 2,
               "streak": null
             },
             {
-              "habitId": 3,
-              "name": "Habit 3",
+              "habitId": "fde3d181-c679-876d-80a4-f88d69a22465",
+              "name": "Habit fde3d181-c679-876d-80a4-f88d69a22465",
               "done": 1,
               "possible": 4,
               "streak": 1
             },
             {
-              "habitId": 4,
-              "name": "Habit 4",
+              "habitId": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
+              "name": "Habit 7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "done": 2,
               "possible": 2,
               "streak": 2
             },
             {
-              "habitId": 5,
-              "name": "Habit 5",
+              "habitId": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
+              "name": "Habit 4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "done": 0,
               "possible": 3,
               "streak": 0
@@ -4783,7 +4783,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4791,7 +4791,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": [
             {
               "date": "2027-03-13",
@@ -4801,7 +4801,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4809,11 +4809,11 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": []
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4821,7 +4821,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": [
             {
               "date": "2027-03-13",
@@ -4831,7 +4831,7 @@
           ]
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -4843,11 +4843,11 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": []
         },
         {
-          "id": 5,
+          "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4855,11 +4855,11 @@
           "startDate": "2027-03-01",
           "pausedFrom": "2027-03-12",
           "pausedUntil": "2027-03-14",
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": []
         },
         {
-          "id": 6,
+          "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
           "frequency": "weekly",
           "weeklyTarget": 2,
           "days": null,
@@ -4867,11 +4867,11 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": []
         },
         {
-          "id": 7,
+          "id": "588fd9a0-466c-871d-8c45-4a1d22879c49",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4879,7 +4879,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 2,
+          "routineId": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "logs": [
             {
               "date": "2027-03-13",
@@ -4889,7 +4889,7 @@
           ]
         },
         {
-          "id": 8,
+          "id": "fac58e9a-e660-8a9a-9772-ac42a661b4d5",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -4903,26 +4903,26 @@
       ],
       "routines": [
         {
-          "id": 1,
+          "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "habitIds": [
-            3,
-            6,
-            1,
-            4,
-            2,
-            5
+            "fde3d181-c679-876d-80a4-f88d69a22465",
+            "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
+            "82c5585f-faef-85a4-b3cf-63da84c98a94",
+            "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
+            "bf041d7b-c3bc-8510-919e-2da40462efb9",
+            "4ef82761-2a68-8077-bbd6-0741c06e2c92"
           ]
         },
         {
-          "id": 2,
+          "id": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "habitIds": [
-            7
+            "588fd9a0-466c-871d-8c45-4a1d22879c49"
           ]
         }
       ],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-13",
               "state": "done",
@@ -4931,7 +4931,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-13",
               "state": "pending",
@@ -4940,7 +4940,7 @@
               "skipped": false
             }
           ],
-          "3": [
+          "fde3d181-c679-876d-80a4-f88d69a22465": [
             {
               "date": "2027-03-13",
               "state": "partial",
@@ -4949,7 +4949,7 @@
               "skipped": false
             }
           ],
-          "4": [
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": [
             {
               "date": "2027-03-13",
               "state": "offday",
@@ -4958,7 +4958,7 @@
               "skipped": false
             }
           ],
-          "5": [
+          "4ef82761-2a68-8077-bbd6-0741c06e2c92": [
             {
               "date": "2027-03-13",
               "state": "paused",
@@ -4967,7 +4967,7 @@
               "skipped": false
             }
           ],
-          "6": [
+          "3d9b1987-b9d2-858e-883a-3c1e0f976dc6": [
             {
               "date": "2027-03-13",
               "state": "pending",
@@ -4976,7 +4976,7 @@
               "skipped": false
             }
           ],
-          "7": [
+          "588fd9a0-466c-871d-8c45-4a1d22879c49": [
             {
               "date": "2027-03-13",
               "state": "done",
@@ -4985,7 +4985,7 @@
               "skipped": false
             }
           ],
-          "8": [
+          "fac58e9a-e660-8a9a-9772-ac42a661b4d5": [
             {
               "date": "2027-03-13",
               "state": "pending",
@@ -4996,42 +4996,42 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 1,
             "last7": 1,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "3": {
+          "fde3d181-c679-876d-80a4-f88d69a22465": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "4": {
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "5": {
+          "4ef82761-2a68-8077-bbd6-0741c06e2c92": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "6": {
+          "3d9b1987-b9d2-858e-883a-3c1e0f976dc6": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -5041,14 +5041,14 @@
               "target": 2
             }
           },
-          "7": {
+          "588fd9a0-466c-871d-8c45-4a1d22879c49": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 1,
             "last7": 1,
             "week": null
           },
-          "8": {
+          "fac58e9a-e660-8a9a-9772-ac42a661b4d5": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
@@ -5066,16 +5066,16 @@
           }
         ],
         "routinePending": {
-          "1": [
-            3,
-            6,
-            2
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": [
+            "fde3d181-c679-876d-80a4-f88d69a22465",
+            "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
+            "bf041d7b-c3bc-8510-919e-2da40462efb9"
           ],
-          "2": []
+          "4e468c28-cc85-869a-b05b-d41cd16928d2": []
         },
         "routineDone": {
-          "1": false,
-          "2": true
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": false,
+          "4e468c28-cc85-869a-b05b-d41cd16928d2": true
         },
         "weekly": {
           "totalDone": 0,
@@ -5084,57 +5084,57 @@
           "footer": "No pressure. Progress happens at its own pace.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 0,
               "possible": 7,
               "streak": 1
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 0,
               "possible": 7,
               "streak": 0
             },
             {
-              "habitId": 3,
-              "name": "Habit 3",
+              "habitId": "fde3d181-c679-876d-80a4-f88d69a22465",
+              "name": "Habit fde3d181-c679-876d-80a4-f88d69a22465",
               "done": 0,
               "possible": 7,
               "streak": 0
             },
             {
-              "habitId": 4,
-              "name": "Habit 4",
+              "habitId": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
+              "name": "Habit 7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "done": 0,
               "possible": 3,
               "streak": 0
             },
             {
-              "habitId": 5,
-              "name": "Habit 5",
+              "habitId": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
+              "name": "Habit 4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "done": 0,
               "possible": 6,
               "streak": 0
             },
             {
-              "habitId": 6,
-              "name": "Habit 6",
+              "habitId": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
+              "name": "Habit 3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "done": 0,
               "possible": 2,
               "streak": null
             },
             {
-              "habitId": 7,
-              "name": "Habit 7",
+              "habitId": "588fd9a0-466c-871d-8c45-4a1d22879c49",
+              "name": "Habit 588fd9a0-466c-871d-8c45-4a1d22879c49",
               "done": 0,
               "possible": 7,
               "streak": 1
             },
             {
-              "habitId": 8,
-              "name": "Habit 8",
+              "habitId": "fac58e9a-e660-8a9a-9772-ac42a661b4d5",
+              "name": "Habit fac58e9a-e660-8a9a-9772-ac42a661b4d5",
               "done": 0,
               "possible": 7,
               "streak": 0
@@ -5152,7 +5152,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -5160,7 +5160,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": [
             {
               "date": "2027-03-13",
@@ -5170,7 +5170,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -5182,11 +5182,11 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": []
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -5194,11 +5194,11 @@
           "startDate": "2027-03-01",
           "pausedFrom": "2027-03-12",
           "pausedUntil": "2027-03-14",
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": []
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -5206,7 +5206,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 2,
+          "routineId": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "logs": [
             {
               "date": "2027-03-13",
@@ -5216,7 +5216,7 @@
           ]
         },
         {
-          "id": 5,
+          "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -5228,11 +5228,11 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 2,
+          "routineId": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "logs": []
         },
         {
-          "id": 6,
+          "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -5240,31 +5240,31 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 2,
+          "routineId": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "logs": []
         }
       ],
       "routines": [
         {
-          "id": 1,
+          "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "habitIds": [
-            1,
-            2,
-            3
+            "82c5585f-faef-85a4-b3cf-63da84c98a94",
+            "bf041d7b-c3bc-8510-919e-2da40462efb9",
+            "fde3d181-c679-876d-80a4-f88d69a22465"
           ]
         },
         {
-          "id": 2,
+          "id": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "habitIds": [
-            4,
-            5,
-            6
+            "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
+            "4ef82761-2a68-8077-bbd6-0741c06e2c92",
+            "3d9b1987-b9d2-858e-883a-3c1e0f976dc6"
           ]
         }
       ],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-13",
               "state": "done",
@@ -5273,7 +5273,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-13",
               "state": "offday",
@@ -5282,7 +5282,7 @@
               "skipped": false
             }
           ],
-          "3": [
+          "fde3d181-c679-876d-80a4-f88d69a22465": [
             {
               "date": "2027-03-13",
               "state": "paused",
@@ -5291,7 +5291,7 @@
               "skipped": false
             }
           ],
-          "4": [
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": [
             {
               "date": "2027-03-13",
               "state": "done",
@@ -5300,7 +5300,7 @@
               "skipped": false
             }
           ],
-          "5": [
+          "4ef82761-2a68-8077-bbd6-0741c06e2c92": [
             {
               "date": "2027-03-13",
               "state": "offday",
@@ -5309,7 +5309,7 @@
               "skipped": false
             }
           ],
-          "6": [
+          "3d9b1987-b9d2-858e-883a-3c1e0f976dc6": [
             {
               "date": "2027-03-13",
               "state": "pending",
@@ -5320,42 +5320,42 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 1,
             "last7": 1,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "3": {
+          "fde3d181-c679-876d-80a4-f88d69a22465": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "4": {
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 1,
             "last7": 1,
             "week": null
           },
-          "5": {
+          "4ef82761-2a68-8077-bbd6-0741c06e2c92": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "6": {
+          "3d9b1987-b9d2-858e-883a-3c1e0f976dc6": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
@@ -5373,14 +5373,14 @@
           }
         ],
         "routinePending": {
-          "1": [],
-          "2": [
-            6
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": [],
+          "4e468c28-cc85-869a-b05b-d41cd16928d2": [
+            "3d9b1987-b9d2-858e-883a-3c1e0f976dc6"
           ]
         },
         "routineDone": {
-          "1": true,
-          "2": false
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": true,
+          "4e468c28-cc85-869a-b05b-d41cd16928d2": false
         },
         "weekly": {
           "totalDone": 0,
@@ -5389,43 +5389,43 @@
           "footer": "No pressure. Progress happens at its own pace.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 0,
               "possible": 7,
               "streak": 1
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 0,
               "possible": 3,
               "streak": 0
             },
             {
-              "habitId": 3,
-              "name": "Habit 3",
+              "habitId": "fde3d181-c679-876d-80a4-f88d69a22465",
+              "name": "Habit fde3d181-c679-876d-80a4-f88d69a22465",
               "done": 0,
               "possible": 6,
               "streak": 0
             },
             {
-              "habitId": 4,
-              "name": "Habit 4",
+              "habitId": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
+              "name": "Habit 7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "done": 0,
               "possible": 7,
               "streak": 1
             },
             {
-              "habitId": 5,
-              "name": "Habit 5",
+              "habitId": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
+              "name": "Habit 4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "done": 0,
               "possible": 3,
               "streak": 0
             },
             {
-              "habitId": 6,
-              "name": "Habit 6",
+              "habitId": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
+              "name": "Habit 3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "done": 0,
               "possible": 7,
               "streak": 0
@@ -5445,7 +5445,7 @@
       ],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -5453,11 +5453,11 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -5465,7 +5465,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": [
             {
               "date": "2027-03-13",
@@ -5477,16 +5477,16 @@
       ],
       "routines": [
         {
-          "id": 1,
+          "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "habitIds": [
-            1,
-            2
+            "82c5585f-faef-85a4-b3cf-63da84c98a94",
+            "bf041d7b-c3bc-8510-919e-2da40462efb9"
           ]
         }
       ],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-13",
               "state": "lowday",
@@ -5495,7 +5495,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-13",
               "state": "lowday",
@@ -5506,14 +5506,14 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 1,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
@@ -5531,10 +5531,10 @@
           }
         ],
         "routinePending": {
-          "1": []
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": []
         },
         "routineDone": {
-          "1": true
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": true
         },
         "weekly": {
           "totalDone": 0,
@@ -5543,15 +5543,15 @@
           "footer": "No pressure. Progress happens at its own pace.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 0,
               "possible": 7,
               "streak": 0
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 0,
               "possible": 7,
               "streak": 0
@@ -5569,7 +5569,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "weekly",
           "weeklyTarget": 3,
           "days": null,
@@ -5607,7 +5607,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "weekly",
           "weeklyTarget": 2,
           "days": null,
@@ -5643,7 +5643,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "notdone",
@@ -5701,7 +5701,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-08",
               "state": "notdone",
@@ -5761,7 +5761,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -5771,7 +5771,7 @@
               "target": 3
             }
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -5849,15 +5849,15 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 4,
               "possible": 4,
               "streak": null
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 3,
               "possible": 3,
               "streak": null
@@ -5875,7 +5875,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "weekly",
           "weeklyTarget": 2,
           "days": null,
@@ -5908,7 +5908,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "weekly",
           "weeklyTarget": 4,
           "days": null,
@@ -5934,7 +5934,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -5985,7 +5985,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-08",
               "state": "notdone",
@@ -6038,7 +6038,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -6048,7 +6048,7 @@
               "target": 2
             }
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -6119,15 +6119,15 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 4,
               "possible": 4,
               "streak": null
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 1,
               "possible": 4,
               "streak": null
@@ -6145,7 +6145,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -6205,7 +6205,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -6272,7 +6272,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 8,
             "graceUsed": 2,
             "bestStreak": 8,
@@ -6354,8 +6354,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 2,
               "possible": 3,
               "streak": 8
@@ -6373,7 +6373,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -6449,7 +6449,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-01",
               "state": "done",
@@ -6551,7 +6551,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 6,
             "graceUsed": 1,
             "bestStreak": 6,
@@ -6668,8 +6668,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 5,
               "possible": 7,
               "streak": 6
@@ -6687,7 +6687,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -6758,7 +6758,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -6811,7 +6811,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 10,
@@ -6879,8 +6879,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 5,
               "possible": 7,
               "streak": 1
@@ -6898,7 +6898,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -6934,7 +6934,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-09",
               "state": "beforestart",
@@ -6980,7 +6980,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 4,
             "graceUsed": 0,
             "bestStreak": 4,
@@ -7041,8 +7041,8 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 3,
               "possible": 3,
               "streak": 4
@@ -7060,7 +7060,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -7136,7 +7136,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-04",
               "state": "done",
@@ -7210,7 +7210,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 11,
             "graceUsed": 1,
             "bestStreak": 11,
@@ -7299,8 +7299,8 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 6,
               "possible": 7,
               "streak": 11
@@ -7318,7 +7318,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -7356,7 +7356,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -7387,7 +7387,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-02",
               "state": "done",
@@ -7480,7 +7480,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-02",
               "state": "paused",
@@ -7575,14 +7575,14 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 5,
             "graceUsed": 0,
             "bestStreak": 5,
             "last7": 1,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 1,
@@ -7692,15 +7692,15 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 0,
               "possible": 0,
               "streak": 5
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 2,
               "possible": 2,
               "streak": 1
@@ -7718,7 +7718,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "weekly",
           "weeklyTarget": null,
           "days": null,
@@ -7761,7 +7761,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "weekly",
           "weeklyTarget": null,
           "days": null,
@@ -7782,7 +7782,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-08",
               "state": "done",
@@ -7854,7 +7854,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-08",
               "state": "beforestart",
@@ -7928,7 +7928,7 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -7938,7 +7938,7 @@
               "target": 3
             }
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -8030,15 +8030,15 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 4,
               "possible": 4,
               "streak": null
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 1,
               "possible": 2,
               "streak": null
@@ -8058,7 +8058,7 @@
       ],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -8096,7 +8096,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -8124,7 +8124,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "frequency": "weekly",
           "weeklyTarget": null,
           "days": null,
@@ -8145,7 +8145,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-09",
               "state": "notdone",
@@ -8210,7 +8210,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-09",
               "state": "notdone",
@@ -8275,7 +8275,7 @@
               "skipped": false
             }
           ],
-          "3": [
+          "fde3d181-c679-876d-80a4-f88d69a22465": [
             {
               "date": "2027-03-09",
               "state": "notdone",
@@ -8342,21 +8342,21 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 5,
             "graceUsed": 1,
             "bestStreak": 5,
             "last7": 5,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 1,
             "last7": 2,
             "week": null
           },
-          "3": {
+          "fde3d181-c679-876d-80a4-f88d69a22465": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -8441,22 +8441,22 @@
           "footer": "More than half, that\u0027s a win. Keep it up.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 5,
               "possible": 6,
               "streak": 5
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 1,
               "possible": 4,
               "streak": 1
             },
             {
-              "habitId": 3,
-              "name": "Habit 3",
+              "habitId": "fde3d181-c679-876d-80a4-f88d69a22465",
+              "name": "Habit fde3d181-c679-876d-80a4-f88d69a22465",
               "done": 1,
               "possible": 3,
               "streak": null
@@ -8474,7 +8474,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "weekdays",
           "weeklyTarget": null,
           "days": [
@@ -8506,7 +8506,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "weekly",
           "weeklyTarget": null,
           "days": null,
@@ -8542,7 +8542,7 @@
       "routines": [],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-10",
               "state": "done",
@@ -8600,7 +8600,7 @@
               "skipped": false
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-10",
               "state": "notdone",
@@ -8660,14 +8660,14 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 3,
             "graceUsed": 0,
             "bestStreak": 3,
             "last7": 2,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": null,
             "graceUsed": null,
             "bestStreak": null,
@@ -8745,15 +8745,15 @@
           "footer": "You\u0027re on fire. Keep going.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 3,
               "possible": 3,
               "streak": 3
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 4,
               "possible": 4,
               "streak": null
@@ -8771,7 +8771,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -8779,7 +8779,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": [
             {
               "date": "2027-03-13",
@@ -8790,7 +8790,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -8798,7 +8798,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": [
             {
               "date": "2027-03-13",
@@ -8808,7 +8808,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -8829,16 +8829,16 @@
       ],
       "routines": [
         {
-          "id": 1,
+          "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "habitIds": [
-            1,
-            2
+            "82c5585f-faef-85a4-b3cf-63da84c98a94",
+            "bf041d7b-c3bc-8510-919e-2da40462efb9"
           ]
         }
       ],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-11",
               "state": "notdone",
@@ -8861,7 +8861,7 @@
               "skipped": true
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-11",
               "state": "notdone",
@@ -8884,7 +8884,7 @@
               "skipped": false
             }
           ],
-          "3": [
+          "fde3d181-c679-876d-80a4-f88d69a22465": [
             {
               "date": "2027-03-11",
               "state": "notdone",
@@ -8909,21 +8909,21 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "3": {
+          "fde3d181-c679-876d-80a4-f88d69a22465": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
@@ -8955,12 +8955,12 @@
           }
         ],
         "routinePending": {
-          "1": [
-            2
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": [
+            "bf041d7b-c3bc-8510-919e-2da40462efb9"
           ]
         },
         "routineDone": {
-          "1": false
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": false
         },
         "weekly": {
           "totalDone": 0,
@@ -8969,22 +8969,22 @@
           "footer": "No pressure. Progress happens at its own pace.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 0,
               "possible": 7,
               "streak": 0
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 0,
               "possible": 7,
               "streak": 0
             },
             {
-              "habitId": 3,
-              "name": "Habit 3",
+              "habitId": "fde3d181-c679-876d-80a4-f88d69a22465",
+              "name": "Habit fde3d181-c679-876d-80a4-f88d69a22465",
               "done": 0,
               "possible": 7,
               "streak": 0
@@ -9002,7 +9002,7 @@
       "lowDays": [],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -9010,7 +9010,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": [
             {
               "date": "2027-03-11",
@@ -9027,7 +9027,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -9035,7 +9035,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "logs": [
             {
               "date": "2027-03-13",
@@ -9045,7 +9045,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -9053,7 +9053,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 2,
+          "routineId": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "logs": [
             {
               "date": "2027-03-13",
@@ -9064,7 +9064,7 @@
           ]
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "frequency": "daily",
           "weeklyTarget": null,
           "days": null,
@@ -9072,7 +9072,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 2,
+          "routineId": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "logs": [
             {
               "date": "2027-03-13",
@@ -9084,23 +9084,23 @@
       ],
       "routines": [
         {
-          "id": 1,
+          "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "habitIds": [
-            1,
-            2
+            "82c5585f-faef-85a4-b3cf-63da84c98a94",
+            "bf041d7b-c3bc-8510-919e-2da40462efb9"
           ]
         },
         {
-          "id": 2,
+          "id": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "habitIds": [
-            3,
-            4
+            "fde3d181-c679-876d-80a4-f88d69a22465",
+            "7c712f8d-44ce-8102-92b2-a4c32e6c953b"
           ]
         }
       ],
       "expected": {
         "days": {
-          "1": [
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
             {
               "date": "2027-03-11",
               "state": "partial",
@@ -9123,7 +9123,7 @@
               "skipped": true
             }
           ],
-          "2": [
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": [
             {
               "date": "2027-03-11",
               "state": "notdone",
@@ -9146,7 +9146,7 @@
               "skipped": false
             }
           ],
-          "3": [
+          "fde3d181-c679-876d-80a4-f88d69a22465": [
             {
               "date": "2027-03-11",
               "state": "notdone",
@@ -9169,7 +9169,7 @@
               "skipped": true
             }
           ],
-          "4": [
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": [
             {
               "date": "2027-03-11",
               "state": "notdone",
@@ -9194,28 +9194,28 @@
           ]
         },
         "stats": {
-          "1": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "2": {
+          "bf041d7b-c3bc-8510-919e-2da40462efb9": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 1,
             "last7": 1,
             "week": null
           },
-          "3": {
+          "fde3d181-c679-876d-80a4-f88d69a22465": {
             "streak": 0,
             "graceUsed": 0,
             "bestStreak": 0,
             "last7": 0,
             "week": null
           },
-          "4": {
+          "7c712f8d-44ce-8102-92b2-a4c32e6c953b": {
             "streak": 1,
             "graceUsed": 0,
             "bestStreak": 1,
@@ -9247,12 +9247,12 @@
           }
         ],
         "routinePending": {
-          "1": [],
-          "2": []
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": [],
+          "4e468c28-cc85-869a-b05b-d41cd16928d2": []
         },
         "routineDone": {
-          "1": true,
-          "2": true
+          "4e0eec15-8ab9-826c-b712-ddb8b9eb3180": true,
+          "4e468c28-cc85-869a-b05b-d41cd16928d2": true
         },
         "weekly": {
           "totalDone": 0,
@@ -9261,29 +9261,29 @@
           "footer": "No pressure. Progress happens at its own pace.",
           "habits": [
             {
-              "habitId": 1,
-              "name": "Habit 1",
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
               "done": 0,
               "possible": 7,
               "streak": 0
             },
             {
-              "habitId": 2,
-              "name": "Habit 2",
+              "habitId": "bf041d7b-c3bc-8510-919e-2da40462efb9",
+              "name": "Habit bf041d7b-c3bc-8510-919e-2da40462efb9",
               "done": 0,
               "possible": 7,
               "streak": 1
             },
             {
-              "habitId": 3,
-              "name": "Habit 3",
+              "habitId": "fde3d181-c679-876d-80a4-f88d69a22465",
+              "name": "Habit fde3d181-c679-876d-80a4-f88d69a22465",
               "done": 0,
               "possible": 7,
               "streak": 0
             },
             {
-              "habitId": 4,
-              "name": "Habit 4",
+              "habitId": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
+              "name": "Habit 7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "done": 0,
               "possible": 7,
               "streak": 1
@@ -9964,14 +9964,14 @@
       "graceDaysPerWeek": 1,
       "lowDays": [],
       "todayOrder": [
-        "h:99",
-        "h:2",
-        "r:1",
-        "h:1"
+        "h:6d5b1b4f-7af8-88b3-8f62-68b25b1797dc",
+        "h:bf041d7b-c3bc-8510-919e-2da40462efb9",
+        "r:4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
+        "h:82c5585f-faef-85a4-b3cf-63da84c98a94"
       ],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Water",
           "kind": "build",
           "frequency": "daily",
@@ -9994,7 +9994,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Read",
           "kind": "build",
           "frequency": "daily",
@@ -10011,7 +10011,7 @@
           "logs": []
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Stretch",
           "kind": "build",
           "frequency": "daily",
@@ -10028,7 +10028,7 @@
           "logs": []
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "name": "Journal",
           "kind": "build",
           "frequency": "daily",
@@ -10043,7 +10043,7 @@
           "logs": []
         },
         {
-          "id": 5,
+          "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
           "name": "Walk",
           "kind": "build",
           "frequency": "daily",
@@ -10060,7 +10060,7 @@
           "logs": []
         },
         {
-          "id": 6,
+          "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
           "name": "Tea",
           "kind": "build",
           "frequency": "daily",
@@ -10070,18 +10070,18 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "reminderTimes": [],
           "logs": []
         }
       ],
       "routines": [
         {
-          "id": 1,
+          "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "name": "Evening",
           "reminderTime": "22:00",
           "habitIds": [
-            6
+            "3d9b1987-b9d2-858e-883a-3c1e0f976dc6"
           ]
         }
       ],
@@ -10090,42 +10090,42 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "Walk",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Stretch",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Read",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 6,
+              "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "name": "Tea",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Water",
               "state": "done",
               "count": 1,
               "timesPerDay": 1
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Journal",
               "state": "open",
               "count": 0,
@@ -10140,42 +10140,42 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "Walk",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Stretch",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Read",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 6,
+              "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "name": "Tea",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Water",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Journal",
               "state": "open",
               "count": 0,
@@ -10197,7 +10197,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "\u00E9clair",
           "kind": "build",
           "frequency": "daily",
@@ -10214,7 +10214,7 @@
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Eclair",
           "kind": "build",
           "frequency": "daily",
@@ -10231,7 +10231,7 @@
           "logs": []
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "apple",
           "kind": "build",
           "frequency": "daily",
@@ -10248,7 +10248,7 @@
           "logs": []
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "name": "Banana",
           "kind": "build",
           "frequency": "daily",
@@ -10266,7 +10266,7 @@
           "logs": []
         },
         {
-          "id": 5,
+          "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
           "name": "zest",
           "kind": "build",
           "frequency": "daily",
@@ -10281,7 +10281,7 @@
           "logs": []
         },
         {
-          "id": 6,
+          "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
           "name": "Apple",
           "kind": "build",
           "frequency": "daily",
@@ -10296,7 +10296,7 @@
           "logs": []
         },
         {
-          "id": 7,
+          "id": "588fd9a0-466c-871d-8c45-4a1d22879c49",
           "name": "Oats",
           "kind": "build",
           "frequency": "daily",
@@ -10306,18 +10306,18 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "reminderTimes": [],
           "logs": []
         }
       ],
       "routines": [
         {
-          "id": 1,
+          "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "name": "ECLAIR",
           "reminderTime": "09:00",
           "habitIds": [
-            7
+            "588fd9a0-466c-871d-8c45-4a1d22879c49"
           ]
         }
       ],
@@ -10326,49 +10326,49 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Banana",
               "state": "open",
               "count": 0,
               "timesPerDay": 2
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "apple",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
-              "name": "\u00E9clair",
-              "state": "open",
-              "count": 0,
-              "timesPerDay": 1
-            },
-            {
-              "id": 7,
+              "id": "588fd9a0-466c-871d-8c45-4a1d22879c49",
               "name": "Oats",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "\u00E9clair",
+              "state": "open",
+              "count": 0,
+              "timesPerDay": 1
+            },
+            {
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Eclair",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 6,
+              "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "name": "Apple",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "zest",
               "state": "open",
               "count": 0,
@@ -10383,49 +10383,49 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Banana",
               "state": "open",
               "count": 0,
               "timesPerDay": 2
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "apple",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
-              "name": "\u00E9clair",
-              "state": "open",
-              "count": 0,
-              "timesPerDay": 1
-            },
-            {
-              "id": 7,
+              "id": "588fd9a0-466c-871d-8c45-4a1d22879c49",
               "name": "Oats",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "\u00E9clair",
+              "state": "open",
+              "count": 0,
+              "timesPerDay": 1
+            },
+            {
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Eclair",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 6,
+              "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "name": "Apple",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "zest",
               "state": "open",
               "count": 0,
@@ -10447,7 +10447,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Water",
           "kind": "build",
           "frequency": "daily",
@@ -10464,7 +10464,7 @@
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Brush",
           "kind": "build",
           "frequency": "daily",
@@ -10474,7 +10474,7 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "reminderTimes": [],
           "logs": [
             {
@@ -10485,7 +10485,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Floss",
           "kind": "build",
           "frequency": "weekdays",
@@ -10497,12 +10497,12 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "reminderTimes": [],
           "logs": []
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "name": "Stretch",
           "kind": "build",
           "frequency": "daily",
@@ -10512,12 +10512,12 @@
           "startDate": "2027-03-01",
           "pausedFrom": "2027-03-09",
           "pausedUntil": "2027-03-12",
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "reminderTimes": [],
           "logs": []
         },
         {
-          "id": 5,
+          "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
           "name": "Shave",
           "kind": "build",
           "frequency": "daily",
@@ -10527,12 +10527,12 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": null,
-          "routineId": 1,
+          "routineId": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "reminderTimes": [],
           "logs": []
         },
         {
-          "id": 6,
+          "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
           "name": "Plan",
           "kind": "build",
           "frequency": "daily",
@@ -10542,29 +10542,29 @@
           "startDate": "2027-03-01",
           "pausedFrom": null,
           "pausedUntil": "2027-03-20",
-          "routineId": 2,
+          "routineId": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "reminderTimes": [],
           "logs": []
         }
       ],
       "routines": [
         {
-          "id": 1,
+          "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180",
           "name": "Morning",
           "reminderTime": "07:00",
           "habitIds": [
-            4,
-            2,
-            3,
-            5
+            "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
+            "bf041d7b-c3bc-8510-919e-2da40462efb9",
+            "fde3d181-c679-876d-80a4-f88d69a22465",
+            "4ef82761-2a68-8077-bbd6-0741c06e2c92"
           ]
         },
         {
-          "id": 2,
+          "id": "4e468c28-cc85-869a-b05b-d41cd16928d2",
           "name": "Work",
           "reminderTime": null,
           "habitIds": [
-            6
+            "3d9b1987-b9d2-858e-883a-3c1e0f976dc6"
           ]
         }
       ],
@@ -10573,21 +10573,21 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Brush",
               "state": "done",
               "count": 1,
               "timesPerDay": 1
             },
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "Shave",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Water",
               "state": "open",
               "count": 0,
@@ -10602,28 +10602,28 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Brush",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Floss",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "Shave",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Water",
               "state": "open",
               "count": 0,
@@ -10643,12 +10643,12 @@
       "graceDaysPerWeek": 1,
       "lowDays": [],
       "todayOrder": [
-        "h:2",
-        "h:1"
+        "h:bf041d7b-c3bc-8510-919e-2da40462efb9",
+        "h:82c5585f-faef-85a4-b3cf-63da84c98a94"
       ],
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Water",
           "kind": "build",
           "frequency": "daily",
@@ -10663,7 +10663,7 @@
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Sugar",
           "kind": "letGo",
           "frequency": "daily",
@@ -10684,7 +10684,7 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Water",
               "state": "open",
               "count": 0,
@@ -10699,7 +10699,7 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Water",
               "state": "open",
               "count": 0,
@@ -10721,7 +10721,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Range",
           "kind": "build",
           "frequency": "daily",
@@ -10736,7 +10736,7 @@
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Until",
           "kind": "build",
           "frequency": "daily",
@@ -10751,7 +10751,7 @@
           "logs": []
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "From tomorrow",
           "kind": "build",
           "frequency": "daily",
@@ -10766,7 +10766,7 @@
           "logs": []
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "name": "Ended",
           "kind": "build",
           "frequency": "daily",
@@ -10787,14 +10787,14 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Ended",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "From tomorrow",
               "state": "open",
               "count": 0,
@@ -10809,14 +10809,14 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Ended",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Range",
               "state": "open",
               "count": 0,
@@ -10838,7 +10838,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Gym",
           "kind": "build",
           "frequency": "weekdays",
@@ -10857,7 +10857,7 @@
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Swim",
           "kind": "build",
           "frequency": "weekdays",
@@ -10880,7 +10880,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Water",
           "kind": "build",
           "frequency": "daily",
@@ -10901,14 +10901,14 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Swim",
               "state": "done",
               "count": 1,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Water",
               "state": "open",
               "count": 0,
@@ -10923,14 +10923,14 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Gym",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Water",
               "state": "open",
               "count": 0,
@@ -10952,7 +10952,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Today",
           "kind": "build",
           "frequency": "daily",
@@ -10967,7 +10967,7 @@
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Tomorrow",
           "kind": "build",
           "frequency": "daily",
@@ -10982,7 +10982,7 @@
           "logs": []
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Later",
           "kind": "build",
           "frequency": "daily",
@@ -11003,7 +11003,7 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Today",
               "state": "open",
               "count": 0,
@@ -11018,14 +11018,14 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Today",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Tomorrow",
               "state": "open",
               "count": 0,
@@ -11047,7 +11047,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Earlier",
           "kind": "build",
           "frequency": "weekly",
@@ -11073,7 +11073,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Today",
           "kind": "build",
           "frequency": "weekly",
@@ -11099,7 +11099,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Default",
           "kind": "build",
           "frequency": "weekly",
@@ -11125,7 +11125,7 @@
           ]
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "name": "Last week",
           "kind": "build",
           "frequency": "weekly",
@@ -11152,21 +11152,21 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Default",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Last week",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Today",
               "state": "done",
               "count": 1,
@@ -11181,14 +11181,14 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Default",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Last week",
               "state": "open",
               "count": 0,
@@ -11210,7 +11210,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Earlier",
           "kind": "build",
           "frequency": "weekly",
@@ -11231,7 +11231,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Today",
           "kind": "build",
           "frequency": "weekly",
@@ -11252,7 +11252,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Skipped",
           "kind": "build",
           "frequency": "weekly",
@@ -11279,14 +11279,14 @@
           "date": "2027-03-14",
           "habits": [
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Skipped",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Today",
               "state": "done",
               "count": 1,
@@ -11301,21 +11301,21 @@
           "date": "2027-03-15",
           "habits": [
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Earlier",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Skipped",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Today",
               "state": "open",
               "count": 0,
@@ -11339,7 +11339,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Open",
           "kind": "build",
           "frequency": "daily",
@@ -11354,7 +11354,7 @@
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Done",
           "kind": "build",
           "frequency": "daily",
@@ -11375,7 +11375,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Some",
           "kind": "build",
           "frequency": "daily",
@@ -11396,7 +11396,7 @@
           ]
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "name": "Reached",
           "kind": "build",
           "frequency": "daily",
@@ -11423,28 +11423,28 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Done",
               "state": "done",
               "count": 1,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Open",
               "state": "rest",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Reached",
               "state": "done",
               "count": 2,
               "timesPerDay": 2
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Some",
               "state": "rest",
               "count": 1,
@@ -11459,28 +11459,28 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Done",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Open",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Reached",
               "state": "open",
               "count": 0,
               "timesPerDay": 2
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Some",
               "state": "open",
               "count": 0,
@@ -11502,7 +11502,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Partial",
           "kind": "build",
           "frequency": "daily",
@@ -11523,7 +11523,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Full",
           "kind": "build",
           "frequency": "daily",
@@ -11544,7 +11544,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Count reached",
           "kind": "build",
           "frequency": "daily",
@@ -11565,7 +11565,7 @@
           ]
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "name": "Target raised",
           "kind": "build",
           "frequency": "daily",
@@ -11586,7 +11586,7 @@
           ]
         },
         {
-          "id": 5,
+          "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
           "name": "Skipped",
           "kind": "build",
           "frequency": "daily",
@@ -11607,7 +11607,7 @@
           ]
         },
         {
-          "id": 6,
+          "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
           "name": "Yesterday",
           "kind": "build",
           "frequency": "daily",
@@ -11634,42 +11634,42 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Count reached",
               "state": "done",
               "count": 3,
               "timesPerDay": 3
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Full",
               "state": "done",
               "count": 2,
               "timesPerDay": 2
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Partial",
               "state": "partial",
               "count": 1,
               "timesPerDay": 3
             },
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "Skipped",
               "state": "open",
               "count": 0,
               "timesPerDay": 2
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Target raised",
               "state": "done",
               "count": 1,
               "timesPerDay": 3
             },
             {
-              "id": 6,
+              "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "name": "Yesterday",
               "state": "open",
               "count": 0,
@@ -11684,42 +11684,42 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Count reached",
               "state": "open",
               "count": 0,
               "timesPerDay": 3
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Full",
               "state": "open",
               "count": 0,
               "timesPerDay": 2
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Partial",
               "state": "open",
               "count": 0,
               "timesPerDay": 3
             },
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "Skipped",
               "state": "open",
               "count": 0,
               "timesPerDay": 2
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Target raised",
               "state": "open",
               "count": 0,
               "timesPerDay": 3
             },
             {
-              "id": 6,
+              "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "name": "Yesterday",
               "state": "open",
               "count": 0,
@@ -11741,7 +11741,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Habit 1",
           "kind": "build",
           "frequency": "daily",
@@ -11762,7 +11762,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Habit 2",
           "kind": "build",
           "frequency": "daily",
@@ -11777,7 +11777,7 @@
           "logs": []
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Habit 3",
           "kind": "build",
           "frequency": "daily",
@@ -11792,7 +11792,7 @@
           "logs": []
         },
         {
-          "id": 4,
+          "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
           "name": "Habit 4",
           "kind": "build",
           "frequency": "daily",
@@ -11807,7 +11807,7 @@
           "logs": []
         },
         {
-          "id": 5,
+          "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
           "name": "Habit 5",
           "kind": "build",
           "frequency": "daily",
@@ -11822,7 +11822,7 @@
           "logs": []
         },
         {
-          "id": 6,
+          "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
           "name": "Habit 6",
           "kind": "build",
           "frequency": "daily",
@@ -11837,7 +11837,7 @@
           "logs": []
         },
         {
-          "id": 7,
+          "id": "588fd9a0-466c-871d-8c45-4a1d22879c49",
           "name": "Habit 7",
           "kind": "build",
           "frequency": "daily",
@@ -11852,7 +11852,7 @@
           "logs": []
         },
         {
-          "id": 8,
+          "id": "fac58e9a-e660-8a9a-9772-ac42a661b4d5",
           "name": "Habit 8",
           "kind": "build",
           "frequency": "daily",
@@ -11867,7 +11867,7 @@
           "logs": []
         },
         {
-          "id": 9,
+          "id": "73b5d336-ce15-86f0-afe7-d951719c4400",
           "name": "Habit 9",
           "kind": "build",
           "frequency": "daily",
@@ -11888,7 +11888,7 @@
           ]
         },
         {
-          "id": 10,
+          "id": "51087f38-4238-87e3-bf18-55c2ae5da892",
           "name": "Habit 10",
           "kind": "build",
           "frequency": "daily",
@@ -11903,7 +11903,7 @@
           "logs": []
         },
         {
-          "id": 11,
+          "id": "22047c1e-2923-80ef-96b7-5de2464296ad",
           "name": "Habit 11",
           "kind": "build",
           "frequency": "daily",
@@ -11918,7 +11918,7 @@
           "logs": []
         },
         {
-          "id": 12,
+          "id": "24faaf7c-70cc-880c-9d80-7647849df79a",
           "name": "Habit 12",
           "kind": "build",
           "frequency": "daily",
@@ -11933,7 +11933,7 @@
           "logs": []
         },
         {
-          "id": 13,
+          "id": "a9398c59-d056-8279-9ae9-df57b44e62b7",
           "name": "Habit 13",
           "kind": "build",
           "frequency": "daily",
@@ -11948,7 +11948,7 @@
           "logs": []
         },
         {
-          "id": 14,
+          "id": "bf34f8a6-cc8c-8aa0-806a-d84f242a7ee2",
           "name": "Habit 14",
           "kind": "build",
           "frequency": "daily",
@@ -11963,7 +11963,7 @@
           "logs": []
         },
         {
-          "id": 15,
+          "id": "cb44ce83-c5bd-8fef-8f5b-7610119be444",
           "name": "Habit 15",
           "kind": "build",
           "frequency": "daily",
@@ -11978,7 +11978,7 @@
           "logs": []
         },
         {
-          "id": 16,
+          "id": "62e9af31-df53-847a-b752-6fc6b02b9518",
           "name": "Habit 16",
           "kind": "build",
           "frequency": "daily",
@@ -11993,7 +11993,7 @@
           "logs": []
         },
         {
-          "id": 17,
+          "id": "a832ef5e-fdf0-8400-84c0-9d7ce3990cc7",
           "name": "Habit 17",
           "kind": "build",
           "frequency": "daily",
@@ -12008,7 +12008,7 @@
           "logs": []
         },
         {
-          "id": 18,
+          "id": "183e0024-eb5d-8328-9195-88148964b8d9",
           "name": "Habit 18",
           "kind": "build",
           "frequency": "daily",
@@ -12023,7 +12023,7 @@
           "logs": []
         },
         {
-          "id": 19,
+          "id": "8e742a74-89b4-863f-9ae2-8f30d2d4a179",
           "name": "Habit 19",
           "kind": "build",
           "frequency": "daily",
@@ -12038,7 +12038,7 @@
           "logs": []
         },
         {
-          "id": 20,
+          "id": "56be9219-2f8a-8966-9a85-49dfbe475c26",
           "name": "Habit 20",
           "kind": "build",
           "frequency": "daily",
@@ -12053,7 +12053,7 @@
           "logs": []
         },
         {
-          "id": 21,
+          "id": "592ee7a0-3d78-896e-af9d-bc53c2dd1ab1",
           "name": "Habit 21",
           "kind": "build",
           "frequency": "daily",
@@ -12068,7 +12068,7 @@
           "logs": []
         },
         {
-          "id": 22,
+          "id": "b33bd49b-a0c3-8858-91eb-58734eec6f96",
           "name": "Habit 22",
           "kind": "build",
           "frequency": "daily",
@@ -12083,7 +12083,7 @@
           "logs": []
         },
         {
-          "id": 23,
+          "id": "b26bccff-a67d-89ca-986d-c9768af6d05b",
           "name": "Habit 23",
           "kind": "build",
           "frequency": "daily",
@@ -12098,7 +12098,7 @@
           "logs": []
         },
         {
-          "id": 24,
+          "id": "90752c91-b611-8fe4-8928-0f4a261ea3cc",
           "name": "Habit 24",
           "kind": "build",
           "frequency": "daily",
@@ -12113,7 +12113,7 @@
           "logs": []
         },
         {
-          "id": 25,
+          "id": "fe0db160-7cea-80ae-bce1-89f113751040",
           "name": "Habit 25",
           "kind": "build",
           "frequency": "daily",
@@ -12128,7 +12128,7 @@
           "logs": []
         },
         {
-          "id": 26,
+          "id": "0fc191df-284f-843c-859b-111858190745",
           "name": "Habit 26",
           "kind": "build",
           "frequency": "daily",
@@ -12149,7 +12149,7 @@
           ]
         },
         {
-          "id": 27,
+          "id": "0c1b3f4e-8e35-8a5f-91a4-df6b57eb5c9f",
           "name": "Habit 27",
           "kind": "build",
           "frequency": "daily",
@@ -12170,175 +12170,175 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Habit 1",
               "state": "done",
               "count": 1,
               "timesPerDay": 1
             },
             {
-              "id": 10,
+              "id": "51087f38-4238-87e3-bf18-55c2ae5da892",
               "name": "Habit 10",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 11,
+              "id": "22047c1e-2923-80ef-96b7-5de2464296ad",
               "name": "Habit 11",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 12,
+              "id": "24faaf7c-70cc-880c-9d80-7647849df79a",
               "name": "Habit 12",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 13,
+              "id": "a9398c59-d056-8279-9ae9-df57b44e62b7",
               "name": "Habit 13",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 14,
+              "id": "bf34f8a6-cc8c-8aa0-806a-d84f242a7ee2",
               "name": "Habit 14",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 15,
+              "id": "cb44ce83-c5bd-8fef-8f5b-7610119be444",
               "name": "Habit 15",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 16,
+              "id": "62e9af31-df53-847a-b752-6fc6b02b9518",
               "name": "Habit 16",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 17,
+              "id": "a832ef5e-fdf0-8400-84c0-9d7ce3990cc7",
               "name": "Habit 17",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 18,
+              "id": "183e0024-eb5d-8328-9195-88148964b8d9",
               "name": "Habit 18",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 19,
+              "id": "8e742a74-89b4-863f-9ae2-8f30d2d4a179",
               "name": "Habit 19",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Habit 2",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 20,
+              "id": "56be9219-2f8a-8966-9a85-49dfbe475c26",
               "name": "Habit 20",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 21,
+              "id": "592ee7a0-3d78-896e-af9d-bc53c2dd1ab1",
               "name": "Habit 21",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 22,
+              "id": "b33bd49b-a0c3-8858-91eb-58734eec6f96",
               "name": "Habit 22",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 23,
+              "id": "b26bccff-a67d-89ca-986d-c9768af6d05b",
               "name": "Habit 23",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 24,
+              "id": "90752c91-b611-8fe4-8928-0f4a261ea3cc",
               "name": "Habit 24",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 25,
+              "id": "fe0db160-7cea-80ae-bce1-89f113751040",
               "name": "Habit 25",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 26,
+              "id": "0fc191df-284f-843c-859b-111858190745",
               "name": "Habit 26",
               "state": "done",
               "count": 1,
               "timesPerDay": 1
             },
             {
-              "id": 27,
+              "id": "0c1b3f4e-8e35-8a5f-91a4-df6b57eb5c9f",
               "name": "Habit 27",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Habit 3",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Habit 4",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "Habit 5",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 6,
+              "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "name": "Habit 6",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 7,
+              "id": "588fd9a0-466c-871d-8c45-4a1d22879c49",
               "name": "Habit 7",
               "state": "open",
               "count": 0,
@@ -12353,175 +12353,175 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Habit 1",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 10,
+              "id": "51087f38-4238-87e3-bf18-55c2ae5da892",
               "name": "Habit 10",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 11,
+              "id": "22047c1e-2923-80ef-96b7-5de2464296ad",
               "name": "Habit 11",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 12,
+              "id": "24faaf7c-70cc-880c-9d80-7647849df79a",
               "name": "Habit 12",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 13,
+              "id": "a9398c59-d056-8279-9ae9-df57b44e62b7",
               "name": "Habit 13",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 14,
+              "id": "bf34f8a6-cc8c-8aa0-806a-d84f242a7ee2",
               "name": "Habit 14",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 15,
+              "id": "cb44ce83-c5bd-8fef-8f5b-7610119be444",
               "name": "Habit 15",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 16,
+              "id": "62e9af31-df53-847a-b752-6fc6b02b9518",
               "name": "Habit 16",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 17,
+              "id": "a832ef5e-fdf0-8400-84c0-9d7ce3990cc7",
               "name": "Habit 17",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 18,
+              "id": "183e0024-eb5d-8328-9195-88148964b8d9",
               "name": "Habit 18",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 19,
+              "id": "8e742a74-89b4-863f-9ae2-8f30d2d4a179",
               "name": "Habit 19",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Habit 2",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 20,
+              "id": "56be9219-2f8a-8966-9a85-49dfbe475c26",
               "name": "Habit 20",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 21,
+              "id": "592ee7a0-3d78-896e-af9d-bc53c2dd1ab1",
               "name": "Habit 21",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 22,
+              "id": "b33bd49b-a0c3-8858-91eb-58734eec6f96",
               "name": "Habit 22",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 23,
+              "id": "b26bccff-a67d-89ca-986d-c9768af6d05b",
               "name": "Habit 23",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 24,
+              "id": "90752c91-b611-8fe4-8928-0f4a261ea3cc",
               "name": "Habit 24",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 25,
+              "id": "fe0db160-7cea-80ae-bce1-89f113751040",
               "name": "Habit 25",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 26,
+              "id": "0fc191df-284f-843c-859b-111858190745",
               "name": "Habit 26",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 27,
+              "id": "0c1b3f4e-8e35-8a5f-91a4-df6b57eb5c9f",
               "name": "Habit 27",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Habit 3",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 4,
+              "id": "7c712f8d-44ce-8102-92b2-a4c32e6c953b",
               "name": "Habit 4",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 5,
+              "id": "4ef82761-2a68-8077-bbd6-0741c06e2c92",
               "name": "Habit 5",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 6,
+              "id": "3d9b1987-b9d2-858e-883a-3c1e0f976dc6",
               "name": "Habit 6",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 7,
+              "id": "588fd9a0-466c-871d-8c45-4a1d22879c49",
               "name": "Habit 7",
               "state": "open",
               "count": 0,
@@ -12543,7 +12543,7 @@
       "todayOrder": null,
       "habits": [
         {
-          "id": 1,
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
           "name": "Created yesterday UTC",
           "kind": "build",
           "frequency": "daily",
@@ -12558,7 +12558,7 @@
           "logs": []
         },
         {
-          "id": 2,
+          "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
           "name": "Created today UTC",
           "kind": "build",
           "frequency": "daily",
@@ -12573,7 +12573,7 @@
           "logs": []
         },
         {
-          "id": 3,
+          "id": "fde3d181-c679-876d-80a4-f88d69a22465",
           "name": "Morning",
           "kind": "build",
           "frequency": "daily",
@@ -12602,14 +12602,14 @@
           "date": "2027-03-10",
           "habits": [
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Morning",
               "state": "done",
               "count": 1,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Created yesterday UTC",
               "state": "open",
               "count": 0,
@@ -12624,21 +12624,21 @@
           "date": "2027-03-11",
           "habits": [
             {
-              "id": 3,
+              "id": "fde3d181-c679-876d-80a4-f88d69a22465",
               "name": "Morning",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 2,
+              "id": "bf041d7b-c3bc-8510-919e-2da40462efb9",
               "name": "Created today UTC",
               "state": "open",
               "count": 0,
               "timesPerDay": 1
             },
             {
-              "id": 1,
+              "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
               "name": "Created yesterday UTC",
               "state": "open",
               "count": 0,
