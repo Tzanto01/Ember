@@ -144,6 +144,21 @@ public class PostgresTransactionTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task Merge_failing_while_applying_the_sources_document_after_deleting_the_source_leaves_both_accounts_untouched()
+    {
+        var (host, failure) = await HostAsync();
+        await using var _ = host;
+        var target = Consented(new User { Id = TestUsers.Id(6), UserName = "web@example.test", NormalizedUserName = "WEB@EXAMPLE.TEST", Email = "web@example.test" });
+        target.Habits.Add(new Habit { Name = "Read", CreatedAt = Now.UtcDateTime.AddDays(-20) });
+        await SeedAsync(host, db => db.Users.AddRange(DataApplyTests.FilledSource(), target));
+        var before = await SnapshotAsync(host);
+        failure.Arm("INSERT", "HabitLogs");
+
+        await AssertRolledBackAsync(host, failure, before, () => host.WithScopeAsync(sp =>
+            sp.GetRequiredService<AccountService>().MergeBotOnlyAccountAsync(TestUsers.Id(6), TestUsers.Id(5), 5)));
+    }
+
+    [DockerFact]
     public async Task Merge_failing_while_moving_the_sources_Fireside_friends_leaves_both_accounts_and_the_friendship_untouched()
     {
         var (host, failure) = await HostAsync();
