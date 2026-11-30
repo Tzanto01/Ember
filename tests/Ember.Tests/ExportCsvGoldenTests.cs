@@ -7,7 +7,8 @@ namespace Ember.Tests;
 /// <summary>The CSV export is a file format users keep and re-import elsewhere: header, column order and row layout are the contract.</summary>
 public class ExportCsvGoldenTests
 {
-    private static User FullUser()
+    /// <summary>A synthetic user with a row in every exported table, plaintext and encrypted notes and formula-like text.</summary>
+    internal static User FullUser()
     {
         var user = new User
         {
@@ -112,7 +113,7 @@ public class ExportCsvGoldenTests
         return user;
     }
 
-    private static string WithCrlfRows(string csv)
+    internal static string WithCrlfRows(string csv)
     {
         csv.Should().EndWith("\r\n");
         csv.Replace("\r\n", "").Should().NotContain("\n", "every CSV row ends in CRLF");

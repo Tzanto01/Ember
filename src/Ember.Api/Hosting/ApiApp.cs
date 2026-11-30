@@ -1,7 +1,5 @@
 using System.Buffers;
 using System.Net;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Ember.Api.Account;
 using Ember.Api.Auth;
 using Ember.Api.Diagnostics;
@@ -13,6 +11,7 @@ using Ember.Api.Journal;
 using Ember.Core;
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
@@ -49,7 +48,7 @@ public static class ApiApp
 
         services.ConfigureHttpJsonOptions(options =>
         {
-            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(WireFormat.EnumConverter);
             options.SerializerOptions.Converters.Add(new LegacyIds.GuidConverter());
         });
         services.AddEmberOpenApi();
