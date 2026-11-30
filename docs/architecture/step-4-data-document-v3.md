@@ -14,6 +14,12 @@ Ships with step 3 (`step-3-uuid-ids.md`) as one release, which beta.6 waits for.
 | Import into a non-empty account | As today, with one relaxation: the account may hold records the document also holds, so a retried upload is idempotent | Lead (no product widening) |
 | v2 files | One pure `v2 → v3` converter in TypeScript (device restore and upgrade). The server answers v2 bodies with 426. Sunset is written in the contract (proposed: 12 months after the public release) | Lead |
 | Pending-merge cookie | Stays until step 8; R9's Grant replaces it | Lead |
+| `Section` | Two names: the v3 JSON path and today's CSV `record_type` (`made_it`, `habit`, ...), which stay unchanged | Lead, after D1a |
+| `helps` | Exported as the stored envelope text, not parsed, so any stored value exports and round-trips | Lead, after D1a |
+| `journalKey` and `helps` on Merge | Taken from the source only when the target has none; a journal conflict is refused before that | Lead, after D1a |
+| Fireside links and warmth on Merge | Not part of the document; Merge moves them as today, before Apply | Lead, after D1a |
+| `DiscordReminders` and its asked-at time | Added to `account` (Art. 15) | Lead, after D1a |
+| Reading a v3 file | Strict: unknown members and a `formatVersion` other than 3 are refused | Lead, after D1a |
 
 ## Shape
 
@@ -58,6 +64,8 @@ Generic flattening of the v3 records: snake_case property paths as headers, and 
 - `reminder_time` becomes `reminder_times`.
 - Account columns move to an `account` row.
 - `let_go` and `low_day` become `letGo` and `lowDay`.
+- The column order follows the records.
+- `account_created_at` becomes `created_at`, `helps_encrypted` becomes `encrypted`, and feedback's `feedback_id` becomes `id` (still an int).
 
 ## Slices
 
