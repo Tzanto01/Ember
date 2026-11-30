@@ -15,6 +15,12 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
 {
     private static readonly JsonSerializerOptions PillSlotJson = new(JsonSerializerDefaults.Web);
 
+    /// <summary>
+    /// Shadow column of habits, routines and moods holding the int id a row had before UUID ids (null for rows made since), kept only so
+    /// the <c>UseUuidIds</c> migration can go back down; step 5 drops it.
+    /// </summary>
+    public const string LegacyIdColumn = "LegacyId";
+
     public EmberDbContext(DbContextOptions<EmberDbContext> options) : base(options) { }
 
     public DbSet<Habit> Habits => Set<Habit>();
@@ -74,6 +80,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         {
             entity.HasKey(h => h.Id);
             entity.Property(h => h.Id).ValueGeneratedNever();
+            entity.Property<int?>(LegacyIdColumn);
             entity.Property(h => h.Name).HasMaxLength(Limits.HabitNameLength).IsRequired();
             entity.HasIndex(h => h.NextReminderUtc);
             entity.HasIndex(h => h.SecondReminderUtc);
@@ -102,6 +109,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         {
             entity.HasKey(r => r.Id);
             entity.Property(r => r.Id).ValueGeneratedNever();
+            entity.Property<int?>(LegacyIdColumn);
             entity.Property(r => r.Name).HasMaxLength(Limits.RoutineNameLength).IsRequired();
             entity.HasIndex(r => r.NextReminderUtc);
             entity.HasIndex(r => r.SecondReminderUtc);
@@ -147,6 +155,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         {
             entity.HasKey(m => m.Id);
             entity.Property(m => m.Id).ValueGeneratedNever();
+            entity.Property<int?>(LegacyIdColumn);
             entity.Property(m => m.Label).HasMaxLength(JournalLimits.LabelLength);
             entity.Property(m => m.Emoji).HasMaxLength(JournalLimits.EmojiLength);
             entity.Property(m => m.CipherIv).HasMaxLength(64);

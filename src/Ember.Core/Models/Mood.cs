@@ -3,7 +3,8 @@ namespace Ember.Core.Models;
 /// <summary>A mood the user defined for their journal, plaintext or encrypted like a <see cref="DayNote"/>.</summary>
 public class Mood
 {
-    public Guid Id { get; set; }
+    /// <summary>A new UUIDv7 (<see cref="Rules.Ids.New"/>) unless the creator chose one; rows from before UUID ids carry <see cref="Rules.Ids.LegacyId"/>.</summary>
+    public Guid Id { get; set; } = Rules.Ids.New();
     public Guid UserId { get; set; }
 
     /// <summary>Up to 24 characters. Null when encrypted.</summary>

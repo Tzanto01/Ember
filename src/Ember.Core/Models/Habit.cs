@@ -49,7 +49,8 @@ public enum ReminderChannels
 
 public class Habit
 {
-    public Guid Id { get; set; }
+    /// <summary>A new UUIDv7 (<see cref="Rules.Ids.New"/>) unless the creator chose one; rows from before UUID ids carry <see cref="Rules.Ids.LegacyId"/>.</summary>
+    public Guid Id { get; set; } = Rules.Ids.New();
     public Guid UserId { get; set; }
     public string Name { get; set; } = string.Empty;
 
