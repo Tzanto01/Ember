@@ -18,7 +18,7 @@ public class GraceDaysAndSnoozeTests
         => await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = UserId, Logins = TestUsers.Discord(1), Settings = new() { Timezone = "UTC" }};
+            var user = new User { Id = UserId, Logins = TestUsers.Discord(1), Settings = new() { Timezone = "UTC" } };
             foreach (var habit in habits) user.Habits.Add(habit);
             db.Users.Add(user);
             await db.SaveChangesAsync();

@@ -20,7 +20,7 @@ public class UserSettingsBaselineTests
         => await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = UserId, Logins = TestUsers.Discord(31), Settings = new() { Timezone = timezone }};
+            var user = new User { Id = UserId, Logins = TestUsers.Discord(31), Settings = new() { Timezone = timezone } };
             if (withHabit) user.Habits.Add(new Habit { Name = "Walk", CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
             db.Users.Add(user);
             await db.SaveChangesAsync();

@@ -164,7 +164,7 @@ public class ReminderTimesTests
     [Fact]
     public void Export_lists_all_reminder_times()
     {
-        var user = new User { Id = TestUsers.Id(DiscordUser), Settings = new() { Timezone = "Europe/Berlin" }};
+        var user = new User { Id = TestUsers.Id(DiscordUser), Settings = new() { Timezone = "Europe/Berlin" } };
         var habit = HabitFactory.Make();
         habit.Id = 3;
         habit.Name = "Water";

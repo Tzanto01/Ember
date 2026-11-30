@@ -38,7 +38,7 @@ public class ReminderDispatchTests
         {
             var db = sp.GetRequiredService<EmberDbContext>();
             foreach (var userId in habits.Select(h => TestUsers.DiscordIdOf(h.UserId)).Distinct())
-                db.Users.Add(new User { Id = TestUsers.Id(userId), DiscordReminders = true, Logins = TestUsers.Discord(userId), Settings = new() { Timezone = Berlin }});
+                db.Users.Add(new User { Id = TestUsers.Id(userId), DiscordReminders = true, Logins = TestUsers.Discord(userId), Settings = new() { Timezone = Berlin } });
             db.Habits.AddRange(habits);
             await db.SaveChangesAsync();
         });
@@ -312,7 +312,7 @@ public class ReminderDispatchTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            db.Users.Add(new User { Id = webOnly, UserName = "web@example.com", Settings = new() { Timezone = Berlin }});
+            db.Users.Add(new User { Id = webOnly, UserName = "web@example.com", Settings = new() { Timezone = Berlin } });
             db.Habits.Add(new Habit { Id = 1, UserId = webOnly, Name = "Habit 1", ReminderTime = Nine, NextReminderUtc = Now.UtcDateTime, CreatedAt = Now.UtcDateTime.AddDays(-30) });
             await db.SaveChangesAsync();
         });
@@ -496,7 +496,7 @@ public class ReminderDispatchTests
         var habit = await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            db.Users.Add(new User { Id = TestUsers.Id(10), DiscordReminders = true, Logins = TestUsers.Discord(10), Settings = new() { Timezone = Berlin }});
+            db.Users.Add(new User { Id = TestUsers.Id(10), DiscordReminders = true, Logins = TestUsers.Discord(10), Settings = new() { Timezone = Berlin } });
             await db.SaveChangesAsync();
             await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, 10));
             return (await sp.GetRequiredService<HabitService>().AddHabitAsync(await TestUsers.UserIdAsync(sp, 10), "Stretch", new TimeOnly(10, 0))).Habit!;

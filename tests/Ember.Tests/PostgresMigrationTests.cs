@@ -471,7 +471,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
         DateTime At(int month, int day) => new(2026, month, day, 8, 0, 0, DateTimeKind.Utc);
         var release = DateTimeOffset.Parse(RestoreTodayOrder.TodayOrderRelease, CultureInfo.InvariantCulture).UtcDateTime;
-        db.Users.AddRange(new User { Id = Id(1) }, new User { Id = Id(2), Settings = new() { TodayOrder = ["h:30"] }}, new User { Id = Id(3) },
+        db.Users.AddRange(new User { Id = Id(1) }, new User { Id = Id(2), Settings = new() { TodayOrder = ["h:30"] } }, new User { Id = Id(3) },
             new User { Id = Id(4) }, new User { Id = Id(5) }, new User { Id = Id(6) });
         db.Routines.AddRange(
             new Routine { Id = 1, UserId = Id(1), Name = "Morning", Position = 1, CreatedAt = At(10, 1) },
@@ -563,7 +563,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         var newId = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
         await migrator.MigrateAsync();
-        db.Users.Add(new User { Id = existingId, Settings = new() { SuggestPictures = false, Units = UnitSystem.Imperial }});
+        db.Users.Add(new User { Id = existingId, Settings = new() { SuggestPictures = false, Units = UnitSystem.Imperial } });
         db.Habits.Add(new Habit
         {
             UserId = existingId, Name = "Water", Picture = HabitPicture.Bottle, PortionAmount = 250,
@@ -579,7 +579,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         var habit = await db.Habits.AsNoTracking().SingleAsync();
         (habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered).Should().Be(((HabitPicture?)null, (int?)null, (PortionUnit?)null, false));
 
-        db.Users.Add(new User { Id = newId, Settings = new() { SuggestPictures = false }});
+        db.Users.Add(new User { Id = newId, Settings = new() { SuggestPictures = false } });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         (await db.Users.AsNoTracking().SingleAsync(u => u.Id == newId)).Settings.SuggestPictures.Should().BeFalse();
@@ -596,7 +596,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         var newId = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
         await migrator.MigrateAsync();
-        db.Users.Add(new User { Id = existingId, Settings = new() { DiscordWeeklySummary = false }});
+        db.Users.Add(new User { Id = existingId, Settings = new() { DiscordWeeklySummary = false } });
         await db.SaveChangesAsync();
         await migrator.MigrateAsync("20261129090000_AddPillSlots");
         await migrator.MigrateAsync();
@@ -604,7 +604,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
 
         (await db.Users.AsNoTracking().SingleAsync(u => u.Id == existingId)).Settings.DiscordWeeklySummary.Should().BeTrue();
 
-        db.Users.Add(new User { Id = newId, Settings = new() { DiscordWeeklySummary = false }});
+        db.Users.Add(new User { Id = newId, Settings = new() { DiscordWeeklySummary = false } });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         (await db.Users.AsNoTracking().SingleAsync(u => u.Id == newId)).Settings.DiscordWeeklySummary.Should().BeFalse();

@@ -24,7 +24,7 @@ public class ReminderSkipTests
         var habitId = await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            db.Users.Add(new User { Id = TestUsers.Id(DiscordUser), DiscordReminders = true, Logins = TestUsers.Discord(DiscordUser), Settings = new() { Timezone = "Europe/Berlin" }});
+            db.Users.Add(new User { Id = TestUsers.Id(DiscordUser), DiscordReminders = true, Logins = TestUsers.Discord(DiscordUser), Settings = new() { Timezone = "Europe/Berlin" } });
             await db.SaveChangesAsync();
             await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, DiscordUser));
             return (await sp.GetRequiredService<HabitService>().AddHabitAsync(await TestUsers.UserIdAsync(sp, DiscordUser), "Stretch", null,

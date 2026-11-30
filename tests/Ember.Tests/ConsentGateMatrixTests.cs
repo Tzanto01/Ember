@@ -71,7 +71,7 @@ public class ConsentGateMatrixTests
         => await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = UserId, Logins = TestUsers.Discord(1), Settings = new() { Timezone = "UTC" }};
+            var user = new User { Id = UserId, Logins = TestUsers.Discord(1), Settings = new() { Timezone = "UTC" } };
             var build = new Habit { Name = "Walk", CreatedAt = Now.UtcDateTime.AddDays(-30) };
             var letGo = new Habit { Name = "Smoking", Kind = HabitKind.LetGo, CreatedAt = Now.UtcDateTime.AddDays(-30) };
             user.Habits.Add(build);

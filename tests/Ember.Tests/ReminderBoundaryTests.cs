@@ -292,7 +292,7 @@ public class ReminderBoundaryTests
             var db = sp.GetRequiredService<EmberDbContext>();
             User Weekly(long id, int[] days, DateOnly? pausedUntil = null)
             {
-                var user = new User { Id = TestUsers.Id(id), Logins = TestUsers.Discord(id), Settings = new() { Timezone = "UTC" }};
+                var user = new User { Id = TestUsers.Id(id), Logins = TestUsers.Discord(id), Settings = new() { Timezone = "UTC" } };
                 var habit = new Habit
                 {
                     Name = "Swim", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3, PausedUntil = pausedUntil,
@@ -325,7 +325,7 @@ public class ReminderBoundaryTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(2101), Logins = TestUsers.Discord(2101), Settings = new() { Timezone = "UTC" }};
+            var user = new User { Id = TestUsers.Id(2101), Logins = TestUsers.Discord(2101), Settings = new() { Timezone = "UTC" } };
             user.Habits.Add(new Habit
             {
                 Name = "Swim", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3,
@@ -348,7 +348,7 @@ public class ReminderBoundaryTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(2201), Logins = TestUsers.Discord(2201), Settings = new() { Timezone = "UTC" }};
+            var user = new User { Id = TestUsers.Id(2201), Logins = TestUsers.Discord(2201), Settings = new() { Timezone = "UTC" } };
             user.Habits.Add(new Habit { Name = "Walk", PausedUntil = new DateOnly(2026, 1, 15), CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
             db.Users.Add(user);
             await db.SaveChangesAsync();
@@ -370,7 +370,7 @@ public class ReminderBoundaryTests
             var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             var yesterday = new DateOnly(2026, 1, 16);
 
-            var mixed = new User { Id = TestUsers.Id(2301), Logins = TestUsers.Discord(2301), Settings = new() { Timezone = "UTC" }};
+            var mixed = new User { Id = TestUsers.Id(2301), Logins = TestUsers.Discord(2301), Settings = new() { Timezone = "UTC" } };
             var walk = new Habit { Name = "Walk", TimesPerDay = 2, CreatedAt = created };
             walk.Logs.Add(new HabitLog { Date = yesterday, Count = 1, Completed = false, Skipped = true });
             var read = new Habit { Name = "Read", CreatedAt = created };
@@ -378,7 +378,7 @@ public class ReminderBoundaryTests
             mixed.Habits.Add(walk);
             mixed.Habits.Add(read);
 
-            var onlySkipped = new User { Id = TestUsers.Id(2302), Logins = TestUsers.Discord(2302), Settings = new() { Timezone = "UTC" }};
+            var onlySkipped = new User { Id = TestUsers.Id(2302), Logins = TestUsers.Discord(2302), Settings = new() { Timezone = "UTC" } };
             var stretch = new Habit { Name = "Stretch", CreatedAt = created };
             stretch.Logs.Add(new HabitLog { Date = yesterday, Count = 0, Completed = false, Skipped = true });
             onlySkipped.Habits.Add(stretch);

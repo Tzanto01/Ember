@@ -157,7 +157,7 @@ public class BotRoutingTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(1001), Logins = TestUsers.Discord(1001), Settings = new() { Timezone = "UTC" }};
+            var user = new User { Id = TestUsers.Id(1001), Logins = TestUsers.Discord(1001), Settings = new() { Timezone = "UTC" } };
             user.Habits.Add(new Habit { Name = "Stretch", CreatedAt = hour.UtcDateTime.AddDays(-5) });
             db.Users.Add(user);
             await db.SaveChangesAsync();
