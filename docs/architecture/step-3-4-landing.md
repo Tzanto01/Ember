@@ -18,7 +18,7 @@ Branch `arch/step3`. It holds `v2/next` up to b2ad2b16 (the beta.6 release notes
 
 ## Reverting
 
-The two steps depend on each other: v3 carries UUIDs, and the v3 import keeps ids. They revert as one unit: the merges on `arch/step3` after 58b8e43d, first-parent `5fe9d8a0..4eb522ba` (exact range to be set once the last checks are in).
+The two steps depend on each other: v3 carries UUIDs, and the v3 import keeps ids. They revert as one unit: the merges on `arch/step3` after 58b8e43d, first-parent `5fe9d8a0` through the last commit on `arch/step3` before it merges.
 
 After the cutover the database can't be rolled back with git. Rolling back means restoring the pre-cutover dump, and only before the first write after reopening. These are one-way:
 - notes re-sealed with UUID moods;
@@ -32,10 +32,10 @@ After the cutover the database can't be rolled back with git. Rolling back means
 | --- | --- |
 | `dotnet test` Core | 767 passed (772 at 4eb522ba) |
 | `dotnet test` API | 661 passed (663 at 4eb522ba) |
-| vitest | 1980 passed |
+| vitest | 1982 passed (4eb522ba) |
 | tsc, lint, `api:types:check`, build | pass |
 | Kotlin unit tests, `assembleBetaDebug` | 175 passed, builds |
-| Full e2e | pending |
+| Full Playwright (chromium, phone, visual) | 236 passed at 4eb522ba; 36 visual with no diffs. One stale spec (a digit-only habit id regex) is fixed and passes |
 
 Reviews:
 - Security, step 3 API and bot: SHIP. The one Low item is fixed in e8ad190a.

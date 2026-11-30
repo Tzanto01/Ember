@@ -70,8 +70,8 @@ test('a browser switched off in Settings is disabled on the habit, and exclusion
   expect(browserB).toBeDefined();
 
   await page.getByRole('link', { name: `Edit ${habit}` }).click();
-  await expect(page).toHaveURL(/\/habits\/(\d+)/);
-  const habitId = /\/habits\/(\d+)/.exec(page.url())![1]!;
+  await expect(page).toHaveURL(/\/habits\/([0-9a-f-]{36})/);
+  const habitId = /\/habits\/([0-9a-f-]{36})/.exec(page.url())![1]!;
   const edit = page.url();
 
   await expect.poll(async () => (await targets(page, habitId)).pushSubscriptionIds.sort()).toEqual(
