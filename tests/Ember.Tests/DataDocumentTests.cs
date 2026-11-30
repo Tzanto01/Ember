@@ -17,7 +17,9 @@ public class DataDocumentTests
         var user = DocumentFixtures.FullUser();
         user.Settings = user.Settings with { TodayOrder = [$"r:{TestIds.Routine(7)}", $"h:{TestIds.Habit(10)}"] };
         user.ConsentWithdrawnAt = new DateTime(2027, 1, 18, 10, 0, 0, DateTimeKind.Utc);
-        user.Habits.Single(h => h.Kind == HabitKind.LetGo).MadeItDays.Add(new MadeItDay { Date = new DateOnly(2027, 1, 11) });
+        var letGo = user.Habits.Single(h => h.Kind == HabitKind.LetGo);
+        letGo.MadeItDays.Add(new MadeItDay { Date = new DateOnly(2027, 1, 11) });
+        letGo.MadeItDays.Add(new MadeItDay { Date = new DateOnly(2027, 1, 9) });
         return user;
     }
 
