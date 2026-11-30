@@ -49,7 +49,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             var label = h.Name.Length > SelectMenuOptionBuilder.MaxSelectLabelLength
                 ? h.Name[..SelectMenuOptionBuilder.MaxSelectLabelLength]
                 : h.Name;
-            menu.AddOption(label, h.Id.ToString(CultureInfo.InvariantCulture), h.Kind == HabitKind.LetGo && tz is not null
+            menu.AddOption(label, h.Id.ToString(), h.Kind == HabitKind.LetGo && tz is not null
                 ? HabitText.DaysFreeText(t, LetGoRules.StatsOn(h, today, tz).DaysFree)
                 : HabitText.FrequencyLabel(t, h));
         }

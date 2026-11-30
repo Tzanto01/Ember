@@ -29,10 +29,10 @@ public sealed class WebPushSender
     private static readonly JsonSerializerOptions PayloadJson = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     /// <summary>The notification tag of a habit's reminders.</summary>
-    public static string HabitTag(int habitId) => $"habit-{habitId}";
+    public static string HabitTag(Guid habitId) => $"habit-{habitId}";
 
     /// <summary>The notification tag of a routine's reminders.</summary>
-    public static string RoutineTag(int routineId) => $"routine-{routineId}";
+    public static string RoutineTag(Guid routineId) => $"routine-{routineId}";
 
     /// <summary>
     /// The clear payload for <paramref name="tag"/>: a v1.14 service worker closes the notifications with that tag; an older one

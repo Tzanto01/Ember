@@ -52,7 +52,7 @@ internal static class LetGoButtons
     }
 
     /// <summary>The undo under the made-it answer: takes back the mark of <paramref name="date"/>, the day it was set on.</summary>
-    internal static MessageComponent Undo(Texts t, int habitId, DateOnly date) => new ComponentBuilder()
+    internal static MessageComponent Undo(Texts t, Guid habitId, DateOnly date) => new ComponentBuilder()
         .WithButton(t.Get("habit.letgo.made-it.undo-button"), LetGoIds.UndoMadeIt(habitId, date), ButtonStyle.Secondary)
         .Build();
 

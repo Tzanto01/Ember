@@ -61,7 +61,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
 
         var habitIds = components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>()
             .Select(b => CheckInIds.DoneHabitId(b.CustomId))
-            .OfType<int>()
+            .OfType<Guid>()
             .ToList();
         foreach (var habitId in habitIds)
             if ((await habits.GetHabitAsync(userId, habitId))?.Logs.Any(l => l.Date == day && l.Completed) != true)
@@ -77,7 +77,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
     /// (<see cref="HabitService.SkipTodayRemindersAsync"/>). Returns the edit result and the day it applied to.
     /// </summary>
     internal static async Task<(DayEditResult Result, DateOnly Day, bool KeptDone)> LogReminderDayAsync(
-        HabitService habits, UserSettingsService settings, Guid userId, int habitId, string timestampStr, bool completed,
+        HabitService habits, UserSettingsService settings, Guid userId, Guid habitId, string timestampStr, bool completed,
         ulong? guildId)
     {
         var day = await SentDayAsync(settings, userId, timestampStr) ?? await settings.GetLocalTodayAsync(userId);
@@ -93,7 +93,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
     private async Task LogAsync(string habitIdStr, string timestampStr, bool completed, string todayKey, string earlierKey)
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId))
+        if (!Guid.TryParse(habitIdStr, out var habitId))
         {
             await RespondAsync(t.Get("checkin.button-error"), ephemeral: true);
             return;
@@ -190,7 +190,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
     public async Task OnSnoozeAsync(string habitIdStr, string timestampStr)
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)
+        if (!Guid.TryParse(habitIdStr, out var habitId)
             || !long.TryParse(timestampStr, out var sentUnix) || sentUnix is < 0 or > 253402300799)
         {
             await RespondAsync(t.Get("checkin.button-error"), ephemeral: true);

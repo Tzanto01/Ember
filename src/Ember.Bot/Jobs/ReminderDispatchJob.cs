@@ -81,8 +81,8 @@ public class ReminderDispatchJob : IJob
     {
         var now = _time.GetUtcNow().UtcDateTime;
         _retries.Prune(now);
-        List<(int Id, DateTime DueAt)> dueHabits, dueRoutines;
-        List<int> dueSecondIds, dueSecondRoutineIds;
+        List<(Guid Id, DateTime DueAt)> dueHabits, dueRoutines;
+        List<Guid> dueSecondIds, dueSecondRoutineIds;
         using (var scope = _services.CreateScope())
         {
             var reminders = scope.ServiceProvider.GetRequiredService<ReminderService>();
@@ -298,7 +298,7 @@ public class ReminderDispatchJob : IJob
     /// <summary>
     /// Sends the habit's due second reminder when <see cref="ReminderPolicy.ShouldSendSecondReminder"/> says so; then drops it either way.
     /// </summary>
-    private async Task ProcessSecondAsync(int habitId, DateTime now, CancellationToken cancellationToken)
+    private async Task ProcessSecondAsync(Guid habitId, DateTime now, CancellationToken cancellationToken)
     {
         using var scope = _services.CreateScope();
         var reminders = scope.ServiceProvider.GetRequiredService<ReminderService>();
@@ -340,7 +340,7 @@ public class ReminderDispatchJob : IJob
     /// Sends the routine's due second reminder, listing the members still pending or partial, while it
     /// <see cref="ReminderPolicy.IsSecondStillDue"/>; then drops it either way.
     /// </summary>
-    private async Task ProcessRoutineSecondAsync(int routineId, DateTime now, CancellationToken cancellationToken)
+    private async Task ProcessRoutineSecondAsync(Guid routineId, DateTime now, CancellationToken cancellationToken)
     {
         using var scope = _services.CreateScope();
         var reminders = scope.ServiceProvider.GetRequiredService<ReminderService>();
@@ -404,7 +404,7 @@ public class ReminderDispatchJob : IJob
         }
     }
 
-    private async Task ProcessAsync(int habitId, DateTime now, CancellationToken cancellationToken)
+    private async Task ProcessAsync(Guid habitId, DateTime now, CancellationToken cancellationToken)
     {
         using var scope = _services.CreateScope();
         var reminders = scope.ServiceProvider.GetRequiredService<ReminderService>();
@@ -463,7 +463,7 @@ public class ReminderDispatchJob : IJob
         _retries.Forget(HabitKind, habitId, dueAt);
     }
 
-    private async Task ProcessRoutineAsync(int routineId, DateTime now, CancellationToken cancellationToken)
+    private async Task ProcessRoutineAsync(Guid routineId, DateTime now, CancellationToken cancellationToken)
     {
         using var scope = _services.CreateScope();
         var reminders = scope.ServiceProvider.GetRequiredService<ReminderService>();
@@ -543,7 +543,7 @@ public class ReminderDispatchJob : IJob
     /// last attempt when no other channel delivered it, count as one failure.
     /// </summary>
     private async Task<Delivery> DeliverAsync(List<IReminderChannel> targets, Reminder reminder, User user, DateTime now,
-        (string Kind, int Id, DateTime DueAt) key, CancellationToken cancellationToken)
+        (string Kind, Guid Id, DateTime DueAt) key, CancellationToken cancellationToken)
     {
         var delivered = false;
         var transient = false;
@@ -575,7 +575,7 @@ public class ReminderDispatchJob : IJob
         return delivered ? Delivery.Delivered : Delivery.NotDelivered;
     }
 
-    private async Task DeferAsync(int habitId, DateTime now, CancellationToken cancellationToken)
+    private async Task DeferAsync(Guid habitId, DateTime now, CancellationToken cancellationToken)
     {
         try
         {
@@ -589,7 +589,7 @@ public class ReminderDispatchJob : IJob
         }
     }
 
-    private async Task DeferRoutineAsync(int routineId, DateTime now, CancellationToken cancellationToken)
+    private async Task DeferRoutineAsync(Guid routineId, DateTime now, CancellationToken cancellationToken)
     {
         try
         {

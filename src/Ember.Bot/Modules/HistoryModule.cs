@@ -39,7 +39,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
     public async Task OnSelectHistoryAsync(string[] values)
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
         await RenderAsync(t, await _habits.FindDiscordUserAsync(Context.User.Id), habitId);
     }
 
@@ -48,7 +48,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
         if (!IsOwner(ownerIdStr)) { await NotYoursAsync(t); return; }
-        if (!int.TryParse(habitIdStr, out var habitId) || !TryParseDate(dateStr, out var date)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId) || !TryParseDate(dateStr, out var date)) { await BadIdAsync(t); return; }
 
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         switch (await CycleDayAsync(_habits, _settings, userId, habitId, date, Context.Guild?.Id))
@@ -75,7 +75,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
         if (!IsOwner(ownerIdStr)) { await NotYoursAsync(t); return; }
-        if (!int.TryParse(habitIdStr, out var habitId) || !TryParseDate(values[0], out var date)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId) || !TryParseDate(values[0], out var date)) { await BadIdAsync(t); return; }
 
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         switch (await ToggleLowDayAsync(_habits, userId, date))
@@ -91,7 +91,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
         await RenderAsync(t, userId, habitId);
     }
 
-    private async Task RenderAsync(Texts t, Guid userId, int habitId)
+    private async Task RenderAsync(Texts t, Guid userId, Guid habitId)
     {
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit?.Kind == Ember.Core.Models.HabitKind.LetGo)
@@ -122,7 +122,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
     }
 
     /// <summary>Moves the day's log one step along not logged → one more check-in (until done) → not done → not logged.</summary>
-    internal static async Task<DayEditResult> CycleDayAsync(HabitService habits, UserSettingsService settings, Guid userId, int habitId, DateOnly date,
+    internal static async Task<DayEditResult> CycleDayAsync(HabitService habits, UserSettingsService settings, Guid userId, Guid habitId, DateOnly date,
         ulong? guildId)
     {
         var today = await settings.GetLocalTodayAsync(userId);
@@ -150,7 +150,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
     }
 
     /// <summary>Builds the day buttons (5 per row) and the low-day menu for <paramref name="days"/>, oldest first.</summary>
-    internal static MessageComponent BuildGrid(Texts t, ulong userId, int habitId, IReadOnlyList<HabitDay> days, IReadOnlySet<DateOnly> lowDays)
+    internal static MessageComponent BuildGrid(Texts t, ulong userId, Guid habitId, IReadOnlyList<HabitDay> days, IReadOnlySet<DateOnly> lowDays)
     {
         var builder = new ComponentBuilder();
         for (var i = 0; i < days.Count; i++)

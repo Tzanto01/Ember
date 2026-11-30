@@ -136,7 +136,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
 
         var guildId = Context.Guild?.Id;
         var today = await _settings.GetLocalTodayAsync(userId);
@@ -168,7 +168,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
 
         var guildId = Context.Guild?.Id;
         var today = await _settings.GetLocalTodayAsync(userId);
@@ -206,7 +206,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
 
         var today = await _settings.GetLocalTodayAsync(userId);
         var result = await _habits.AddSlipAsync(userId, habitId, today);
@@ -253,7 +253,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
 
         var today = await _settings.GetLocalTodayAsync(userId);
         switch (await _habits.MarkMadeItAsync(userId, habitId, today))
@@ -294,7 +294,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)
+        if (!Guid.TryParse(habitIdStr, out var habitId)
             || !DateOnly.TryParseExact(dateStr, HistoryIds.DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
             await BadIdAsync(t);
@@ -322,7 +322,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
 
         var deleted = await _habits.DeleteHabitAsync(userId, habitId);
 
@@ -383,7 +383,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
 
         var name = modal.HabitName.Trim();
         if (string.IsNullOrWhiteSpace(name))
@@ -417,7 +417,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
 
         var today = await _settings.GetLocalTodayAsync(userId);
         DateOnly? pausedUntil = duration switch
@@ -452,7 +452,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
         if (freqType != "daily") { await BadIdAsync(t); return; }
 
         var current = await _habits.GetHabitAsync(userId, habitId);

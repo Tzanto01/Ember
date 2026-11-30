@@ -13,13 +13,13 @@ internal static class CheckInIds
     /// <summary>The start of every Done id.</summary>
     public const string DonePrefix = "checkin:done:";
 
-    public static string Done(int habitId, long sentUnixSeconds) => $"checkin:done:{habitId}:{sentUnixSeconds}";
+    public static string Done(Guid habitId, long sentUnixSeconds) => $"checkin:done:{habitId}:{sentUnixSeconds}";
 
-    public static string Skip(int habitId, long sentUnixSeconds) => $"checkin:skip:{habitId}:{sentUnixSeconds}";
+    public static string Skip(Guid habitId, long sentUnixSeconds) => $"checkin:skip:{habitId}:{sentUnixSeconds}";
 
-    public static string Snooze(int habitId, long sentUnixSeconds) => $"checkin:snooze:{habitId}:{sentUnixSeconds}";
+    public static string Snooze(Guid habitId, long sentUnixSeconds) => $"checkin:snooze:{habitId}:{sentUnixSeconds}";
 
-    /// <summary>The habit id of a Done id (0 when it is not a number), or null when <paramref name="customId"/> is no Done id.</summary>
-    public static int? DoneHabitId(string? customId)
-        => customId?.Split(':') is ["checkin", "done", var habitId, _] ? int.TryParse(habitId, out var id) ? id : 0 : null;
+    /// <summary>The habit id of a Done id (<see cref="Guid.Empty"/> when it is not a UUID), or null when <paramref name="customId"/> is no Done id.</summary>
+    public static Guid? DoneHabitId(string? customId)
+        => customId?.Split(':') is ["checkin", "done", var habitId, _] ? Guid.TryParse(habitId, out var id) ? id : Guid.Empty : null;
 }

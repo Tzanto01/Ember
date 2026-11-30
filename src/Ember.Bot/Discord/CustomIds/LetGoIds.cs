@@ -12,11 +12,11 @@ internal static class LetGoIds
     public const string MadeItPattern = "letgo:madeit:*";
     public const string UndoMadeItPattern = "letgo:madeit-undo:*:*";
 
-    public static string Slip(int habitId) => $"letgo:slip:{habitId}";
+    public static string Slip(Guid habitId) => $"letgo:slip:{habitId}";
 
-    public static string MadeIt(int habitId) => $"letgo:madeit:{habitId}";
+    public static string MadeIt(Guid habitId) => $"letgo:madeit:{habitId}";
 
     /// <summary>Removes the mark of <paramref name="date"/>, the local day it was set on, in <see cref="HistoryIds.DateFormat"/>.</summary>
-    public static string UndoMadeIt(int habitId, DateOnly date)
+    public static string UndoMadeIt(Guid habitId, DateOnly date)
         => $"letgo:madeit-undo:{habitId}:{date.ToString(HistoryIds.DateFormat, CultureInfo.InvariantCulture)}";
 }

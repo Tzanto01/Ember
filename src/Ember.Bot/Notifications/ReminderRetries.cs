@@ -21,21 +21,21 @@ public sealed class ReminderRetries
         _ => false,
     };
 
-    private readonly ConcurrentDictionary<(string Kind, int Id, DateTime DueAt), (int Failures, DateTime LastAt, bool Delivered)> _attempts = new();
+    private readonly ConcurrentDictionary<(string Kind, Guid Id, DateTime DueAt), (int Failures, DateTime LastAt, bool Delivered)> _attempts = new();
 
     /// <summary>False while the last failed attempt of the reminder is less than <see cref="Spacing"/> ago.</summary>
-    public bool CanAttempt(string kind, int id, DateTime dueAt, DateTime now)
+    public bool CanAttempt(string kind, Guid id, DateTime dueAt, DateTime now)
         => !_attempts.TryGetValue((kind, id, dueAt), out var a) || a.Delivered || now - a.LastAt >= Spacing;
 
     /// <summary>Notes that a channel delivered the reminder, so a later failure in the same attempt never retries it.</summary>
-    public void Delivered(string kind, int id, DateTime dueAt, DateTime now)
+    public void Delivered(string kind, Guid id, DateTime dueAt, DateTime now)
         => _attempts[(kind, id, dueAt)] = (0, now, true);
 
     /// <summary>
     /// Records a failed attempt. True, forgetting the reminder, when no retry is left: it was the <see cref="MaxAttempts"/>th failure,
     /// or a channel already delivered it.
     /// </summary>
-    public bool Fail(string kind, int id, DateTime dueAt, DateTime now)
+    public bool Fail(string kind, Guid id, DateTime dueAt, DateTime now)
     {
         var key = (kind, id, dueAt);
         var a = _attempts.AddOrUpdate(key, (1, now, false), (_, old) => (old.Failures + 1, now, old.Delivered));
@@ -45,7 +45,7 @@ public sealed class ReminderRetries
     }
 
     /// <summary>Forgets the reminder's attempts once it is handled.</summary>
-    public void Forget(string kind, int id, DateTime dueAt) => _attempts.TryRemove((kind, id, dueAt), out _);
+    public void Forget(string kind, Guid id, DateTime dueAt) => _attempts.TryRemove((kind, id, dueAt), out _);
 
     /// <summary>Drops attempts last made a day or more before <paramref name="now"/> (reminders that stopped being due).</summary>
     public void Prune(DateTime now)

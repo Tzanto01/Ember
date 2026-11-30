@@ -93,7 +93,7 @@ public class ReflectDismissModule : InteractionModuleBase<SocketInteractionConte
             .WithMinValues(1)
             .WithMaxValues(Math.Min(open.Count, 25));
         foreach (var habit in open.Take(25))
-            menu.AddOption(habit.Name.Length > 100 ? habit.Name[..100] : habit.Name, habit.Id.ToString(CultureInfo.InvariantCulture));
+            menu.AddOption(habit.Name.Length > 100 ? habit.Name[..100] : habit.Name, habit.Id.ToString());
 
         var components = new ComponentBuilder()
             .WithSelectMenu(menu)
@@ -119,7 +119,7 @@ public class ReflectDismissModule : InteractionModuleBase<SocketInteractionConte
         var logged = 0;
         foreach (var value in values)
         {
-            if (!int.TryParse(value, out var habitId)) continue;
+            if (!Guid.TryParse(value, out var habitId)) continue;
             var result = await _habits.AddCheckInAsync(userId, habitId, date);
             if (result == DayEditResult.ConsentRequired)
             {

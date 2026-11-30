@@ -8,7 +8,7 @@ namespace Ember.Bot.Discord.Messages;
 internal static class FrequencyMenu
 {
     /// <summary>The schedule buttons: daily, 1–6× per week, specific weekdays and times per day.</summary>
-    internal static MessageComponent Buttons(Texts t, int habitId) =>
+    internal static MessageComponent Buttons(Texts t, Guid habitId) =>
         new ComponentBuilder()
             .WithButton(t.Get("freq.button.daily"), HabitActionIds.Daily(habitId), ButtonStyle.Primary, row: 0)
             .WithButton(t.Format("freq.button.weekly", 1), FrequencyIds.Weekly(habitId, 1), ButtonStyle.Secondary, row: 0)

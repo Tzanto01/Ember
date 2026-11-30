@@ -34,7 +34,7 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
 
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
@@ -76,7 +76,7 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
 
         var habit = await _habits.GetHabitAsync(userId, habitId);
         var grace = await _settings.GetGraceDaysAsync(userId);
@@ -114,7 +114,7 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
 
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
@@ -139,7 +139,7 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
 
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
@@ -167,7 +167,7 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
 
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
@@ -205,7 +205,7 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
 
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }

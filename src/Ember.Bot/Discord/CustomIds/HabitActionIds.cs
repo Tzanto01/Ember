@@ -16,21 +16,21 @@ internal static class HabitActionIds
     public const string PausePattern = "habitaction:pause:*:*";
     public const string FrequencyPattern = "habitaction:freq:*:*";
 
-    public static string CheckInDone(int habitId) => $"habitaction:checkin:done:{habitId}";
+    public static string CheckInDone(Guid habitId) => $"habitaction:checkin:done:{habitId}";
 
-    public static string CheckInSkip(int habitId) => $"habitaction:checkin:skip:{habitId}";
+    public static string CheckInSkip(Guid habitId) => $"habitaction:checkin:skip:{habitId}";
 
-    public static string Slip(int habitId) => $"habitaction:slip:{habitId}";
+    public static string Slip(Guid habitId) => $"habitaction:slip:{habitId}";
 
-    public static string MadeIt(int habitId) => $"habitaction:madeit:{habitId}";
+    public static string MadeIt(Guid habitId) => $"habitaction:madeit:{habitId}";
 
-    public static string DeleteConfirm(int habitId) => $"habitaction:delete:confirm:{habitId}";
+    public static string DeleteConfirm(Guid habitId) => $"habitaction:delete:confirm:{habitId}";
 
-    public static string Rename(int habitId) => $"habitaction:edit:rename:{habitId}";
+    public static string Rename(Guid habitId) => $"habitaction:edit:rename:{habitId}";
 
     /// <summary>Pauses for <paramref name="duration"/>: <c>today</c>, <c>3days</c>, <c>1week</c>, or <c>resume</c>.</summary>
-    public static string Pause(int habitId, string duration) => $"habitaction:pause:{habitId}:{duration}";
+    public static string Pause(Guid habitId, string duration) => $"habitaction:pause:{habitId}:{duration}";
 
     /// <summary>Makes the habit daily; the only frequency this family sets.</summary>
-    public static string Daily(int habitId) => $"habitaction:freq:{habitId}:daily";
+    public static string Daily(Guid habitId) => $"habitaction:freq:{habitId}:daily";
 }

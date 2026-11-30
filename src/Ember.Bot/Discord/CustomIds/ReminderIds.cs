@@ -17,22 +17,22 @@ internal static class ReminderIds
     public const string CancelPattern = "reminder:cancel:*";
     public const string ModalPattern = "reminder:modal:*:*";
 
-    public static string Set(int habitId) => $"reminder:set:{habitId}";
+    public static string Set(Guid habitId) => $"reminder:set:{habitId}";
 
     public static string Set(string habitId) => $"reminder:set:{habitId}";
 
     /// <summary>"I'm on UTC": the time form without asking for a timezone first.</summary>
     public static string Time(string habitId) => $"reminder:time:{habitId}";
 
-    public static string Preset(int habitId, TimeOnly time) => $"reminder:preset:{habitId}:{time:HH\\:mm}";
+    public static string Preset(Guid habitId, TimeOnly time) => $"reminder:preset:{habitId}:{time:HH\\:mm}";
 
-    public static string Skip(int habitId) => $"reminder:skip:{habitId}";
+    public static string Skip(Guid habitId) => $"reminder:skip:{habitId}";
 
     public static string Skip(string habitId) => $"reminder:skip:{habitId}";
 
-    public static string Clear(int habitId) => $"reminder:clear:{habitId}";
+    public static string Clear(Guid habitId) => $"reminder:clear:{habitId}";
 
-    public static string Cancel(int habitId) => $"reminder:cancel:{habitId}";
+    public static string Cancel(Guid habitId) => $"reminder:cancel:{habitId}";
 
     public static string Modal(string habitId, ulong sourceMessageId) => $"reminder:modal:{habitId}:{sourceMessageId}";
 }

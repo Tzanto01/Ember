@@ -28,7 +28,7 @@ public enum DeliveryOutcome
 /// True for a <see cref="HabitKind.LetGo"/> habit's quiet check-in: the <c>letgo.reminder</c> text without Done, Skip or Snooze
 /// buttons, push actions or action tokens, never recorded for closing.
 /// </param>
-public sealed record Reminder(Guid UserId, ulong? DiscordUserId, int ItemId, string ItemName, int RecentCompletions, bool Snoozed,
+public sealed record Reminder(Guid UserId, ulong? DiscordUserId, Guid ItemId, string ItemName, int RecentCompletions, bool Snoozed,
     DateOnly Day, IReadOnlyList<RoutineHabit>? PendingHabits = null, bool Second = false, IReadOnlyList<int>? PushSubscriptionIds = null,
     string Language = Languages.English, bool LetGo = false)
 {
@@ -37,7 +37,7 @@ public sealed record Reminder(Guid UserId, ulong? DiscordUserId, int ItemId, str
 }
 
 /// <summary>A member habit listed in a routine reminder.</summary>
-public sealed record RoutineHabit(int Id, string Name);
+public sealed record RoutineHabit(Guid Id, string Name);
 
 /// <summary>Delivers a due habit reminder to a user through one channel (Discord DM, web push).</summary>
 public interface IReminderChannel

@@ -35,7 +35,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId) || !int.TryParse(targetStr, out var target))
+        if (!Guid.TryParse(habitIdStr, out var habitId) || !int.TryParse(targetStr, out var target))
         {
             await BadIdAsync(t);
             return;
@@ -62,7 +62,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
         if (habit.Kind == HabitKind.LetGo) { await RespondAsync(HabitText.LetGoWebOnlyText(t), ephemeral: true); return; }
@@ -76,7 +76,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
         if (habit.Kind == HabitKind.LetGo) { await DoneAsync(HabitText.LetGoWebOnlyText(t)); return; }
@@ -101,7 +101,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId) || values.Length is < 1 or > 6
+        if (!Guid.TryParse(habitIdStr, out var habitId) || values.Length is < 1 or > 6
             || !ScheduleDayNames.TryParse(values, out var days))
         {
             await BadIdAsync(t);
@@ -121,7 +121,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+        if (!Guid.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
         if (habit.Kind == HabitKind.LetGo) { await DoneAsync(HabitText.LetGoWebOnlyText(t)); return; }
@@ -147,7 +147,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!int.TryParse(habitIdStr, out var habitId) || !int.TryParse(values[0], out var times)
+        if (!Guid.TryParse(habitIdStr, out var habitId) || !int.TryParse(values[0], out var times)
             || times is < 1 or > Limits.TimesPerDay)
         {
             await BadIdAsync(t);

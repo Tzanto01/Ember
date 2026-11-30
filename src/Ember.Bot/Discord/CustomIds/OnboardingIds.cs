@@ -10,7 +10,7 @@ internal static class OnboardingIds
     public const string RegionPattern = "onboard:region:*";
     public const string TimezoneSelectPattern = "onboard:tz:*";
 
-    public static string Timezone(int habitId) => $"onboard:timezone:{habitId}";
+    public static string Timezone(Guid habitId) => $"onboard:timezone:{habitId}";
 
     public static string Timezone(string habitId) => $"onboard:timezone:{habitId}";
 

@@ -11,11 +11,11 @@ internal static class HistoryIds
     public const string DayPattern = "history:day:*:*:*";
     public const string LowPattern = "history:low:*:*";
 
-    public static string Day(ulong ownerId, int habitId, DateOnly date)
+    public static string Day(ulong ownerId, Guid habitId, DateOnly date)
         => $"history:day:{ownerId}:{habitId}:{date.ToString(DateFormat, CultureInfo.InvariantCulture)}";
 
-    public static string Low(ulong ownerId, int habitId) => $"history:low:{ownerId}:{habitId}";
+    public static string Low(ulong ownerId, Guid habitId) => $"history:low:{ownerId}:{habitId}";
 
     /// <summary>A day of a let-go habit's grid. These buttons are always disabled, so no handler serves this id.</summary>
-    public static string LetGo(int habitId, DateOnly date) => $"history:letgo:{habitId}:{date.ToString(DateFormat, CultureInfo.InvariantCulture)}";
+    public static string LetGo(Guid habitId, DateOnly date) => $"history:letgo:{habitId}:{date.ToString(DateFormat, CultureInfo.InvariantCulture)}";
 }

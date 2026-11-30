@@ -125,8 +125,8 @@ public class DiscordDmReminderChannel : IReminderChannel
         {
             using var scope = _scopes.CreateScope();
             var reminders = scope.ServiceProvider.GetRequiredService<ReminderService>();
-            int? habitId = reminder.IsRoutine ? null : reminder.ItemId;
-            int? routineId = reminder.IsRoutine ? reminder.ItemId : null;
+            Guid? habitId = reminder.IsRoutine ? null : reminder.ItemId;
+            Guid? routineId = reminder.IsRoutine ? reminder.ItemId : null;
 
             var superseded = reminder.Second
                 ? await reminders.GetReminderMessagesAsync(habitId, routineId, reminder.Day)
