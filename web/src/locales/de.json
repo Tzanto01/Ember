@@ -581,7 +581,6 @@
   "upgrade.error.conflict": "Dieses Konto hat schon Habits, deshalb wurde nichts verschoben. Deine Gerätedaten sind noch da.",
   "upgrade.error.signIn": "Melde dich zuerst bei deinem neuen Konto an.",
   "upgrade.error.nothing": "Es warten keine Gerätedaten darauf, verschoben zu werden.",
-  "upgrade.error.otherTarget": "Melde dich bei dem Konto an, zu dem du angefangen hast, deine Daten zu verschieben, und versuch es dann noch mal.",
   "upgrade.error.movedElsewhere": "Deine Daten sind schon in ein anderes Konto umgezogen. Melde dich bei diesem Konto an, um fertig zu werden.",
   "upgrade.error.recoveryFirst": "Melde dich bei dem Konto an, in das du deine Daten verschoben hast, und speichere zuerst seinen Wiederherstellungscode.",
   "upgrade.error.locked": "Entsperr dein privates Tagebuch auf diesem Gerät und versuch es dann noch mal.",

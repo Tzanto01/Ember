@@ -168,33 +168,19 @@ export interface LocalData {
   notes: LocalNote[];
   /** Missing on data saved before habit notes. */
   habitNotes?: LocalHabitNote[];
-  /** Progress of a move into an account, so an interrupted upgrade resumes without importing twice. */
+  /** Progress of a move into an account, so a retry keeps the journal key and recovery code it already made. */
   upgrade?: UpgradeProgress;
 }
 
 /** What an upgrade already did for the account `userId`. */
 export interface UpgradeProgress {
   userId: string;
-  /** The import request was sent at least once (its answer may have been lost). */
-  importSent: boolean;
-  /** The account holds the habits, check-ins and low days (and, for a plain journal, the journal). */
-  imported: boolean;
-  /** The import left moods and entries out (private journal): they still have to go up encrypted before the device copy goes. */
-  journalOmitted: boolean;
   /** Private journal: the journal key exists in the account. */
   journalEnabled: boolean;
   /** Private journal: the one-time recovery code, kept on the device only until the user acknowledges it. */
   recoveryCode: string | null;
   /** Everything moved and the device data is gone; only the recovery code waits to be acknowledged. */
   finished?: boolean;
-  /** Private journal: device mood id to account mood id. */
-  moodIds: Record<string, string>;
-  /** Private journal: device ids of archived moods already archived in the account. */
-  archivedMoods: string[];
-  /** Private journal: dates of entries already saved in the account. */
-  notesDone: string[];
-  /** Private journal: `<device habit id>|<date>` of habit notes already saved in the account; missing reads as none. */
-  habitNotesDone?: string[];
 }
 
 /** Which data source the app runs on: the server (`account`), the device (`local`), or the server while device data waits for import (`upgrading`). */

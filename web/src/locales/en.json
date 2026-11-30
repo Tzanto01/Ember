@@ -581,7 +581,6 @@
   "upgrade.error.conflict": "This account already has habits, so nothing was moved. Your device data is still here.",
   "upgrade.error.signIn": "Sign in to your new account first.",
   "upgrade.error.nothing": "There's no device data waiting to be moved.",
-  "upgrade.error.otherTarget": "Sign in to the account you started moving your data to, then try again.",
   "upgrade.error.movedElsewhere": "Your data already moved to another account. Sign in to that account to finish.",
   "upgrade.error.recoveryFirst": "Sign in to the account you moved your data to and save its recovery code first.",
   "upgrade.error.locked": "Unlock your private journal on this device, then try again.",

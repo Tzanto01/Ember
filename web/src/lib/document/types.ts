@@ -186,6 +186,13 @@ export interface AccountRecord {
     | null;
 }
 
+/** The journal sections of a document: the records a private journal holds encrypted. */
+export interface JournalRecords {
+  moods: MoodRecord[];
+  dayNotes: DayNoteRecord[];
+  habitNotes: HabitNoteRecord[];
+}
+
 /** A file that isn't a readable data document; `path` is the first wrong document path (`''` for the whole file). */
 export class DocumentError extends Error {
   constructor(readonly path: string) {

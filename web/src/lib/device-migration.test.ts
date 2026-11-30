@@ -48,18 +48,6 @@ const oldLocal = {
   moods: [{ id: 1, label: 'Cozy', emoji: null, archived: true }],
   notes: [{ date: '2026-02-01', text: 'ok', mood: 'custom:1' }],
   habitNotes: [{ habitId: 1, date: '2026-02-01', text: 'easy' }],
-  upgrade: {
-    userId: account,
-    importSent: true,
-    imported: true,
-    journalOmitted: true,
-    journalEnabled: true,
-    recoveryCode: null,
-    moodIds: { '1': 7 },
-    archivedMoods: [1],
-    notesDone: [],
-    habitNotesDone: ['1|2026-02-01'],
-  },
 };
 
 async function snapshot(deviceStore: DeviceStore, local: LocalStore) {
@@ -143,11 +131,6 @@ describe('migrateDevice', () => {
     expect(data.notes[0]!.mood).toBe(`custom:${cozy}`);
     expect(data.profile.todayOrder).toEqual([`r:${morning}`, `h:${walk}`, 'h:9']);
     expect('nextIds' in data.profile).toBe(false);
-    expect(data.upgrade).toMatchObject({
-      moodIds: { [cozy]: await legacyId('mood', 7) },
-      archivedMoods: [cozy],
-      habitNotesDone: [`${stretch}|2026-02-01`],
-    });
 
     expect(localStorage.getItem('ember.openRoutines')).toBe(morning);
     expect(JSON.parse(localStorage.getItem('ember.habitTimer')!)).toMatchObject({ habitId: walk });

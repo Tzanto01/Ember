@@ -1,58 +1,67 @@
 import type { ApiClient } from '../api-client';
 import type { AuthService } from '../auth';
 import type { DeviceStore } from '../device-store';
-import { compareIds } from '../ids';
-import { type JournalApi, JournalLockedError } from '../journal/types';
-import type { AnyHabit, MoodKey, OwnMood } from '../models';
-import { ApiError, asApiError, problemToMessage } from '../problem';
-import { deviceTipsSeen, earliestStart, exportDocument, restoreTodayOrder } from './backend';
+import type { DataDocument } from '../document/types';
+import { deviceDocument } from '../document/write';
+import type { JournalService } from '../journal/journal';
+import { JournalLockedError } from '../journal/types';
+import { type ApiError, asApiError, problemToMessage } from '../problem';
+import { earliestStart } from './backend';
 import type { LocalMode } from './mode';
 import { habitStartDate } from './rules';
 import type { LocalStore } from './store';
-import type { LocalData, LocalHabitNote, LocalMood, LocalNote, UpgradeApi, UpgradeProgress, UpgradeResult, UpgradeSummary } from './types';
+import type {
+  LocalData,
+  LocalHabitNote,
+  LocalNote,
+  UpgradeApi,
+  UpgradeProgress,
+  UpgradeResult,
+  UpgradeSummary,
+} from './types';
 import { deviceLanguage, t } from '../i18n';
 
-const conflictCopy = () => t('upgrade.error.conflict');
-
 /** The `detail` of the API's 409 `conflict` when the account isn't empty (`ImportEndpoints.NotEmptyMessage`). */
-export const notEmptyDetail = 'Import only works into an account without habits, routines, moods or journal entries.';
+export const notEmptyDetail =
+  'Import only works into an account without habits, routines, moods or journal entries.';
 
-function isNotEmpty(error: ApiError): boolean {
-  return error.status === 409 && error.type === 'conflict' && error.problem?.detail === notEmptyDetail;
+/** The `detail` of the API's 409 `conflict` when a record of the file belongs to another account (`ImportEndpoints.ForeignIdMessage`). */
+export const foreignIdDetail = "This file can't be imported into this account.";
+
+function isConflict(error: ApiError, detail: string): boolean {
+  return error.status === 409 && error.type === 'conflict' && error.problem?.detail === detail;
 }
 
 /**
  * Day notes and low days the account can't take (dated before the earliest habit start, or all of them without
  * habits), and habit notes dated before their habit's start.
  */
-function leftOut(data: LocalData): { notes: LocalNote[]; lowDays: string[]; habitNotes: LocalHabitNote[] } {
+function leftOut(data: LocalData): {
+  notes: LocalNote[];
+  lowDays: string[];
+  habitNotes: LocalHabitNote[];
+} {
   const start = earliestStart(data);
   const before = (date: string) => start === null || date < start;
   const starts = new Map(data.habits.map((h) => [h.id, habitStartDate(h, data.profile.timezone)]));
   return {
     notes: data.notes.filter((n) => before(n.date)),
     lowDays: data.lowDays.filter(before),
-    habitNotes: (data.habitNotes ?? []).filter((n) => !starts.has(n.habitId) || n.date < starts.get(n.habitId)!),
+    habitNotes: (data.habitNotes ?? []).filter(
+      (n) => !starts.has(n.habitId) || n.date < starts.get(n.habitId)!,
+    ),
   };
 }
 
-/**
- * The import body: the export document without what the account can't take, without the journal when `journal` is false,
- * and with the device's Today order (backfilled if the device never ran the backfill) as `settings.today_order`.
- */
-function importDocument(data: LocalData, journal: boolean): Record<string, unknown> {
+/** The import body: the device's data document, keeping its ids, without what the account can't take. */
+function importDocument(data: LocalData): DataDocument {
   const out = leftOut(data);
-  const doc = exportDocument(
-    {
-      ...data,
-      notes: data.notes.filter((n) => !out.notes.includes(n)),
-      lowDays: data.lowDays.filter((d) => !out.lowDays.includes(d)),
-      habitNotes: (data.habitNotes ?? []).filter((n) => !out.habitNotes.includes(n)),
-    },
-    journal,
-  );
-  const settings = doc['settings'] as Record<string, unknown>;
-  return { ...doc, settings: { ...settings, today_order: restoreTodayOrder(data).profile.todayOrder ?? null } };
+  return deviceDocument({
+    ...data,
+    notes: data.notes.filter((n) => !out.notes.includes(n)),
+    lowDays: data.lowDays.filter((d) => !out.lowDays.includes(d)),
+    habitNotes: (data.habitNotes ?? []).filter((n) => !out.habitNotes.includes(n)),
+  });
 }
 
 function failed(message: string): UpgradeResult {
@@ -60,33 +69,32 @@ function failed(message: string): UpgradeResult {
 }
 
 function holdsData(data: LocalData): boolean {
-  return [data.habits, data.logs, data.lowDays, data.routines, data.moods, data.notes, data.habitNotes ?? []].some(
-    (list) => list.length > 0,
-  );
-}
-
-function sameSorted(a: string[], b: string[]): boolean {
-  const x = [...a].sort();
-  const y = [...b].sort();
-  return x.length === y.length && x.every((v, i) => v === y[i]);
-}
-
-function customId(mood: MoodKey | null): string | null {
-  return mood?.startsWith('custom:') ? mood.slice(7) : null;
+  return [
+    data.habits,
+    data.logs,
+    data.lowDays,
+    data.routines,
+    data.moods,
+    data.notes,
+    data.habitNotes ?? [],
+  ].some((list) => list.length > 0);
 }
 
 /**
- * "Create an account and keep my data": imports the device data into the signed-in account (`POST /api/me/import`),
- * encrypting the journal first when the private journal is chosen, then removes the device copy (with a recovery code,
- * all but the code until it is acknowledged). Progress is kept on the device, so a retry after an interruption resumes
- * and never imports twice; nothing local is deleted on any failure.
+ * "Create an account and keep my data": moves the device data into the signed-in account, then removes the device copy
+ * (with a recovery code, all but the code until it is acknowledged). In order: an account holding habits of its own
+ * stops the move before anything changes, the device settings and time zone go to the account (`PATCH /api/me`), the
+ * private journal key is made when it is chosen, and one `POST /api/me/import`
+ * sends the whole data document with the device's ids, its journal encrypted on the device whenever the account's
+ * journal is private. A retry after a lost answer sends the same records again, which the account stores once; nothing
+ * local is deleted on any failure.
  */
 export class UpgradeService implements UpgradeApi {
   constructor(
     private readonly store: LocalStore,
-    private readonly api: Pick<ApiClient, 'importData' | 'listHabits' | 'listRoutines' | 'markTipSeen' | 'updateMe'>,
+    private readonly api: Pick<ApiClient, 'importData' | 'listHabits' | 'updateMe'>,
     private readonly auth: Pick<AuthService, 'me'>,
-    private readonly journal: Pick<JournalApi, 'state' | 'enable' | 'moods' | 'addMood' | 'updateMood' | 'save' | 'saveHabitNote'>,
+    private readonly journal: Pick<JournalService, 'state' | 'enable' | 'sealRecords'>,
     private readonly device: Pick<DeviceStore, 'clearUser'>,
     private readonly localMode: Pick<LocalMode, 'mode' | 'finishUpgrade'>,
   ) {}
@@ -126,27 +134,13 @@ export class UpgradeService implements UpgradeApi {
     const data = await this.store.load().catch(() => null);
     if (!data) return failed(t('upgrade.error.nothing'));
     const secret = options.privateJournal;
-    if (data.upgrade && data.upgrade.userId !== me.id && data.upgrade.importSent && !data.upgrade.imported) {
-      return failed(t('upgrade.error.otherTarget'));
-    }
-    if (data.upgrade?.imported && data.upgrade.userId !== me.id) {
+    if (data.upgrade?.finished && data.upgrade.userId !== me.id)
       return failed(t('upgrade.error.movedElsewhere'));
-    }
 
     let progress: UpgradeProgress =
       data.upgrade?.userId === me.id
         ? data.upgrade
-        : {
-            userId: me.id,
-            importSent: false,
-            imported: false,
-            journalOmitted: false,
-            journalEnabled: false,
-            recoveryCode: null,
-            moodIds: {},
-            archivedMoods: [],
-            notesDone: [],
-          };
+        : { userId: me.id, journalEnabled: false, recoveryCode: null };
     if (progress.finished) {
       if (holdsData(data)) {
         return failed(t('upgrade.error.recoveryFirst'));
@@ -159,59 +153,56 @@ export class UpgradeService implements UpgradeApi {
       await this.store.update((d) => ({ ...d, upgrade: next }));
     };
 
-    let importing = true;
+    let importing = false;
     try {
-      if (!progress.imported) {
-        const sentBefore = progress.importSent;
-        const omit = sentBefore ? progress.journalOmitted || !!secret : !!secret;
-        const names = (await this.api.listHabits()).map((h) => h.name).sort();
-        const local = data.habits.map((h) => h.name).sort();
-        const landed =
-          sentBefore &&
-          names.length === local.length &&
-          names.every((name, i) => name === local[i]) &&
-          (names.length > 0 || (await this.landedWithoutHabits(data, progress.journalOmitted)));
-        if (!landed) {
-          if (names.length > 0) return { ok: false, reason: 'conflict', message: conflictCopy() };
-          const { profile } = data;
-          const updated = await this.api.updateMe({
-            timezone: profile.timezone,
-            graceDaysPerWeek: profile.graceDaysPerWeek,
-            showStreaks: profile.showStreaks ?? true,
-            calmMode: profile.calmMode ?? false,
-            offerHabitNote: profile.offerHabitNote ?? false,
-            suggestPictures: profile.suggestPictures ?? true,
-            units: profile.units ?? 'metric',
-            language: deviceLanguage(),
-            ...(profile.theme ? { theme: profile.theme } : {}),
-          });
-          const current = this.auth.me.get();
-          if (updated?.language && current && updated.id === current.id) this.auth.me.set({ ...current, language: updated.language, calmMode: updated.calmMode });
-          for (const tip of deviceTipsSeen(data)) {
-            if (tip !== 'streaks') await this.api.markTipSeen(tip).catch(() => undefined);
-          }
-          await save({ importSent: true, journalOmitted: omit });
-          try {
-            await this.api.importData(importDocument(data, !omit));
-          } catch (error) {
-            const apiError = asApiError(error);
-            if (apiError.status >= 400 && apiError.status < 500 && apiError.status !== 429) await save({ importSent: false });
-            throw error;
-          }
-        } else if (omit !== progress.journalOmitted) {
-          await save({ journalOmitted: omit });
-        }
-        await save({ imported: true });
+      const own = new Set(data.habits.map((h) => h.id));
+      if ((await this.api.listHabits()).some((h) => !own.has(h.id))) {
+        return { ok: false, reason: 'conflict', message: t('upgrade.error.conflict') };
       }
-      importing = false;
+      const { profile } = data;
+      const updated = await this.api.updateMe({
+        timezone: profile.timezone,
+        graceDaysPerWeek: profile.graceDaysPerWeek,
+        showStreaks: profile.showStreaks ?? true,
+        calmMode: profile.calmMode ?? false,
+        offerHabitNote: profile.offerHabitNote ?? false,
+        suggestPictures: profile.suggestPictures ?? true,
+        units: profile.units ?? 'metric',
+        language: deviceLanguage(),
+        ...(profile.theme ? { theme: profile.theme } : {}),
+      });
+      const current = this.auth.me.get();
+      if (updated?.language && current && updated.id === current.id)
+        this.auth.me.set({ ...current, language: updated.language, calmMode: updated.calmMode });
+
       if (secret && !progress.journalEnabled) {
         let recoveryCode: string | null = null;
         if (!this.auth.me.get()?.journal.encrypted) {
-          ({ recoveryCode } = await this.journal.enable(secret.passphrase, secret.remember, secret.password));
+          ({ recoveryCode } = await this.journal.enable(
+            secret.passphrase,
+            secret.remember,
+            secret.password,
+          ));
         }
         await save({ journalEnabled: true, recoveryCode });
       }
-      if (progress.journalOmitted) await this.moveJournal(data, !!secret, () => progress, save);
+
+      let doc = importDocument(data);
+      const journal = this.auth.me.get()?.journal;
+      if (journal?.encrypted && !journal.turningOff) {
+        if (this.journal.state.get() !== 'unlocked') throw new JournalLockedError();
+        doc = {
+          ...doc,
+          ...(await this.journal.sealRecords({
+            moods: doc.moods ?? [],
+            dayNotes: doc.dayNotes ?? [],
+            habitNotes: doc.habitNotes ?? [],
+          })),
+        };
+      }
+      importing = true;
+      await this.api.importData(doc);
+      importing = false;
 
       if (progress.recoveryCode) {
         const finished = { ...progress, finished: true };
@@ -237,96 +228,14 @@ export class UpgradeService implements UpgradeApi {
       if (error instanceof JournalLockedError) return failed(t('upgrade.error.locked'));
       if (error instanceof RangeError) return failed(error.message);
       const apiError = asApiError(error);
-      if (importing && isNotEmpty(apiError)) return { ok: false, reason: 'conflict', message: conflictCopy() };
+      if (importing && isConflict(apiError, notEmptyDetail))
+        return { ok: false, reason: 'conflict', message: t('upgrade.error.conflict') };
+      if (importing && isConflict(apiError, foreignIdDetail))
+        return failed(t('upgrade.error.movedElsewhere'));
       if (apiError.status === 403 && apiError.type === 'consent_required') {
         return { ok: false, reason: 'consent', message: problemToMessage(apiError).message };
       }
       return failed(problemToMessage(apiError).message);
     }
   }
-
-  /** Whether a sent import without habits landed: the account holds its routines and moods, and it sent at least one. */
-  private async landedWithoutHabits(data: LocalData, journalOmitted: boolean): Promise<boolean> {
-    const routines = data.routines.map((r) => r.name);
-    const moods = journalOmitted ? [] : data.moods.map((m) => m.label);
-    if (routines.length + moods.length === 0) return false;
-    const accountRoutines = (await this.api.listRoutines()).map((r) => r.name);
-    const accountMoods = moods.length > 0 ? (await this.journal.moods()).map((m) => m.label) : [];
-    return sameSorted(accountRoutines, routines) && sameSorted(accountMoods, moods);
-  }
-
-  private async moveJournal(
-    data: LocalData,
-    encrypted: boolean,
-    progress: () => UpgradeProgress,
-    save: (change: Partial<UpgradeProgress>) => Promise<void>,
-  ): Promise<void> {
-    if ((encrypted || this.auth.me.get()?.journal.encrypted) && this.journal.state.get() !== 'unlocked') {
-      throw new JournalLockedError();
-    }
-
-    let existing: OwnMood[] | null = null;
-    const accountMood = async (mood: LocalMood): Promise<string> => {
-      const mapped = progress().moodIds[mood.id];
-      if (mapped !== undefined) return mapped;
-      existing ??= await this.journal.moods();
-      const taken = new Set(Object.values(progress().moodIds));
-      const match = existing.find((m) => !taken.has(m.id) && m.label === mood.label && m.emoji === mood.emoji);
-      const id = match?.id ?? (await this.journal.addMood({ label: mood.label, emoji: mood.emoji })).id;
-      await save({ moodIds: { ...progress().moodIds, [mood.id]: id } });
-      return id;
-    };
-    const skipped = new Set(leftOut(data).notes.map((n) => n.date));
-    const saveNote = async (note: LocalNote) => {
-      if (skipped.has(note.date) || progress().notesDone.includes(note.date)) return;
-      const local = customId(note.mood);
-      const mapped = local === null ? undefined : progress().moodIds[local];
-      const mood: MoodKey | null = local === null ? note.mood : mapped === undefined ? null : `custom:${mapped}`;
-      const { queued } = await this.journal.save(note.date, { text: note.text, mood });
-      if (queued) throw new ApiError(0, null);
-      await save({ notesDone: [...progress().notesDone, note.date] });
-    };
-
-    for (const mood of data.moods.filter((m) => m.archived)) {
-      if (progress().archivedMoods.includes(mood.id)) continue;
-      const id = await accountMood(mood);
-      for (const note of data.notes.filter((n) => customId(n.mood) === mood.id)) await saveNote(note);
-      await this.journal.updateMood(id, { archived: true });
-      await save({ archivedMoods: [...progress().archivedMoods, mood.id] });
-    }
-    for (const mood of data.moods.filter((m) => !m.archived)) await accountMood(mood);
-    for (const note of data.notes) await saveNote(note);
-
-    const skippedHabitNotes = new Set(leftOut(data).habitNotes);
-    const habitNotes = (data.habitNotes ?? []).filter((n) => !skippedHabitNotes.has(n));
-    if (!habitNotes.length) return;
-    const accountIds = accountHabitIds(data, await this.api.listHabits());
-    for (const note of habitNotes) {
-      const done = `${note.habitId}|${note.date}`;
-      const id = accountIds.get(note.habitId);
-      if (progress().habitNotesDone?.includes(done)) continue;
-      if (id === undefined) throw new Error('No account habit for a device habit note.');
-      await this.journal.saveHabitNote(id, note.date, note.text);
-      await save({ habitNotesDone: [...(progress().habitNotesDone ?? []), done] });
-    }
-  }
-}
-
-/**
- * Device habit id to account habit id after the import: habits of the same name and kind, paired in the order they were
- * made (the import keeps `createdAt`), then by id.
- */
-function accountHabitIds(data: LocalData, account: AnyHabit[]): Map<string, string> {
-  const kindOf = (kind: string | undefined) => (kind === 'letGo' ? 'letGo' : 'build');
-  const byAge = (a: { id: string; createdAt: string }, b: { id: string; createdAt: string }) =>
-    Date.parse(a.createdAt) - Date.parse(b.createdAt) || compareIds(a.id, b.id);
-  const waiting = [...account].sort(byAge);
-  const ids = new Map<string, string>();
-  for (const habit of [...data.habits].sort(byAge)) {
-    const index = waiting.findIndex((h) => h.name === habit.name && kindOf(h.kind) === kindOf(habit.kind));
-    if (index < 0) continue;
-    ids.set(habit.id, waiting[index]!.id);
-    waiting.splice(index, 1);
-  }
-  return ids;
 }

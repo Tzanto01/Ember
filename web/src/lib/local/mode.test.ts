@@ -96,14 +96,8 @@ describe('LocalMode', () => {
     ...newLocalData({ timezone: 'Europe/Berlin', theme: null }, new Date('2026-10-01T00:00:00Z')),
     upgrade: {
       userId: 'account-1',
-      importSent: true,
-      imported: true,
-      journalOmitted: true,
       journalEnabled: true,
       recoveryCode: 'SYNT-HETI-CCOD',
-      moodIds: {},
-      archivedMoods: [],
-      notesDone: [],
       finished: true,
     },
   });

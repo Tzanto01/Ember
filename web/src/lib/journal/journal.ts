@@ -19,6 +19,7 @@ import type {
   StoredHabitNote,
   StoredMood,
 } from '../models';
+import type { EncryptedRecord, JournalRecords } from '../document/types';
 import type { DroppedNote, ResealResult } from '../offline-queue';
 import { ApiError, asApiError } from '../problem';
 import { Store } from '../store';
@@ -282,13 +283,46 @@ export class JournalService implements JournalApi {
    * `JournalLockedError` unless the private journal is on, not turning off, and unlocked.
    */
   async sealHelps(list: HelpsList): Promise<string> {
-    return JSON.stringify(await encryptHelps(this.helpsKey(), list));
+    return JSON.stringify(await encryptHelps(this.privateKey(), list));
   }
 
   /** The "What helps me" list from the API's `encrypted` string. Same conditions as {@link sealHelps}. */
   openHelps(encrypted: string): Promise<HelpsList> {
-    const key = this.helpsKey();
+    const key = this.privateKey();
     return decryptHelps(key, JSON.parse(encrypted) as EncryptedBlob);
+  }
+
+  /**
+   * The plaintext moods, day notes and habit notes of a data document sealed for this account's private journal, as a
+   * document for `POST /api/me/import` carries them: same ids, dates and archived flags, every label, emoji, text and
+   * mood only inside `encrypted`. Same conditions as {@link sealHelps}.
+   */
+  async sealRecords(records: JournalRecords): Promise<JournalRecords> {
+    const key = this.privateKey();
+    const seal = async <T extends { encrypted: EncryptedRecord | null }>(record: T, blob: () => Promise<EncryptedBlob>) =>
+      record.encrypted ? record : { ...record, encrypted: await blob() };
+    return {
+      moods: await Promise.all(
+        records.moods.map(async (m) => ({
+          ...(await seal(m, () => encryptMood(key, { label: m.label ?? '', emoji: m.emoji }))),
+          label: null,
+          emoji: null,
+        })),
+      ),
+      dayNotes: await Promise.all(
+        records.dayNotes.map(async (n) => ({
+          ...(await seal(n, () => encryptNote(key, n.date, { text: n.text, mood: n.mood as MoodKey | null }))),
+          text: null,
+          mood: null,
+        })),
+      ),
+      habitNotes: await Promise.all(
+        records.habitNotes.map(async (n) => ({
+          ...(await seal(n, () => encryptHabitNote(key, n.date, { text: n.text ?? '' }))),
+          text: null,
+        })),
+      ),
+    };
   }
 
   restore(): Promise<void> {
@@ -774,7 +808,7 @@ export class JournalService implements JournalApi {
     return me;
   }
 
-  private helpsKey(): CryptoKey {
+  private privateKey(): CryptoKey {
     const me = this.session.me.get();
     if (!me?.journal.encrypted || me.journal.turningOff) throw new JournalLockedError();
     return this.requireKey();
