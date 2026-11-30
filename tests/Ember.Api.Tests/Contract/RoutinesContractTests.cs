@@ -7,7 +7,7 @@ namespace Ember.Api.Tests.Contract;
 public class RoutinesContractTests(PostgresFixture postgres) : ContractTestBase(postgres)
 {
     private const string Routines = "/api/routines";
-    private const string Routine = "/api/routines/{id:int}";
+    private const string Routine = "/api/routines/{id:guid}";
     private const string Destinations = "/api/me/reminder-destinations";
     private const string Destination = "/api/me/reminder-destinations/{id}";
     private const string Phones = "/api/me/phones";
@@ -70,16 +70,16 @@ public class RoutinesContractTests(PostgresFixture postgres) : ContractTestBase(
         await Rec("create.name-too-long", Routines, user.Post(Routines, new { name = new string('x', 51) }));
         await Rec("create.duplicate-habits", Routines, user.Post(Routines, new { name = "Dup", habitIds = new[] { habit, habit } }));
         await Rec("create.let-go-habit", Routines, user.Post(Routines, new { name = "Let go", habitIds = new[] { letGo } }));
-        await Rec("create.unknown-habit", Routines, user.Post(Routines, new { name = "Ghost", habitIds = new[] { 9999 } }));
+        await Rec("create.unknown-habit", Routines, user.Post(Routines, new { name = "Ghost", habitIds = new[] { Missing } }));
         await Rec("list.ok", Routines, user.Get(Routines));
-        await Rec("habit.in-routine", "/api/habits/{id:int}", user.Get($"/api/habits/{habit}"));
+        await Rec("habit.in-routine", "/api/habits/{id:guid}", user.Get($"/api/habits/{habit}"));
 
         await Rec("patch.ok", Routine, user.Patch($"{Routines}/{morning}", new { name = "Early", reminderTime = "06:45" }));
         await Rec("patch.clear-reminder", Routine, user.Patch($"{Routines}/{morning}", new { clearReminder = true }));
         await Rec("patch.habits", Routine, user.Patch($"{Routines}/{empty}", new { habitIds = new[] { habit } }));
         await Rec("patch.conflict", Routine, user.Patch($"{Routines}/{morning}", new { reminderTime = "07:00", clearReminder = true }));
         await Rec("patch.invalid", Routine, user.Patch($"{Routines}/{morning}", new { name = "", habitIds = new[] { letGo } }));
-        await Rec("patch.not-found", Routine, user.Patch($"{Routines}/9999", new { name = "Nope" }));
+        await Rec("patch.not-found", Routine, user.Patch($"{Routines}/{Missing}", new { name = "Nope" }));
 
         await Rec("order.ok", Routines + "/order", user.Put($"{Routines}/order", new { ids = new[] { empty, morning } }));
         await Rec("order.mismatch", Routines + "/order", user.Put($"{Routines}/order", new { ids = new[] { empty } }));

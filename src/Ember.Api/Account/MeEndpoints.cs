@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Ember.Api.Auth;
 using Ember.Api.Hosting;
@@ -37,7 +38,7 @@ internal static class MeEndpoints
             SecondReminderMinutes: SecondReminderMinutes, ShowStreaks: ShowStreaks, Language: Language, CalmMode: CalmMode,
             OfferHabitNote: OfferHabitNote, SuggestPictures: SuggestPictures, Units: Units, DiscordWeeklySummary: DiscordWeeklySummary);
     }
-    public sealed record TodayOrderRequest(List<string?>? Order);
+    public sealed record TodayOrderRequest([property: JsonConverter(typeof(LegacyIds.KeyListConverter))] List<string?>? Order);
     public sealed record TodayOrderDto(List<string>? Order);
     public sealed record ConsentRequest(string? PolicyVersion, bool? AgeConfirmed);
     public sealed record DeleteRequest(string? Password = null, string? Confirm = null);

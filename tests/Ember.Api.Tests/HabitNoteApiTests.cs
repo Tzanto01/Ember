@@ -118,7 +118,7 @@ public class HabitNoteApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 
         await (await other.Put($"/api/habits/{habit}/notes/{today}", new { text = "Theirs" })).ExpectProblem(HttpStatusCode.NotFound, "not_found");
         await (await other.Delete($"/api/habits/{habit}/notes/{today}")).ExpectProblem(HttpStatusCode.NotFound, "not_found");
-        await (await other.Put($"/api/habits/999999/notes/{today}", new { text = "Nobody" })).ExpectProblem(HttpStatusCode.NotFound, "not_found");
+        await (await other.Put($"/api/habits/{Guid.CreateVersion7()}/notes/{today}", new { text = "Nobody" })).ExpectProblem(HttpStatusCode.NotFound, "not_found");
         (await NotesAsync(other, $"?habitId={habit}")).Should().BeEmpty();
         (await NotesAsync(owner)).Single().GetProperty("text").GetString().Should().Be("Mine");
     }

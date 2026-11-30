@@ -9,9 +9,9 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
     private const string DayNotes = "/api/day-notes";
     private const string DayNote = "/api/day-notes/{date}";
     private const string HabitNotes = "/api/habit-notes";
-    private const string HabitNote = "/api/habits/{id:int}/notes/{date}";
+    private const string HabitNote = "/api/habits/{id:guid}/notes/{date}";
     private const string Moods = "/api/moods";
-    private const string Mood = "/api/moods/{id:int}";
+    private const string Mood = "/api/moods/{id:guid}";
     private const string JournalKey = "/api/me/journal-key";
     private const string Helps = "/api/me/helps";
     private const string Wrong = "wrong-long-passphrase";
@@ -96,7 +96,7 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         await Rec("habit-note.put.ok", HabitNote, user.Put($"/api/habits/{habit}/notes/{Host.Today.AddDays(-1).Iso()}", new { text = "  Felt easy  " }));
         await Rec("habit-note.put.missing-text", HabitNote, user.Put($"/api/habits/{habit}/notes/{Host.Today.Iso()}", new { }));
         await Rec("habit-note.put.too-long", HabitNote, user.Put($"/api/habits/{habit}/notes/{Host.Today.Iso()}", new { text = new string('a', 281) }));
-        await Rec("habit-note.put.not-found", HabitNote, user.Put($"/api/habits/9999/notes/{Host.Today.Iso()}", new { text = "x" }));
+        await Rec("habit-note.put.not-found", HabitNote, user.Put($"/api/habits/{Missing}/notes/{Host.Today.Iso()}", new { text = "x" }));
         await Rec("habit-note.put.bad-date", HabitNote, user.Put($"/api/habits/{habit}/notes/yesterday", new { text = "x" }));
         await Rec("habit-note.put.in-future", HabitNote, user.Put($"/api/habits/{habit}/notes/{Host.Today.AddDays(1).Iso()}", new { text = "x" }));
         await Rec("habit-note.put.before-start", HabitNote, user.Put($"/api/habits/{habit}/notes/{Host.Today.AddDays(-30).Iso()}", new { text = "x" }));
@@ -113,7 +113,7 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         await Rec("mood.patch.archive", Mood, user.Patch($"{Moods}/{mood}", new { archived = true }));
         await Rec("mood.patch.invalid", Mood, user.Patch($"{Moods}/{mood}", new { label = new string('x', 25), emoji = "no" }));
         await Rec("mood.patch.not-an-object", Mood, user.Patch($"{Moods}/{mood}", new[] { 1 }));
-        await Rec("mood.patch.not-found", Mood, user.Patch($"{Moods}/9999", new { label = "x" }));
+        await Rec("mood.patch.not-found", Mood, user.Patch($"{Moods}/{Missing}", new { label = "x" }));
         await Rec("mood.patch.restore", Mood, user.Patch($"{Moods}/{mood}", new { archived = false }));
 
         var full = await Host.SignedInAsync();
@@ -126,9 +126,9 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         Host.Time.Advance(TimeSpan.FromDays(1));
         await withdrawn.Post("/api/me/consent/withdraw");
         await Rec("day-note.put.consent-required", DayNote, withdrawn.Put(Url(DayNote, 0), new { text = "x" }));
-        await Rec("habit-note.put.consent-required", HabitNote, withdrawn.Put($"/api/habits/1/notes/{Host.Today.Iso()}", new { text = "x" }));
+        await Rec("habit-note.put.consent-required", HabitNote, withdrawn.Put($"/api/habits/{Missing}/notes/{Host.Today.Iso()}", new { text = "x" }));
         await Rec("mood.post.consent-required", Moods, withdrawn.Post(Moods, new { label = "x" }));
-        await Rec("mood.patch.consent-required", Mood, withdrawn.Patch($"{Moods}/1", new { label = "x" }));
+        await Rec("mood.patch.consent-required", Mood, withdrawn.Patch($"{Moods}/{Missing}", new { label = "x" }));
         await Rec("day-notes.get.no-consent", DayNotes, withdrawn.Get(DayNotes));
         await Rec("unauthenticated.day-notes", DayNotes, Host.NewClient().Get(DayNotes));
         await Rec("unauthenticated.moods", Moods, Host.NewClient().Get(Moods));

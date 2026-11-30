@@ -12,8 +12,9 @@ internal static class RoutineEndpoints
     public sealed record RoutineDto(Guid Id, string Name, string? ReminderTime, List<string> ReminderChannels, List<Guid> HabitIds,
         List<string> ReminderExclusions, bool ServerReminders);
 
+    /// <param name="Id">The id the client chose, a UUIDv7; null lets the server make one.</param>
     public sealed record CreateRoutineRequest(string? Name, string? ReminderTime = null, string?[]? ReminderExclusions = null,
-        Guid[]? HabitIds = null);
+        Guid[]? HabitIds = null, Guid? Id = null);
     public sealed record UpdateRoutineRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
         string?[]? ReminderExclusions = null, Guid[]? HabitIds = null);
     public sealed record RoutineOrderRequest(Guid[]? Ids);
@@ -29,6 +30,7 @@ internal static class RoutineEndpoints
 
         api.MapPost("/routines", async (CreateRoutineRequest request, ClaimsPrincipal principal, HabitService habits, ReminderService reminders) =>
         {
+            if (request.Id is { } chosen && !Ids.IsNew(chosen)) return Problems.InvalidId();
             var errors = new Dictionary<string, string[]>();
             var name = HabitValidation.ValidName(request.Name, errors, Limits.RoutineNameLength);
             var reminder = HabitValidation.ParseReminder(request.ReminderTime, errors);
@@ -37,17 +39,19 @@ internal static class RoutineEndpoints
             await ValidateHabitIdsAsync(request.HabitIds, habits, userId, errors);
             if (errors.Count > 0) return Problems.Validation(errors);
 
-            var (result, routine) = await habits.AddRoutineAsync(userId, name!, reminder, exclusions, request.HabitIds);
+            var (result, routine) = await habits.AddRoutineAsync(userId, name!, reminder, exclusions, request.HabitIds, request.Id);
             return result switch
             {
-                RoutineWriteResult.Saved => Results.Created($"/api/routines/{routine!.Id}", ToDto(routine, await LoadDestinations(reminders, userId))),
+                RoutineWriteResult.Saved or RoutineWriteResult.Exists =>
+                    Results.Created($"/api/routines/{routine!.Id}", ToDto(routine, await LoadDestinations(reminders, userId))),
                 RoutineWriteResult.LimitReached => Problems.Conflict(
                     $"You already have {Limits.RoutinesPerUser} routines, the most Ember can hold. Delete one to add another."),
+                RoutineWriteResult.IdTaken => Problems.IdTaken(),
                 _ => Problems.NotFound(),
             };
         }).Produces<RoutineDto>(StatusCodes.Status201Created);
 
-        api.MapPatch("/routines/{id:int}", async (Guid id, UpdateRoutineRequest request, ClaimsPrincipal principal, HabitService habits,
+        api.MapPatch("/routines/{id:guid}", async (Guid id, UpdateRoutineRequest request, ClaimsPrincipal principal, HabitService habits,
             ReminderService reminders) =>
         {
             var errors = new Dictionary<string, string[]>();
@@ -79,7 +83,7 @@ internal static class RoutineEndpoints
                 : Problems.Conflict("Your routines changed in the meantime. Reload and try again.");
         });
 
-        api.MapDelete("/routines/{id:int}", async (Guid id, ClaimsPrincipal principal, HabitService habits) =>
+        api.MapDelete("/routines/{id:guid}", async (Guid id, ClaimsPrincipal principal, HabitService habits) =>
             await habits.DeleteRoutineAsync(principal.UserId(), id) ? Results.NoContent() : Problems.NotFound());
 
         return api;

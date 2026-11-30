@@ -1,3 +1,4 @@
+using Ember.Core.Data;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,12 @@ public enum RoutineWriteResult
 
     /// <summary>The user already has <see cref="Limits.RoutinesPerUser"/> routines. Nothing was written.</summary>
     LimitReached,
+
+    /// <summary>A create whose chosen id is already one of the user's routines, which comes back as stored. Nothing was written.</summary>
+    Exists,
+
+    /// <summary>A create whose chosen id belongs to another account. Nothing was written.</summary>
+    IdTaken,
 }
 
 /// <summary>Outcome of reordering a user's routines.</summary>
@@ -39,12 +46,17 @@ public partial class HabitService
 
     /// <summary>
     /// Creates a routine at the end of the user's list. <paramref name="habitIds"/> (ordered) become its members,
-    /// moving them out of any other routine. <paramref name="id"/> is the id the creator chose; null gets a new one.
+    /// moving them out of any other routine. <paramref name="id"/> is the id the creator chose; null gets a new one. A chosen id that
+    /// is already the user's routine returns it unchanged (<see cref="RoutineWriteResult.Exists"/>), so a retried create stores
+    /// nothing twice; one another account holds is <see cref="RoutineWriteResult.IdTaken"/>. A concurrent create with the same id ends
+    /// the same way through the primary key.
     /// </summary>
     /// <exception cref="ArgumentException">One of <paramref name="habitIds"/> is a let-go habit; nothing is written.</exception>
     public async Task<(RoutineWriteResult Result, Routine? Routine)> AddRoutineAsync(Guid userId, string name, TimeOnly? reminderTime,
         IReadOnlyCollection<string>? reminderExclusions, IReadOnlyList<Guid>? habitIds, Guid? id = null)
     {
+        if (id is { } chosen && await ChosenRoutineIdInUseAsync(userId, chosen) is { } inUse)
+            return inUse;
         if (await _db.Routines.CountAsync(r => r.UserId == userId) >= Limits.RoutinesPerUser)
             return (RoutineWriteResult.LimitReached, null);
 
@@ -63,8 +75,29 @@ public partial class HabitService
 
         routine.NextReminderUtc = HabitRules.NextReminderUtc(routine, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
         _db.Routines.Add(routine);
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException e) when (id is not null && DbErrors.IsPrimaryKeyTaken(e, "Routines"))
+        {
+            _db.ChangeTracker.Clear();
+            return await ChosenRoutineIdInUseAsync(userId, routine.Id) ?? (RoutineWriteResult.IdTaken, null);
+        }
         return (RoutineWriteResult.Saved, routine);
+    }
+
+    /// <summary>
+    /// <see cref="RoutineWriteResult.Exists"/> with the routine and its members when <paramref name="id"/> is already one of the
+    /// user's, <see cref="RoutineWriteResult.IdTaken"/> when another account has it, null when it is free.
+    /// </summary>
+    private async Task<(RoutineWriteResult Result, Routine? Routine)?> ChosenRoutineIdInUseAsync(Guid userId, Guid id)
+    {
+        var own = await _db.Routines.AsNoTracking()
+            .Include(r => r.Habits.OrderBy(h => h.RoutinePosition))
+            .FirstOrDefaultAsync(r => r.Id == id && r.UserId == userId);
+        if (own is not null) return (RoutineWriteResult.Exists, own);
+        return await _db.Routines.AnyAsync(r => r.Id == id) ? (RoutineWriteResult.IdTaken, null) : null;
     }
 
     /// <summary>

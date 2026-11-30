@@ -1199,7 +1199,7 @@
         "enum(streaks)"
       ],
       "todayOrder": [
-        "enum(h:1)"
+        "string"
       ],
       "units": "enum(metric)"
     }
@@ -1509,7 +1509,7 @@
     "route": "/api/me/today-order",
     "request": {
       "order": [
-        "enum(h:1)"
+        "string"
       ]
     },
     "status": 200,
@@ -1517,7 +1517,7 @@
     "headers": {},
     "body": {
       "order": [
-        "enum(h:1)"
+        "string"
       ]
     }
   },

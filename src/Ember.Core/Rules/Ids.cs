@@ -31,6 +31,9 @@ public static class Ids
         return id;
     }
 
+    /// <summary>True for a UUIDv7 with the RFC 9562 variant, the only id a creator may choose for a new record.</summary>
+    public static bool IsNew(Guid id) => id.Version == 7 && (id.Variant & 0xC) == 0x8;
+
     private static Guid Increment(Guid id)
     {
         Span<byte> bytes = stackalloc byte[16];

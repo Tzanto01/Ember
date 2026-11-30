@@ -38,7 +38,10 @@ public partial class HabitService
     /// <summary>
     /// Creates the habit <paramref name="definition"/> makes (<see cref="HabitDefinition.ToHabit"/>) for the user. Needs the health-data
     /// consent (<see cref="HabitWriteResult.ConsentRequired"/>) and room under <see cref="Limits.HabitsPerUser"/>
-    /// (<see cref="HabitWriteResult.LimitReached"/>); the habit comes back with <see cref="HabitWriteResult.Saved"/> only.
+    /// (<see cref="HabitWriteResult.LimitReached"/>). A chosen <see cref="HabitDefinition.Id"/> that is already the user's habit returns
+    /// it unchanged (<see cref="HabitWriteResult.Exists"/>), so a retried create stores nothing twice; one another account holds is
+    /// <see cref="HabitWriteResult.IdTaken"/>. A concurrent create with the same id ends the same way through the primary key. The habit
+    /// comes back with <see cref="HabitWriteResult.Saved"/> and <see cref="HabitWriteResult.Exists"/> only.
     /// </summary>
     /// <exception cref="ArgumentException">The definition fails <see cref="HabitValidation.Check"/>; nothing is written.</exception>
     public async Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, HabitDefinition definition,
@@ -47,6 +50,8 @@ public partial class HabitService
         ThrowIfInvalid(HabitValidation.Check(definition));
         if (!await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
+        if (definition.Id is { } chosen && await ChosenHabitIdInUseAsync(userId, chosen) is { } inUse)
+            return inUse;
         if (await _db.Habits.CountAsync(h => h.UserId == userId) >= Limits.HabitsPerUser)
             return (HabitWriteResult.LimitReached, null);
 
@@ -57,9 +62,27 @@ public partial class HabitService
         habit.CreatedAt = _time.GetUtcNow().UtcDateTime;
         habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
         _db.Habits.Add(habit);
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException e) when (definition.Id is not null && DbErrors.IsPrimaryKeyTaken(e, "Habits"))
+        {
+            _db.ChangeTracker.Clear();
+            return await ChosenHabitIdInUseAsync(userId, habit.Id) ?? (HabitWriteResult.IdTaken, null);
+        }
 
         return (HabitWriteResult.Saved, habit);
+    }
+
+    /// <summary>
+    /// <see cref="HabitWriteResult.Exists"/> with the habit when <paramref name="id"/> is already one of the user's,
+    /// <see cref="HabitWriteResult.IdTaken"/> when another account has it, null when it is free.
+    /// </summary>
+    private async Task<(HabitWriteResult Result, Habit? Habit)?> ChosenHabitIdInUseAsync(Guid userId, Guid id)
+    {
+        if (await GetHabitAsync(userId, id) is { } own) return (HabitWriteResult.Exists, own);
+        return await _db.Habits.AnyAsync(h => h.Id == id) ? (HabitWriteResult.IdTaken, null) : null;
     }
 
     public async Task<Habit?> GetHabitAsync(Guid userId, Guid habitId)

@@ -107,14 +107,14 @@
     "method": "PUT",
     "route": "/api/day-notes/{p1}",
     "request": {
-      "mood": "enum(custom:{n})"
+      "mood": "string"
     },
     "status": 200,
     "contentType": "application/json",
     "headers": {},
     "body": {
       "date": "date",
-      "mood": "enum(custom:{n})",
+      "mood": "string",
       "text": "null"
     }
   },
@@ -363,7 +363,7 @@
           "iv": "string",
           "v": "integer"
         },
-        "mood?": "enum(custom:{n},good)",
+        "mood?": "enum(good)|string",
         "text?": "null|string"
       }
     ]
@@ -385,7 +385,7 @@
     "body": [
       {
         "date": "date",
-        "mood": "enum(custom:{n},good)|null",
+        "mood": "enum(good)|null|string",
         "text": "null|string"
       }
     ]
@@ -432,21 +432,21 @@
   },
   "habit-note.delete.again": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "status": 204,
     "contentType": null,
     "headers": {}
   },
   "habit-note.delete.ok": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "status": 204,
     "contentType": null,
     "headers": {}
   },
   "habit-note.put.again": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -455,13 +455,13 @@
     "headers": {},
     "body": {
       "date": "date",
-      "habitId": "integer",
+      "habitId": "guid",
       "text": "string"
     }
   },
   "habit-note.put.bad-blob": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "encrypted": {
         "ct": "string",
@@ -485,7 +485,7 @@
   },
   "habit-note.put.bad-date": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -505,7 +505,7 @@
   },
   "habit-note.put.before-start": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -520,7 +520,7 @@
   },
   "habit-note.put.consent-required": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -535,7 +535,7 @@
   },
   "habit-note.put.encrypted": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "encrypted": {
         "ct": "string",
@@ -553,12 +553,12 @@
         "iv": "string",
         "v": "integer"
       },
-      "habitId": "integer"
+      "habitId": "guid"
     }
   },
   "habit-note.put.in-future": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -573,7 +573,7 @@
   },
   "habit-note.put.missing-text": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {},
     "status": 400,
     "contentType": "application/problem+json",
@@ -591,7 +591,7 @@
   },
   "habit-note.put.not-found": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -606,7 +606,7 @@
   },
   "habit-note.put.ok": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -615,13 +615,13 @@
     "headers": {},
     "body": {
       "date": "date",
-      "habitId": "integer",
+      "habitId": "guid",
       "text": "string"
     }
   },
   "habit-note.put.plaintext-while-on": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -641,7 +641,7 @@
   },
   "habit-note.put.too-long": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/notes/{p2}",
+    "route": "/api/habits/{p1:guid}/notes/{p2}",
     "request": {
       "text": "string"
     },
@@ -693,7 +693,7 @@
     "body": [
       {
         "date": "date",
-        "habitId": "integer",
+        "habitId": "guid",
         "text": "string"
       }
     ]
@@ -712,7 +712,7 @@
           "iv": "string",
           "v": "integer"
         },
-        "habitId": "integer",
+        "habitId": "guid",
         "text?": "string"
       }
     ]
@@ -726,7 +726,7 @@
     "body": [
       {
         "date": "date",
-        "habitId": "integer",
+        "habitId": "guid",
         "text": "string"
       }
     ]
@@ -1415,7 +1415,7 @@
   },
   "mood.patch.after-discard": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "label": "string"
     },
@@ -1425,13 +1425,13 @@
     "body": {
       "archived": "boolean",
       "emoji": "null",
-      "id": "integer",
+      "id": "guid",
       "label": "string"
     }
   },
   "mood.patch.archive": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "archived": "boolean"
     },
@@ -1441,13 +1441,13 @@
     "body": {
       "archived": "boolean",
       "emoji": "null",
-      "id": "integer",
+      "id": "guid",
       "label": "string"
     }
   },
   "mood.patch.clear-emoji": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "emoji": "null"
     },
@@ -1457,13 +1457,13 @@
     "body": {
       "archived": "boolean",
       "emoji": "null",
-      "id": "integer",
+      "id": "guid",
       "label": "string"
     }
   },
   "mood.patch.consent-required": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "label": "string"
     },
@@ -1478,7 +1478,7 @@
   },
   "mood.patch.encrypted": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "archived": "boolean",
       "encrypted": {
@@ -1497,12 +1497,12 @@
         "iv": "string",
         "v": "integer"
       },
-      "id": "integer"
+      "id": "guid"
     }
   },
   "mood.patch.invalid": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "emoji": "string",
       "label": "string"
@@ -1526,7 +1526,7 @@
   },
   "mood.patch.label": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "label": "string"
     },
@@ -1536,13 +1536,13 @@
     "body": {
       "archived": "boolean",
       "emoji": "string",
-      "id": "integer",
+      "id": "guid",
       "label": "string"
     }
   },
   "mood.patch.limit": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "archived": "boolean"
     },
@@ -1558,7 +1558,7 @@
   },
   "mood.patch.not-an-object": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": [
       "integer"
     ],
@@ -1578,7 +1578,7 @@
   },
   "mood.patch.not-found": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "label": "string"
     },
@@ -1593,7 +1593,7 @@
   },
   "mood.patch.plaintext-on-encrypted": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "label": "string"
     },
@@ -1613,7 +1613,7 @@
   },
   "mood.patch.restore": {
     "method": "PATCH",
-    "route": "/api/moods/{p1:int}",
+    "route": "/api/moods/{p1:guid}",
     "request": {
       "archived": "boolean"
     },
@@ -1623,7 +1623,7 @@
     "body": {
       "archived": "boolean",
       "emoji": "null",
-      "id": "integer",
+      "id": "guid",
       "label": "string"
     }
   },
@@ -1637,12 +1637,12 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/moods/{id}"
+      "Location": "/api/moods/<guid>"
     },
     "body": {
       "archived": "boolean",
       "emoji": "null",
-      "id": "integer",
+      "id": "guid",
       "label": "string"
     }
   },
@@ -1674,7 +1674,7 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/moods/{id}"
+      "Location": "/api/moods/<guid>"
     },
     "body": {
       "archived": "boolean",
@@ -1683,7 +1683,7 @@
         "iv": "string",
         "v": "integer"
       },
-      "id": "integer"
+      "id": "guid"
     }
   },
   "mood.post.encrypted-without-key": {
@@ -1743,12 +1743,12 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/moods/{id}"
+      "Location": "/api/moods/<guid>"
     },
     "body": {
       "archived": "boolean",
       "emoji": "null",
-      "id": "integer",
+      "id": "guid",
       "label": "string"
     }
   },
@@ -1778,12 +1778,12 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/moods/{id}"
+      "Location": "/api/moods/<guid>"
     },
     "body": {
       "archived": "boolean",
       "emoji": "string",
-      "id": "integer",
+      "id": "guid",
       "label": "string"
     }
   },
@@ -1830,7 +1830,7 @@
           "iv": "string",
           "v": "integer"
         },
-        "id": "integer",
+        "id": "guid",
         "label?": "string"
       }
     ]
@@ -1845,7 +1845,7 @@
       {
         "archived": "boolean",
         "emoji": "null|string",
-        "id": "integer",
+        "id": "guid",
         "label": "string"
       }
     ]
@@ -1965,7 +1965,7 @@
       "habits": [
         {
           "done": "integer",
-          "habitId": "integer",
+          "habitId": "guid",
           "name": "string",
           "possible": "integer",
           "streak": "integer"
@@ -1987,7 +1987,7 @@
       "habits": [
         {
           "done": "integer",
-          "habitId": "integer",
+          "habitId": "guid",
           "name": "string",
           "possible": "integer",
           "streak": "integer"

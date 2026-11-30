@@ -166,7 +166,7 @@ public class AuthContractTests(PostgresFixture postgres) : ContractTestBase(post
         await Rec("antiforgery.post", "/api/habits", withoutToken.Post("/api/habits", new { name = "Water", frequency = "daily" }));
         await Rec("antiforgery.put", "/api/me/today-order", withoutToken.Put("/api/me/today-order", new { order = Array.Empty<string>() }));
         await Rec("antiforgery.patch", "/api/me", withoutToken.Patch("/api/me", new { theme = "dark" }));
-        await Rec("antiforgery.delete", "/api/habits/{id:int}", withoutToken.Delete("/api/habits/1"));
+        await Rec("antiforgery.delete", "/api/habits/{id:guid}", withoutToken.Delete($"/api/habits/{Missing}"));
         withoutToken.Csrf = "not-the-token";
         await Rec("antiforgery.wrong-token", "/api/habits", withoutToken.Post("/api/habits", new { name = "Water", frequency = "daily" }));
         await Rec("antiforgery.get.ok", "/api/me", withoutToken.Get("/api/me"));

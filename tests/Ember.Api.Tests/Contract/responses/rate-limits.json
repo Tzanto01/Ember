@@ -125,7 +125,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 401,
     "contentType": "application/problem+json",
@@ -141,7 +141,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 429,
     "contentType": "application/problem+json",

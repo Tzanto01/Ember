@@ -8,6 +8,9 @@ public abstract class ContractTestBase(PostgresFixture postgres) : ApiTestBase(p
 {
     private readonly Exchanges _exchanges = new();
 
+    /// <summary>A UUIDv7 no habit, routine or mood has.</summary>
+    protected const string Missing = "0192f3c4-5b6a-7c8d-9e0f-1a2b3c4d5e6f";
+
     /// <summary>Awaits <paramref name="call"/>, records it as exchange <paramref name="name"/> of the endpoint <paramref name="route"/> and returns the response.</summary>
     protected Task<HttpResponseMessage> Rec(string name, string route, Task<HttpResponseMessage> call) => _exchanges.Record(name, route, call);
 

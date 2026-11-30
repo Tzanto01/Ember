@@ -1,7 +1,7 @@
 {
   "consent.get.ok": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 200,
     "contentType": "application/json",
     "headers": {
@@ -13,7 +13,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -62,13 +62,13 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/habits/{id}"
+      "Location": "/api/habits/<guid>"
     },
     "body": {
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -125,13 +125,13 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/habits/{id}"
+      "Location": "/api/habits/<guid>"
     },
     "body": {
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -185,7 +185,7 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/habits/{id}"
+      "Location": "/api/habits/<guid>"
     },
     "body": {
       "createdAt": "datetime",
@@ -193,7 +193,7 @@
         "enum(fri,mon,wed)"
       ],
       "frequency": "enum(weekdays)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -244,13 +244,13 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/habits/{id}"
+      "Location": "/api/habits/<guid>"
     },
     "body": {
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(weekly)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -475,13 +475,13 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/habits/{id}"
+      "Location": "/api/habits/<guid>"
     },
     "body": {
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -538,7 +538,7 @@
   },
   "day.delete.bad-date": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -555,7 +555,7 @@
   },
   "day.delete.before-start": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "status": 422,
     "contentType": "application/problem+json",
     "headers": {},
@@ -567,7 +567,7 @@
   },
   "day.delete.in-future": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "status": 422,
     "contentType": "application/problem+json",
     "headers": {},
@@ -579,7 +579,7 @@
   },
   "day.delete.not-found": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -591,7 +591,7 @@
   },
   "day.delete.ok": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -599,7 +599,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -640,7 +640,7 @@
   },
   "day.put.bad-date": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -660,7 +660,7 @@
   },
   "day.put.before-start": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -675,7 +675,7 @@
   },
   "day.put.both": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean",
       "count": "integer"
@@ -696,7 +696,7 @@
   },
   "day.put.completed": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -707,7 +707,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -748,7 +748,7 @@
   },
   "day.put.consent-required": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -763,7 +763,7 @@
   },
   "day.put.count": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "count": "integer"
     },
@@ -774,7 +774,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -817,7 +817,7 @@
   },
   "day.put.count-capped": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "count": "integer"
     },
@@ -828,7 +828,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -871,7 +871,7 @@
   },
   "day.put.count.not-found": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "count": "integer"
     },
@@ -886,7 +886,7 @@
   },
   "day.put.in-future": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -901,7 +901,7 @@
   },
   "day.put.let-go": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -921,7 +921,7 @@
   },
   "day.put.negative-count": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "count": "integer"
     },
@@ -941,7 +941,7 @@
   },
   "day.put.neither": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {},
     "status": 400,
     "contentType": "application/problem+json",
@@ -959,7 +959,7 @@
   },
   "day.put.not-completed": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -970,7 +970,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -1011,7 +1011,7 @@
   },
   "day.put.not-found": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -1026,7 +1026,7 @@
   },
   "day.put.weekly": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/days/{p2}",
+    "route": "/api/habits/{p1:guid}/days/{p2}",
     "request": {
       "completed": "boolean"
     },
@@ -1037,7 +1037,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(weekly)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -1083,7 +1083,7 @@
   },
   "days.get.after": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1099,7 +1099,7 @@
   },
   "days.get.bad-date": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1116,7 +1116,7 @@
   },
   "days.get.future": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1133,7 +1133,7 @@
   },
   "days.get.inverted": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1150,7 +1150,7 @@
   },
   "days.get.let-go": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1167,7 +1167,7 @@
   },
   "days.get.not-found": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1179,7 +1179,7 @@
   },
   "days.get.off-days": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1195,7 +1195,7 @@
   },
   "days.get.ok": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1211,7 +1211,7 @@
   },
   "days.get.paused": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1227,7 +1227,7 @@
   },
   "days.get.range": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1243,7 +1243,7 @@
   },
   "days.get.too-long": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/days",
+    "route": "/api/habits/{p1:guid}/days",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1260,7 +1260,7 @@
   },
   "delete.again": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1272,7 +1272,7 @@
   },
   "delete.ok": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 204,
     "contentType": null,
     "headers": {
@@ -1283,7 +1283,7 @@
   },
   "delete.unauthenticated": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 401,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1295,7 +1295,7 @@
   },
   "get.build": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1303,7 +1303,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -1344,7 +1344,7 @@
   },
   "get.build.after": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1352,7 +1352,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -1393,7 +1393,7 @@
   },
   "get.build.low-day": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1401,7 +1401,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(weekly)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -1447,7 +1447,7 @@
   },
   "get.build.weekly": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1455,7 +1455,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(weekly)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -1501,7 +1501,7 @@
   },
   "get.let-go": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1509,7 +1509,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -1550,7 +1550,7 @@
   },
   "get.let-go.after": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1558,7 +1558,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -1599,7 +1599,7 @@
   },
   "get.not-found": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1611,7 +1611,7 @@
   },
   "get.unauthenticated": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 401,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1636,7 +1636,7 @@
           ]
         },
         "frequency": "enum(daily,weekdays,weekly)",
-        "id": "integer",
+        "id": "guid",
         "kind": "enum(build,letGo)",
         "name": "string",
         "pausedFrom": "date|null",
@@ -1716,7 +1716,7 @@
           ]
         },
         "frequency": "enum(daily,weekdays,weekly)",
-        "id": "integer",
+        "id": "guid",
         "kind": "enum(build,letGo)",
         "name": "string",
         "pausedFrom": "null",
@@ -1790,7 +1790,7 @@
   },
   "made-it.cleared-by-slip": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date"
     },
@@ -1801,7 +1801,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -1842,7 +1842,7 @@
   },
   "made-it.delete.bad-date": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1859,7 +1859,7 @@
   },
   "made-it.delete.build-habit": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1876,7 +1876,7 @@
   },
   "made-it.delete.not-found": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -1888,7 +1888,7 @@
   },
   "made-it.delete.nothing-there": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1896,7 +1896,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -1937,7 +1937,7 @@
   },
   "made-it.delete.ok": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1945,7 +1945,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -1986,7 +1986,7 @@
   },
   "made-it.delete.without-consent": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -1994,7 +1994,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -2033,7 +2033,7 @@
   },
   "made-it.get.after-slip": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/made-it",
+    "route": "/api/habits/{p1:guid}/made-it",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -2045,7 +2045,7 @@
   },
   "made-it.get.bad-date": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/made-it",
+    "route": "/api/habits/{p1:guid}/made-it",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2062,7 +2062,7 @@
   },
   "made-it.get.build-habit": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/made-it",
+    "route": "/api/habits/{p1:guid}/made-it",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -2070,7 +2070,7 @@
   },
   "made-it.get.empty": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/made-it",
+    "route": "/api/habits/{p1:guid}/made-it",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -2078,7 +2078,7 @@
   },
   "made-it.get.not-found": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/made-it",
+    "route": "/api/habits/{p1:guid}/made-it",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2090,7 +2090,7 @@
   },
   "made-it.get.ok": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/made-it",
+    "route": "/api/habits/{p1:guid}/made-it",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -2102,7 +2102,7 @@
   },
   "made-it.get.range": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/made-it",
+    "route": "/api/habits/{p1:guid}/made-it",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -2110,7 +2110,7 @@
   },
   "made-it.put.again": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -2118,7 +2118,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -2159,7 +2159,7 @@
   },
   "made-it.put.bad-date": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2176,7 +2176,7 @@
   },
   "made-it.put.before-start": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2193,7 +2193,7 @@
   },
   "made-it.put.build-habit": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2210,7 +2210,7 @@
   },
   "made-it.put.consent-required": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 403,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2222,7 +2222,7 @@
   },
   "made-it.put.in-future": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2239,7 +2239,7 @@
   },
   "made-it.put.not-found": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2251,7 +2251,7 @@
   },
   "made-it.put.ok": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -2259,7 +2259,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -2300,7 +2300,7 @@
   },
   "made-it.put.paused": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2317,7 +2317,7 @@
   },
   "made-it.put.slipped": {
     "method": "PUT",
-    "route": "/api/habits/{p1:int}/made-it/{p2}",
+    "route": "/api/habits/{p1:guid}/made-it/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2334,7 +2334,7 @@
   },
   "patch.clear-conflict": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "clearReminder": "boolean",
       "reminderTime": "time"
@@ -2355,7 +2355,7 @@
   },
   "patch.clear-reminder": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "clearReminder": "boolean"
     },
@@ -2366,7 +2366,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -2407,7 +2407,7 @@
   },
   "patch.consent-required": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "name": "string"
     },
@@ -2422,7 +2422,7 @@
   },
   "patch.invalid": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "frequency": "enum(hourly)",
       "name": "string",
@@ -2460,7 +2460,7 @@
   },
   "patch.invalid.let-go": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "frequency": "enum(weekly)",
       "timesPerDay": "integer",
@@ -2488,7 +2488,7 @@
   },
   "patch.kind-change": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "kind": "enum(letGo)"
     },
@@ -2508,7 +2508,7 @@
   },
   "patch.let-go": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "name": "string",
       "reminderTime": "time"
@@ -2520,7 +2520,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -2561,7 +2561,7 @@
   },
   "patch.not-found": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "name": "string"
     },
@@ -2576,7 +2576,7 @@
   },
   "patch.ok": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "name": "string",
       "reminderTime": "time"
@@ -2588,7 +2588,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -2631,7 +2631,7 @@
   },
   "patch.schedule": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "days": [
         "enum(thu,tue)"
@@ -2646,7 +2646,7 @@
         "enum(thu,tue)"
       ],
       "frequency": "enum(weekdays)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -2687,7 +2687,7 @@
   },
   "patch.times-per-day": {
     "method": "PATCH",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "request": {
       "reminderTimes": [
         "time"
@@ -2701,7 +2701,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -2744,7 +2744,7 @@
   },
   "pause.bad-date": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/pause",
+    "route": "/api/habits/{p1:guid}/pause",
     "request": {
       "until": "enum(later)"
     },
@@ -2764,7 +2764,7 @@
   },
   "pause.in-the-past": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/pause",
+    "route": "/api/habits/{p1:guid}/pause",
     "request": {
       "until": "date"
     },
@@ -2784,7 +2784,7 @@
   },
   "pause.indefinite": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/pause",
+    "route": "/api/habits/{p1:guid}/pause",
     "request": {},
     "status": 200,
     "contentType": "application/json",
@@ -2793,7 +2793,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(weekly)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -2839,7 +2839,7 @@
   },
   "pause.let-go": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/pause",
+    "route": "/api/habits/{p1:guid}/pause",
     "request": {
       "until": "date"
     },
@@ -2850,7 +2850,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "date",
@@ -2891,7 +2891,7 @@
   },
   "pause.no-body": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/pause",
+    "route": "/api/habits/{p1:guid}/pause",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -2903,7 +2903,7 @@
   },
   "pause.not-found": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/pause",
+    "route": "/api/habits/{p1:guid}/pause",
     "request": {},
     "status": 404,
     "contentType": "application/problem+json",
@@ -2916,7 +2916,7 @@
   },
   "pause.resume": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/pause",
+    "route": "/api/habits/{p1:guid}/pause",
     "request": {
       "until": "date"
     },
@@ -2927,7 +2927,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(weekly)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "date",
@@ -2973,7 +2973,7 @@
   },
   "pause.until": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/pause",
+    "route": "/api/habits/{p1:guid}/pause",
     "request": {
       "until": "date"
     },
@@ -2984,7 +2984,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "date",
@@ -3025,7 +3025,7 @@
   },
   "slip.delete.bad-date": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/slips/{p2}",
+    "route": "/api/habits/{p1:guid}/slips/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -3042,7 +3042,7 @@
   },
   "slip.delete.build-habit": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/slips/{p2}",
+    "route": "/api/habits/{p1:guid}/slips/{p2}",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -3059,7 +3059,7 @@
   },
   "slip.delete.not-found": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/slips/{p2}",
+    "route": "/api/habits/{p1:guid}/slips/{p2}",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -3071,7 +3071,7 @@
   },
   "slip.delete.nothing-there": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/slips/{p2}",
+    "route": "/api/habits/{p1:guid}/slips/{p2}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -3079,7 +3079,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -3120,7 +3120,7 @@
   },
   "slip.delete.ok": {
     "method": "DELETE",
-    "route": "/api/habits/{p1:int}/slips/{p2}",
+    "route": "/api/habits/{p1:guid}/slips/{p2}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -3128,7 +3128,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -3169,7 +3169,7 @@
   },
   "slip.post.again": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date",
       "reason": "enum(stressed)"
@@ -3181,7 +3181,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -3222,7 +3222,7 @@
   },
   "slip.post.before-start": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date"
     },
@@ -3242,7 +3242,7 @@
   },
   "slip.post.build-habit": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date"
     },
@@ -3262,7 +3262,7 @@
   },
   "slip.post.consent-required": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date"
     },
@@ -3277,7 +3277,7 @@
   },
   "slip.post.in-future": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date"
     },
@@ -3297,7 +3297,7 @@
   },
   "slip.post.invalid": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "enum(today)",
       "reason": "enum(boredom)"
@@ -3321,7 +3321,7 @@
   },
   "slip.post.not-found": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date"
     },
@@ -3336,7 +3336,7 @@
   },
   "slip.post.ok": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date",
       "reason": "enum(tired)"
@@ -3348,7 +3348,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -3389,7 +3389,7 @@
   },
   "slip.post.without-reason": {
     "method": "POST",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "request": {
       "date": "date"
     },
@@ -3400,7 +3400,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(letGo)",
       "name": "string",
       "pausedFrom": "null",
@@ -3441,7 +3441,7 @@
   },
   "slips.get.bad-date": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
@@ -3458,7 +3458,7 @@
   },
   "slips.get.empty": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -3466,7 +3466,7 @@
   },
   "slips.get.not-found": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -3478,7 +3478,7 @@
   },
   "slips.get.ok": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -3494,7 +3494,7 @@
   },
   "slips.get.range": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}/slips",
+    "route": "/api/habits/{p1:guid}/slips",
     "status": 200,
     "contentType": "application/json",
     "headers": {},

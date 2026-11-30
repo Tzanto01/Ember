@@ -15,9 +15,12 @@ namespace Ember.Api.Journal;
 internal static class JournalEndpoints
 {
     public sealed record EncryptedDto(int? V, string? Iv, string? Ct);
-    public sealed record DayNoteRequest(string? Text = null, string? Mood = null, EncryptedDto? Encrypted = null);
+    public sealed record DayNoteRequest(string? Text = null, [property: JsonConverter(typeof(LegacyIds.KeyConverter))] string? Mood = null,
+        EncryptedDto? Encrypted = null);
     public sealed record HabitNoteRequest(string? Text = null, EncryptedDto? Encrypted = null);
-    public sealed record MoodRequest(string? Label = null, string? Emoji = null, EncryptedDto? Encrypted = null, bool? Archived = null);
+    /// <param name="Id">On create only: the id the client chose, a UUIDv7; null lets the server make one.</param>
+    public sealed record MoodRequest(string? Label = null, string? Emoji = null, EncryptedDto? Encrypted = null, bool? Archived = null,
+        Guid? Id = null);
     public sealed record PassphraseRequest(string? Salt, int? Iterations, string? Iv, string? Wrapped);
     public sealed record RecoveryRequest(string? Salt, string? Iv, string? Wrapped);
     public sealed record JournalKeyRequest(PassphraseRequest? Passphrase, RecoveryRequest? Recovery, string? Password = null,
@@ -118,7 +121,7 @@ internal static class JournalEndpoints
             return Results.Ok((await journal.GetHabitNotesAsync(userId, start, end, habitId)).Select(ToDto).ToList());
         }).Produces<List<StoredHabitNoteDto>>();
 
-        api.MapPut("/habits/{id:int}/notes/{date}", async (Guid id, string date, HabitNoteRequest request, ClaimsPrincipal principal,
+        api.MapPut("/habits/{id:guid}/notes/{date}", async (Guid id, string date, HabitNoteRequest request, ClaimsPrincipal principal,
             HabitService habits, UserSettingsService settings, ConsentService consent, JournalService journal) =>
         {
             if (!Formats.TryParseDate(date, out var day)) return Problems.Validation("date", Formats.DateMessage);
@@ -152,7 +155,7 @@ internal static class JournalEndpoints
             };
         }).Produces<StoredHabitNoteDto>();
 
-        api.MapDelete("/habits/{id:int}/notes/{date}", async (Guid id, string date, ClaimsPrincipal principal, JournalService journal) =>
+        api.MapDelete("/habits/{id:guid}/notes/{date}", async (Guid id, string date, ClaimsPrincipal principal, JournalService journal) =>
         {
             if (!Formats.TryParseDate(date, out var day)) return Problems.Validation("date", Formats.DateMessage);
 
@@ -166,6 +169,7 @@ internal static class JournalEndpoints
         {
             var userId = principal.UserId();
             if (!await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
+            if (request.Id is { } chosen && !Ids.IsNew(chosen)) return Problems.InvalidId();
 
             var errors = new Dictionary<string, string[]>();
             var cipher = JournalValidation.WriteForm(request.Encrypted, request.Label is not null || request.Emoji is not null, true,
@@ -178,16 +182,17 @@ internal static class JournalEndpoints
             }
             if (errors.Count > 0) return Problems.Validation(errors);
 
-            var (result, mood) = await journal.AddMoodAsync(userId, label, emoji, cipher, request.Archived == true);
+            var (result, mood) = await journal.AddMoodAsync(userId, label, emoji, cipher, request.Archived == true, request.Id);
             return result switch
             {
-                MoodWriteResult.Saved => Results.Created($"/api/moods/{mood!.Id}", ToDto(mood)),
+                MoodWriteResult.Saved or MoodWriteResult.Exists => Results.Created($"/api/moods/{mood!.Id}", ToDto(mood)),
                 MoodWriteResult.ConsentRequired => Problems.ConsentRequired(),
+                MoodWriteResult.IdTaken => Problems.IdTaken(),
                 _ => MoodLimit(),
             };
         }).Produces<StoredMoodDto>(StatusCodes.Status201Created);
 
-        api.MapPatch("/moods/{id:int}", async (Guid id, JsonElement body, ClaimsPrincipal principal, ConsentService consent,
+        api.MapPatch("/moods/{id:guid}", async (Guid id, JsonElement body, ClaimsPrincipal principal, ConsentService consent,
             JournalService journal) =>
         {
             MoodRequest? request;

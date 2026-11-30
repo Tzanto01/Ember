@@ -86,7 +86,7 @@ public class JournalApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 
         await ExpectFieldError(await user.Put($"/api/day-notes/{today}", new { mood = $"custom:{archived}" }), "mood");
         await ExpectFieldError(await user.Put($"/api/day-notes/{today}", new { mood = $"custom:{foreign}" }), "mood");
-        await ExpectFieldError(await user.Put($"/api/day-notes/{today}", new { mood = "custom:999999" }), "mood");
+        await ExpectFieldError(await user.Put($"/api/day-notes/{today}", new { mood = $"custom:{Guid.CreateVersion7()}" }), "mood");
         await ExpectFieldError(await user.Put($"/api/day-notes/{today}", new { mood = "fine" }), "mood");
         (await (await user.Put($"/api/day-notes/{today}", new { mood = $"custom:{own}" })).ExpectJson())
             .GetProperty("mood").GetString().Should().Be($"custom:{own}");

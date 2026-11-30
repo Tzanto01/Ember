@@ -7,13 +7,13 @@ namespace Ember.Api.Tests.Contract;
 public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(postgres)
 {
     private const string Habits = "/api/habits";
-    private const string One = "/api/habits/{id:int}";
-    private const string Days = "/api/habits/{id:int}/days";
-    private const string Day = "/api/habits/{id:int}/days/{date}";
-    private const string Slips = "/api/habits/{id:int}/slips";
-    private const string Slip = "/api/habits/{id:int}/slips/{date}";
-    private const string MadeItDays = "/api/habits/{id:int}/made-it";
-    private const string MadeIt = "/api/habits/{id:int}/made-it/{date}";
+    private const string One = "/api/habits/{id:guid}";
+    private const string Days = "/api/habits/{id:guid}/days";
+    private const string Day = "/api/habits/{id:guid}/days/{date}";
+    private const string Slips = "/api/habits/{id:guid}/slips";
+    private const string Slip = "/api/habits/{id:guid}/slips/{date}";
+    private const string MadeItDays = "/api/habits/{id:guid}/made-it";
+    private const string MadeIt = "/api/habits/{id:guid}/made-it/{date}";
 
     private static async Task<Guid> IdOf(HttpResponseMessage response)
         => (await response.ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
@@ -99,7 +99,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("get.build", One, user.Get($"{Habits}/{ids.Daily}"));
         await Rec("get.build.weekly", One, user.Get($"{Habits}/{ids.Weekly}"));
         await Rec("get.let-go", One, user.Get($"{Habits}/{ids.LetGo}"));
-        await Rec("get.not-found", One, user.Get($"{Habits}/9999"));
+        await Rec("get.not-found", One, user.Get($"{Habits}/{Missing}"));
         await Rec("get.unauthenticated", One, Host.NewClient().Get($"{Habits}/{ids.Daily}"));
     }
 
@@ -114,7 +114,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("patch.clear-conflict", One, user.Patch($"{Habits}/{ids.Daily}", new { reminderTime = "09:00", clearReminder = true }));
         await Rec("patch.kind-change", One, user.Patch($"{Habits}/{ids.Daily}", new { kind = "letGo" }));
         await Rec("patch.invalid.let-go", One, user.Patch($"{Habits}/{ids.LetGo}", new { frequency = "weekly", weeklyTarget = 2, timesPerDay = 3 }));
-        await Rec("patch.not-found", One, user.Patch($"{Habits}/9999", new { name = "Nope" }));
+        await Rec("patch.not-found", One, user.Patch($"{Habits}/{Missing}", new { name = "Nope" }));
     }
 
     private async Task CheckIns(ApiClient user, Created ids)
@@ -126,7 +126,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("days.get.inverted", Days, user.Get($"{Habits}/{ids.Daily}/days?from={Host.Today.Iso()}&to={Host.Today.AddDays(-1).Iso()}"));
         await Rec("days.get.too-long", Days, user.Get($"{Habits}/{ids.Daily}/days?from={Host.Today.AddDays(-400).Iso()}"));
         await Rec("days.get.let-go", Days, user.Get($"{Habits}/{ids.LetGo}/days"));
-        await Rec("days.get.not-found", Days, user.Get($"{Habits}/9999/days"));
+        await Rec("days.get.not-found", Days, user.Get($"{Habits}/{Missing}/days"));
 
         await Rec("day.put.completed", Day, user.Put(DayUrl(ids.Daily, 1), new { completed = true }));
         await Rec("day.put.not-completed", Day, user.Put(DayUrl(ids.Daily, 2), new { completed = false }));
@@ -164,13 +164,13 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("slips.get.ok", Slips, user.Get($"{Habits}/{ids.LetGo}/slips"));
         await Rec("slips.get.range", Slips, user.Get($"{Habits}/{ids.LetGo}/slips?from={Host.Today.AddDays(-1).Iso()}&to={Host.Today.AddDays(-1).Iso()}"));
         await Rec("slips.get.bad-date", Slips, user.Get($"{Habits}/{ids.LetGo}/slips?to=soon"));
-        await Rec("slips.get.not-found", Slips, user.Get($"{Habits}/9999/slips"));
+        await Rec("slips.get.not-found", Slips, user.Get($"{Habits}/{Missing}/slips"));
         await Rec("get.let-go.after", One, user.Get($"{Habits}/{ids.LetGo}"));
         await Rec("slip.post.invalid", Slips, user.Post($"{Habits}/{ids.LetGo}/slips", new { date = "today", reason = "boredom" }));
         await Rec("slip.post.in-future", Slips, user.Post($"{Habits}/{ids.LetGo}/slips", new { date = Host.Today.AddDays(1).Iso() }));
         await Rec("slip.post.before-start", Slips, user.Post($"{Habits}/{ids.LetGo}/slips", new { date = Host.Today.AddDays(-30).Iso() }));
         await Rec("slip.post.build-habit", Slips, user.Post($"{Habits}/{ids.Daily}/slips", new { date = Host.Today.Iso() }));
-        await Rec("slip.post.not-found", Slips, user.Post($"{Habits}/9999/slips", new { date = Host.Today.Iso() }));
+        await Rec("slip.post.not-found", Slips, user.Post($"{Habits}/{Missing}/slips", new { date = Host.Today.Iso() }));
         await Rec("slip.delete.ok", Slip, user.Delete(SlipUrl(ids.LetGo, 1)));
         await Rec("slip.delete.nothing-there", Slip, user.Delete(SlipUrl(ids.LetGo, 2)));
         await Rec("slip.delete.bad-date", Slip, user.Delete($"{Habits}/{ids.LetGo}/slips/never"));
@@ -187,7 +187,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
         await Rec("made-it.get.range", MadeItDays, user.Get($"{Habits}/{ids.LetGo}/made-it?from={Host.Today.AddDays(-1).Iso()}"));
         await Rec("made-it.get.bad-date", MadeItDays, user.Get($"{Habits}/{ids.LetGo}/made-it?to=soon"));
         await Rec("made-it.get.build-habit", MadeItDays, user.Get($"{Habits}/{ids.Daily}/made-it"));
-        await Rec("made-it.get.not-found", MadeItDays, user.Get($"{Habits}/9999/made-it"));
+        await Rec("made-it.get.not-found", MadeItDays, user.Get($"{Habits}/{Missing}/made-it"));
         await Rec("made-it.put.slipped", MadeIt, user.Put(MadeItUrl(ids.LetGo, 0)));
         await Rec("made-it.put.bad-date", MadeIt, user.Put($"{Habits}/{ids.LetGo}/made-it/today"));
         await Rec("made-it.put.in-future", MadeIt, user.Put(MadeItUrl(ids.LetGo, -1)));
@@ -207,17 +207,17 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
 
     private async Task Pausing(ApiClient user, Created ids)
     {
-        await Rec("pause.until", "/api/habits/{id:int}/pause", user.Post($"{Habits}/{ids.Daily}/pause", new { until = Host.Today.AddDays(3).Iso() }));
-        await Rec("pause.indefinite", "/api/habits/{id:int}/pause", user.Post($"{Habits}/{ids.Weekly}/pause", new { }));
-        await Rec("pause.let-go", "/api/habits/{id:int}/pause", user.Post($"{Habits}/{ids.LetGo}/pause", new { until = Host.Today.AddDays(1).Iso() }));
+        await Rec("pause.until", "/api/habits/{id:guid}/pause", user.Post($"{Habits}/{ids.Daily}/pause", new { until = Host.Today.AddDays(3).Iso() }));
+        await Rec("pause.indefinite", "/api/habits/{id:guid}/pause", user.Post($"{Habits}/{ids.Weekly}/pause", new { }));
+        await Rec("pause.let-go", "/api/habits/{id:guid}/pause", user.Post($"{Habits}/{ids.LetGo}/pause", new { until = Host.Today.AddDays(1).Iso() }));
         await Rec("made-it.put.paused", MadeIt, user.Put(MadeItUrl(ids.LetGo, 0)));
-        await Rec("pause.no-body", "/api/habits/{id:int}/pause", user.Post($"{Habits}/{ids.Daily}/pause"));
-        await Rec("pause.bad-date", "/api/habits/{id:int}/pause", user.Post($"{Habits}/{ids.Daily}/pause", new { until = "later" }));
-        await Rec("pause.in-the-past", "/api/habits/{id:int}/pause", user.Post($"{Habits}/{ids.Daily}/pause", new { until = Host.Today.AddDays(-1).Iso() }));
-        await Rec("pause.not-found", "/api/habits/{id:int}/pause", user.Post($"{Habits}/9999/pause", new { }));
+        await Rec("pause.no-body", "/api/habits/{id:guid}/pause", user.Post($"{Habits}/{ids.Daily}/pause"));
+        await Rec("pause.bad-date", "/api/habits/{id:guid}/pause", user.Post($"{Habits}/{ids.Daily}/pause", new { until = "later" }));
+        await Rec("pause.in-the-past", "/api/habits/{id:guid}/pause", user.Post($"{Habits}/{ids.Daily}/pause", new { until = Host.Today.AddDays(-1).Iso() }));
+        await Rec("pause.not-found", "/api/habits/{id:guid}/pause", user.Post($"{Habits}/{Missing}/pause", new { }));
         await Rec("days.get.paused", Days, user.Get($"{Habits}/{ids.Daily}/days?from={Host.Today.AddDays(-1).Iso()}"));
         await Rec("days.get.off-days", Days, user.Get($"{Habits}/{ids.Weekdays}/days"));
-        await Rec("pause.resume", "/api/habits/{id:int}/pause", user.Post($"{Habits}/{ids.Weekly}/pause", new { until = Host.Today.Iso() }));
+        await Rec("pause.resume", "/api/habits/{id:guid}/pause", user.Post($"{Habits}/{ids.Weekly}/pause", new { until = Host.Today.Iso() }));
     }
 
     private async Task Consent()

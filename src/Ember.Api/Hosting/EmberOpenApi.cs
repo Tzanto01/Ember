@@ -20,9 +20,10 @@ internal static class EmberOpenApi
     public static IServiceCollection AddEmberOpenApi(this IServiceCollection services)
         => services.AddOpenApi(options =>
         {
-            options.AddSchemaTransformer((schema, _, _) =>
+            options.AddSchemaTransformer((schema, context, _) =>
             {
                 NumbersAsWritten(schema);
+                RecordIdsAsWritten(schema, context);
                 return Task.CompletedTask;
             });
             options.AddDocumentTransformer(async (document, context, cancellationToken) =>
@@ -44,6 +45,34 @@ internal static class EmberOpenApi
 
         schema.Type = type & ~JsonSchemaType.String;
         schema.Pattern = null;
+    }
+
+    /// <summary>
+    /// The generator leaves a type with a custom converter untyped, so the <see cref="LegacyIds"/> converters would hide that a
+    /// <see cref="Guid"/> is a UUID string and a record key a string. The document says what they read and write.
+    /// </summary>
+    private static void RecordIdsAsWritten(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
+    {
+        var type = context.JsonTypeInfo.Type;
+        if (type == typeof(Guid) || type == typeof(Guid?))
+        {
+            var nullableProperty = type == typeof(Guid?) && context.JsonPropertyInfo is not null;
+            schema.Type = JsonSchemaType.String | (nullableProperty ? JsonSchemaType.Null : 0);
+            schema.Format = "uuid";
+        }
+        else if (context.JsonTypeInfo.ElementType == typeof(Guid))
+        {
+            schema.Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" };
+        }
+        else if (context.JsonPropertyInfo?.CustomConverter is LegacyIds.KeyConverter)
+        {
+            schema.Type = JsonSchemaType.String | JsonSchemaType.Null;
+        }
+        else if (context.JsonPropertyInfo?.CustomConverter is LegacyIds.KeyListConverter)
+        {
+            schema.Type = JsonSchemaType.Array | JsonSchemaType.Null;
+            schema.Items = new OpenApiSchema { Type = JsonSchemaType.String };
+        }
     }
 
     /// <summary>
