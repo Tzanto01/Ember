@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using System.Security.Claims;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using Ember.Api.Auth;
 using Ember.Api.Hosting;
 using Ember.Core.Document;
@@ -25,15 +25,18 @@ internal static class ImportEndpoints
 
     public static RouteGroupBuilder MapImport(this RouteGroupBuilder api)
     {
-        api.MapPost("/me/import", async (JsonElement body, ClaimsPrincipal principal, AccountService accounts,
+        api.MapPost("/me/import", async (JsonElement body, HttpContext http, PartitionedRateLimiter<string> limiter, AccountService accounts,
             CancellationToken cancellationToken) =>
         {
+            var userId = http.User.UserId();
+            if (RateLimits.AcquireImport(limiter, http, userId) is { } rejected) return rejected;
+
             var read = DataDocumentReader.Read(body);
             if (read.FormatVersion == OldFormatVersion) return Problems.UpdateRequired();
             if (read.Document is not { } document)
                 return Problems.Validation(read.Path is { Length: > 0 } path ? path : "body", read.Error ?? "Must be a data document.");
 
-            var result = await accounts.ImportAsync(principal.UserId(), document, cancellationToken);
+            var result = await accounts.ImportAsync(userId, document, cancellationToken);
             return result.Outcome switch
             {
                 ApplyOutcome.Applied => Results.NoContent(),

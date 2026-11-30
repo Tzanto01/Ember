@@ -86,14 +86,16 @@ export class AuthService {
 
   /**
    * Loads `me` once and caches it (`force` reloads), adopts the account's theme and forgets the habit lists cached for other
-   * users. Resolves null when signed out (401);
+   * users. A forced load sends a new request rather than joining one already running, so it reflects writes made before it;
+   * a load overtaken by a newer one changes nothing and resolves with the newer answer. Resolves null when signed out (401);
    * rejects with `ApiError` on other failures, for example when offline.
    */
   loadMe(force = false): Promise<Me | null> {
     if (this.loaded && !force) return Promise.resolve(this.me.get());
+    if (this.inFlight && !force) return this.inFlight;
     const session = this.session;
     const picks = themePicks();
-    this.inFlight ??= this.api
+    const load: Promise<Me | null> = this.api
       .getMe()
       .then(
         (me) => me,
@@ -105,6 +107,7 @@ export class AuthService {
       )
       .then((me) => {
         if (session !== this.session) return null;
+        if (this.inFlight !== load) return this.inFlight ?? this.me.get();
         if (!me) void this.timer?.endSession();
         void this.queue.keepHabitsOf(me?.id ?? null);
         this.me.set(me);
@@ -114,8 +117,11 @@ export class AuthService {
         if (me) void this.journal?.restore();
         return me;
       })
-      .finally(() => (this.inFlight = null));
-    return this.inFlight;
+      .finally(() => {
+        if (this.inFlight === load) this.inFlight = null;
+      });
+    this.inFlight = load;
+    return load;
   }
 
   /** True when `me` came from the API (a load, sign-in or update) rather than from an offline copy. */

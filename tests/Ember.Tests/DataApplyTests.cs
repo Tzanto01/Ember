@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Ember.Core.Data;
@@ -350,6 +351,55 @@ public class DataApplyTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task A_reimport_changing_a_stored_habit_is_refused_at_it_and_its_logs_are_checked_against_the_stored_rules()
+    {
+        await using var host = await HostAsync(FilledSource(), Target());
+        var document = await TakeDocumentAsync(host);
+        (await ImportAsync(host, document)).Outcome.Should().Be(ApplyOutcome.Applied);
+        var smoking = document.Habits.FindIndex(h => h.Kind == HabitKind.LetGo);
+        var smokingId = document.Habits[smoking].Id;
+        var changed = document with
+        {
+            Habits = [.. document.Habits.Select((h, i) => i == smoking ? h with { Kind = HabitKind.Build, TimesPerDay = 5 } : h)],
+            Logs = [.. document.Logs, new LogRecord(smokingId, Today, 5, true, false, null)],
+            Slips = [],
+            MadeItDays = [],
+        };
+
+        var result = await ImportAsync(host, changed);
+
+        result.Outcome.Should().Be(ApplyOutcome.Invalid);
+        result.Errors.Should().ContainKey($"habits[{smoking}]").WhoseValue.Should().Equal("Doesn't match this account's record with this id.");
+        result.Errors.Keys.Should().Contain($"logs[{document.Logs.Count}].habitId");
+        (await Db(host, db => db.HabitLogs.CountAsync(l => l.HabitId == smokingId))).Should().Be(0);
+    }
+
+    [DockerFact]
+    public async Task A_reimport_archiving_the_stored_active_moods_to_add_new_ones_is_refused_and_keeps_the_active_mood_limit()
+    {
+        var source = FilledSource();
+        for (var i = 1; i < JournalService.MaxActiveMoodsPerUser; i++) source.Moods.Add(new Mood { Label = $"Mood {i}", CreatedAt = Created });
+        await using var host = await HostAsync(source, Target());
+        var document = await TakeDocumentAsync(host);
+        (await ImportAsync(host, document)).Outcome.Should().Be(ApplyOutcome.Applied);
+        var moreMoods = document with
+        {
+            Moods =
+            [
+                .. document.Moods!.Select(m => m with { Archived = true }),
+                .. Enumerable.Range(0, JournalService.MaxActiveMoodsPerUser)
+                    .Select(i => new MoodRecord(TestIds.Mood(200 + i), $"New {i}", null, false, null, Created)),
+            ],
+        };
+
+        var result = await ImportAsync(host, moreMoods);
+
+        result.Outcome.Should().Be(ApplyOutcome.Invalid);
+        result.Errors.Keys.Should().Contain(["moods", "moods[0]", $"moods[{JournalService.MaxActiveMoodsPerUser - 1}]"]);
+        (await Db(host, db => db.Moods.CountAsync(m => m.UserId == TargetId && !m.Archived))).Should().Be(JournalService.MaxActiveMoodsPerUser);
+    }
+
+    [DockerFact]
     public async Task An_import_into_an_account_holding_a_record_the_file_lacks_is_refused()
     {
         var target = Target();
@@ -413,6 +463,60 @@ public class DataApplyTests(PostgresFixture postgres)
                 .Select(n => new { n.Text, n.CipherText }).ToListAsync()))
             .Should().Equal(new { Text = (string?)longNote, CipherText = (string?)null }, new { Text = (string?)"Plain", CipherText = (string?)null },
                 new { Text = (string?)"Mine\n\nA walk", CipherText = (string?)null });
+    }
+
+    /// <summary>
+    /// An account with a habit since <see cref="Limits.EarliestDate"/> done and low on every day since, and <paramref name="moods"/>
+    /// archived moods.
+    /// </summary>
+    private static User LargeSource(int moods)
+    {
+        var source = Consented(new User { Id = SourceId, Settings = new() { Timezone = "UTC" } });
+        var start = Limits.EarliestDate;
+        var habit = new Habit { Name = "Walk", CreatedAt = start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) };
+        for (var day = start; day <= Today; day = day.AddDays(1))
+        {
+            habit.Logs.Add(new HabitLog { Date = day, Count = 1, Completed = true });
+            source.DayMarks.Add(new DayMark { Date = day });
+        }
+        source.Habits.Add(habit);
+        for (var i = 0; i < moods; i++) source.Moods.Add(new Mood { Label = $"M{i}", Archived = true, CreatedAt = Created });
+        return source;
+    }
+
+    [DockerFact]
+    public async Task An_import_with_more_day_records_than_days_since_the_earliest_date_is_refused_by_section_without_reading_each_record()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(FilledSource());
+        var days = Today.DayNumber - Limits.EarliestDate.DayNumber + 1;
+        var oversized = document with
+        {
+            Habits = [document.Habits[0] with { Name = " " }, document.Habits[1]],
+            DayMarks = [.. Enumerable.Repeat(new DayMarkRecord(Today.AddDays(1), DayMarkKind.LowDay), days + 1)],
+        };
+
+        var result = await ImportAsync(host, oversized);
+
+        result.Outcome.Should().Be(ApplyOutcome.Invalid);
+        result.Errors.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new KeyValuePair<string, string[]>("dayMarks", [$"At most {days} entries."]));
+    }
+
+    [DockerFact]
+    public async Task A_retried_import_of_a_file_filling_the_upload_limit_is_applied_again_in_linear_time()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(LargeSource(moods: 33000));
+        JsonSerializer.SerializeToUtf8Bytes(document, new JsonSerializerOptions(DataDocument.JsonOptions) { WriteIndented = false }).Length
+            .Should().BeLessThan(5 * 1024 * 1024);
+        (await ImportAsync(host, document)).Outcome.Should().Be(ApplyOutcome.Applied);
+
+        var watch = Stopwatch.StartNew();
+        var retry = await ImportAsync(host, document);
+
+        retry.Outcome.Should().Be(ApplyOutcome.Applied);
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(8), "a scan of the stored moods per mood of the file takes over 12 s here");
     }
 }
 

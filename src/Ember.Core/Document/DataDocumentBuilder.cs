@@ -67,8 +67,7 @@ public static class DataDocumentBuilder
                     .Select(n => new DayNoteRecord(n.Date, n.Text, n.Mood, Encrypted(n.CipherVersion, n.CipherIv, n.CipherText))).ToList()
                 : null,
             Exported<Mood>(forDiscord)
-                ? user.Moods.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).Select(m => new MoodRecord(
-                    m.Id, m.Label, m.Emoji, m.Archived, Encrypted(m.CipherVersion, m.CipherIv, m.CipherText), Utc(m.CreatedAt))).ToList()
+                ? user.Moods.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).Select(MoodRecordOf).ToList()
                 : null,
             Exported<JournalKey>(forDiscord) && user.JournalKey is { } k
                 ? new JournalKeyRecord(k.Version, k.TurningOff,
@@ -101,7 +100,12 @@ public static class DataDocumentBuilder
             .AsSplitQuery()
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
-    private static HabitRecord HabitRecordOf(Habit h) => new(
+    /// <summary>The record of a stored mood.</summary>
+    internal static MoodRecord MoodRecordOf(Mood m)
+        => new(m.Id, m.Label, m.Emoji, m.Archived, Encrypted(m.CipherVersion, m.CipherIv, m.CipherText), Utc(m.CreatedAt));
+
+    /// <summary>The record of a stored habit.</summary>
+    internal static HabitRecord HabitRecordOf(Habit h) => new(
         h.Id, h.Name, h.Kind, h.FrequencyType, h.WeeklyTarget, h.Days is { } days ? ScheduleDayNames.ToNames(days) : null, h.TimesPerDay,
         h.ReminderTimes.ToList(), h.TimerMinutes, h.Picture, h.PortionAmount, h.PortionUnit, h.PictureOfferAnswered, h.PillSlots.ToList(),
         h.RoutineId, h.RoutineId is null ? null : h.RoutinePosition, h.ReminderExclusions.ToList(), h.PausedFrom, h.PausedUntil,

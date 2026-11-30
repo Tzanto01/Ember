@@ -45,7 +45,8 @@ public partial class AccountService
     /// <summary>
     /// In one transaction: locks both user rows; re-checks that the source is still a bot-only account owning the Discord login
     /// (<see cref="IsMergeableSourceAsync"/>), that the target still has no Discord login and has agreed to the current health-data
-    /// consent, and that not both accounts have a journal key; builds the source's data document (<see cref="DataDocumentBuilder"/>);
+    /// consent, and that not both accounts have a journal key; locks the source's habits and their day rows (<see cref="LockHabitsAsync"/>)
+    /// and builds the source's data document (<see cref="DataDocumentBuilder"/>);
     /// moves the Discord login, the rows the registry marks <see cref="UserData.MovesOnMerge"/> (push subscriptions and phones without a
     /// session join <paramref name="sessionId"/>, each kept at most at its per-user limit), the source's Discord reminder answer
     /// (<see cref="User.DiscordReminders"/>, <see cref="User.DiscordRemindersAskedAt"/>) when the target has none, and Fireside
@@ -76,6 +77,7 @@ public partial class AccountService
             if (await _db.JournalKeys.CountAsync(k => k.UserId == targetUserId || k.UserId == sourceUserId, cancellationToken) == 2)
                 return AccountMerge.Of(AccountMergeResult.JournalConflict);
 
+            await LockHabitsAsync(sourceUserId, cancellationToken);
             var document = (await DataDocumentBuilder.BuildAsync(_db, sourceUserId, cancellationToken: cancellationToken))!;
 
             var key = DiscordLogin.Key(discordUserId);
@@ -136,6 +138,22 @@ public partial class AccountService
         _db.ChangeTracker.Clear();
         return new AccountMerge(AccountMergeResult.Merged, keptNoteDates);
     }
+
+    /// <summary>
+    /// Locks the habits of <paramref name="userId"/> and their day rows until the transaction ends, so a check-in from the bot (an insert,
+    /// which takes a key-share lock on its habit, or a change to a day row) waits for the merge instead of landing between the document and
+    /// the delete, where the delete would drop it unseen.
+    /// </summary>
+    private async Task LockHabitsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Habits" WHERE "UserId" = {userId} FOR UPDATE""", cancellationToken);
+        foreach (var table in HabitDayTables)
+            await _db.Database.ExecuteSqlRawAsync(
+                $$"""SELECT 1 FROM "{{table}}" d JOIN "Habits" h ON h."Id" = d."HabitId" WHERE h."UserId" = {0} FOR UPDATE OF d""",
+                [userId], cancellationToken);
+    }
+
+    private static readonly string[] HabitDayTables = ["HabitLogs", "HabitSlips", "MadeItDays", "HabitNotes"];
 
     /// <summary>The days, in order, on which both accounts have a journal entry that a merge would not join (<see cref="DataApply.KeepsTargetNote"/>).</summary>
     private async Task<List<DateOnly>> KeptNoteDatesAsync(Guid targetUserId, Guid sourceUserId, CancellationToken cancellationToken)

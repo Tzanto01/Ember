@@ -49,6 +49,8 @@ class FakeServer {
   key: JournalKey | null = null;
   loseImportAnswer = false;
   failImports = 0;
+  /** `GET /api/me` fails while the account has a journal key. */
+  failMeWithKey = false;
   patches: unknown[] = [];
   private timer = setInterval(() => {
     for (const call of this.mock.pending.splice(0)) this.handle(call);
@@ -140,6 +142,7 @@ class FakeServer {
     if (route === 'POST /api/me/import') return this.import(call);
     if (route === 'GET /api/habits') return call.respond(200, [...this.habits.values()]);
     if (route === 'GET /api/me') {
+      if (this.failMeWithKey && this.key) return call.fail();
       return call.respond(200, {
         ...this.me,
         journal: { encrypted: !!this.key, turningOff: false, plaintextLeft: 0, encryptedLeft: 0 },
@@ -378,6 +381,26 @@ describe('UpgradeService', () => {
       const sent = JSON.stringify(call.body ?? null);
       for (const plain of plaintexts) expect(sent).not.toContain(plain);
     }
+  });
+
+  it('sends no plaintext journal when the account cannot be read back after making the key, and moves it encrypted on a retry', async () => {
+    server.failMeWithKey = true;
+
+    const first = await upgrade.run({ privateJournal: secret });
+
+    expect(first.ok).toBe(false);
+    expect(server.key).not.toBeNull();
+    for (const call of mock.all) {
+      const sent = JSON.stringify(call.body ?? null);
+      for (const plain of plaintexts) expect(sent).not.toContain(plain);
+    }
+    server.failMeWithKey = false;
+    await auth.loadMe(true);
+
+    const second = await upgrade.run();
+
+    expect(second.ok).toBe(true);
+    expect([...server.notes.values()].every((n) => n['encrypted'])).toBe(true);
   });
 
   it('asks to unlock the private journal of an account whose key is not on this device, sending nothing', async () => {
