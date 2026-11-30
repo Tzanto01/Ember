@@ -1,3 +1,4 @@
+import { legacyId } from './ids';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ import { Reminders } from './native/reminders';
 import { TokenStore } from './native/token-store';
 import { OfflineQueue } from './offline-queue';
 import { setNavigator } from './navigation';
-import { habit, me, memorySecureStore, mockFetch } from '@/test/test-support';
+import { habit, me, memorySecureStore, mockFetch, uid } from '@/test/test-support';
 import { applyTheme } from './theme';
 
 const native = vi.hoisted(() => ({
@@ -189,16 +190,16 @@ describe('DeviceSync', () => {
     auth.setMe(me);
     rebuild.mockClear();
 
-    auth.setMe({ ...me, todayOrder: ['h:2', 'r:1'] });
-    auth.setMe({ ...me, todayOrder: ['h:2', 'r:1'] });
+    auth.setMe({ ...me, todayOrder: [`h:${uid(2)}`, `r:${uid(1)}`] });
+    auth.setMe({ ...me, todayOrder: [`h:${uid(2)}`, `r:${uid(1)}`] });
 
     expect(rebuild).toHaveBeenCalledTimes(1);
-    expect(rebuild).toHaveBeenCalledWith('u1', me.timezone, 0, ['h:2', 'r:1']);
+    expect(rebuild).toHaveBeenCalledWith('u1', me.timezone, 0, [`h:${uid(2)}`, `r:${uid(1)}`]);
   });
 
   describe('syncing the queue', () => {
-    const edit = { habitId: 1, date: '2026-11-01', completed: true };
-    const putUrl = '/api/habits/1/days/2026-11-01';
+    const edit = { habitId: uid(1), date: '2026-11-01', completed: true };
+    const putUrl = `/api/habits/${uid(1)}/days/2026-11-01`;
 
     async function setup(nativeBuild: boolean) {
       (globalThis as unknown as { indexedDB: unknown }).indexedDB = new IDBFactory();
@@ -403,7 +404,7 @@ describe('DeviceSync', () => {
   });
 
   describe('check-in from a reminder or the widget', () => {
-    const today = { userId: 'u1', habitId: 1, date: '2026-11-01' };
+    const today = { userId: 'u1', habitId: uid(1), date: '2026-11-01' };
     const twice = {
       ...habit,
       timesPerDay: 2,
@@ -448,7 +449,7 @@ describe('DeviceSync', () => {
       done(today);
       (await fetch.next('GET', '/api/habits')).respond(200, [twice]);
       (await fetch.next('GET', '/api/routines')).respond(200, []);
-      const put = await fetch.next('PUT', '/api/habits/1/days/2026-11-01');
+      const put = await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
       expect(put.body).toEqual({ count: 2 });
       put.respond(200, { ...twice, today: { ...twice.today, count: 2, state: 'done' } });
 
@@ -462,11 +463,11 @@ describe('DeviceSync', () => {
 
       done(today);
       (await fetch.next('GET', '/api/habits')).fail();
-      (await fetch.next('PUT', '/api/habits/1/days/2026-11-01')).fail();
+      (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).fail();
 
       await vi.waitFor(() => expect(paths).toEqual(['/today']));
       expect(await device.edits('u1')).toMatchObject([
-        { habitId: 1, date: '2026-11-01', count: 2 },
+        { habitId: uid(1), date: '2026-11-01', count: 2 },
       ]);
       expect(sync.nativeCheckIn.get()).toEqual({ name: 'Walk' });
     });
@@ -499,7 +500,19 @@ describe('DeviceSync', () => {
       native.listeners.get('widgetTap')?.(today);
       (await fetch.next('GET', '/api/habits')).respond(200, [twice]);
       (await fetch.next('GET', '/api/routines')).respond(200, []);
-      (await fetch.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, twice);
+      (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, twice);
+
+      await vi.waitFor(() => expect(paths).toEqual(['/today']));
+    });
+
+    it('checks in a widget row stored with an int habit id before UUID ids at the habit it derives to', async () => {
+      const { fetch, paths } = await setup();
+      const derived = { ...twice, id: await legacyId('habit', 12) };
+
+      native.listeners.get('widgetTap')?.({ ...today, habitId: '12' });
+      (await fetch.next('GET', '/api/habits')).respond(200, [derived]);
+      (await fetch.next('GET', '/api/routines')).respond(200, []);
+      (await fetch.next('PUT', `/api/habits/${derived.id}/days/2026-11-01`)).respond(200, derived);
 
       await vi.waitFor(() => expect(paths).toEqual(['/today']));
     });
@@ -509,7 +522,7 @@ describe('DeviceSync', () => {
 
       native.listeners.get('widgetTap')?.({ ...today, open: true });
 
-      await vi.waitFor(() => expect(paths).toEqual(['/today?habit=1']));
+      await vi.waitFor(() => expect(paths).toEqual([`/today?habit=${uid(1)}`]));
       expect(fetch.all.filter((call) => call.method !== 'GET')).toEqual([]);
       expect(sync.nativeCheckIn.get()).toBeNull();
     });
@@ -537,8 +550,8 @@ describe('DeviceSync', () => {
     it.each([
       ['another user', { ...today, userId: 'u2' }],
       ['a malformed date', { ...today, date: '2026-13-01' }],
-      ['a non-integer habit id', { ...today, habitId: '1' }],
-      ['a routine reminder', { userId: 'u1', routineId: 1, date: '2026-11-01' }],
+      ['a malformed habit id', { ...today, habitId: '1.5' }],
+      ['a routine reminder', { userId: 'u1', routineId: uid(1), date: '2026-11-01' }],
     ])('only opens Today for %s, writing nothing', async (_, extra) => {
       for (const source of ['reminder', 'widget'] as const) {
         const { fetch, sync, paths } = await setup();
@@ -554,7 +567,7 @@ describe('DeviceSync', () => {
     it('only opens Today for a habit the app does not know', async () => {
       const { fetch, sync, paths } = await setup();
 
-      done({ ...today, habitId: 99 });
+      done({ ...today, habitId: uid(99) });
       (await fetch.next('GET', '/api/habits')).respond(200, [twice]);
       (await fetch.next('GET', '/api/routines')).respond(200, []);
 
@@ -572,13 +585,13 @@ describe('DeviceSync', () => {
         });
 
       tap(today);
-      await vi.waitFor(() => expect(paths).toEqual(['/today?habit=1']));
-      tap({ userId: 'u1', routineId: 7, date: '2026-11-01' });
+      await vi.waitFor(() => expect(paths).toEqual([`/today?habit=${uid(1)}`]));
+      tap({ userId: 'u1', routineId: uid(7), date: '2026-11-01' });
       await vi.waitFor(() => expect(paths).toHaveLength(2));
       tap({ ...today, userId: 'u2' });
       await vi.waitFor(() => expect(paths).toHaveLength(3));
 
-      expect(paths).toEqual(['/today?habit=1', '/today', '/today']);
+      expect(paths).toEqual([`/today?habit=${uid(1)}`, '/today', '/today']);
       expect(fetch.all.filter((call) => call.method !== 'GET')).toEqual([]);
     });
 
@@ -587,10 +600,10 @@ describe('DeviceSync', () => {
 
       native.listeners.get('localNotificationActionPerformed')?.({
         actionId: 'tap',
-        notification: { id: 1, extra: { ...today, habitId: 9, letGo: true } },
+        notification: { id: 1, extra: { ...today, habitId: uid(9), letGo: true } },
       });
 
-      await vi.waitFor(() => expect(paths).toEqual(['/history/9']));
+      await vi.waitFor(() => expect(paths).toEqual([`/history/${uid(9)}`]));
       expect(fetch.all.filter((call) => call.method !== 'GET')).toEqual([]);
     });
   });

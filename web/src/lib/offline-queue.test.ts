@@ -1,3 +1,4 @@
+import { uid } from '@/test/test-support';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -5,8 +6,8 @@ import { type DayEdit, DeviceStore, type QueueEdit } from './device-store';
 import { OfflineQueue } from './offline-queue';
 import { ApiError } from './problem';
 
-const edit = (habitId: number, completed: boolean | null = true): DayEdit => ({
-  habitId,
+const edit = (n: number, completed: boolean | null = true): DayEdit => ({
+  habitId: uid(n),
   date: '2026-11-01',
   completed,
 });
@@ -22,9 +23,11 @@ describe('OfflineQueue', () => {
 
   function recorder(failures: Record<number, ApiError> = {}) {
     const sent: QueueEdit[] = [];
+    const byId = new Map(Object.entries(failures).map(([n, error]) => [uid(Number(n)), error]));
     const send = async (e: QueueEdit) => {
       sent.push(e);
-      if (failures[(e as DayEdit).habitId]) throw failures[(e as DayEdit).habitId];
+      const failure = byId.get((e as DayEdit).habitId);
+      if (failure) throw failure;
     };
     return { sent, send };
   }
@@ -34,7 +37,7 @@ describe('OfflineQueue', () => {
     const sent: QueueEdit[] = [];
     const send = async (e: QueueEdit) => {
       sent.push(e);
-      if ((e as DayEdit).habitId === 1) await queue.add(edit(2));
+      if ((e as DayEdit).habitId === uid(1)) await queue.add(edit(2));
     };
 
     const result = await queue.replay('user-a', send);
@@ -149,7 +152,7 @@ describe('OfflineQueue', () => {
 
     const result = await queue.replay('user-a', run.send);
 
-    expect(run.sent.map((e) => (e as DayEdit).habitId)).toEqual([1, 2, 3, 4]);
+    expect(run.sent.map((e) => (e as DayEdit).habitId)).toEqual([uid(1), uid(2), uid(3), uid(4)]);
     expect(result).toEqual({ sent: 1, dropped: 3, remaining: 0 });
     expect(queue.pending.get()).toBe(0);
   });
@@ -168,13 +171,13 @@ describe('OfflineQueue', () => {
 
     const result = await queue.replay('user-a', run.send);
 
-    expect(run.sent.map((e) => (e as DayEdit).habitId)).toEqual([1, 2]);
+    expect(run.sent.map((e) => (e as DayEdit).habitId)).toEqual([uid(1), uid(2)]);
     expect(result).toEqual({ sent: 1, dropped: 0, remaining: 2 });
     expect(queue.pending.get()).toBe(2);
 
     const retry = recorder();
     await queue.replay('user-a', retry.send);
-    expect(retry.sent.map((e) => (e as DayEdit).habitId)).toEqual([2, 3]);
+    expect(retry.sent.map((e) => (e as DayEdit).habitId)).toEqual([uid(2), uid(3)]);
   });
 
   it('never replays one user’s edits for another user', async () => {
@@ -185,10 +188,10 @@ describe('OfflineQueue', () => {
 
     await queue.replay('user-b', run.send);
 
-    expect(run.sent.map((e) => (e as DayEdit).habitId)).toEqual([2]);
+    expect(run.sent.map((e) => (e as DayEdit).habitId)).toEqual([uid(2)]);
     const forA = recorder();
     await queue.replay('user-a', forA.send);
-    expect(forA.sent.map((e) => (e as DayEdit).habitId)).toEqual([1]);
+    expect(forA.sent.map((e) => (e as DayEdit).habitId)).toEqual([uid(1)]);
   });
 
   it('clearing one user leaves the other user’s queue', async () => {
@@ -203,7 +206,7 @@ describe('OfflineQueue', () => {
     expect(forA.sent).toEqual([]);
     const forB = recorder();
     await queue.replay('user-b', forB.send);
-    expect(forB.sent.map((e) => (e as DayEdit).habitId)).toEqual([2]);
+    expect(forB.sent.map((e) => (e as DayEdit).habitId)).toEqual([uid(2)]);
   });
 
   it('resets pending when the signed-in user is cleared', async () => {

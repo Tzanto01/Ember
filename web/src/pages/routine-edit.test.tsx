@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Habit, ReminderDestination, Routine } from '@/lib/models';
 import { localMode } from '@/lib/services';
-import { type FetchMock, habit, letGoHabit, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, letGoHabit, mockFetch, uid, newId } from '@/test/test-support';
 import RoutineEditPage from './routine-edit';
 
 vi.mock('@/lib/services', async (original) => {
@@ -13,7 +13,7 @@ vi.mock('@/lib/services', async (original) => {
   return { ...(await original<typeof import('@/lib/services')>()), localMode: { mode: new Store('account') } };
 });
 
-const water: Habit = { ...habit, id: 3, name: 'Water' };
+const water: Habit = { ...habit, id: uid(3), name: 'Water' };
 
 function renderNew() {
   const router = createMemoryRouter(
@@ -81,8 +81,8 @@ describe('RoutineEditPage (new)', () => {
     await user.click(screen.getByRole('button', { name: 'Create routine' }));
 
     const create = await f.next('POST', '/api/routines');
-    expect(create.body).toEqual({ name: 'Morning', habitIds: [3, 1], reminderTime: '07:30' });
-    create.respond(201, { id: 1, name: 'Morning', reminderTime: '07:30', reminderChannels: [], habitIds: [3, 1] });
+    expect(create.body).toEqual({ id: newId, name: 'Morning', habitIds: [uid(3), uid(1)], reminderTime: '07:30' });
+    create.respond(201, { id: uid(1), name: 'Morning', reminderTime: '07:30', reminderChannels: [], habitIds: [uid(3), uid(1)] });
     expect(await screen.findByRole('heading', { name: 'Routines' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/routines');
   });
@@ -110,7 +110,7 @@ describe('RoutineEditPage (edit)', () => {
 
   it('saves the destinations a routine skips when one is unticked', async () => {
     const morning: Routine = {
-      id: 4,
+      id: uid(4),
       name: 'Morning',
       reminderTime: '07:30',
       reminderChannels: ['discord'],
@@ -121,7 +121,7 @@ describe('RoutineEditPage (edit)', () => {
     const discord: ReminderDestination = { id: 'discord', kind: 'discord', label: 'Discord DMs', enabled: true, current: false };
     const f = mockFetch();
     const router = createMemoryRouter([{ path: '/routines/:id/edit', Component: RoutineEditPage }], {
-      initialEntries: ['/routines/4/edit'],
+      initialEntries: [`/routines/${uid(4)}/edit`],
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     render(
@@ -135,7 +135,7 @@ describe('RoutineEditPage (edit)', () => {
 
     await userEvent.setup().click(await screen.findByRole('checkbox', { name: 'Discord DMs' }));
 
-    const patch = await f.next('PATCH', '/api/routines/4');
+    const patch = await f.next('PATCH', `/api/routines/${uid(4)}`);
     expect(patch.body).toEqual({ reminderExclusions: ['discord'] });
     patch.respond(200, { ...morning, reminderExclusions: ['discord'] });
     expect(await screen.findByText('Saved.')).toBeInTheDocument();

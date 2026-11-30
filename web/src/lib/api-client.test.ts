@@ -5,7 +5,7 @@ import { ApiClient } from './api-client';
 import { DeviceStore } from './device-store';
 import { Http } from './http';
 import { OfflineQueue } from './offline-queue';
-import { type FetchMock, habit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, me, mockFetch, uid } from '@/test/test-support';
 
 const today = '2026-11-01';
 
@@ -38,15 +38,15 @@ describe('ApiClient offline day edits', () => {
     (await mock.next('GET', '/api/habits')).respond(200, [several]);
     await listed;
 
-    const edit = count ? api.setDayCount(1, '2026-10-31', count) : api.setDay(1, '2026-10-31', true);
-    (await mock.next('PUT', '/api/habits/1/days/2026-10-31')).respond(200, several);
+    const edit = count ? api.setDayCount(uid(1), '2026-10-31', count) : api.setDay(uid(1), '2026-10-31', true);
+    (await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-10-31`)).respond(200, several);
     await edit;
     expect(onCheckIn).toHaveBeenCalledTimes(told);
   });
 
   async function remember(via: 'getHabit' | 'listHabits') {
-    const loaded = via === 'getHabit' ? api.getHabit(1) : api.listHabits();
-    (await mock.next('GET', via === 'getHabit' ? '/api/habits/1' : '/api/habits')).respond(
+    const loaded = via === 'getHabit' ? api.getHabit(uid(1)) : api.listHabits();
+    (await mock.next('GET', via === 'getHabit' ? `/api/habits/${uid(1)}` : '/api/habits')).respond(
       200,
       via === 'getHabit' ? habit : [habit],
     );
@@ -58,25 +58,25 @@ describe('ApiClient offline day edits', () => {
     async (via) => {
       await remember(via);
 
-      const result = api.setDay(1, today, true);
-      (await mock.next('PUT', `/api/habits/1/days/${today}`)).fail();
+      const result = api.setDay(uid(1), today, true);
+      (await mock.next('PUT', `/api/habits/${uid(1)}/days/${today}`)).fail();
 
       expect((await result).today).toEqual({ date: today, state: 'done', completed: true, count: 1, skipped: false });
-      expect(await device.edits('user-a')).toMatchObject([{ habitId: 1, date: today, completed: true }]);
+      expect(await device.edits('user-a')).toMatchObject([{ habitId: uid(1), date: today, completed: true }]);
       expect(queue.pending.get()).toBe(1);
     },
   );
 
   it('keeps a rest day resting when a check-in on it is cleared offline', async () => {
-    const loaded = api.getHabit(1);
-    (await mock.next('GET', '/api/habits/1')).respond(200, {
+    const loaded = api.getHabit(uid(1));
+    (await mock.next('GET', `/api/habits/${uid(1)}`)).respond(200, {
       ...habit,
       today: { date: today, state: 'offday', completed: null, count: 0 },
     });
     await loaded;
 
-    const result = api.setDayCount(1, today, 0);
-    (await mock.next('PUT', `/api/habits/1/days/${today}`)).fail();
+    const result = api.setDayCount(uid(1), today, 0);
+    (await mock.next('PUT', `/api/habits/${uid(1)}/days/${today}`)).fail();
 
     expect((await result).today.state).toBe('offday');
   });
@@ -84,28 +84,28 @@ describe('ApiClient offline day edits', () => {
   it('answers a clear lost to the network as a pending day and queues it', async () => {
     await remember('getHabit');
 
-    const result = api.clearDay(1, today);
-    (await mock.next('DELETE', `/api/habits/1/days/${today}`)).fail();
+    const result = api.clearDay(uid(1), today);
+    (await mock.next('DELETE', `/api/habits/${uid(1)}/days/${today}`)).fail();
 
     expect((await result).today).toEqual({ date: today, state: 'pending', completed: null, count: 0, skipped: false });
-    expect(await device.edits('user-a')).toMatchObject([{ habitId: 1, completed: null }]);
+    expect(await device.edits('user-a')).toMatchObject([{ habitId: uid(1), completed: null }]);
   });
 
   it('queues a check-in answered by a 504 without a problem body (the service worker offline answer)', async () => {
     await remember('getHabit');
 
-    const result = api.setDay(1, today, true);
-    (await mock.next('PUT', `/api/habits/1/days/${today}`)).respond(504);
+    const result = api.setDay(uid(1), today, true);
+    (await mock.next('PUT', `/api/habits/${uid(1)}/days/${today}`)).respond(504);
 
     expect((await result).today.state).toBe('done');
-    expect(await device.edits('user-a')).toMatchObject([{ habitId: 1, completed: true }]);
+    expect(await device.edits('user-a')).toMatchObject([{ habitId: uid(1), completed: true }]);
   });
 
   it('rejects a 504 that carries a problem body and queues nothing', async () => {
     await remember('getHabit');
 
-    const rejection = api.setDay(1, today, true).catch((e: unknown) => e);
-    (await mock.next('PUT', `/api/habits/1/days/${today}`)).respond(504, { type: 'internal' });
+    const rejection = api.setDay(uid(1), today, true).catch((e: unknown) => e);
+    (await mock.next('PUT', `/api/habits/${uid(1)}/days/${today}`)).respond(504, { type: 'internal' });
 
     expect(await rejection).toMatchObject({ status: 504 });
     expect(await device.edits('user-a')).toEqual([]);
@@ -114,16 +114,16 @@ describe('ApiClient offline day edits', () => {
   it('rejects a server error and queues nothing', async () => {
     await remember('getHabit');
 
-    const rejection = api.setDay(1, today, true).catch((e: unknown) => e);
-    (await mock.next('PUT', `/api/habits/1/days/${today}`)).respond(500);
+    const rejection = api.setDay(uid(1), today, true).catch((e: unknown) => e);
+    (await mock.next('PUT', `/api/habits/${uid(1)}/days/${today}`)).respond(500);
 
     expect(await rejection).toMatchObject({ status: 500 });
     expect(await device.edits('user-a')).toEqual([]);
   });
 
   it('rejects a network failure for a habit it never saw and queues nothing', async () => {
-    const rejection = api.setDay(9, today, true).catch((e: unknown) => e);
-    (await mock.next('PUT', `/api/habits/9/days/${today}`)).fail();
+    const rejection = api.setDay(uid(9), today, true).catch((e: unknown) => e);
+    (await mock.next('PUT', `/api/habits/${uid(9)}/days/${today}`)).fail();
 
     expect(await rejection).toMatchObject({ status: 0 });
     expect(await device.edits('user-a')).toEqual([]);
@@ -131,9 +131,9 @@ describe('ApiClient offline day edits', () => {
 
   it('queues a new edit behind still-queued ones instead of sending it ahead of them', async () => {
     await remember('getHabit');
-    await queue.add({ habitId: 1, date: '2026-10-31', completed: true });
+    await queue.add({ habitId: uid(1), date: '2026-10-31', completed: true });
 
-    const result = await api.clearDay(1, today);
+    const result = await api.clearDay(uid(1), today);
 
     expect(result.today).toEqual({ date: today, state: 'pending', completed: null, count: 0, skipped: false });
     expect(mock.all.filter((c) => c.method !== 'GET')).toEqual([]);

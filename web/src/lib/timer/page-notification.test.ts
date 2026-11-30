@@ -1,3 +1,4 @@
+import { uid } from '@/test/test-support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../store';
 import type { TimerRecord } from './habit-timer';
@@ -6,7 +7,7 @@ import { timerSound } from './timer-sound';
 
 const record: TimerRecord = {
   userId: 'u1',
-  habitId: 7,
+  habitId: uid(7),
   name: 'Walk',
   minutes: 30,
   date: '2026-11-01',
@@ -61,7 +62,7 @@ describe('PageNotification', () => {
 
     expect(showNotification).toHaveBeenCalledWith('Ember', expect.objectContaining({
       silent: true,
-      data: { onActionClick: { default: expect.objectContaining({ url: '/today?habit=7' }) } },
+      data: { onActionClick: { default: expect.objectContaining({ url: `/today?habit=${uid(7)}` }) } },
     }));
     expect(JSON.stringify(showNotification.mock.calls)).not.toContain('Walk');
   });

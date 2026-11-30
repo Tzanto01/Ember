@@ -10,7 +10,7 @@ import { Keyring } from '../journal/keyring';
 import type { JournalKey, Me } from '../models';
 import { OfflineQueue } from '../offline-queue';
 import { Store } from '../store';
-import { type FakeCall, type FetchMock, habit, me as baseMe, mockFetch } from '@/test/test-support';
+import { type FakeCall, type FetchMock, habit, me as baseMe, mockFetch, uid } from '@/test/test-support';
 import { newLocalData } from './backend';
 import { LocalStore } from './store';
 import type { AppMode, LocalData } from './types';
@@ -141,7 +141,7 @@ function deviceData(): LocalData {
   const data = newLocalData({ timezone: 'Europe/Berlin', theme: null }, new Date('2026-10-01T00:00:00Z'));
   data.habits = [
     {
-      id: 1,
+      id: uid(1),
       name: 'Walk',
       frequency: 'daily',
       weeklyTarget: null,
@@ -157,16 +157,15 @@ function deviceData(): LocalData {
       routinePosition: null,
     },
   ];
-  data.logs = [{ habitId: 1, date: '2026-10-02', completed: true, count: 1 }];
+  data.logs = [{ habitId: uid(1), date: '2026-10-02', completed: true, count: 1 }];
   data.moods = [
-    { id: 1, label: moodLabel, emoji: null, archived: false },
-    { id: 2, label: 'Synthetic old', emoji: null, archived: true },
+    { id: uid(1), label: moodLabel, emoji: null, archived: false },
+    { id: uid(2), label: 'Synthetic old', emoji: null, archived: true },
   ];
   data.notes = [
-    { date: '2026-10-02', text: noteText, mood: 'custom:1' },
-    { date: '2026-10-03', text: 'Synthetic rest day', mood: 'custom:2' },
+    { date: '2026-10-02', text: noteText, mood: `custom:${uid(1)}` },
+    { date: '2026-10-03', text: 'Synthetic rest day', mood: `custom:${uid(2)}` },
   ];
-  data.profile.nextIds = { habit: 2, routine: 1, mood: 3 };
   return data;
 }
 
@@ -214,10 +213,10 @@ describe('UpgradeService', () => {
     expect(server.imports).toHaveLength(1);
     expect(server.imports[0]).toMatchObject({
       format_version: 2,
-      habits: [{ id: 1, name: 'Walk', timer_minutes: 30 }],
-      logs: [{ habit_id: 1, date: '2026-10-02', completed: true, count: 1 }],
-      moods: [{ id: 1, label: moodLabel }, { id: 2, archived: true }],
-      day_notes: [{ date: '2026-10-02', text: noteText, mood: 'custom:1' }, { date: '2026-10-03' }],
+      habits: [{ id: uid(1), name: 'Walk', timer_minutes: 30 }],
+      logs: [{ habit_id: uid(1), date: '2026-10-02', completed: true, count: 1 }],
+      moods: [{ id: uid(1), label: moodLabel }, { id: uid(2), archived: true }],
+      day_notes: [{ date: '2026-10-02', text: noteText, mood: `custom:${uid(1)}` }, { date: '2026-10-03' }],
     });
     expect(await store.exists()).toBe(false);
     expect(await device.habits(local.profile.userId)).toBeNull();
@@ -258,7 +257,7 @@ describe('UpgradeService', () => {
       ...d,
       habits: [],
       logs: [],
-      routines: [{ id: 1, name: 'Synthetic mornings', reminderTime: null, reminderChannels: [] }],
+      routines: [{ id: uid(1), name: 'Synthetic mornings', reminderTime: null, reminderChannels: [] }],
     }));
     server.loseImportAnswer = true;
     const first = await upgrade.run();
@@ -319,15 +318,15 @@ describe('UpgradeService', () => {
     const habitNote = 'Synthetic heavy day, went anyway';
     const withNote = async () => {
       const data = deviceData();
-      data.habits = [{ ...data.habits[0]!, id: 7 }];
+      data.habits = [{ ...data.habits[0]!, id: uid(7) }];
       data.logs = [];
-      data.habitNotes = [{ habitId: 7, date: '2026-10-02', text: habitNote }];
+      data.habitNotes = [{ habitId: uid(7), date: '2026-10-02', text: habitNote }];
       await store.replace(data);
     };
     await withNote();
 
     expect((await upgrade.run()).ok).toBe(true);
-    expect(server.imports[0]).toMatchObject({ habit_notes: [{ habit_id: 7, date: '2026-10-02', text: habitNote }] });
+    expect(server.imports[0]).toMatchObject({ habit_notes: [{ habit_id: uid(7), date: '2026-10-02', text: habitNote }] });
 
     server.imports = [];
     server.habitNames = [];
@@ -379,13 +378,13 @@ describe('UpgradeService', () => {
   it("sends the device's Today order with the import", async () => {
     await store.update((d) => ({
       ...d,
-      routines: [{ id: 1, name: 'Synthetic mornings', reminderTime: null, reminderChannels: [] }],
-      profile: { ...d.profile, todayOrder: ['h:1', 'r:1'] },
+      routines: [{ id: uid(1), name: 'Synthetic mornings', reminderTime: null, reminderChannels: [] }],
+      profile: { ...d.profile, todayOrder: [`h:${uid(1)}`, `r:${uid(1)}`] },
     }));
 
     await upgrade.run();
 
-    expect(server.imports[0]).toMatchObject({ settings: { today_order: ['h:1', 'r:1'] } });
+    expect(server.imports[0]).toMatchObject({ settings: { today_order: [`h:${uid(1)}`, `r:${uid(1)}`] } });
   });
 
   it('sends the backfilled Today order of a device that never ran the backfill', async () => {
@@ -393,15 +392,15 @@ describe('UpgradeService', () => {
       const { todayOrderRestored: _, ...older } = d.profile;
       return {
         ...d,
-        habits: [...d.habits, { ...d.habits[0], id: 2, name: 'Stretch', routineId: 1, routinePosition: 0 }],
-        routines: [{ id: 1, name: 'Synthetic mornings', reminderTime: null, reminderChannels: [] }],
+        habits: [...d.habits, { ...d.habits[0], id: uid(2), name: 'Stretch', routineId: uid(1), routinePosition: 0 }],
+        routines: [{ id: uid(1), name: 'Synthetic mornings', reminderTime: null, reminderChannels: [] }],
         profile: { ...older, todayOrder: null },
       };
     });
 
     await upgrade.run();
 
-    expect(server.imports[0]).toMatchObject({ settings: { today_order: ['r:1', 'h:1'] } });
+    expect(server.imports[0]).toMatchObject({ settings: { today_order: [`r:${uid(1)}`, `h:${uid(1)}`] } });
   });
 
   it('keeps the device data when the account got other habits after a send that never landed', async () => {

@@ -1,3 +1,4 @@
+import { uid, newId } from '@/test/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +16,7 @@ describe('MoodManager', { timeout: 15_000 }, () => {
     await user.type(screen.getByRole('textbox', { name: /Emoji/ }), '🫖');
     await user.click(screen.getByRole('button', { name: 'Add mood' }));
 
-    expect(journal.addMood).toHaveBeenCalledWith({ label: 'Cozy', emoji: '🫖' });
+    expect(journal.addMood).toHaveBeenCalledWith({ id: newId, label: 'Cozy', emoji: '🫖' });
     expect(await screen.findByRole('button', { name: 'Archive Cozy' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
@@ -23,7 +24,7 @@ describe('MoodManager', { timeout: 15_000 }, () => {
 
   it('focuses the name when Change opens the form', async () => {
     const user = userEvent.setup();
-    const journal = fakeJournal({ moods: [{ id: 4, label: 'Cozy', emoji: null, archived: false }] });
+    const journal = fakeJournal({ moods: [{ id: uid(4), label: 'Cozy', emoji: null, archived: false }] });
     renderWithJournal(<MoodManager />, journal);
 
     await user.click(await screen.findByRole('button', { name: 'Change Cozy' }));
@@ -50,12 +51,12 @@ describe('MoodManager', { timeout: 15_000 }, () => {
 
   it('archives a mood and offers to bring it back', async () => {
     const user = userEvent.setup();
-    const journal = fakeJournal({ moods: [{ id: 4, label: 'Cozy', emoji: null, archived: false }] });
+    const journal = fakeJournal({ moods: [{ id: uid(4), label: 'Cozy', emoji: null, archived: false }] });
     renderWithJournal(<MoodManager />, journal);
 
     await user.click(await screen.findByRole('button', { name: 'Archive Cozy' }));
 
-    expect(journal.updateMood).toHaveBeenCalledWith(4, { archived: true });
+    expect(journal.updateMood).toHaveBeenCalledWith(uid(4), { archived: true });
     expect(await screen.findByRole('button', { name: 'Unarchive Cozy' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Archived' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Unarchive Cozy' })).toHaveFocus());

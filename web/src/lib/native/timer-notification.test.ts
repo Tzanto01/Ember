@@ -6,7 +6,7 @@ import i18n from '../i18n';
 import { applyCalm } from '../theme';
 import type { TimerRecord } from '../timer/habit-timer';
 import { timerSound } from '../timer/timer-sound';
-import { capacitorPlugin } from '@/test/test-support';
+import { capacitorPlugin, uid } from '@/test/test-support';
 import { reminderNames } from './reminder-names';
 import { timerNotificationId } from './reminder-plan';
 import { Reminders } from './reminders';
@@ -16,7 +16,7 @@ import type { EmberWidgetPlugin } from './widget';
 const end = Date.parse('2026-11-01T10:30:00Z');
 const record: TimerRecord = {
   userId: 'u1',
-  habitId: 7,
+  habitId: uid(7),
   name: 'Walk',
   minutes: 30,
   date: '2026-11-01',
@@ -106,7 +106,7 @@ describe('TimerNotification', () => {
     expect(scheduled()).toMatchObject({
       title: 'Ember',
       channelId: 'timer',
-      extra: { userId: 'u1', habitId: 7, date: '2026-11-01', timer: true },
+      extra: { userId: 'u1', habitId: uid(7), date: '2026-11-01', timer: true },
       schedule: { at: new Date(end), allowWhileIdle: true },
       isExactNotification: true,
     });
@@ -334,12 +334,12 @@ describe('TimerNotification', () => {
     });
 
     it('is never accepted as a reminder’s Done', async () => {
-      const extra = { userId: 'u1', habitId: 7, date: '2026-11-01', timer: true };
+      const extra = { userId: 'u1', habitId: uid(7), date: '2026-11-01', timer: true };
       localStorage.setItem('ember.reminderIssued', JSON.stringify([{ id: timerNotificationId, ...extra }]));
       expect(reminders.wasIssued(timerNotificationId, extra)).toBe(false);
 
       const write = vi.fn();
-      const api = { listHabits: async () => [{ id: 7, name: 'Walk', timesPerDay: 1, today: { date: '2026-11-01', count: 0 } }], setDayCount: write };
+      const api = { listHabits: async () => [{ id: uid(7), name: 'Walk', timesPerDay: 1, today: { date: '2026-11-01', count: 0 } }], setDayCount: write };
       const tapped = new Reminders(api as unknown as ApiClient, {} as DeviceStore);
       await expect(tapped.checkIn('u1', 'Europe/Berlin', extra, {} as never)).resolves.toBeNull();
       expect(write).not.toHaveBeenCalled();

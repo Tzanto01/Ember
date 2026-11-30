@@ -8,7 +8,7 @@ import { env } from '../env';
 import { Http } from '../http';
 import type { AnyHabit, Habit, ReminderDestination, Routine } from '../models';
 import { OfflineQueue } from '../offline-queue';
-import { type FetchMock, habit, letGoHabit, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, letGoHabit, mockFetch, uid } from '@/test/test-support';
 import { applyTheme } from '../theme';
 import { reminderNames } from './reminder-names';
 import { planDays, timerNotificationId } from './reminder-plan';
@@ -120,7 +120,7 @@ describe('Reminders', () => {
 
   it("offline, plans from the cached habits with the queued check-in applied, so today's reminder is cancelled", async () => {
     localStorage.setItem('ember.reminderPhone', JSON.stringify({ id: 'phone-5', enabled: true }));
-    await device.addEdit('u1', { habitId: 1, date: '2026-11-01', completed: true });
+    await device.addEdit('u1', { habitId: uid(1), date: '2026-11-01', completed: true });
 
     const done = reminders.rebuild('u1', zone);
     (await mock.next('GET', '/api/habits')).fail();
@@ -137,7 +137,7 @@ describe('Reminders', () => {
     beforeEach(async () => {
       update = vi.fn<(snapshot: WidgetSnapshot) => Promise<void>>(async () => undefined);
       widget.update = update;
-      await device.saveHabits({ userId: 'u1', timeZone: zone, habits: [reminded, { ...habit, id: 2, name: 'Read' }] });
+      await device.saveHabits({ userId: 'u1', timeZone: zone, habits: [reminded, { ...habit, id: uid(2), name: 'Read' }] });
     });
 
     async function pushedOffline(): Promise<WidgetSnapshot> {
@@ -148,15 +148,15 @@ describe('Reminders', () => {
     }
 
     it("marks only the rows this user's queued day edits change on that day", async () => {
-      await device.addEdit('u1', { habitId: 1, date: '2026-11-01', completed: null, count: 1 });
+      await device.addEdit('u1', { habitId: uid(1), date: '2026-11-01', completed: null, count: 1 });
       await device.addEdit('u1', { kind: 'note', date: '2026-11-01', body: null });
-      await device.addEdit('u2', { habitId: 2, date: '2026-11-01', completed: true });
-      await device.addEdit('u1', { habitId: 2, date: '2026-10-31', completed: true });
+      await device.addEdit('u2', { habitId: uid(2), date: '2026-11-01', completed: true });
+      await device.addEdit('u1', { habitId: uid(2), date: '2026-10-31', completed: true });
 
       const snapshot = await pushedOffline();
 
-      expect(snapshot.habits.find((row) => row.id === 1)?.state).toBe('done');
-      expect(snapshot.held).toEqual([1]);
+      expect(snapshot.habits.find((row) => row.id === uid(1))?.state).toBe('done');
+      expect(snapshot.held).toEqual([uid(1)]);
       expect(snapshot.next?.held).toEqual([]);
     });
 
@@ -257,7 +257,7 @@ describe('Reminders', () => {
   it('schedules one notification with Done per reminder time, keeps their ids across edits, and cancels them with the habit', async () => {
     const water: Habit = {
       ...reminded,
-      id: 2,
+      id: uid(2),
       name: 'Water',
       timesPerDay: 3,
       reminderTime: '08:00',
@@ -281,7 +281,7 @@ describe('Reminders', () => {
     await edited;
     const second = schedule.mock.calls[1][0].notifications;
     const waterIds = (list: typeof first) =>
-      list.filter((n) => (n.extra as { habitId: number }).habitId === 2).map((n) => n.id);
+      list.filter((n) => (n.extra as { habitId: string }).habitId === uid(2)).map((n) => n.id);
 
     expect(waterIds(second)).toEqual(waterIds(first));
     expect(cancel).toHaveBeenLastCalledWith({ notifications: first.map(({ id }) => ({ id })) });
@@ -367,7 +367,7 @@ describe('Reminders', () => {
     const [first] = await rebuildOnline([reminded]);
 
     expect(first).toMatchObject({ title: 'Ember', body: reminderBody(), actionTypeId: doneActionType });
-    expect(first.extra).toEqual({ userId: 'u1', habitId: 1, date: '2026-11-01' });
+    expect(first.extra).toEqual({ userId: 'u1', habitId: uid(1), date: '2026-11-01' });
     expect(JSON.stringify(first)).not.toContain('Walk');
     expect(reminders.wasIssued(first.id, first.extra)).toBe(true);
   });
@@ -384,32 +384,32 @@ describe('Reminders', () => {
       const morning: Habit = { ...reminded, reminderTime: '08:30', reminderTimes: ['08:30'] };
       const reading: Habit = {
         ...reminded,
-        id: 2,
+        id: uid(2),
         name: 'Read',
         timesPerDay: 3,
         today: { date: '2026-11-01', state: 'partial', completed: null, count: 1, skipped: false },
       };
-      const stretch: Habit = { ...reminded, id: 3, name: 'Stretch', today: doneToday };
+      const stretch: Habit = { ...reminded, id: uid(3), name: 'Stretch', today: doneToday };
       const routine: Routine = {
-        id: 4,
+        id: uid(4),
         name: 'Start',
         reminderTime: '08:00',
         reminderChannels: ['mobile'],
-        habitIds: [3],
+        habitIds: [uid(3)],
         reminderExclusions: [],
         serverReminders: false,
       };
-      const evening: Routine = { ...routine, id: 5, name: 'Evening', habitIds: [2, 3] };
+      const evening: Routine = { ...routine, id: uid(5), name: 'Evening', habitIds: [uid(2), uid(3)] };
       const planned = await rebuildOnline([morning, reading, stretch], [routine, evening]);
       getPending.mockResolvedValue({ notifications: planned.map(({ id }) => ({ id })) });
       deliver(
-        [11, { userId: 'u1', habitId: 1, date: '2026-11-01' }],
-        [12, { userId: 'u1', habitId: 1, date: '2026-10-31' }],
-        [13, { userId: 'u1', habitId: 2, date: '2026-11-01' }],
-        [14, { userId: 'u1', routineId: 4, date: '2026-11-01' }],
-        [15, { userId: 'u2', habitId: 1, date: '2026-11-01' }],
-        [16, { userId: 'u1', routineId: 5, date: '2026-11-01' }],
-        [timerNotificationId, { userId: 'u1', habitId: 1, date: '2026-11-01', timer: true }],
+        [11, { userId: 'u1', habitId: uid(1), date: '2026-11-01' }],
+        [12, { userId: 'u1', habitId: uid(1), date: '2026-10-31' }],
+        [13, { userId: 'u1', habitId: uid(2), date: '2026-11-01' }],
+        [14, { userId: 'u1', routineId: uid(4), date: '2026-11-01' }],
+        [15, { userId: 'u2', habitId: uid(1), date: '2026-11-01' }],
+        [16, { userId: 'u1', routineId: uid(5), date: '2026-11-01' }],
+        [timerNotificationId, { userId: 'u1', habitId: uid(1), date: '2026-11-01', timer: true }],
       );
 
       await rebuildOnline([{ ...morning, today: doneToday }, reading, stretch], [routine, evening]);
@@ -419,7 +419,7 @@ describe('Reminders', () => {
     });
 
     it('still schedules when reading the delivered reminders fails', async () => {
-      delivered = [{ id: 11, extra: { userId: 'u1', habitId: 1, date: '2026-11-01' } }];
+      delivered = [{ id: 11, extra: { userId: 'u1', habitId: uid(1), date: '2026-11-01' } }];
       removeDelivered.mockRejectedValue(new Error('shade unavailable'));
 
       const notifications = await rebuildOnline([{ ...reminded, today: doneToday }]);
@@ -430,8 +430,8 @@ describe('Reminders', () => {
 
     it("removes a weekly habit's reminders from earlier that week once its target is met", async () => {
       deliver(
-        [21, { userId: 'u1', habitId: 1, date: '2026-10-30' }],
-        [22, { userId: 'u1', habitId: 1, date: '2026-10-25' }],
+        [21, { userId: 'u1', habitId: uid(1), date: '2026-10-30' }],
+        [22, { userId: 'u1', habitId: uid(1), date: '2026-10-25' }],
       );
 
       await rebuildOnline([
@@ -445,24 +445,24 @@ describe('Reminders', () => {
   it('names the habit with a Done action, and the routine without one, while "Show habit names" is on', async () => {
     reminderNames.set(true);
     const routine = {
-      id: 4,
+      id: uid(4),
       name: 'Evening',
       reminderTime: '19:00',
       reminderChannels: ['mobile'],
-      habitIds: [2],
+      habitIds: [uid(2)],
     };
-    const notifications = await rebuildOnline([reminded, { ...reminded, id: 2, name: 'Read' }], [routine]);
+    const notifications = await rebuildOnline([reminded, { ...reminded, id: uid(2), name: 'Read' }], [routine]);
 
     expect(notifications[0]).toMatchObject({
       title: 'Evening',
       body: reminderBody(),
-      extra: { userId: 'u1', routineId: 4, date: '2026-11-01' },
+      extra: { userId: 'u1', routineId: uid(4), date: '2026-11-01' },
     });
     expect(notifications[0].actionTypeId).toBeUndefined();
     expect(notifications[1]).toMatchObject({
       title: 'Walk',
       actionTypeId: doneActionType,
-      extra: { userId: 'u1', habitId: 1, date: '2026-11-01' },
+      extra: { userId: 'u1', habitId: uid(1), date: '2026-11-01' },
     });
     expect(JSON.stringify(notifications)).not.toContain('Read');
   });
@@ -502,7 +502,7 @@ describe('Reminders', () => {
     expect(notifications[0]).toMatchObject({
       title: 'Coffee',
       body: 'A quiet check-in for Coffee. If anything happened today, you can note it in Ember.',
-      extra: { userId: 'u1', habitId: 9, date: '2026-11-01', letGo: true },
+      extra: { userId: 'u1', habitId: uid(9), date: '2026-11-01', letGo: true },
     });
     expect(notifications.every((n) => n.actionTypeId === undefined)).toBe(true);
     expect(new Set(notifications.map((n) => (n.extra as { date: string }).date)).size).toBe(planDays);
@@ -532,10 +532,10 @@ describe('Reminders', () => {
   it('remembers which "Done" notifications it issued, for that exact extra only', async () => {
     reminderNames.set(true);
     const [first] = await rebuildOnline([reminded]);
-    const extra = { userId: 'u1', habitId: 1, date: '2026-11-01' };
+    const extra = { userId: 'u1', habitId: uid(1), date: '2026-11-01' };
 
     expect(reminders.wasIssued(first.id, extra)).toBe(true);
-    expect(reminders.wasIssued(first.id, { ...extra, habitId: 2 })).toBe(false);
+    expect(reminders.wasIssued(first.id, { ...extra, habitId: uid(2) })).toBe(false);
     expect(reminders.wasIssued(first.id + 100, extra)).toBe(false);
 
     reminderNames.set(false);
@@ -545,7 +545,7 @@ describe('Reminders', () => {
 
   it('keeps one record per issued "Done", dropping stale future ones, and still schedules when storage is full', async () => {
     reminderNames.set(true);
-    const stale = { id: 99, userId: 'u1', habitId: 1, date: '2026-11-05' };
+    const stale = { id: uid(99), userId: 'u1', habitId: uid(1), date: '2026-11-05' };
     localStorage.setItem('ember.reminderIssued', JSON.stringify([stale]));
     await rebuildOnline([reminded]);
     const once = localStorage.getItem('ember.reminderIssued');
@@ -577,11 +577,11 @@ describe('Reminders', () => {
 
   it('keeps planning the cached routines when only the routine list fails', async () => {
     const routine: Routine = {
-      id: 4,
+      id: uid(4),
       name: 'Evening',
       reminderTime: '19:00',
       reminderChannels: ['mobile'],
-      habitIds: [1],
+      habitIds: [uid(1)],
       reminderExclusions: [],
       serverReminders: false,
     };
@@ -593,7 +593,7 @@ describe('Reminders', () => {
     await phoneRegistered();
     await done;
 
-    expect(schedule.mock.calls[0][0].notifications[0].extra).toMatchObject({ routineId: 4, habitIds: [1] });
+    expect(schedule.mock.calls[0][0].notifications[0].extra).toMatchObject({ routineId: uid(4), habitIds: [uid(1)] });
     expect((await device.habits('u1'))?.routines).toEqual([routine]);
   });
 
@@ -605,11 +605,11 @@ describe('Reminders', () => {
       habits: [reminded],
       routines: [
         {
-          id: 4,
+          id: uid(4),
           name: 'Evening',
           reminderTime: '19:00',
           reminderChannels: ['mobile'],
-          habitIds: [1],
+          habitIds: [uid(1)],
           reminderExclusions: [],
           serverReminders: false,
         },
@@ -622,9 +622,9 @@ describe('Reminders', () => {
 
     expect(schedule.mock.calls[0][0].notifications[0].extra).toEqual({
       userId: 'u1',
-      routineId: 4,
+      routineId: uid(4),
       date: '2026-11-01',
-      habitIds: [1],
+      habitIds: [uid(1)],
     });
   });
 
@@ -633,7 +633,7 @@ describe('Reminders', () => {
     const done = reminders.rebuild('u1', zone);
     (await mock.next('GET', '/api/habits')).respond(200, [
       reminded,
-      { ...reminded, id: 2, reminderExclusions: ['phone-5'] },
+      { ...reminded, id: uid(2), reminderExclusions: ['phone-5'] },
     ]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     const registration = (await phoneRegistered()) as { body: { installId: string; label: string } };
@@ -642,7 +642,7 @@ describe('Reminders', () => {
     expect(registration.body).toEqual({ installId: localStorage.getItem('ember.installId'), label: 'Pixel 8' });
     expect(registration.body.installId).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
     expect(scheduledAt()).toHaveLength(planDays);
-    expect(schedule.mock.calls[0][0].notifications.every((n) => (n.extra as { habitId: number }).habitId === 1)).toBe(
+    expect(schedule.mock.calls[0][0].notifications.every((n) => (n.extra as { habitId: string }).habitId === uid(1))).toBe(
       true,
     );
 
@@ -721,7 +721,7 @@ describe('Reminders', () => {
     const done = reminders.rebuild('u1', zone, 30);
     (await mock.next('GET', '/api/habits')).respond(200, [
       { ...reminded, serverReminders: true, reminderExclusions: ['phone-5'] },
-      { ...reminded, id: 2, reminderChannels: [] },
+      { ...reminded, id: uid(2), reminderChannels: [] },
     ]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await done;
@@ -729,7 +729,7 @@ describe('Reminders', () => {
 
     expect(mock.all.some((c) => c.url === '/api/me/phones')).toBe(false);
     expect(notifications).toHaveLength(2 * planDays);
-    expect(notifications.every((n) => (n.extra as { habitId: number }).habitId === 1)).toBe(true);
+    expect(notifications.every((n) => (n.extra as { habitId: string }).habitId === uid(1))).toBe(true);
   });
 
   it('turns this phone on from Settings: asks for the permission, registers it and switches its destination on', async () => {
@@ -850,7 +850,7 @@ describe('Reminders', () => {
       queue = new OfflineQueue(device);
       queue.userId.set('u1');
       takePending = vi.fn(async () => ({
-        checkIns: [{ userId: 'u1', habitId: 1, date: '2026-11-01', count: 2 }],
+        checkIns: [{ userId: 'u1', habitId: uid(1), date: '2026-11-01', count: 2 }],
       }));
       widget.takePending = takePending;
     });
@@ -861,19 +861,19 @@ describe('Reminders', () => {
       const done = reminders.replayWidget('u1', zone, queue);
       (await mock.next('GET', '/api/habits')).respond(200, [{ ...twice, today: { ...twice.today, count: 1 } }]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
-      const put = await mock.next('PUT', '/api/habits/1/days/2026-11-01');
+      const put = await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
       expect(put.body).toEqual({ count: 2 });
       put.respond(200, twice);
       await done;
     });
 
     it('caps the count at timesPerDay', async () => {
-      takePending.mockResolvedValue({ checkIns: [{ userId: 'u1', habitId: 1, date: '2026-11-01', count: 5 }] });
+      takePending.mockResolvedValue({ checkIns: [{ userId: 'u1', habitId: uid(1), date: '2026-11-01', count: 5 }] });
 
       const done = reminders.replayWidget('u1', zone, queue);
       (await mock.next('GET', '/api/habits')).respond(200, [twice]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
-      const put = await mock.next('PUT', '/api/habits/1/days/2026-11-01');
+      const put = await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
       expect(put.body).toEqual({ count: 2 });
       put.respond(200, twice);
       await done;
@@ -892,9 +892,9 @@ describe('Reminders', () => {
     it("drops another user's and malformed entries without asking the server", async () => {
       takePending.mockResolvedValue({
         checkIns: [
-          { userId: 'u2', habitId: 1, date: '2026-11-01', count: 1 },
-          { userId: 'u1', habitId: 1, date: '2026-11-01', count: 0 },
-          { userId: 'u1', habitId: 1, date: '2026-11-01', count: 1.5 },
+          { userId: 'u2', habitId: uid(1), date: '2026-11-01', count: 1 },
+          { userId: 'u1', habitId: uid(1), date: '2026-11-01', count: 0 },
+          { userId: 'u1', habitId: uid(1), date: '2026-11-01', count: 1.5 },
         ],
       });
 
@@ -909,52 +909,52 @@ describe('Reminders', () => {
 
       const done = reminders.replayWidget('u1', zone, queue);
       (await mock.next('GET', '/api/habits')).fail();
-      (await mock.next('PUT', '/api/habits/1/days/2026-11-01')).fail();
+      (await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).fail();
       await done;
 
-      expect(await device.edits('u1')).toMatchObject([{ habitId: 1, date: '2026-11-01', count: 2 }]);
+      expect(await device.edits('u1')).toMatchObject([{ habitId: uid(1), date: '2026-11-01', count: 2 }]);
     });
 
     it.each([
-      [503, [{ habitId: 1, date: '2026-11-01', count: 2 }]],
+      [503, [{ habitId: uid(1), date: '2026-11-01', count: 2 }]],
       [404, []],
     ])('after the PUT answers %i keeps the entry in the queue unless the queue would drop it', async (status, kept) => {
       const done = reminders.replayWidget('u1', zone, queue);
       (await mock.next('GET', '/api/habits')).respond(200, [twice]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
-      (await mock.next('PUT', '/api/habits/1/days/2026-11-01')).respond(status);
+      (await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(status);
       await done;
 
       expect(await device.edits('u1')).toMatchObject(kept);
     });
 
     it("queues an earlier day's entry when reading that day fails", async () => {
-      takePending.mockResolvedValue({ checkIns: [{ userId: 'u1', habitId: 1, date: '2026-10-31', count: 1 }] });
+      takePending.mockResolvedValue({ checkIns: [{ userId: 'u1', habitId: uid(1), date: '2026-10-31', count: 1 }] });
 
       const done = reminders.replayWidget('u1', zone, queue);
       (await mock.next('GET', '/api/habits')).respond(200, [twice]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
-      (await mock.next('GET', '/api/habits/1/days?from=2026-10-31&to=2026-10-31')).respond(503);
+      (await mock.next('GET', `/api/habits/${uid(1)}/days?from=2026-10-31&to=2026-10-31`)).respond(503);
       await done;
 
       expect(puts()).toEqual([]);
-      expect(await device.edits('u1')).toMatchObject([{ habitId: 1, date: '2026-10-31', count: 1 }]);
+      expect(await device.edits('u1')).toMatchObject([{ habitId: uid(1), date: '2026-10-31', count: 1 }]);
     });
 
     it('queues the entry as is when the API is unreachable and nothing is cached', async () => {
       queue.userId.set('u3');
-      takePending.mockResolvedValue({ checkIns: [{ userId: 'u3', habitId: 1, date: '2026-11-01', count: 2 }] });
+      takePending.mockResolvedValue({ checkIns: [{ userId: 'u3', habitId: uid(1), date: '2026-11-01', count: 2 }] });
 
       const done = reminders.replayWidget('u3', zone, queue);
       (await mock.next('GET', '/api/habits')).fail();
       await done;
 
-      expect(await device.edits('u3')).toMatchObject([{ habitId: 1, date: '2026-11-01', count: 2 }]);
+      expect(await device.edits('u3')).toMatchObject([{ habitId: uid(1), date: '2026-11-01', count: 2 }]);
     });
 
     it('drops the entries on a 401', async () => {
       queue.userId.set('u3');
-      takePending.mockResolvedValue({ checkIns: [{ userId: 'u3', habitId: 1, date: '2026-11-01', count: 2 }] });
+      takePending.mockResolvedValue({ checkIns: [{ userId: 'u3', habitId: uid(1), date: '2026-11-01', count: 2 }] });
 
       const done = reminders.replayWidget('u3', zone, queue);
       (await mock.next('GET', '/api/habits')).respond(401);

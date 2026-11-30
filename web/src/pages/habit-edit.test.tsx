@@ -5,12 +5,12 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Habit, ReminderDestination } from '@/lib/models';
 import { auth, push } from '@/lib/services';
-import { type FetchMock, habit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, me, mockFetch, uid } from '@/test/test-support';
 import HabitEditPage from './habit-edit';
 
 const stretch: Habit = {
   ...habit,
-  id: 7,
+  id: uid(7),
   name: 'Stretch',
   reminderTime: '08:00',
   reminderTimes: ['08:00'],
@@ -44,7 +44,7 @@ function renderPage() {
       { path: '/habits/:id/edit', Component: HabitEditPage },
       { path: '/today', element: <h1>Today</h1> },
     ],
-    { initialEntries: ['/habits/7/edit'] },
+    { initialEntries: [`/habits/${uid(7)}/edit`] },
   );
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -59,7 +59,7 @@ function renderPage() {
 
 async function load(fetch: FetchMock, data: Habit = stretch, today = me.localToday, who = me) {
   (await fetch.next('GET', '/api/me')).respond(200, { ...who, localToday: today });
-  (await fetch.next('GET', '/api/habits/7')).respond(200, data);
+  (await fetch.next('GET', `/api/habits/${uid(7)}`)).respond(200, data);
   await screen.findByRole('heading', { name: 'Details' });
 }
 
@@ -106,7 +106,7 @@ describe('HabitEditPage', () => {
     fireEvent.change(screen.getByLabelText('Reminder time 3'), { target: { value: '13:00' } });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    const patch = await fetch.next('PATCH', '/api/habits/7');
+    const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
     expect(patch.body).toEqual({ reminderTimes: ['08:00', '13:00', '20:00'] });
     patch.respond(200, { ...water, reminderTimes: ['08:00', '13:00', '20:00'] });
     expect(await screen.findByText('Saved.')).toBeInTheDocument();
@@ -128,7 +128,7 @@ describe('HabitEditPage', () => {
     fireEvent.change(screen.getByLabelText(/Reminder time/), { target: { value: '07:00' } });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    const patch = await fetch.next('PATCH', '/api/habits/7');
+    const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(patch.body).toEqual({ reminderTimes: ['07:00'] });
     patch.respond(200, { ...stretch, reminderTimes: ['07:00'] });
@@ -145,7 +145,7 @@ describe('HabitEditPage', () => {
     const length = screen.getByLabelText(/^Timer length/);
     const save = async (shown: number | null) => {
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
-      const patch = await fetch.next('PATCH', '/api/habits/7');
+      const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
       patch.respond(200, { ...stretch, timerMinutes: shown });
       expect(await screen.findByText('Saved.')).toBeInTheDocument();
       return patch.body;
@@ -184,7 +184,7 @@ describe('HabitEditPage', () => {
       await load(fetch, data, me.localToday, who);
       const save = async (saved: Habit) => {
         await user.click(screen.getByRole('button', { name: 'Save changes' }));
-        const patch = await fetch.next('PATCH', '/api/habits/7');
+        const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
         patch.respond(200, saved);
         expect(await screen.findByText('Saved.')).toBeInTheDocument();
         return patch.body;
@@ -347,7 +347,7 @@ describe('HabitEditPage', () => {
       expect(group.getByRole('checkbox', { name: 'Pixel 8' })).not.toBeChecked();
 
       await user.click(group.getByRole('checkbox', { name: 'Discord DMs' }));
-      const patch = await fetch.next('PATCH', '/api/habits/7');
+      const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
       expect(patch.body).toEqual({ reminderExclusions: ['phone-5', 'discord'] });
       patch.respond(200, { ...stretch, reminderExclusions: ['phone-5', 'discord'] });
 
@@ -355,7 +355,7 @@ describe('HabitEditPage', () => {
       expect(group.getByRole('checkbox', { name: 'Discord DMs' })).not.toBeChecked();
 
       await user.click(group.getByRole('checkbox', { name: 'Pixel 8' }));
-      expect((await fetch.next('PATCH', '/api/habits/7')).body).toEqual({
+      expect((await fetch.next('PATCH', `/api/habits/${uid(7)}`)).body).toEqual({
         reminderExclusions: ['discord'],
       });
     });
@@ -369,7 +369,7 @@ describe('HabitEditPage', () => {
 
       const group = await screen.findByRole('group', { name: 'Remind me on' });
       await user.click(within(group).getByRole('checkbox', { name: 'Discord DMs' }));
-      const patch = await fetch.next('PATCH', '/api/habits/7');
+      const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
 
       expect(group).toHaveAttribute('aria-busy', 'true');
       expect(
@@ -443,7 +443,7 @@ describe('HabitEditPage', () => {
     await user.type(name, 'Stretch longer');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    const patch = await fetch.next('PATCH', '/api/habits/7');
+    const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
     expect(patch.body).toEqual({ name: 'Stretch longer' });
     patch.respond(200, { ...stretch, name: 'Stretch longer' });
     expect(await screen.findByText('Saved.')).toBeInTheDocument();
@@ -465,7 +465,7 @@ describe('HabitEditPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete habit' }));
     await user.click(screen.getByRole('button', { name: 'Yes, delete it' }));
-    const remove = await fetch.next('DELETE', '/api/habits/7');
+    const remove = await fetch.next('DELETE', `/api/habits/${uid(7)}`);
     await user.keyboard('{Escape}');
     expect(screen.getByRole('group', { name: /Delete Stretch/ })).toBeInTheDocument();
 
@@ -485,7 +485,7 @@ describe('HabitEditPage', () => {
     await user.click(screen.getByRole('button', { name: 'Pause habit' }));
 
     expect(screen.getByText('Pick today or a later day.')).toBeInTheDocument();
-    expect(fetch.all.some((call) => call.url === '/api/habits/7/pause')).toBe(false);
+    expect(fetch.all.some((call) => call.url === `/api/habits/${uid(7)}/pause`)).toBe(false);
   });
   it("shows the saved schedule and the routine reminder that replaces the habit's own", async () => {
     const fetch = mockFetch();
@@ -495,17 +495,17 @@ describe('HabitEditPage', () => {
       frequency: 'weekdays',
       days: ['mon', 'wed'],
       timesPerDay: 2,
-      routineId: 5,
+      routineId: uid(5),
     };
     (await fetch.next('GET', '/api/me')).respond(200, me);
-    (await fetch.next('GET', '/api/habits/7')).respond(200, scheduled);
+    (await fetch.next('GET', `/api/habits/${uid(7)}`)).respond(200, scheduled);
     (await fetch.next('GET', '/api/routines')).respond(200, [
       {
-        id: 5,
+        id: uid(5),
         name: 'Morning',
         reminderTime: '07:30',
         reminderChannels: ['mobile'],
-        habitIds: [7],
+        habitIds: [uid(7)],
       },
     ]);
 

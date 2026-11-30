@@ -5,7 +5,7 @@ import { fakeJournal, renderWithJournal } from '@/test/fake-journal';
 import { addDays } from '@/lib/local-date';
 import type { AnyHabit, DayStat } from '@/lib/models';
 import { auth } from '@/lib/services';
-import { type FetchMock, habit, letGoHabit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import YearPage from './year';
 
 const localToday = '2026-11-04';
@@ -88,12 +88,12 @@ describe('YearPage', { timeout: 15_000 }, () => {
   it("switches to one habit's days with the habit picker", async () => {
     const user = userEvent.setup();
     renderWithJournal(<YearPage />, fakeJournal());
-    const read = { ...habit, id: 2, name: 'Read', startDate: '2026-10-01' };
+    const read = { ...habit, id: uid(2), name: 'Read', startDate: '2026-10-01' };
     await answerStats(f, [stat('2026-11-03', false)], [habit, read]);
     await dayButton('no check-ins');
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'Read');
-    (await f.next('GET', `/api/habits/2/days?from=2026-10-01&to=${localToday}`)).respond(200, [
+    (await f.next('GET', `/api/habits/${uid(2)}/days?from=2026-10-01&to=${localToday}`)).respond(200, [
       { date: '2026-11-03', state: 'done', completed: true, count: 1 },
       { date: '2026-11-04', state: 'pending', completed: null, count: 0 },
     ]);
@@ -106,7 +106,7 @@ describe('YearPage', { timeout: 15_000 }, () => {
 
   it('leaves let-go habits out of the habit picker', async () => {
     renderWithJournal(<YearPage />, fakeJournal());
-    const read = { ...habit, id: 2, name: 'Read' };
+    const read = { ...habit, id: uid(2), name: 'Read' };
     await answerStats(f, [stat('2026-11-03', false)], [habit, letGoHabit, read]);
     await dayButton('no check-ins');
 

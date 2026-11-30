@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type JournalApi, JournalLockedError } from '@/lib/journal/types';
 import { auth, offlineQueue } from '@/lib/services';
-import { me } from '@/test/test-support';
+import { me, uid } from '@/test/test-support';
 import { DayJournal } from './day-journal';
 import { fakeJournal, renderWithJournal } from '@/test/fake-journal';
 
@@ -200,8 +200,8 @@ describe('DayJournal', { timeout: 15_000 }, () => {
 
   it("keeps a day's archived mood but doesn't offer it for other days", async () => {
     const journal = fakeJournal({
-      notes: [{ date: '2026-11-01', text: null, mood: 'custom:3' }],
-      moods: [{ id: 3, label: 'Cozy', emoji: '🫖', archived: true }],
+      notes: [{ date: '2026-11-01', text: null, mood: `custom:${uid(3)}` }],
+      moods: [{ id: uid(3), label: 'Cozy', emoji: '🫖', archived: true }],
     });
     renderWithJournal(
       <>

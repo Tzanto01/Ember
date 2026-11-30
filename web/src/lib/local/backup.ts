@@ -113,6 +113,11 @@ function uniqueId(value: unknown, seen: Set<string>): string {
   return id;
 }
 
+/** A file's reference to one of its own records, as {@link uniqueId} keeps it; `''` (matching nothing) for anything else. */
+function fileRef(value: unknown): string {
+  return typeof value === 'number' || typeof value === 'string' ? String(value) : '';
+}
+
 function parse(text: string): ParsedBackup {
   if (typeof text !== 'string') throw new Rejected(copy.notBackup);
   if (text.length > maxChars) throw new Rejected(copy.tooBig);
@@ -172,7 +177,7 @@ function parse(text: string): ParsedBackup {
     const pausedUntil = optionalDate(field(h, 'paused_until'));
     if (pausedFrom && pausedUntil && pausedFrom > pausedUntil) damaged();
     const fileRoutine = field(h, 'routine_id') ?? null;
-    const routineId = fileRoutine === null ? null : (routineIds.get(String(fileRoutine)) ?? damaged());
+    const routineId = fileRoutine === null ? null : (routineIds.get(fileRef(fileRoutine)) ?? damaged());
     const position = field(h, 'routine_position') ?? null;
     const listed = field(h, 'reminder_times');
     const single = time(field(h, 'reminder_time'));
@@ -234,7 +239,7 @@ function parse(text: string): ParsedBackup {
   const seenDays = new Set<string>();
   const logs = list(field(doc, 'logs'), true).map((raw): LocalLog => {
     const l = record(raw);
-    const habit = habitIds.get(String(field(l, 'habit_id'))) ?? damaged();
+    const habit = habitIds.get(fileRef(field(l, 'habit_id'))) ?? damaged();
     if (habit.kind === 'letGo') damaged();
     const date = optionalDate(field(l, 'date')) ?? damaged();
     const completed = field(l, 'completed');
@@ -253,7 +258,7 @@ function parse(text: string): ParsedBackup {
   const slipDays = new Set<string>();
   const slips = list(field(doc, 'slips')).map((raw): LocalSlip => {
     const s = record(raw);
-    const habit = habitIds.get(String(field(s, 'habit_id'))) ?? damaged();
+    const habit = habitIds.get(fileRef(field(s, 'habit_id'))) ?? damaged();
     if (habit.kind !== 'letGo') damaged();
     const date = optionalDate(field(s, 'date')) ?? damaged();
     if (date > today || date < habitStartDate(habit, timezone)) damaged();
@@ -269,7 +274,7 @@ function parse(text: string): ParsedBackup {
   const markedDays = new Set<string>();
   const madeIt = list(field(doc, 'made_it_days')).flatMap((raw): LocalMadeItDay[] => {
     const m = record(raw);
-    const habit = habitIds.get(String(field(m, 'habit_id'))) ?? damaged();
+    const habit = habitIds.get(fileRef(field(m, 'habit_id'))) ?? damaged();
     if (habit.kind !== 'letGo') damaged();
     const date = optionalDate(field(m, 'date')) ?? damaged();
     if (date > today || date < habitStartDate(habit, timezone)) damaged();
@@ -338,7 +343,7 @@ function parse(text: string): ParsedBackup {
   const habitNotes: LocalHabitNote[] = [];
   for (const raw of list(field(doc, 'habit_notes'))) {
     const n = record(raw);
-    const habit = habitIds.get(String(field(n, 'habit_id'))) ?? damaged();
+    const habit = habitIds.get(fileRef(field(n, 'habit_id'))) ?? damaged();
     const date = optionalDate(field(n, 'date')) ?? damaged();
     const key = `${habit.id}|${date}`;
     if (habitNoteDays.has(key) || date > today) damaged();

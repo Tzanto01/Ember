@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../api-client';
 import { AuthService } from '../auth';
 import { DeviceStore, isDayEdit } from '../device-store';
+import { legacyId } from '../ids';
 import { Http } from '../http';
 import type { EncryptedBlob, JournalKey, Me, StoredDayNote, StoredHabitNote, StoredMood } from '../models';
 import type { SecureStore } from '../native/token-store';
@@ -15,10 +16,12 @@ import {
   me as baseMe,
   memorySecureStore,
   mockFetch,
+  uid,
 } from '@/test/test-support';
 import {
   decryptHabitNote,
   decryptNote,
+  encryptNote,
   fromBase64,
   importJournalKey,
   toBase64,
@@ -39,12 +42,12 @@ class FakeServer {
   /** Habit notes by `<habitId>|<date>`. */
   habitNotes = new Map<string, StoredHabitNote>();
   habits = [habit];
-  moods = new Map<number, StoredMood>();
+  moods = new Map<string, StoredMood>();
   key: JournalKey | null = null;
   turningOff = false;
   helps: { encrypted: string; version: number } | null = null;
   dayEdits = 0;
-  private nextMood = 1;
+  private nextMood = 100;
   private timer: ReturnType<typeof setInterval>;
 
   constructor(mock: FetchMock) {
@@ -59,7 +62,6 @@ class FakeServer {
 
   addMood(mood: StoredMood): void {
     this.moods.set(mood.id, mood);
-    this.nextMood = Math.max(this.nextMood, mood.id + 1);
   }
 
   private left(encrypted: boolean): number {
@@ -85,7 +87,7 @@ class FakeServer {
     };
     const route = `${call.method} ${path}`;
     const plainWrite =
-      /^(PUT \/api\/day-notes\/|PUT \/api\/habits\/\d+\/notes\/|POST \/api\/moods|PATCH \/api\/moods\/)/.test(route) &&
+      /^(PUT \/api\/day-notes\/|PUT \/api\/habits\/[0-9a-f-]{36}\/notes\/|POST \/api\/moods|PATCH \/api\/moods\/)/.test(route) &&
       ('text' in body || 'mood' in body || 'label' in body);
     if (plainWrite && this.key && !this.turningOff)
       return call.respond(400, { type: 'validation' });
@@ -101,7 +103,7 @@ class FakeServer {
       });
     }
     if (route === 'GET /api/habits') return call.respond(200, this.habits);
-    if (/^PUT \/api\/habits\/1\/days\//.test(route)) {
+    if (route.startsWith(`PUT /api/habits/${uid(1)}/days/`)) {
       this.dayEdits++;
       return call.respond(200, habit);
     }
@@ -119,13 +121,13 @@ class FakeServer {
       const to = url.searchParams.get('to')!;
       const habitId = url.searchParams.get('habitId');
       const notes = [...this.habitNotes.values()]
-        .filter((n) => n.date >= from && n.date <= to && (habitId === null || n.habitId === Number(habitId)))
+        .filter((n) => n.date >= from && n.date <= to && (habitId === null || n.habitId === habitId))
         .sort((a, b) => a.date.localeCompare(b.date));
       return call.respond(200, notes);
     }
-    const habitNote = /^\/api\/habits\/(\d+)\/notes\/(.+)$/.exec(path);
+    const habitNote = /^\/api\/habits\/([0-9a-f-]{36})\/notes\/(.+)$/.exec(path);
     if (habitNote && call.method === 'PUT') {
-      const stored = { habitId: Number(habitNote[1]), date: habitNote[2], ...body } as StoredHabitNote;
+      const stored = { habitId: habitNote[1], date: habitNote[2], ...body } as StoredHabitNote;
       this.habitNotes.set(`${habitNote[1]}|${habitNote[2]}`, stored);
       return call.respond(200, stored);
     }
@@ -145,13 +147,13 @@ class FakeServer {
     }
     if (route === 'GET /api/moods') return call.respond(200, [...this.moods.values()]);
     if (route === 'POST /api/moods') {
-      const stored = { id: this.nextMood++, archived: false, ...body } as StoredMood;
+      const stored = { id: uid(this.nextMood++), archived: false, ...body } as StoredMood;
       this.moods.set(stored.id, stored);
       return call.respond(201, stored);
     }
-    const mood = /^\/api\/moods\/(\d+)$/.exec(path);
+    const mood = /^\/api\/moods\/([0-9a-f-]{36})$/.exec(path);
     if (mood && call.method === 'PATCH') {
-      const id = Number(mood[1]);
+      const id = mood[1]!;
       const current = this.moods.get(id)!;
       const next: { encrypted?: unknown; label?: unknown; emoji?: unknown } = {
         ...current,
@@ -256,7 +258,7 @@ describe('JournalService', () => {
       mood: 'good',
     });
     server.notes.set('2025-03-02', { date: '2025-03-02', text: 'Snow day.', mood: null });
-    server.addMood({ id: 7, label: 'Cosy', emoji: null, archived: false });
+    server.addMood({ id: uid(7), label: 'Cosy', emoji: null, archived: false });
     const { journal } = await device();
 
     const { recoveryCode } = await journal.enable(passphrase, false, loginPassword);
@@ -272,7 +274,7 @@ describe('JournalService', () => {
       notes: [{ date: '2025-03-02', text: 'Snow day.', mood: null }],
       hidden: 0,
     });
-    expect(await journal.moods()).toEqual([{ id: 7, label: 'Cosy', emoji: null, archived: false }]);
+    expect(await journal.moods()).toEqual([{ id: uid(7), label: 'Cosy', emoji: null, archived: false }]);
 
     const raw = await rawKey();
     const sent = JSON.stringify(mock.all.map((c) => [c.url, c.body]));
@@ -291,7 +293,7 @@ describe('JournalService', () => {
       mood: null,
     });
     server.notes.set('2024-06-15', { date: '2024-06-15', text: 'Older still.', mood: 'okay' });
-    server.addMood({ id: 3, label: 'Foggy', emoji: null, archived: true });
+    server.addMood({ id: uid(3), label: 'Foggy', emoji: null, archived: true });
 
     const { journal } = await device();
     expect(journal.state.get()).toBe('locked');
@@ -299,7 +301,7 @@ describe('JournalService', () => {
 
     await vi.waitFor(() => {
       for (const note of server.notes.values()) expect(note).toHaveProperty('encrypted');
-      expect(server.moods.get(3)).toMatchObject({ archived: true, encrypted: expect.anything() });
+      expect(server.moods.get(uid(3))).toMatchObject({ archived: true, encrypted: expect.anything() });
     });
     await journal.finishMigration();
     expect(server.key!.version).toBe(1);
@@ -310,47 +312,47 @@ describe('JournalService', () => {
 
   it("encrypts plaintext habit notes per habit across 366-day windows when the journal goes private, and the decrypted export lists them", async () => {
     server.habits = [{ ...habit, startDate: '2024-05-01' }];
-    server.habitNotes.set('1|2026-10-31', { habitId: 1, date: '2026-10-31', text: 'Felt heavy, went anyway.' });
-    server.habitNotes.set('1|2025-02-03', { habitId: 1, date: '2025-02-03', text: 'First snow walk.' });
+    server.habitNotes.set(`${uid(1)}|2026-10-31`, { habitId: uid(1), date: '2026-10-31', text: 'Felt heavy, went anyway.' });
+    server.habitNotes.set(`${uid(1)}|2025-02-03`, { habitId: uid(1), date: '2025-02-03', text: 'First snow walk.' });
     const { journal } = await device();
 
     await journal.enable(passphrase, false, loginPassword);
 
     expect([...server.habitNotes.values()].every((n) => 'encrypted' in n)).toBe(true);
     const key = await importJournalKey(fromBase64(await rawKey()));
-    const stored = server.habitNotes.get('1|2025-02-03') as { encrypted: EncryptedBlob };
+    const stored = server.habitNotes.get(`${uid(1)}|2025-02-03`) as { encrypted: EncryptedBlob };
     expect(await decryptHabitNote(key, '2025-02-03', stored.encrypted)).toEqual({ text: 'First snow walk.' });
     const reads = mock.all.filter((c) => c.url.startsWith('/api/habit-notes?')).map((c) => c.url);
-    expect(reads.every((url) => url.includes('habitId=1'))).toBe(true);
+    expect(reads.every((url) => url.includes(`habitId=${uid(1)}`))).toBe(true);
     expect(reads.length).toBeGreaterThan(1);
 
     const file = JSON.parse(await (await journal.exportDecrypted()).blob.text()) as { habitNotes: unknown };
     expect(file.habitNotes).toEqual([
-      { habitId: 1, habitName: 'Walk', date: '2025-02-03', text: 'First snow walk.' },
-      { habitId: 1, habitName: 'Walk', date: '2026-10-31', text: 'Felt heavy, went anyway.' },
+      { habitId: uid(1), habitName: 'Walk', date: '2025-02-03', text: 'First snow walk.' },
+      { habitId: uid(1), habitName: 'Walk', date: '2026-10-31', text: 'Felt heavy, went anyway.' },
     ]);
   });
 
   it("encrypts a habit note dated just before the habit's start, as a time zone change can leave one", async () => {
     server.habits = [{ ...habit, startDate: '2026-10-20' }];
-    server.habitNotes.set('1|2026-10-19', { habitId: 1, date: '2026-10-19', text: 'Started late at night.' });
+    server.habitNotes.set(`${uid(1)}|2026-10-19`, { habitId: uid(1), date: '2026-10-19', text: 'Started late at night.' });
     const { journal } = await device();
 
     await journal.enable(passphrase, false, loginPassword);
 
-    expect(server.habitNotes.get('1|2026-10-19')).toHaveProperty('encrypted');
+    expect(server.habitNotes.get(`${uid(1)}|2026-10-19`)).toHaveProperty('encrypted');
   });
 
   it('turns encrypted habit notes back into plaintext when the journal goes plain', async () => {
     const { journal } = await device();
     await journal.enable(passphrase, false, loginPassword);
-    await journal.saveHabitNote(1, '2026-10-30', 'Short one, still counts.');
-    expect(server.habitNotes.get('1|2026-10-30')).toHaveProperty('encrypted');
+    await journal.saveHabitNote(uid(1), '2026-10-30', 'Short one, still counts.');
+    expect(server.habitNotes.get(`${uid(1)}|2026-10-30`)).toHaveProperty('encrypted');
 
     await journal.disable(loginPassword);
 
-    expect(server.habitNotes.get('1|2026-10-30')).toEqual({
-      habitId: 1,
+    expect(server.habitNotes.get(`${uid(1)}|2026-10-30`)).toEqual({
+      habitId: uid(1),
       date: '2026-10-30',
       text: 'Short one, still counts.',
     });
@@ -360,34 +362,34 @@ describe('JournalService', () => {
   it('saves a habit note as ciphertext bound to its day, hides it while locked, and deletes an emptied one', async () => {
     const first = await device();
     await first.journal.enable(passphrase, false, loginPassword);
-    await first.journal.saveHabitNote(1, '2026-10-30', '  Felt easy.  ');
-    const put = mock.all.filter((c) => c.method === 'PUT' && c.url === '/api/habits/1/notes/2026-10-30');
+    await first.journal.saveHabitNote(uid(1), '2026-10-30', '  Felt easy.  ');
+    const put = mock.all.filter((c) => c.method === 'PUT' && c.url === `/api/habits/${uid(1)}/notes/2026-10-30`);
     expect(Object.keys(put[0].body as object)).toEqual(['encrypted']);
     const key = await importJournalKey(fromBase64(await rawKey()));
-    const sealed = (server.habitNotes.get('1|2026-10-30') as { encrypted: EncryptedBlob }).encrypted;
+    const sealed = (server.habitNotes.get(`${uid(1)}|2026-10-30`) as { encrypted: EncryptedBlob }).encrypted;
     await expect(decryptHabitNote(key, '2026-10-29', sealed)).rejects.toThrow();
     await expect(decryptNote(key, '2026-10-30', sealed)).rejects.toThrow();
 
     const { journal } = await device();
-    expect(await journal.habitNotes('2026-10-01', '2026-11-01', 1)).toEqual({ notes: [], hidden: 1 });
-    await expect(journal.saveHabitNote(1, '2026-10-30', 'Locked')).rejects.toBeInstanceOf(JournalLockedError);
+    expect(await journal.habitNotes('2026-10-01', '2026-11-01', uid(1))).toEqual({ notes: [], hidden: 1 });
+    await expect(journal.saveHabitNote(uid(1), '2026-10-30', 'Locked')).rejects.toBeInstanceOf(JournalLockedError);
     await journal.unlock({ passphrase }, false);
-    expect((await journal.habitNotes('2026-10-01', '2026-11-01', 1)).notes).toEqual([
-      { habitId: 1, date: '2026-10-30', text: 'Felt easy.' },
+    expect((await journal.habitNotes('2026-10-01', '2026-11-01', uid(1))).notes).toEqual([
+      { habitId: uid(1), date: '2026-10-30', text: 'Felt easy.' },
     ]);
 
-    await journal.saveHabitNote(1, '2026-10-30', '   ');
-    expect(mock.all.some((c) => c.method === 'DELETE' && c.url === '/api/habits/1/notes/2026-10-30')).toBe(true);
+    await journal.saveHabitNote(uid(1), '2026-10-30', '   ');
+    expect(mock.all.some((c) => c.method === 'DELETE' && c.url === `/api/habits/${uid(1)}/notes/2026-10-30`)).toBe(true);
     expect(server.habitNotes.size).toBe(0);
   });
 
   it('refuses a habit note over 280 characters without a request', async () => {
     const { journal } = await device();
     const before = mock.all.length;
-    await expect(journal.saveHabitNote(1, '2026-10-30', 'a'.repeat(281))).rejects.toBeInstanceOf(RangeError);
+    await expect(journal.saveHabitNote(uid(1), '2026-10-30', 'a'.repeat(281))).rejects.toBeInstanceOf(RangeError);
     expect(mock.all.length).toBe(before);
-    await journal.saveHabitNote(1, '2026-10-30', 'a'.repeat(280));
-    expect(server.habitNotes.get('1|2026-10-30')).toMatchObject({ text: 'a'.repeat(280) });
+    await journal.saveHabitNote(uid(1), '2026-10-30', 'a'.repeat(280));
+    expect(server.habitNotes.get(`${uid(1)}|2026-10-30`)).toMatchObject({ text: 'a'.repeat(280) });
   });
 
   it('refuses to save while locked, without a request', async () => {
@@ -421,6 +423,26 @@ describe('JournalService', () => {
       text: 'Slept badly,\nstill went for a walk.',
       mood: 'meh',
     });
+  });
+
+  it('reads an own mood kept as custom:<int> inside an entry sealed before UUID ids as its derived mood', async () => {
+    const { journal } = await device();
+    await journal.enable(passphrase, false, loginPassword);
+    const key = await importJournalKey(fromBase64(await rawKey()));
+    const encrypted = await encryptNote(key, '2026-10-30', { text: 'Sealed long ago.', mood: 'custom:7' });
+    server.notes.set('2026-10-30', { date: '2026-10-30', encrypted } as StoredDayNote);
+
+    expect((await journal.notes('2026-10-30', '2026-10-30')).notes).toEqual([
+      { date: '2026-10-30', text: 'Sealed long ago.', mood: `custom:${await legacyId('mood', 7)}` },
+    ]);
+  });
+
+  it('saves an entry still naming an own mood as custom:<int> with its derived mood', async () => {
+    const { journal } = await device();
+
+    await journal.save('2026-10-30', { text: 'Held since before.', mood: 'custom:7' });
+
+    expect(server.notes.get('2026-10-30')).toMatchObject({ mood: `custom:${await legacyId('mood', 7)}` });
   });
 
   it('shows readable entries and counts one that fails to decrypt as hidden', async () => {
@@ -552,10 +574,10 @@ describe('JournalService', () => {
   });
 
   it('turns the journal back to plain: re-uploads every entry and mood as plaintext, then deletes the key', async () => {
-    server.addMood({ id: 2, label: 'Bright', emoji: null, archived: false });
+    server.addMood({ id: uid(2), label: 'Bright', emoji: null, archived: false });
     const { journal } = await device();
     await journal.enable(passphrase, true, loginPassword);
-    await journal.save('2026-10-31', { text: 'Pumpkin soup.', mood: 'custom:2' });
+    await journal.save('2026-10-31', { text: 'Pumpkin soup.', mood: `custom:${uid(2)}` });
     await journal.save('2025-01-04', { text: 'Long ago.', mood: null });
 
     await journal.disable(loginPassword);
@@ -586,9 +608,9 @@ describe('JournalService', () => {
     expect(server.notes.get('2026-10-31')).toEqual({
       date: '2026-10-31',
       text: 'Pumpkin soup.',
-      mood: 'custom:2',
+      mood: `custom:${uid(2)}`,
     });
-    expect(server.moods.get(2)).toEqual({ id: 2, label: 'Bright', emoji: null, archived: false });
+    expect(server.moods.get(uid(2))).toEqual({ id: uid(2), label: 'Bright', emoji: null, archived: false });
     expect(journal.state.get()).toBe('off');
     expect(await new Keyring(null).get(baseMe.id)).toBeNull();
   });
@@ -705,7 +727,7 @@ describe('JournalService', () => {
         date: '2026-10-29',
         body: { text: 'Written before it went private.', mood: 'okay' },
       });
-      await locked.queue.add({ habitId: 1, date: '2026-10-29', completed: true });
+      await locked.queue.add({ habitId: uid(1), date: '2026-10-29', completed: true });
 
       expect(await locked.replay()).toMatchObject({ remaining: 0 });
       expect(server.dayEdits).toBe(1);
@@ -739,7 +761,7 @@ describe('JournalService', () => {
         date: '2026-10-28',
         body: { text: 'Refused by the server.', mood: null },
       });
-      await queue.add({ habitId: 1, date: '2026-10-28', completed: true });
+      await queue.add({ habitId: uid(1), date: '2026-10-28', completed: true });
 
       expect(await replay()).toMatchObject({ sent: 1, dropped: 1, remaining: 0 });
       expect(queue.droppedNotes.get()).toEqual([

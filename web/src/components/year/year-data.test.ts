@@ -1,3 +1,4 @@
+import { uid } from '@/test/test-support';
 import { describe, expect, it } from 'vitest';
 import type { DayEntry, DayNote, DayStat, OwnMood } from '@/lib/models';
 import {
@@ -81,10 +82,10 @@ describe('daysFromStats', () => {
   });
 
   it('adds the mood of a day to its cell and makes a mood-only day a cell of its own', () => {
-    const own: OwnMood[] = [{ id: 4, label: 'Wired', emoji: '⚡', archived: false }];
+    const own: OwnMood[] = [{ id: uid(4), label: 'Wired', emoji: '⚡', archived: false }];
     const notes: DayNote[] = [
       { date: '2026-11-01', text: null, mood: 'good' },
-      { date: '2026-10-31', text: null, mood: 'custom:4' },
+      { date: '2026-10-31', text: null, mood: `custom:${uid(4)}` },
       { date: '2026-10-30', text: 'Only words', mood: null },
     ];
 
@@ -95,7 +96,7 @@ describe('daysFromStats', () => {
       tone: 0,
       showedUp: false,
       words: 'nothing recorded',
-      mood: { key: 'custom:4', label: 'Wired', emoji: '⚡' },
+      mood: { key: `custom:${uid(4)}`, label: 'Wired', emoji: '⚡' },
     });
     expect(days.has('2026-10-30')).toBe(false);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { habit } from '@/test/test-support';
+import { habit, uid } from '@/test/test-support';
 import type { Habit } from './models';
 import { pickTip, pictureOfferFor, readTipMemory, type TipFacts, writeTipMemory } from './tips';
 
@@ -157,11 +157,11 @@ describe('tip memory', () => {
 });
 
 describe('pictureOfferFor', () => {
-  const walk: Habit = { ...habit, id: 1, name: 'Evening walk' };
-  const read: Habit = { ...habit, id: 2, name: 'Read' };
+  const walk: Habit = { ...habit, id: uid(1), name: 'Evening walk' };
+  const read: Habit = { ...habit, id: uid(2), name: 'Read' };
 
   it("offers the first matching habit in Today's order, with the picture its name suggests", () => {
-    expect(pictureOfferFor([{ ...habit, id: 3, name: 'Stretch' }, read, walk], undefined)).toEqual({
+    expect(pictureOfferFor([{ ...habit, id: uid(3), name: 'Stretch' }, read, walk], undefined)).toEqual({
       habit: read,
       picture: 'shelf',
     });

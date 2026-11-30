@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Habit } from '@/lib/models';
 import { auth } from '@/lib/services';
 import { calmMode } from '@/lib/theme';
-import { habit, me } from '@/test/test-support';
+import { habit, me, uid } from '@/test/test-support';
 import { HabitPictureControl } from './habit-picture';
 
 const water: Habit = {
@@ -196,7 +196,7 @@ describe('Zero total', () => {
     });
     show({
       ...water,
-      id: 2,
+      id: uid(2),
       name: 'Walk',
       timesPerDay: 2,
       picture: 'trail',

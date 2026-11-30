@@ -4,13 +4,13 @@ import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Habit, type Me, tipIds } from '@/lib/models';
 import { auth } from '@/lib/services';
-import { type FetchMock, habit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, me, mockFetch, uid } from '@/test/test-support';
 import { readTipMemory } from '@/lib/tips';
 import { renderPage } from '@/test/test-utils';
 import { TipSlot } from './tip-slot';
 
 const notes = [{ version: '0.10.0-beta.1', date: '2026-11-14', notes: { en: ['Something new.'] } }];
-const three: Habit[] = [1, 2, 3].map((id) => ({ ...habit, id, name: `Habit ${id}` }));
+const three: Habit[] = [1, 2, 3].map((n) => ({ ...habit, id: uid(n), name: `Habit ${n}` }));
 
 function renderSlot(f: FetchMock, user: Me, slot: ComponentType) {
   auth.setMe(user);
@@ -120,9 +120,9 @@ describe('TipSlot', () => {
 describe('TipSlot picture offer', () => {
   let f: FetchMock;
   const allSeen = [...tipIds];
-  const stretch: Habit = { ...habit, id: 1, name: 'Stretch' };
-  const read: Habit = { ...habit, id: 2, name: 'Read' };
-  const walk: Habit = { ...habit, id: 3, name: 'Walk' };
+  const stretch: Habit = { ...habit, id: uid(1), name: 'Stretch' };
+  const read: Habit = { ...habit, id: uid(2), name: 'Read' };
+  const walk: Habit = { ...habit, id: uid(3), name: 'Walk' };
 
   beforeEach(() => {
     localStorage.clear();
@@ -148,7 +148,7 @@ describe('TipSlot picture offer', () => {
 
     expect(await screen.findByRole('heading', question)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show me' }));
-    const patch = await f.next('PATCH', '/api/habits/2');
+    const patch = await f.next('PATCH', `/api/habits/${uid(2)}`);
     expect(patch.body).toEqual({ picture: 'shelf', pictureOfferAnswered: true });
     patch.respond(200, {
       ...read,
@@ -174,7 +174,7 @@ describe('TipSlot picture offer', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Not for this habit' }));
 
     expect(screen.queryByRole('heading', question)).toBeNull();
-    const patch = await f.next('PATCH', '/api/habits/2');
+    const patch = await f.next('PATCH', `/api/habits/${uid(2)}`);
     expect(patch.body).toEqual({ pictureOfferAnswered: true });
     patch.respond(200, { ...read, pictureOfferAnswered: true });
     expect(f.all.some((c) => c.url.includes('/api/me/tips'))).toBe(false);
@@ -186,7 +186,7 @@ describe('TipSlot picture offer', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Not for this habit' }));
     expect(screen.queryByRole('heading', question)).toBeNull();
-    (await f.next('PATCH', '/api/habits/2')).fail();
+    (await f.next('PATCH', `/api/habits/${uid(2)}`)).fail();
 
     expect(await screen.findByRole('heading', question)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe('TipSlot picture offer', () => {
     await offer('pictures-yes-fail');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Show me' }));
-    (await f.next('PATCH', '/api/habits/2')).fail();
+    (await f.next('PATCH', `/api/habits/${uid(2)}`)).fail();
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('heading', question)).toBeInTheDocument();

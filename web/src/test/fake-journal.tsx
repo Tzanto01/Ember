@@ -1,3 +1,4 @@
+import { uid } from '@/test/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -26,21 +27,21 @@ export function fakeJournal({
       hidden: 0,
     })),
     save: vi.fn(async (_date: string, _entry: Pick<DayNote, 'text' | 'mood'>) => ({ queued: false })),
-    habitNotes: vi.fn(async (from?: string, to?: string, habitId?: number) => ({
+    habitNotes: vi.fn(async (from?: string, to?: string, habitId?: string) => ({
       notes: habitNotes.filter(
         (n) => (!from || n.date >= from) && (!to || n.date <= to) && (habitId === undefined || n.habitId === habitId),
       ),
       hidden: 0,
     })),
-    saveHabitNote: vi.fn(async (_habitId: number, _date: string, _text: string | null) => undefined),
+    saveHabitNote: vi.fn(async (_habitId: string, _date: string, _text: string | null) => undefined),
     appendPrivate: vi.fn(async (_date: string, _block: string) => undefined),
     moods: vi.fn(async () => moods),
-    addMood: vi.fn(async (mood: { label: string; emoji: string | null }): Promise<OwnMood> => ({
-      id: 99,
+    addMood: vi.fn(async (mood: { id?: string; label: string; emoji: string | null }): Promise<OwnMood> => ({
+      id: uid(99),
       archived: false,
       ...mood,
     })),
-    updateMood: vi.fn(async (id: number, patch: Partial<OwnMood>): Promise<OwnMood> => ({
+    updateMood: vi.fn(async (id: string, patch: Partial<OwnMood>): Promise<OwnMood> => ({
       ...moods.find((m) => m.id === id)!,
       ...patch,
     })),

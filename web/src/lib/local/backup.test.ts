@@ -1,15 +1,17 @@
+import { uid } from '@/test/test-support';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { isNewId } from '../ids';
 import { exportDocument, newLocalData } from './backend';
 import { BackupService } from './backup';
 import { LocalStore } from './store';
 import type { LocalData, LocalHabit, ParsedBackup } from './types';
 
-function habit(id: number, overrides: Partial<LocalHabit> = {}): LocalHabit {
+function habit(n: number, overrides: Partial<LocalHabit> = {}): LocalHabit {
   return {
-    id,
-    name: `Habit ${id}`,
+    id: uid(n),
+    name: `Habit ${n}`,
     frequency: 'daily',
     weeklyTarget: null,
     days: null,
@@ -35,37 +37,47 @@ function sample(): LocalData {
   const data = newLocalData({ timezone: 'Europe/Berlin', theme: 'tidepool' }, new Date('2026-09-01T00:00:00Z'));
   data.profile.graceDaysPerWeek = 2;
   data.habits = [
-    habit(1, { timerMinutes: 30, picture: 'bottle', portionAmount: 300, portionUnit: 'ml', pictureOfferAnswered: true, routineId: 1, routinePosition: 1, reminderTime: '07:30', reminderTimes: ['07:30'], reminderChannels: ['mobile'] }),
+    habit(1, { timerMinutes: 30, picture: 'bottle', portionAmount: 300, portionUnit: 'ml', pictureOfferAnswered: true, routineId: uid(11), routinePosition: 1, reminderTime: '07:30', reminderTimes: ['07:30'], reminderChannels: ['mobile'] }),
     habit(2, {
       frequency: 'weekdays',
       days: ['mon', 'fri'],
       timesPerDay: 3,
       reminderTime: '08:00',
       reminderTimes: ['08:00', '13:00', '20:00'],
-      routineId: 1,
+      routineId: uid(11),
       routinePosition: 0,
     }),
     habit(3, { frequency: 'weekly', weeklyTarget: 4, pausedFrom: '2026-10-10', pausedUntil: '2026-10-20' }),
   ];
   data.logs = [
-    { habitId: 1, date: '2026-10-02', completed: true, count: 1 },
-    { habitId: 2, date: '2026-10-02', completed: false, count: 2 },
-    { habitId: 3, date: '2026-10-05', completed: true, count: 1 },
+    { habitId: uid(1), date: '2026-10-02', completed: true, count: 1 },
+    { habitId: uid(2), date: '2026-10-02', completed: false, count: 2 },
+    { habitId: uid(3), date: '2026-10-05', completed: true, count: 1 },
   ];
   data.lowDays = ['2026-10-03'];
-  data.routines = [{ id: 1, name: 'Morning', reminderTime: '07:00', reminderChannels: ['mobile'] }];
+  data.routines = [{ id: uid(11), name: 'Morning', reminderTime: '07:00', reminderChannels: ['mobile'] }];
   data.moods = [
-    { id: 1, label: 'Calm', emoji: '🌿', archived: false },
-    { id: 2, label: 'Old', emoji: null, archived: true },
+    { id: uid(21), label: 'Calm', emoji: '🌿', archived: false },
+    { id: uid(22), label: 'Old', emoji: null, archived: true },
   ];
   data.notes = [
-    { date: '2026-10-02', text: 'Walked.\nSlept well.', mood: 'custom:1' },
-    { date: '2026-10-03', text: null, mood: 'custom:2' },
+    { date: '2026-10-02', text: 'Walked.\nSlept well.', mood: `custom:${uid(21)}` },
+    { date: '2026-10-03', text: null, mood: `custom:${uid(22)}` },
     { date: '2026-10-04', text: 'Quiet day', mood: 'good' },
   ];
-  data.habitNotes = [{ habitId: 2, date: '2026-10-02', text: 'Felt heavy, went anyway.' }];
-  data.profile.nextIds = { habit: 4, routine: 2, mood: 3 };
+  data.habitNotes = [{ habitId: uid(2), date: '2026-10-02', text: 'Felt heavy, went anyway.' }];
   return data;
+}
+
+/** `data` with every habit, routine and mood id (and reference to one) replaced by its kind and place, to compare content. */
+function byPosition(data: Omit<LocalData, 'profile'>): unknown {
+  const names = new Map<string, string>();
+  for (const [kind, list] of [['habit', data.habits], ['routine', data.routines], ['mood', data.moods]] as const)
+    list.forEach((record, i) => names.set(record.id, `${kind} ${i}`));
+  const named = (id: string) => names.get(id) ?? id;
+  return JSON.parse(JSON.stringify(data), (_key, value: unknown) =>
+    typeof value === 'string' ? (value.startsWith('custom:') ? `custom:${named(value.slice(7))}` : named(value)) : value,
+  );
 }
 
 function fileText(doc: Record<string, unknown>): string {
@@ -112,37 +124,35 @@ describe('BackupService', () => {
     });
     const { profile, ...rest } = restored;
     const { profile: originalProfile, ...originalRest } = original;
-    expect(rest).toEqual(originalRest);
+    expect(byPosition(rest)).toEqual(byPosition(originalRest));
     expect(profile).toEqual({
       ...fresh.profile,
       timezone: originalProfile.timezone,
       graceDaysPerWeek: 2,
       theme: 'tidepool',
       todayOrder: null,
-      nextIds: originalProfile.nextIds,
     });
   });
 
-  it('gives restored records ids this device never used', async () => {
+  it('gives restored records new ids of their own, references following them', async () => {
     const current = sample();
-    current.profile.nextIds = { habit: 10, routine: 5, mood: 7 };
     await store.replace(current);
 
     await backup.restoreBackup(parsed(backup.parseBackup(fileText(exportDocument(sample())))));
     const restored = (await store.load())!;
 
-    expect(restored.habits.map((h) => h.id)).toEqual([10, 11, 12]);
-    expect(restored.logs.map((l) => l.habitId)).toEqual([10, 11, 12]);
-    expect(restored.habits[0].routineId).toBe(5);
-    expect(restored.notes.map((n) => n.mood)).toEqual(['custom:7', 'custom:8', 'good']);
-    expect(restored.profile.nextIds).toEqual({ habit: 13, routine: 6, mood: 9 });
+    const ids = [...restored.habits, ...restored.routines, ...restored.moods].map((r) => r.id);
+    for (const id of ids) expect(isNewId(id) && ![uid(1), uid(2), uid(3)].includes(id)).toBe(true);
+    expect(restored.logs.map((l) => l.habitId)).toEqual(restored.habits.map((h) => h.id));
+    expect(restored.habits[0].routineId).toBe(restored.routines[0].id);
+    expect(restored.notes.map((n) => n.mood)).toEqual([...restored.moods.map((m) => `custom:${m.id}`), 'good']);
   });
 
   it('leaves encrypted moods and entries out, keeping the text of an entry whose mood was encrypted', () => {
     const doc = exportDocument(sample());
-    doc['moods'] = [{ id: 9, encrypted: { v: 1, iv: 'aaaa', ct: 'bbbb' }, archived: false }];
+    doc['moods'] = [{ id: uid(9), encrypted: { v: 1, iv: 'aaaa', ct: 'bbbb' }, archived: false }];
     doc['day_notes'] = [
-      { date: '2026-10-02', text: 'Kept text', mood: 'custom:9' },
+      { date: '2026-10-02', text: 'Kept text', mood: `custom:${uid(9)}` },
       { date: '2026-10-03', encrypted: { v: 1, iv: 'aaaa', ct: 'bbbb' } },
     ];
 
@@ -159,7 +169,7 @@ describe('BackupService', () => {
     ['a log for an unknown habit', (doc) => (doc['logs'] as unknown[]).push({ habit_id: 77, date: '2026-10-09', completed: true, count: 1 }), "can't be read"],
     ['two logs for one habit day', (doc) => (doc['logs'] as unknown[]).push({ habit_id: 1, date: '2026-10-02', completed: true, count: 1 }), "can't be read"],
     ['an unknown routine', (doc) => ((doc['habits'] as Record<string, unknown>[])[0]['routine_id'] = 5), "can't be read"],
-    ['an unknown own mood', (doc) => ((doc['day_notes'] as Record<string, unknown>[])[0]['mood'] = 'custom:42'), "can't be read"],
+    ['an unknown own mood', (doc) => ((doc['day_notes'] as Record<string, unknown>[])[0]['mood'] = `custom:${uid(42)}`), "can't be read"],
     ['a count above 10', (doc) => ((doc['logs'] as Record<string, unknown>[])[0]['count'] = 11), "can't be read"],
     ['a count above the habit’s times a day', (doc) => ((doc['logs'] as Record<string, unknown>[])[1]['count'] = 4), "can't be read"],
     ['a skipped flag that isn’t true or false', (doc) => ((doc['logs'] as Record<string, unknown>[])[0]['skipped'] = 'yes'), "can't be read"],
@@ -188,18 +198,19 @@ describe('BackupService', () => {
 
     const result = parsed(backup.parseBackup(fileText(doc)));
 
-    expect(result.data.logs[1]).toEqual({ habitId: 2, date: '2026-10-02', completed: true, count: 3 });
+    expect(result.data.logs[1]).toEqual({ habitId: result.data.habits[1]!.id, date: '2026-10-02', completed: true, count: 3 });
   });
 
   it('carries a skipped day through export and restore, and reads an older file without the field as not skipped', () => {
     const data = sample();
-    data.logs.push({ habitId: 1, date: '2026-10-04', completed: false, count: 0, skipped: true });
+    data.logs.push({ habitId: uid(1), date: '2026-10-04', completed: false, count: 0, skipped: true });
     const doc = exportDocument(data);
     const logs = doc['logs'] as Record<string, unknown>[];
 
     expect(logs.map((l) => l['skipped'])).toEqual([false, true, false, false]);
-    expect(parsed(backup.parseBackup(fileText(doc))).data.logs[1]).toEqual({
-      habitId: 1,
+    const first = parsed(backup.parseBackup(fileText(doc))).data;
+    expect(first.logs[1]).toEqual({
+      habitId: first.habits[0]!.id,
       date: '2026-10-04',
       completed: false,
       count: 0,
@@ -207,8 +218,9 @@ describe('BackupService', () => {
     });
 
     logs[2]['skipped'] = true;
-    expect(parsed(backup.parseBackup(fileText(doc))).data.logs[2]).toEqual({
-      habitId: 2,
+    const second = parsed(backup.parseBackup(fileText(doc))).data;
+    expect(second.logs[2]).toEqual({
+      habitId: second.habits[1]!.id,
       date: '2026-10-02',
       completed: false,
       count: 2,
@@ -293,25 +305,24 @@ describe('BackupService', () => {
     function withLetGo(): LocalData {
       const data = sample();
       data.habits.push(habit(4, { kind: 'letGo', createdAt: '2026-10-01T08:00:00.000Z' }));
-      data.slips = [{ habitId: 4, date: '2026-10-12', count: 2, reasons: ['stressed', 'tired'] }];
-      data.profile.nextIds.habit = 5;
+      data.slips = [{ habitId: uid(4), date: '2026-10-12', count: 2, reasons: ['stressed', 'tired'] }];
       return data;
     }
 
     it('writes kind let_go with its slips and restores both, with ids remapped to this device', async () => {
-      const current = sample();
-      current.profile.nextIds = { habit: 10, routine: 5, mood: 7 };
-      await store.replace(current);
+      await store.replace(sample());
       const doc = exportDocument(withLetGo());
       expect((doc['habits'] as { kind: string }[]).map((h) => h.kind)).toEqual(['build', 'build', 'build', 'let_go']);
-      expect(doc['slips']).toEqual([{ habit_id: 4, date: '2026-10-12', count: 2, reasons: ['stressed', 'tired'] }]);
+      expect(doc['slips']).toEqual([{ habit_id: uid(4), date: '2026-10-12', count: 2, reasons: ['stressed', 'tired'] }]);
 
       await backup.restoreBackup(parsed(backup.parseBackup(fileText(doc))));
       const restored = (await store.load())!;
 
-      expect(restored.habits[3]).toMatchObject({ id: 13, kind: 'letGo', frequency: 'daily', routineId: null });
+      const letGo = restored.habits[3];
+      expect(letGo).toMatchObject({ kind: 'letGo', frequency: 'daily', routineId: null });
+      expect(letGo.id).not.toBe(uid(4));
       expect(restored.habits[0].kind).toBeUndefined();
-      expect(restored.slips).toEqual([{ habitId: 13, date: '2026-10-12', count: 2, reasons: ['stressed', 'tired'] }]);
+      expect(restored.slips).toEqual([{ habitId: letGo.id, date: '2026-10-12', count: 2, reasons: ['stressed', 'tired'] }]);
     });
 
     it('reads a file with no kind as a build habit and no slips', () => {
@@ -326,8 +337,8 @@ describe('BackupService', () => {
     });
 
     it.each([
-      ['a slip on a build habit', (slip: Record<string, unknown>) => (slip['habit_id'] = 1)],
-      ['a slip for an unknown habit', (slip: Record<string, unknown>) => (slip['habit_id'] = 99)],
+      ['a slip on a build habit', (slip: Record<string, unknown>) => (slip['habit_id'] = uid(1))],
+      ['a slip for an unknown habit', (slip: Record<string, unknown>) => (slip['habit_id'] = uid(99))],
       ['a slip count below 1', (slip: Record<string, unknown>) => (slip['count'] = 0)],
       ['an unknown reason', (slip: Record<string, unknown>) => (slip['reasons'] = ['angry'])],
       ['a slip before the habit started', (slip: Record<string, unknown>) => (slip['date'] = '2026-09-30')],
@@ -345,17 +356,16 @@ describe('BackupService', () => {
     });
 
     it('writes the "made it" marks and restores them with ids remapped to this device', async () => {
-      const current = sample();
-      current.profile.nextIds = { habit: 10, routine: 5, mood: 7 };
-      await store.replace(current);
+      await store.replace(sample());
       const data = withLetGo();
-      data.madeIt = [{ habitId: 4, date: '2026-10-13' }];
+      data.madeIt = [{ habitId: uid(4), date: '2026-10-13' }];
       const doc = exportDocument(data);
-      expect(doc['made_it_days']).toEqual([{ habit_id: 4, date: '2026-10-13' }]);
+      expect(doc['made_it_days']).toEqual([{ habit_id: uid(4), date: '2026-10-13' }]);
 
       await backup.restoreBackup(parsed(backup.parseBackup(fileText(doc))));
+      const restored = (await store.load())!;
 
-      expect((await store.load())!.madeIt).toEqual([{ habitId: 13, date: '2026-10-13' }]);
+      expect(restored.madeIt).toEqual([{ habitId: restored.habits[3].id, date: '2026-10-13' }]);
     });
 
     it('reads a file from before "made it" marks as having none', () => {
@@ -368,8 +378,8 @@ describe('BackupService', () => {
     it('skips a mark on a day the file has a slip for and keeps the rest', () => {
       const data = withLetGo();
       data.madeIt = [
-        { habitId: 4, date: '2026-10-12' },
-        { habitId: 4, date: '2026-10-13' },
+        { habitId: uid(4), date: '2026-10-12' },
+        { habitId: uid(4), date: '2026-10-13' },
       ];
 
       const restored = parsed(backup.parseBackup(fileText(exportDocument(data)))).data;
@@ -384,7 +394,7 @@ describe('BackupService', () => {
       ['a mark in the future', (mark: Record<string, unknown>) => (mark['date'] = '2999-01-01')],
     ])('refuses the whole file for %s', (_, damage) => {
       const data = withLetGo();
-      data.madeIt = [{ habitId: 4, date: '2026-10-13' }];
+      data.madeIt = [{ habitId: uid(4), date: '2026-10-13' }];
       const doc = exportDocument(data);
       damage((doc['made_it_days'] as Record<string, unknown>[])[0]);
 
@@ -393,7 +403,7 @@ describe('BackupService', () => {
 
     it('refuses a repeated "made it" day', () => {
       const data = withLetGo();
-      data.madeIt = [{ habitId: 4, date: '2026-10-13' }];
+      data.madeIt = [{ habitId: uid(4), date: '2026-10-13' }];
       const doc = exportDocument(data);
       const marks = doc['made_it_days'] as Record<string, unknown>[];
       marks.push({ ...marks[0] });

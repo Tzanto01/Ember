@@ -6,7 +6,7 @@ import { JournalContext } from '@/components/journal/journal-context';
 import { env } from '@/lib/env';
 import type { JournalState } from '@/lib/journal/types';
 import { helps } from '@/lib/services';
-import { letGoHabit, mockFetch } from '@/test/test-support';
+import { letGoHabit, mockFetch, uid } from '@/test/test-support';
 import { SlipSheet } from './slip-sheet';
 import { TryInstead } from './try-instead';
 
@@ -75,7 +75,7 @@ describe('TryInstead', () => {
     expect(screen.queryByRole('list', { name: 'Try instead' })).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    (await fetch.next('POST', '/api/habits/9/slips')).respond(200, {
+    (await fetch.next('POST', `/api/habits/${uid(9)}/slips`)).respond(200, {
       ...letGoHabit,
       today: { ...letGoHabit.today, state: 'slipped', slips: 1 },
     });

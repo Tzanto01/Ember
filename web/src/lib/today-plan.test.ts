@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyHabit, Habit, Routine } from './models';
-import { habit, letGoHabit } from '@/test/test-support';
+import { habit, letGoHabit, uid } from '@/test/test-support';
 import { moveKey, orderAfterMove, planToday, routineOrderAfterMove, widgetDay } from './today-plan';
 
 const date = '2026-11-01';
 
-function make(id: number, name: string, change: Partial<Habit> = {}): Habit {
-  return { ...habit, id, name, ...change };
+/** The test number a {@link uid} was made from. */
+const num = (id: string) => Number(id.slice(-12));
+
+function make(n: number, name: string, change: Partial<Habit> = {}): Habit {
+  return { ...habit, id: uid(n), name, ...change };
 }
 
 const weekly = (id: number, done: number, target: number, count: number) =>
@@ -23,12 +26,12 @@ const weekly = (id: number, done: number, target: number, count: number) =>
     stats: { ...habit.stats, week: { done, target } },
   });
 
-const routine = (id: number, habitIds: number[], reminderTime: string | null = null): Routine => ({
-  id,
-  name: `Routine ${id}`,
+const routine = (n: number, members: (number | string)[], reminderTime: string | null = null): Routine => ({
+  id: uid(n),
+  name: `Routine ${n}`,
   reminderTime,
   reminderChannels: [],
-  habitIds,
+  habitIds: members.map((m) => (typeof m === 'number' ? uid(m) : m)),
   reminderExclusions: [],
   serverReminders: false,
 });
@@ -45,7 +48,7 @@ describe('planToday sections', () => {
         today: { date, state, completed: null, count: state === 'pending' ? 0 : 1, skipped: false },
       }),
     );
-    expect(topKeys(states)).toEqual(['h:1', 'h:2', 'h:3', 'h:4']);
+    expect(topKeys(states)).toEqual([`h:${uid(1)}`, `h:${uid(2)}`, `h:${uid(3)}`, `h:${uid(4)}`]);
     expect(laterKeys(states)).toEqual([]);
   });
 
@@ -62,10 +65,10 @@ describe('planToday sections', () => {
       date,
     );
 
-    expect(plan.today.map((i) => i.key)).toEqual(['h:1', 'h:2']);
+    expect(plan.today.map((i) => i.key)).toEqual([`h:${uid(1)}`, `h:${uid(2)}`]);
     expect(plan.notToday).toEqual([
-      { key: 'h:3', habit: metBefore, reason: 'doneForWeek' },
-      { key: 'h:4', habit: metBeforeAndCheckedInAgain, reason: 'doneForWeek' },
+      { key: `h:${uid(3)}`, habit: metBefore, reason: 'doneForWeek' },
+      { key: `h:${uid(4)}`, habit: metBeforeAndCheckedInAgain, reason: 'doneForWeek' },
     ]);
   });
 
@@ -76,7 +79,7 @@ describe('planToday sections', () => {
       today: { date, state: 'lowday', completed: null, count: 1, skipped: false },
       stats: { ...habit.stats, week: { done: 2, target: 2 } },
     });
-    expect(topKeys([lowDayCheckedIn])).toEqual(['h:1']);
+    expect(topKeys([lowDayCheckedIn])).toEqual([`h:${uid(1)}`]);
   });
 
   it('gives each Not for today row its reason, from the schedule rather than the day state', () => {
@@ -99,13 +102,13 @@ describe('planToday sections', () => {
 
     const plan = planToday([paused, rest, restCheckedIn, restLowDay, notStarted, planned], [], null, date);
 
-    expect(plan.today.map((i) => i.key)).toEqual(['h:6']);
+    expect(plan.today.map((i) => i.key)).toEqual([`h:${uid(6)}`]);
     expect(plan.notToday.map(({ key, reason }) => [key, reason])).toEqual([
-      ['h:2', 'restDay'],
-      ['h:1', 'paused'],
-      ['h:3', 'restDay'],
-      ['h:5', 'notStarted'],
-      ['h:4', 'restDay'],
+      [`h:${uid(2)}`, 'restDay'],
+      [`h:${uid(1)}`, 'paused'],
+      [`h:${uid(3)}`, 'restDay'],
+      [`h:${uid(5)}`, 'notStarted'],
+      [`h:${uid(4)}`, 'restDay'],
     ]);
   });
 
@@ -114,7 +117,7 @@ describe('planToday sections', () => {
       startDate: '2026-11-05',
       today: { date, state: 'beforestart', completed: null, count: 0, skipped: false },
     });
-    expect(topKeys([later])).toEqual(['h:1']);
+    expect(topKeys([later])).toEqual([`h:${uid(1)}`]);
   });
 
   it('shows a routine for today with only its members that are for today, in routine order, and lists the others one by one below', () => {
@@ -125,25 +128,25 @@ describe('planToday sections', () => {
     const plan = planToday([rest, water, stretch], [routine(5, [3, 1, 2])], null, date);
 
     expect(plan.today).toHaveLength(1);
-    expect(plan.today[0]).toMatchObject({ kind: 'routine', key: 'r:5' });
-    expect(plan.today[0].kind === 'routine' && plan.today[0].habits.map((h) => h.id)).toEqual([
+    expect(plan.today[0]).toMatchObject({ kind: 'routine', key: `r:${uid(5)}` });
+    expect(plan.today[0].kind === 'routine' && plan.today[0].habits.map((h) => num(h.id))).toEqual([
       3, 2,
     ]);
-    expect(plan.notToday.map((i) => i.key)).toEqual(['h:1']);
+    expect(plan.notToday.map((i) => i.key)).toEqual([`h:${uid(1)}`]);
   });
 
   it('leaves a routine out of For today when none of its members is for today', () => {
     const rest = make(1, 'Gym', { frequency: 'weekdays', days: ['mon'] });
     const plan = planToday([rest], [routine(5, [1])], null, date);
     expect(plan.today).toEqual([]);
-    expect(plan.notToday.map((i) => i.key)).toEqual(['h:1']);
+    expect(plan.notToday.map((i) => i.key)).toEqual([`h:${uid(1)}`]);
   });
 
   it('keeps let-go habits in their own section and out of the widget', () => {
     const plan = planToday([habit, letGoHabit], [], null, date);
     expect(plan.letGo).toEqual([letGoHabit]);
-    expect(plan.today.map((i) => i.key)).toEqual(['h:1']);
-    expect(widgetDay([habit, letGoHabit], [], null, date).map((h) => h.id)).toEqual([1]);
+    expect(plan.today.map((i) => i.key)).toEqual([`h:${uid(1)}`]);
+    expect(widgetDay([habit, letGoHabit], [], null, date).map((h) => num(h.id))).toEqual([1]);
   });
 });
 
@@ -161,12 +164,12 @@ describe('Today order', () => {
       at(6, 'Tea', '06:00'),
     ];
     expect(topKeys(habits, [routine(7, [6], '07:30')])).toEqual([
-      'r:7',
-      'h:3',
-      'h:2',
-      'h:5',
-      'h:1',
-      'h:4',
+      `r:${uid(7)}`,
+      `h:${uid(3)}`,
+      `h:${uid(2)}`,
+      `h:${uid(5)}`,
+      `h:${uid(1)}`,
+      `h:${uid(4)}`,
     ]);
   });
 
@@ -179,30 +182,30 @@ describe('Today order', () => {
       at(5, 'Tea', null),
       at(6, 'Lunch walk', '12:00'),
     ];
-    expect(topKeys(habits, [], ['h:1', 'h:3', 'h:2'])).toEqual([
-      'h:4',
-      'h:1',
-      'h:6',
-      'h:3',
-      'h:2',
-      'h:5',
+    expect(topKeys(habits, [], [`h:${uid(1)}`, `h:${uid(3)}`, `h:${uid(2)}`])).toEqual([
+      `h:${uid(4)}`,
+      `h:${uid(1)}`,
+      `h:${uid(6)}`,
+      `h:${uid(3)}`,
+      `h:${uid(2)}`,
+      `h:${uid(5)}`,
     ]);
   });
 
   it('goes back to automatic once the order is reset', () => {
     const habits = [at(1, 'Meds', '08:00'), at(2, 'Walk', '17:00')];
-    expect(topKeys(habits, [], ['h:2', 'h:1'])).toEqual(['h:2', 'h:1']);
-    expect(topKeys(habits, [], null)).toEqual(['h:1', 'h:2']);
+    expect(topKeys(habits, [], [`h:${uid(2)}`, `h:${uid(1)}`])).toEqual([`h:${uid(2)}`, `h:${uid(1)}`]);
+    expect(topKeys(habits, [], null)).toEqual([`h:${uid(1)}`, `h:${uid(2)}`]);
   });
 
   it('keeps done items in place after a check-in', () => {
     const habits = [at(1, 'Meds', '08:00'), at(2, 'Walk', '17:00')];
     const checkedIn = habits.map((h) =>
-      h.id === 2
+      h.id === uid(2)
         ? { ...h, today: { ...h.today, state: 'done' as const, completed: true, count: 1, skipped: false } }
         : h,
     );
-    expect(topKeys(checkedIn, [], ['h:2', 'h:1'])).toEqual(topKeys(habits, [], ['h:2', 'h:1']));
+    expect(topKeys(checkedIn, [], [`h:${uid(2)}`, `h:${uid(1)}`])).toEqual(topKeys(habits, [], [`h:${uid(2)}`, `h:${uid(1)}`]));
   });
 
   it('orders the widget day like For today, with routines flattened in member order and done items kept', () => {
@@ -217,9 +220,9 @@ describe('Today order', () => {
     const ids = widgetDay(
       [meds, walk, water, stretch, gym],
       [routine(9, [4, 3], '08:30')],
-      ['h:2', 'r:9', 'h:1'],
+      [`h:${uid(2)}`, `r:${uid(9)}`, `h:${uid(1)}`],
       date,
-    ).map((h) => h.id);
+    ).map((h) => num(h.id));
     expect(ids).toEqual([2, 4, 3, 1]);
   });
 
@@ -236,10 +239,10 @@ describe('Today order', () => {
     const onSaturday = (h: Habit) => ({ ...h, today: { ...h.today, date: saturday } });
     const met = weekly(2, 2, 2, 1);
     const open = weekly(3, 1, 2, 1);
-    expect(widgetDay([onSaturday(met), onSaturday(open)], [], null, date).map((h) => h.id)).toEqual(
+    expect(widgetDay([onSaturday(met), onSaturday(open)], [], null, date).map((h) => num(h.id))).toEqual(
       [3],
     );
-    expect(widgetDay([met, open], [], null, '2026-11-02').map((h) => h.id)).toEqual([2, 3]);
+    expect(widgetDay([met, open], [], null, '2026-11-02').map((h) => num(h.id))).toEqual([2, 3]);
   });
 });
 
@@ -250,29 +253,29 @@ describe('saving a new order', () => {
   });
 
   it('writes the full order: the moved section in its slots, other sections and unknown keys in place', () => {
-    const saved = ['h:9', 'h:1', 'r:2', 'h:7', 'h:3'];
-    const displayed = [['h:1', 'r:2', 'h:4', 'h:3'], ['h:7']];
-    expect(orderAfterMove(saved, displayed, 0, ['h:3', 'h:1', 'r:2', 'h:4'])).toEqual([
-      'h:9',
-      'h:3',
-      'h:1',
-      'r:2',
-      'h:7',
-      'h:4',
+    const saved = [`h:${uid(9)}`, `h:${uid(1)}`, `r:${uid(2)}`, `h:${uid(7)}`, `h:${uid(3)}`];
+    const displayed = [[`h:${uid(1)}`, `r:${uid(2)}`, `h:${uid(4)}`, `h:${uid(3)}`], [`h:${uid(7)}`]];
+    expect(orderAfterMove(saved, displayed, 0, [`h:${uid(3)}`, `h:${uid(1)}`, `r:${uid(2)}`, `h:${uid(4)}`])).toEqual([
+      `h:${uid(9)}`,
+      `h:${uid(3)}`,
+      `h:${uid(1)}`,
+      `r:${uid(2)}`,
+      `h:${uid(7)}`,
+      `h:${uid(4)}`,
     ]);
   });
 
   it('writes the whole shown list on the first move, with no saved order', () => {
-    expect(orderAfterMove(null, [['h:1', 'h:2'], ['h:5'], ['h:3']], 0, ['h:2', 'h:1'])).toEqual([
-      'h:2',
-      'h:1',
-      'h:5',
-      'h:3',
+    expect(orderAfterMove(null, [[`h:${uid(1)}`, `h:${uid(2)}`], [`h:${uid(5)}`], [`h:${uid(3)}`]], 0, [`h:${uid(2)}`, `h:${uid(1)}`])).toEqual([
+      `h:${uid(2)}`,
+      `h:${uid(1)}`,
+      `h:${uid(5)}`,
+      `h:${uid(3)}`,
     ]);
   });
 
   it("rearranges a routine's shown members and keeps a hidden member in its slot", () => {
-    expect(routineOrderAfterMove([4, 1, 3, 2], [2, 4, 3])).toEqual([2, 1, 4, 3]);
+    expect(routineOrderAfterMove(['d', 'a', 'c', 'b'], ['b', 'd', 'c'])).toEqual(['b', 'a', 'd', 'c']);
   });
 
   it('stops a move at the end of the list and leaves the list alone for an unknown key', () => {
@@ -281,10 +284,10 @@ describe('saving a new order', () => {
   });
 
   it('puts a shown key the saved order lacks ahead of the next shown key it knows', () => {
-    expect(orderAfterMove(['h:9', 'h:2'], [['h:1', 'h:2']], 0, ['h:1', 'h:2'])).toEqual([
-      'h:9',
-      'h:1',
-      'h:2',
+    expect(orderAfterMove([`h:${uid(9)}`, `h:${uid(2)}`], [[`h:${uid(1)}`, `h:${uid(2)}`]], 0, [`h:${uid(1)}`, `h:${uid(2)}`])).toEqual([
+      `h:${uid(9)}`,
+      `h:${uid(1)}`,
+      `h:${uid(2)}`,
     ]);
   });
 });
@@ -293,25 +296,25 @@ describe('planToday pauses and routine membership', () => {
   const planOn = (habits: Habit[], on: string) => planToday(habits, [], null, on);
   const keysOn = (habits: Habit[], on: string) => planOn(habits, on).today.map((i) => i.key);
   const memberIds = (plan: ReturnType<typeof planToday>) =>
-    plan.today.map((i) => [i.key, i.kind === 'routine' ? i.habits.map((h) => h.id) : []]);
+    plan.today.map((i) => [i.key, i.kind === 'routine' ? i.habits.map((h) => num(h.id)) : []]);
 
   it('pauses a habit only on dates inside pausedFrom to pausedUntil', () => {
     const windowed = make(1, 'Read', { pausedFrom: '2026-11-02', pausedUntil: '2026-11-04' });
     const untilOnly = make(2, 'Tea', { pausedUntil: '2026-11-03' });
     const both = [windowed, untilOnly];
 
-    expect(keysOn(both, '2026-11-01')).toEqual(['h:1']);
+    expect(keysOn(both, '2026-11-01')).toEqual([`h:${uid(1)}`]);
     expect(keysOn(both, '2026-11-03')).toEqual([]);
-    expect(planOn(both, '2026-11-03').notToday.map((i) => i.key)).toEqual(['h:1', 'h:2']);
-    expect(keysOn(both, '2026-11-04')).toEqual(['h:2']);
-    expect(keysOn(both, '2026-11-05')).toEqual(['h:1', 'h:2']);
+    expect(planOn(both, '2026-11-03').notToday.map((i) => i.key)).toEqual([`h:${uid(1)}`, `h:${uid(2)}`]);
+    expect(keysOn(both, '2026-11-04')).toEqual([`h:${uid(2)}`]);
+    expect(keysOn(both, '2026-11-05')).toEqual([`h:${uid(1)}`, `h:${uid(2)}`]);
   });
 
   it("applies pausedToday to today's date only", () => {
     const pausedToday = make(1, 'Read', { pausedToday: true });
 
     expect(keysOn([pausedToday], date)).toEqual([]);
-    expect(keysOn([pausedToday], '2026-11-02')).toEqual(['h:1']);
+    expect(keysOn([pausedToday], '2026-11-02')).toEqual([`h:${uid(1)}`]);
   });
 
   it('places a habit that is in two routines once, in the first routine', () => {
@@ -323,8 +326,8 @@ describe('planToday pauses and routine membership', () => {
     );
 
     expect(memberIds(plan)).toEqual([
-      ['r:5', [1]],
-      ['r:6', [2]],
+      [`r:${uid(5)}`, [1]],
+      [`r:${uid(6)}`, [2]],
     ]);
   });
 
@@ -336,7 +339,7 @@ describe('planToday pauses and routine membership', () => {
       date,
     );
 
-    expect(memberIds(plan)).toEqual([['r:6', [1]]]);
+    expect(memberIds(plan)).toEqual([[`r:${uid(6)}`, [1]]]);
     expect(plan.letGo).toEqual([letGoHabit]);
   });
 
@@ -348,15 +351,15 @@ describe('planToday pauses and routine membership', () => {
       date,
     );
 
-    expect(memberIds(plan)).toEqual([['r:5', [2]]]);
-    expect(plan.notToday.map((i) => i.key)).toEqual(['h:1']);
+    expect(memberIds(plan)).toEqual([[`r:${uid(5)}`, [2]]]);
+    expect(plan.notToday.map((i) => i.key)).toEqual([`h:${uid(1)}`]);
   });
 
   it('leaves paused and week-done habits out of the widget day', () => {
     const paused = make(1, 'Read', { pausedToday: true });
 
     expect(
-      widgetDay([paused, weekly(2, 2, 2, 0), make(3, 'Tea')], [], null, date).map((h) => h.id),
+      widgetDay([paused, weekly(2, 2, 2, 0), make(3, 'Tea')], [], null, date).map((h) => num(h.id)),
     ).toEqual([3]);
   });
 });
@@ -366,18 +369,18 @@ describe('Today order in the other sections', () => {
     planToday(habits, [], order, date);
 
   it('orders the let-go section by reminder time, then name, and by the saved order once there is one', () => {
-    const coffee = { ...letGoHabit, id: 11, name: 'Coffee' };
-    const soda = { ...letGoHabit, id: 12, name: 'Soda' };
+    const coffee = { ...letGoHabit, id: uid(11), name: 'Coffee' };
+    const soda = { ...letGoHabit, id: uid(12), name: 'Soda' };
     const sweets = {
       ...letGoHabit,
-      id: 13,
+      id: uid(13),
       name: 'Sweets',
       reminderTime: '09:00',
       reminderTimes: ['09:00'],
     };
 
-    expect(planWith([soda, sweets, coffee], null).letGo.map((h) => h.id)).toEqual([13, 11, 12]);
-    expect(planWith([soda, sweets, coffee], ['h:12', 'h:11']).letGo.map((h) => h.id)).toEqual([
+    expect(planWith([soda, sweets, coffee], null).letGo.map((h) => num(h.id))).toEqual([13, 11, 12]);
+    expect(planWith([soda, sweets, coffee], [`h:${uid(12)}`, `h:${uid(11)}`]).letGo.map((h) => num(h.id))).toEqual([
       12, 11, 13,
     ]);
   });
@@ -386,13 +389,13 @@ describe('Today order in the other sections', () => {
     const a = make(1, 'Aaa', { pausedToday: true });
     const b = make(2, 'Bbb', { pausedToday: true });
 
-    expect(planWith([a, b], null).notToday.map((i) => i.key)).toEqual(['h:1', 'h:2']);
-    expect(planWith([a, b], ['h:2', 'h:1']).notToday.map((i) => i.key)).toEqual(['h:2', 'h:1']);
+    expect(planWith([a, b], null).notToday.map((i) => i.key)).toEqual([`h:${uid(1)}`, `h:${uid(2)}`]);
+    expect(planWith([a, b], [`h:${uid(2)}`, `h:${uid(1)}`]).notToday.map((i) => i.key)).toEqual([`h:${uid(2)}`, `h:${uid(1)}`]);
   });
 
   it('breaks a tie on time and name by id, ignoring case', () => {
     const at8 = { reminderTime: '08:00', reminderTimes: ['08:00'] };
 
-    expect(topKeys([make(3, 'read', at8), make(2, 'Read', at8)])).toEqual(['h:2', 'h:3']);
+    expect(topKeys([make(3, 'read', at8), make(2, 'Read', at8)])).toEqual([`h:${uid(2)}`, `h:${uid(3)}`]);
   });
 });
