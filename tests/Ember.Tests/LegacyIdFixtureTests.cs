@@ -56,6 +56,16 @@ public class LegacyIdFixtureTests
         }
     }
 
+    [Fact]
+    public void New_ids_made_within_one_millisecond_still_sort_in_creation_order()
+    {
+        var ids = Enumerable.Range(0, 2000).Select(_ => Ids.New()).ToList();
+
+        ids.Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
+        ids.Select(id => id.ToString("D")).Should().BeInAscendingOrder(StringComparer.Ordinal, "Postgres and the clients sort the text form");
+        ids.Should().OnlyContain(id => id.Version == 7 && (id.Variant & 0b1100) == 0b1000);
+    }
+
     private static void WriteFixture()
     {
         var root = new JsonObject

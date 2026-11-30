@@ -13,8 +13,31 @@ public enum IdKind { Habit, Routine, Mood }
 /// </summary>
 public static class Ids
 {
-    /// <summary>A new UUIDv7.</summary>
-    public static Guid New() => Guid.CreateVersion7();
+    private static readonly Lock Gate = new();
+    private static Guid _last;
+
+    /// <summary>
+    /// A new UUIDv7, greater than every id this process made before, so records created in one go (and inserted by EF in key
+    /// order) keep their creation order even within one millisecond.
+    /// </summary>
+    public static Guid New()
+    {
+        var id = Guid.CreateVersion7();
+        lock (Gate)
+        {
+            if (id.CompareTo(_last) <= 0) id = Increment(_last);
+            _last = id;
+        }
+        return id;
+    }
+
+    private static Guid Increment(Guid id)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        id.TryWriteBytes(bytes, bigEndian: true, out _);
+        for (var i = 15; i > 8 && ++bytes[i] == 0; i--) { }
+        return new Guid(bytes, bigEndian: true);
+    }
 
     /// <summary>
     /// The UUID of the record of <paramref name="kind"/> that had int id <paramref name="n"/>: the first 16 bytes of
@@ -31,7 +54,7 @@ public static class Ids
     }
 
     /// <summary>
-    /// Reads an id of <paramref name="kind"/> as something that may still hold an old one writes it: a UUID with dashes (any case), or
+    /// Reads an id of <paramref name="kind"/> from text that may still hold an old one: a UUID with dashes (any case), or
     /// a positive int from before UUID ids in canonical form (digits only, no leading zero), which becomes its <see cref="LegacyId"/>. False for
     /// anything else.
     /// </summary>
