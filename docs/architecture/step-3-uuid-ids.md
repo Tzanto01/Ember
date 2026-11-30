@@ -68,3 +68,8 @@ The wire cutover goes out together with raising `ANDROID_MIN_VERSION`:
 - A short maintenance stop: api and bot are down while the migration runs.
 - The restore test passes first.
 - `ANDROID_MIN_VERSION` is raised to the build that understands UUIDs.
+
+## Cutover steps (collected while building)
+
+- After the migration, re-run the dashboard grant script (idempotent). The column rename moves any old grants on `Id` to `LegacyId`, and the script revokes them. Then restart the ops container:
+  `DASH_PW="$(cat ~/.config/ember-ops/ember_dashboard)" docker exec -i -e DASH_PW homeserver-postgres psql -U finvarex -d emberdb -f - < ops/sql/ember_dashboard.sql`
