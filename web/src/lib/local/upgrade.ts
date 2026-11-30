@@ -86,7 +86,8 @@ function holdsData(data: LocalData): boolean {
  * stops the move before anything changes, the device settings and time zone go to the account (`PATCH /api/me`), the
  * private journal key is made when it is chosen, and one `POST /api/me/import`
  * sends the whole data document with the device's ids, its journal encrypted on the device whenever the account's
- * journal is private. A retry after a lost answer sends the same records again, which the account stores once; nothing
+ * journal is private or the private journal was chosen in this move (if the account can't be read back with the key
+ * then, it stops before sending). A retry after a lost answer sends the same records again, which the account stores once; nothing
  * local is deleted on any failure.
  */
 export class UpgradeService implements UpgradeApi {
@@ -189,7 +190,8 @@ export class UpgradeService implements UpgradeApi {
 
       let doc = importDocument(data);
       const journal = this.auth.me.get()?.journal;
-      if (journal?.encrypted && !journal.turningOff) {
+      const sealed = journal?.encrypted ? !journal.turningOff : !!secret || progress.journalEnabled;
+      if (sealed) {
         if (this.journal.state.get() !== 'unlocked') throw new JournalLockedError();
         doc = {
           ...doc,
