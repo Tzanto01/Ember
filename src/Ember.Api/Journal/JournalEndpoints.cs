@@ -18,9 +18,10 @@ internal static class JournalEndpoints
     public sealed record DayNoteRequest(string? Text = null, [property: JsonConverter(typeof(LegacyIds.KeyConverter))] string? Mood = null,
         EncryptedDto? Encrypted = null);
     public sealed record HabitNoteRequest(string? Text = null, EncryptedDto? Encrypted = null);
-    /// <param name="Id">On create only: the id the client chose, a UUIDv7; null lets the server make one.</param>
+    /// <param name="Id">The id the client chose, a UUIDv7; null lets the server make one.</param>
     public sealed record MoodRequest(string? Label = null, string? Emoji = null, EncryptedDto? Encrypted = null, bool? Archived = null,
         Guid? Id = null);
+    public sealed record MoodPatch(string? Label = null, string? Emoji = null, EncryptedDto? Encrypted = null, bool? Archived = null);
     public sealed record PassphraseRequest(string? Salt, int? Iterations, string? Iv, string? Wrapped);
     public sealed record RecoveryRequest(string? Salt, string? Iv, string? Wrapped);
     public sealed record JournalKeyRequest(PassphraseRequest? Passphrase, RecoveryRequest? Recovery, string? Password = null,
@@ -195,10 +196,10 @@ internal static class JournalEndpoints
         api.MapPatch("/moods/{id:guid}", async (Guid id, JsonElement body, ClaimsPrincipal principal, ConsentService consent,
             JournalService journal) =>
         {
-            MoodRequest? request;
+            MoodPatch? request;
             try
             {
-                request = body.Deserialize<MoodRequest>(JsonSerializerOptions.Web);
+                request = body.Deserialize<MoodPatch>(JsonSerializerOptions.Web);
             }
             catch (JsonException)
             {

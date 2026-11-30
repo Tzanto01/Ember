@@ -62,6 +62,18 @@ public class RecordIdApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     }
 
     [DockerFact]
+    public async Task A_mood_edit_ignores_an_id_in_its_body_and_edits_the_mood_its_route_names()
+    {
+        var user = await Host.SignedInAsync();
+        var mood = (await (await user.Post("/api/moods", new { label = "Calm" })).ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+        var edited = await (await user.Patch($"/api/moods/{mood}", new { id = 5, archived = true })).ExpectJson();
+
+        edited.GetProperty("id").GetGuid().Should().Be(mood);
+        edited.GetProperty("archived").GetBoolean().Should().BeTrue();
+    }
+
+    [DockerFact]
     public async Task A_habit_routine_and_mood_keep_the_uuidv7_their_creator_chose()
     {
         var user = await Host.SignedInAsync();
