@@ -25,32 +25,41 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         return root.ToJsonString();
     }
 
-    /// <summary>A user with settings, habits with logs, a routine, moods, day notes and a low day.</summary>
+    /// <summary>
+    /// A user with every setting changed, two habits with logs (one skipped day), a timer, a picture and a pause, a routine, an archived
+    /// mood, a day note and a low day.
+    /// </summary>
     private async Task<ApiClient> FilledUserAsync()
     {
         var user = await Host.SignedInAsync();
         var userId = await user.IdAsync();
         var today = Host.Today;
-        await (await user.Patch("/api/me", new { graceDaysPerWeek = 2, theme = "tidepool", language = "de", units = "imperial" }))
-            .Expect(HttpStatusCode.OK);
+        await (await user.Patch("/api/me", new
+        {
+            graceDaysPerWeek = 2, theme = "tidepool", secondReminderMinutes = 30, showStreaks = true, language = "de", calmMode = true,
+            offerHabitNote = true, suggestPictures = false, units = "imperial", discordWeeklySummary = false
+        })).Expect(HttpStatusCode.OK);
         Guid Id(JsonElement e) => e.GetProperty("id").GetGuid();
         var water = Id(await (await user.Post("/api/habits", new
         {
-            name = "Water", frequency = "daily", timesPerDay = 3, reminderTimes = new[] { "20:00", "09:00" }, picture = "bottle",
-            portionAmount = 500, portionUnit = "ml"
+            name = "Water", frequency = "daily", timesPerDay = 3, timerMinutes = 25, reminderTimes = new[] { "20:00", "09:00" },
+            picture = "bottle", portionAmount = 500, portionUnit = "ml", pictureOfferAnswered = true
         })).ExpectJson(HttpStatusCode.Created));
         var read = Id(await (await user.Post("/api/habits", new { name = "Read", frequency = "weekly", weeklyTarget = 2 }))
             .ExpectJson(HttpStatusCode.Created));
         await Host.Db(db => db.Habits.Where(h => h.UserId == userId)
             .ExecuteUpdateAsync(s => s.SetProperty(h => h.CreatedAt, h => h.CreatedAt.AddDays(-10))));
         await (await user.Put($"/api/habits/{water}/days/{today.AddDays(-3).Iso()}", new { count = 2 })).Expect(HttpStatusCode.OK);
+        await (await user.Put($"/api/habits/{water}/days/{today.AddDays(-2).Iso()}", new { completed = false })).Expect(HttpStatusCode.OK);
         await (await user.Put($"/api/habits/{read}/days/{today.AddDays(-1).Iso()}", new { completed = true })).Expect(HttpStatusCode.OK);
+        await (await user.Post($"/api/habits/{read}/pause", new { until = today.AddDays(3).Iso() })).Expect(HttpStatusCode.OK);
         await (await user.Put($"/api/low-days/{today.AddDays(-6).Iso()}")).Expect(HttpStatusCode.NoContent);
         await (await user.Post("/api/routines", new { name = "Morning", reminderTime = "07:30", habitIds = new[] { read, water } }))
             .Expect(HttpStatusCode.Created);
         var proud = Id(await (await user.Post("/api/moods", new { label = "Proud", emoji = "🦁" })).ExpectJson(HttpStatusCode.Created));
         await (await user.Put($"/api/day-notes/{today.AddDays(-2).Iso()}", new { text = "Long day", mood = $"custom:{proud}" }))
             .Expect(HttpStatusCode.OK);
+        await (await user.Patch($"/api/moods/{proud}", new { archived = true })).Expect(HttpStatusCode.OK);
         return user;
     }
 
@@ -65,7 +74,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await (await Import(target, exported)).Expect(HttpStatusCode.NoContent);
 
         WithoutAccount(await ExportAsync(target)).Should().Be(WithoutAccount(exported));
-        JsonNode.Parse(exported)!["logs"]!.AsArray().Should().HaveCount(2);
+        JsonNode.Parse(exported)!["logs"]!.AsArray().Should().HaveCount(3);
     }
 
     [DockerFact]

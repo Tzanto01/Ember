@@ -6,7 +6,10 @@ namespace Ember.Tests;
 /// <summary>The synthetic user behind the data document goldens, and the CSV row-ending check.</summary>
 internal static class DocumentFixtures
 {
-    /// <summary>A synthetic user with a row in every exported table, plaintext and encrypted notes and formula-like text.</summary>
+    /// <summary>
+    /// A synthetic user with a row in every exported table, plaintext and encrypted notes and formula-like text. Habits, day records and
+    /// moods are added out of order, so the goldens pin the order the export writes them in.
+    /// </summary>
     internal static User FullUser()
     {
         var user = new User
@@ -60,11 +63,11 @@ internal static class DocumentFixtures
             PausedFrom = new DateOnly(2027, 1, 17),
             PausedUntil = new DateOnly(2027, 1, 20),
         };
+        read.Logs.Add(new HabitLog { Date = new DateOnly(2027, 1, 16), Completed = false, Count = 0, Skipped = true });
         read.Logs.Add(new HabitLog { Date = new DateOnly(2027, 1, 14), Completed = true, Count = 2, GuildId = 123456789012345678 });
         read.Logs.Add(new HabitLog { Date = new DateOnly(2027, 1, 15), Completed = false, Count = 1 });
-        read.Logs.Add(new HabitLog { Date = new DateOnly(2027, 1, 16), Completed = false, Count = 0, Skipped = true });
-        read.Notes.Add(new HabitNote { Date = new DateOnly(2027, 1, 14), Text = "Two chapters" });
         read.Notes.Add(new HabitNote { Date = new DateOnly(2027, 1, 15), CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
+        read.Notes.Add(new HabitNote { Date = new DateOnly(2027, 1, 14), Text = "Two chapters" });
 
         var weekly = new Habit
         {
@@ -73,11 +76,11 @@ internal static class DocumentFixtures
             CreatedAt = new DateTime(2027, 1, 3, 8, 0, 0, DateTimeKind.Utc),
         };
         var letGo = new Habit { Id = TestIds.Habit(12), Name = "Coffee", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 4, 8, 0, 0, DateTimeKind.Utc) };
-        letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 10), Count = 2, Reasons = ["stress", "habit"] });
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 12), Count = 1, Reasons = [] });
+        letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 10), Count = 2, Reasons = ["stress", "habit"] });
+        user.Habits.Add(letGo);
         user.Habits.Add(read);
         user.Habits.Add(weekly);
-        user.Habits.Add(letGo);
 
         user.DayMarks.Add(new DayMark { Date = new DateOnly(2027, 1, 13), Kind = DayMarkKind.LowDay });
         user.PushSubscriptions.Add(new Ember.Core.Models.PushSubscription
@@ -92,10 +95,10 @@ internal static class DocumentFixtures
             ReminderExclusions = ["phone-4"],
             CreatedAt = new DateTime(2027, 1, 2, 8, 0, 0, DateTimeKind.Utc),
         });
-        user.DayNotes.Add(new DayNote { Date = new DateOnly(2027, 1, 13), Text = "=cmd|' /C calc'!A0", Mood = "custom:5" });
         user.DayNotes.Add(new DayNote { Date = new DateOnly(2027, 1, 14), CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
-        user.Moods.Add(new Mood { Id = TestIds.Mood(5), Label = "Proud", Emoji = "🦁", Archived = true, CreatedAt = new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc) });
+        user.DayNotes.Add(new DayNote { Date = new DateOnly(2027, 1, 13), Text = "=cmd|' /C calc'!A0", Mood = "custom:5" });
         user.Moods.Add(new Mood { Id = TestIds.Mood(6), CipherVersion = 1, CipherIv = "bWl2", CipherText = "bWN0", CreatedAt = new DateTime(2027, 1, 3, 0, 0, 0, DateTimeKind.Utc) });
+        user.Moods.Add(new Mood { Id = TestIds.Mood(5), Label = "Proud", Emoji = "🦁", Archived = true, CreatedAt = new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc) });
         user.JournalKey = new JournalKey
         {
             Version = 3,

@@ -168,6 +168,10 @@
   "madeItDays": [
     {
       "habitId": "24faaf7c-70cc-880c-9d80-7647849df79a",
+      "date": "2027-01-09"
+    },
+    {
+      "habitId": "24faaf7c-70cc-880c-9d80-7647849df79a",
       "date": "2027-01-11"
     }
   ],
