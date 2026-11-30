@@ -16,8 +16,8 @@ import { FormField, focusFirstInvalid } from '@/components/form-field';
 import {
   habitDaysError,
   HabitFields,
-  habitFormValue,
   habitNameError,
+  habitPatch,
   habitTimerError,
   habitToForm,
 } from '@/components/habits/habit-fields';
@@ -27,7 +27,6 @@ import {
   habitPillSlotsError,
   useUnits,
 } from '@/components/habit-visuals/form/picture-form';
-import { normalizePillSlots } from '@/lib/local/picture-rules';
 import { routineTitle } from '@/components/routines/routine-title';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
@@ -56,7 +55,6 @@ import {
   type ReminderChannel,
   type ReminderDestination,
   isLetGo,
-  reminderTimesOf,
   type Routine,
 } from '@/lib/models';
 import { asApiError, type FriendlyProblem, problemToMessage } from '@/lib/problem';
@@ -151,37 +149,7 @@ export function DetailsSection({
       focusFirstInvalid(root.current);
       return;
     }
-    const value = habitFormValue(form, units);
-    const patch: HabitPatch = {};
-    if (value.name !== habit.name) patch.name = value.name;
-    if (value.frequency !== habit.frequency) patch.frequency = value.frequency;
-    if (value.frequency === 'weekly' && value.weeklyTarget !== habit.weeklyTarget)
-      patch.weeklyTarget = value.weeklyTarget;
-    if (value.days !== null ? value.days.join() !== (habit.days ?? []).join() : habit.days !== null)
-      patch.days = value.days;
-    if (value.timesPerDay !== habit.timesPerDay) patch.timesPerDay = value.timesPerDay;
-    if (value.timerMinutes === null && habit.timerMinutes) patch.clearTimer = true;
-    else if (value.timerMinutes !== null && value.timerMinutes !== habit.timerMinutes)
-      patch.timerMinutes = value.timerMinutes;
-    const saved = habitToForm(habit, units);
-    if (value.picture === null) {
-      if (saved.picture) patch.clearPicture = true;
-    } else {
-      if (value.picture !== saved.picture) patch.picture = value.picture;
-      const portionChanged =
-        form.portion.trim() !== saved.portion || form.portionUnit !== saved.portionUnit;
-      if (value.portionAmount !== null && (patch.picture || portionChanged)) {
-        patch.portionAmount = value.portionAmount;
-        patch.portionUnit = value.portionUnit;
-      }
-    }
-    if (
-      value.pillSlots !== null &&
-      JSON.stringify(value.pillSlots) !== JSON.stringify(normalizePillSlots(saved.pillSlots))
-    )
-      patch.pillSlots = value.pillSlots;
-    if (value.reminderTimes.join() !== reminderTimesOf(habit).join())
-      patch.reminderTimes = value.reminderTimes;
+    const patch = habitPatch(habit, form, units);
     if (Object.keys(patch).length === 0) {
       setFeedback({ tone: 'info', text: t('habitEdit.unchanged') });
       return;
