@@ -28,15 +28,22 @@ const isNumbered = (records: Row[]) => records.some((r) => typeof r['id'] === 'n
  * Brings what this device stored before API v1.34 to UUID ids, before anything else reads it. Server records (queued
  * day edits, cached habit lists, the kept `me`) take the derived {@link legacyId}; the no-account store's own records
  * take fresh UUIDv7s, never derived ones, which could match another account's records once moved into an account, and
- * every reference to them follows. Data already in the current form, and a fresh install's, are left alone, so it is
- * safe on every start. Never throws.
+ * every reference to them follows, through the map the store keeps (`profile.legacyIds`). Data already in the current
+ * form, and a fresh install's, are left alone, so it is safe on every start. A run that can't read the no-account store
+ * changes nothing, and one that can't renumber it leaves its user's old ints for the next run. Never throws.
  */
 export async function migrateDevice(
   device: DeviceStore,
   local: LocalStore,
   storage: Storage = localStorage,
 ): Promise<void> {
-  const localIds = await migrateLocal(local).catch(() => null);
+  const loaded = await local.load().then(
+    (data) => ({ data }),
+    () => null,
+  );
+  if (!loaded) return;
+  const before = loaded.data;
+  const localIds = before && (await migrateLocal(local, before).catch(() => keptIds(before)));
   const resolverFor =
     (userId: unknown): Resolve =>
     async (kind, id) => {
@@ -48,11 +55,13 @@ export async function migrateDevice(
   await migrateStorage(storage, resolverFor, localIds).catch(() => undefined);
 }
 
-async function migrateLocal(store: LocalStore): Promise<LocalIds | null> {
-  const before = await store.load();
-  if (!before) return null;
-  const userId = before.profile.userId;
-  if (!needsLocal(before)) return { userId, ids: noIds() };
+/** The renumbering an earlier run kept in `data`. */
+function keptIds(data: LocalData): LocalIds {
+  return { userId: data.profile.userId, ids: data.profile.legacyIds ?? noIds() };
+}
+
+async function migrateLocal(store: LocalStore, before: LocalData): Promise<LocalIds> {
+  if (!needsLocal(before)) return keptIds(before);
   const accountMoods = new Map<number, string>();
   for (const value of Object.values(before.upgrade?.moodIds ?? {})) {
     const n = asInt(value);
@@ -62,7 +71,7 @@ async function migrateLocal(store: LocalStore): Promise<LocalIds | null> {
     if (needsLocal(data)) renumberLocal(data, accountMoods);
     return data;
   });
-  return { userId, ids: after.profile.legacyIds ?? noIds() };
+  return keptIds(after);
 }
 
 function needsLocal(data: LocalData): boolean {
