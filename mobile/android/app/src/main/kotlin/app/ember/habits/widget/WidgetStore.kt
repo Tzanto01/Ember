@@ -65,9 +65,9 @@ internal object WidgetStore {
     /**
      * Validates and stores a snapshot with a fresh tap token; on invalid input it throws IllegalArgumentException or
      * JSONException and keeps the stored one. [done] and [total] (counted from the rows when missing) are the day's
-     * "x of y". Every row id is a current id ([RecordId.isUuid]). [held] (optional, at most [MAX_HABITS] such ids) names the rows the app holds check-ins for that
-     * it has not saved yet. [next] (optional, `date`, `habits`, `more`, `done`, `total`, `held`) is the following day,
-     * shown once the zone reaches its date.
+     * "x of y". Every row id is a current id ([RecordId.isUuid]). [held] (optional, at most [MAX_HABITS] such ids)
+     * names the rows the app holds check-ins for that it has not saved yet. [next] (optional, `date`, `habits`, `more`,
+     * `done`, `total`, `held`) is the following day, shown once the zone reaches its date.
      */
     @Throws(JSONException::class)
     fun save(
