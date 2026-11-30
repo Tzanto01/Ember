@@ -10,7 +10,7 @@ import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
 import { t } from '@/lib/i18n';
 import { firesideLimits } from '@/lib/fireside-limits';
-import { timeZoneLabel } from '@/lib/local-date';
+import { formatDate, timeZoneLabel } from '@/lib/local-date';
 import type { MergePreview } from '@/lib/models';
 import { type ApiError, asApiError, problemToMessage } from '@/lib/problem';
 import { api, auth } from '@/lib/services';
@@ -108,6 +108,18 @@ export default function LinkMergePage() {
             {t('linkMerge.sameName')}
           </p>
           <p>{kept(preview)}</p>
+          {preview.keptNoteDates.length > 0 && (
+            <>
+              <p>{t('linkMerge.keptNotes', { count: preview.keptNoteDates.length })}</p>
+              <ul aria-label={t('linkMerge.keptNotesLabel')} className="flex flex-wrap gap-2">
+                {preview.keptNoteDates.map((date) => (
+                  <li key={date} className="rounded-full bg-secondary px-3 py-1 text-secondary-foreground">
+                    {formatDate(date)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {(preview.firesideDropped ?? 0) > 0 && <p>{t('fireside.merge.dropped', { count: preview.firesideDropped, max: firesideLimits.friends })}</p>}
         </Card>
         {problem && (
