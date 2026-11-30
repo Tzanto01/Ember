@@ -312,12 +312,17 @@ export class UpgradeService implements UpgradeApi {
   }
 }
 
-/** Device habit id to account habit id after the import: habits of the same name and kind, paired in order. */
+/**
+ * Device habit id to account habit id after the import: habits of the same name and kind, paired in the order they were
+ * made (the import keeps `createdAt`), then by id.
+ */
 function accountHabitIds(data: LocalData, account: AnyHabit[]): Map<string, string> {
   const kindOf = (kind: string | undefined) => (kind === 'letGo' ? 'letGo' : 'build');
-  const waiting = [...account].sort((a, b) => compareIds(a.id, b.id));
+  const byAge = (a: { id: string; createdAt: string }, b: { id: string; createdAt: string }) =>
+    Date.parse(a.createdAt) - Date.parse(b.createdAt) || compareIds(a.id, b.id);
+  const waiting = [...account].sort(byAge);
   const ids = new Map<string, string>();
-  for (const habit of [...data.habits].sort((a, b) => compareIds(a.id, b.id))) {
+  for (const habit of [...data.habits].sort(byAge)) {
     const index = waiting.findIndex((h) => h.name === habit.name && kindOf(h.kind) === kindOf(habit.kind));
     if (index < 0) continue;
     ids.set(habit.id, waiting[index]!.id);
