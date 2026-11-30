@@ -61,14 +61,13 @@ public class UserSettingsService
     internal async Task<Dictionary<string, string[]>> StoreAsync(Guid userId, SettingsChange change)
     {
         var errors = SettingsValidation.Validate(change);
-        if (errors.Count > 0 || await FreshUserAsync(userId) is not { } user) return errors;
+        if (errors.Count > 0) return errors;
 
-        var settings = change.ApplyTo(user.Settings);
-        if (change.TodayOrder is { } order) settings = settings with { TodayOrder = await OwnEntriesAsync(userId, order) };
-        user.Settings = settings;
-        await _db.SaveChangesAsync();
+        var order = change.TodayOrder is { } wanted ? await OwnEntriesAsync(userId, wanted) : null;
+        var user = await SaveSettingsAsync(userId, current => order is null ? change.ApplyTo(current) : change.ApplyTo(current) with { TodayOrder = order });
+        if (user is null) return errors;
 
-        var newTips = (change.TipsSeen ?? []).OfType<string>().Where(UserSettings.TipIds.Contains).Except(settings.TipsSeen).ToList();
+        var newTips = (change.TipsSeen ?? []).OfType<string>().Where(UserSettings.TipIds.Contains).Except(user.Settings.TipsSeen).ToList();
         foreach (var tip in newTips) await MarkTipSeenAsync(userId, tip);
         if (newTips.Count > 0) await _db.Entry(user).ReloadAsync();
         return errors;
@@ -82,11 +81,7 @@ public class UserSettingsService
     public async Task<List<string>?> SetTodayOrderAsync(Guid userId, IReadOnlyList<string?>? order)
     {
         var kept = order is null ? null : await OwnEntriesAsync(userId, order);
-        if (await FreshUserAsync(userId) is { } user)
-        {
-            user.Settings = user.Settings with { TodayOrder = kept };
-            await _db.SaveChangesAsync();
-        }
+        await SaveSettingsAsync(userId, current => current with { TodayOrder = kept });
         return kept;
     }
 
@@ -106,6 +101,28 @@ public class UserSettingsService
             .ToHashSet();
         var seen = new HashSet<string>();
         return order.OfType<string>().Where(k => valid.Contains(k) && seen.Add(k)).ToList();
+    }
+
+    /// <summary>
+    /// Applies <paramref name="change"/> to the account's stored settings and saves once, writing only the changed columns. The save
+    /// carries Identity's <c>ConcurrencyStamp</c>, so a sign-in or other account write landing in between makes it read the account
+    /// again and apply the change to that, up to three times. Returns the saved account, or null when it doesn't exist.
+    /// </summary>
+    private async Task<User?> SaveSettingsAsync(Guid userId, Func<UserSettings, UserSettings> change)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            if (await FreshUserAsync(userId) is not { } user) return null;
+            user.Settings = change(user.Settings);
+            try
+            {
+                await _db.SaveChangesAsync();
+                return user;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < 3)
+            {
+            }
+        }
     }
 
     /// <summary>The tracked account with its stored values, reloaded when this context already tracked it; null when it doesn't exist.</summary>

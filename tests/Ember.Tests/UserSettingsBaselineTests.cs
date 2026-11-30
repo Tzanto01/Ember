@@ -172,6 +172,31 @@ public class UserSettingsBaselineTests
     }
 
     [DockerFact]
+    public async Task A_change_whose_save_meets_another_account_write_is_applied_on_top_of_it()
+    {
+        var race = new DoubleTapTests.RaceInterceptor();
+        await using var host = await IntegrationTestHost.CreateAsync(start: false, configureDb: o => o.AddInterceptors(race));
+        await SeedUserAsync(host, "UTC");
+        race.Competitor = async connectionString =>
+        {
+            var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+            await using var other = new EmberDbContext(options);
+            var user = await other.Users.SingleAsync(u => u.Id == UserId);
+            user.Settings = user.Settings with { Language = "de" };
+            user.ConcurrencyStamp = Guid.NewGuid().ToString();
+            await other.SaveChangesAsync();
+        };
+
+        var errors = await InServiceAsync(host, s => s.UpdateAsync(UserId, new SettingsChange(Timezone: "Europe/Berlin")));
+
+        errors.Should().BeEmpty();
+        var stored = await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users
+            .Where(u => u.Id == UserId).Select(u => new { u.Settings.Timezone, u.Settings.Language }).SingleAsync());
+        stored.Timezone.Should().Be("Europe/Berlin");
+        stored.Language.Should().Be("de");
+    }
+
+    [DockerFact]
     public async Task NeedsStreaksQuestion_IsTrueForAFreshAccountAndFalseOnceStreaksAreOnOrTheTipIsSeen()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
