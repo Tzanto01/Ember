@@ -11,6 +11,22 @@ namespace Ember.Core.Rules;
 /// </summary>
 public static class WireFormat
 {
+    /// <summary>The converter that writes and reads every enum by its wire name (<see cref="Name{T}"/>); integers are refused.</summary>
+    public static readonly JsonStringEnumConverter EnumConverter = new(JsonNamingPolicy.CamelCase, allowIntegerValues: false);
+
+    /// <summary>Writes and reads a time of day as <c>HH:mm</c> (<see cref="Time"/>, <see cref="TryParseTime"/>).</summary>
+    public sealed class TimeConverter : JsonConverter<TimeOnly>
+    {
+        /// <inheritdoc/>
+        public override TimeOnly Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            => reader.TokenType == JsonTokenType.String && TryParseTime(reader.GetString(), out var time)
+                ? time
+                : throw new JsonException("A time of day must be HH:mm.");
+
+        /// <inheritdoc/>
+        public override void Write(Utf8JsonWriter writer, TimeOnly value, JsonSerializerOptions options) => writer.WriteStringValue(Time(value));
+    }
+
     /// <summary>The wire name of <paramref name="value"/>.</summary>
     public static string Name<T>(T value) where T : struct, Enum => Names<T>.ByValue[value];
 
