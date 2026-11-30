@@ -131,11 +131,10 @@ public partial class AccountService
 
     /// <summary>
     /// The user with their logins, push subscriptions, phones, every habit, log, slip, day mark, routine, journal entry and own mood, and the
-    /// journal key and "What helps me" list (untracked), or null when Ember stores nothing about them. Habit notes only with
-    /// <paramref name="withHabitNotes"/> (the full export).
+    /// journal key and "What helps me" list (untracked), without habit notes, or null when Ember stores nothing about them.
     /// </summary>
-    public Task<User?> GetUserForExportAsync(Guid userId, bool withHabitNotes = false)
-        => DataDocumentBuilder.LoadUserAsync(_db, userId, withHabitNotes);
+    public Task<User?> GetUserForExportAsync(Guid userId)
+        => DataDocumentBuilder.LoadUserAsync(_db, userId, withHabitNotes: false);
 
     /// <summary>
     /// The user's data document, the export (<see cref="DataDocumentBuilder.BuildAsync"/>), or null when Ember stores nothing about them;

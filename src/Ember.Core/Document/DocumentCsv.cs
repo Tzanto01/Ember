@@ -137,10 +137,10 @@ public static class DocumentCsv
 
     /// <summary>
     /// Whether <paramref name="column"/> holds base64 or a ciphertext envelope, written verbatim: the formula guard would corrupt a
-    /// value that starts with <c>+</c>. Covers the document's columns and the format version 2 export's.
+    /// value that starts with <c>+</c>.
     /// </summary>
-    internal static bool IsBase64Column(string column)
-        => column is "encrypted_iv" or "encrypted_ct" or "encrypted" or "cipher_iv" or "cipher_text" or "helps_encrypted"
+    private static bool IsBase64Column(string column)
+        => column is "encrypted_iv" or "encrypted_ct" or "encrypted"
            || column.StartsWith("passphrase_", StringComparison.Ordinal) || column.StartsWith("recovery_", StringComparison.Ordinal);
 
     /// <summary>
@@ -148,7 +148,7 @@ public static class DocumentCsv
     /// <c>-</c> or <c>@</c>, also behind leading whitespace, or with a tab or carriage return) gets a leading <c>'</c>; a value with a comma,
     /// quote or line break is quoted.
     /// </summary>
-    internal static string Cell(string value, bool formulaGuard)
+    private static string Cell(string value, bool formulaGuard)
     {
         var trimmed = value.TrimStart(' ', '\t', '\r', '\n');
         if (formulaGuard && ((trimmed.Length > 0 && trimmed[0] is '=' or '+' or '-' or '@') || (value.Length > 0 && value[0] is '\t' or '\r')))
