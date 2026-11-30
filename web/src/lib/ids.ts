@@ -75,3 +75,12 @@ export async function currentId(kind: IdKind, id: unknown): Promise<unknown> {
   const text = typeof id === 'number' ? String(id) : id;
   return typeof text === 'string' && isLegacyId(text) ? legacyId(kind, Number(text)) : id;
 }
+
+/**
+ * `mood` as it is now: `custom:<digits>` from before v1.34 (kept inside an encrypted day note the server can't rewrite)
+ * becomes `custom:<legacyId('mood', n)>`; anything else comes back unchanged.
+ */
+export async function currentMood<T extends string | null>(mood: T): Promise<T> {
+  const digits = mood?.startsWith('custom:') ? mood.slice(7) : null;
+  return digits !== null && isLegacyId(digits) ? (`custom:${await legacyId('mood', Number(digits))}` as T) : mood;
+}

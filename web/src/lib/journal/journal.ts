@@ -1,6 +1,6 @@
 import type { ApiClient, ExportFile } from '../api-client';
 import type { NoteEdit } from '../device-store';
-import { compareIds } from '../ids';
+import { compareIds, currentMood } from '../ids';
 import { addDays } from '../local-date';
 import type {
   DayNote,
@@ -164,7 +164,7 @@ export class JournalService implements JournalApi {
   ): Promise<{ queued: boolean }> {
     const me = this.requireMe();
     const text = entryText(entry.text);
-    const mood = entry.mood ?? null;
+    const mood = await currentMood(entry.mood ?? null);
     let body: DayNoteBody | null = text === null && mood === null ? null : { text, mood };
     const key = this.sealingKey(me);
     if (key && body) body = { encrypted: await encryptNote(key, date, { text, mood }) };
@@ -521,7 +521,7 @@ export class JournalService implements JournalApi {
       if (sealed) return { dropText: plain.text };
       return { edit: { ...edit, body: plain } };
     }
-    plain = { text: body.text ?? null, mood: body.mood ?? null };
+    plain = { text: body.text ?? null, mood: await currentMood(body.mood ?? null) };
     if (!sealed) return { dropText: plain.text };
     if (!key) return this.holdNote(me.id, edit);
     return { edit: { ...edit, body: { encrypted: await encryptNote(key, edit.date, plain) } } };
