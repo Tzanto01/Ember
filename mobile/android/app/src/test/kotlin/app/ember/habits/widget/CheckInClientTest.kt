@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.os.SystemClock
 import app.ember.habits.FakeAndroidKeyStore
 import app.ember.habits.TodayHost
+import app.ember.habits.uuid
 import com.capacitorjs.plugins.localnotifications.LocalNotification
 import com.capacitorjs.plugins.localnotifications.NotificationStorage
 import com.getcapacitor.JSObject
@@ -43,7 +44,7 @@ class CheckInClientTest {
         host = TodayHost()
         server.start()
         host.today(host.habit(5, "Walk", "partial", 1, 2))
-        WidgetStore.addPending(host.context, "user-1", 5, host.today, 2)
+        WidgetStore.addPending(host.context, "user-1", uuid(5), host.today, 2)
     }
 
     @After
@@ -55,11 +56,11 @@ class CheckInClientTest {
 
     private fun send(deadline: Long = SystemClock.elapsedRealtime() + 8000, alsoInFlight: Int = 0) {
         val base = server.url("/").toString().removeSuffix("/")
-        WidgetStore.inFlight("user-1", 5, host.today, 1 + alsoInFlight)
+        WidgetStore.inFlight("user-1", uuid(5), host.today, 1 + alsoInFlight)
         try {
-            CheckInClient.send(host.context, base, key, host.token, "user-1", 5, host.today, deadline)
+            CheckInClient.send(host.context, base, key, host.token, "user-1", uuid(5), host.today, deadline)
         } finally {
-            WidgetStore.inFlight("user-1", 5, host.today, -1 - alsoInFlight)
+            WidgetStore.inFlight("user-1", uuid(5), host.today, -1 - alsoInFlight)
         }
     }
 
@@ -67,7 +68,7 @@ class CheckInClientTest {
 
     /** Posts reminder [id] as the local-notifications plugin does: the notification, and the plugin's record with its `extra`. */
     private fun deliver(id: Int, habitId: Long, date: String, userId: String = "user-1") {
-        val extra = JSObject().put("userId", userId).put("habitId", habitId).put("date", date)
+        val extra = JSObject().put("userId", userId).put("habitId", uuid(habitId)).put("date", date)
         val record = JSObject().put("id", id).put("title", "Ember").put("body", "A gentle nudge")
             .put("schedule", JSObject().put("at", "2026-01-01T07:00:00.000Z")).put("extra", extra)
         NotificationStorage(host.context).appendNotifications(listOf(LocalNotification.buildNotificationFromJSObject(record)))
@@ -84,7 +85,7 @@ class CheckInClientTest {
     }
 
     @Test
-    fun postsTheHabitAndDayWithTheWidgetKey() {
+    fun postsTheHabitsUuidAndDayWithTheWidgetKey() {
         answer(200, confirmed)
 
         send()
@@ -97,7 +98,7 @@ class CheckInClientTest {
         assertEquals("application/json", request.getHeader("Accept"))
         val body = JSONObject(request.body.readUtf8())
         assertEquals(setOf("habitId", "date"), body.keys().asSequence().toSet())
-        assertEquals(5L, body.getLong("habitId"))
+        assertEquals(uuid(5), body.get("habitId"))
         assertEquals(host.today, body.getString("date"))
     }
 
@@ -200,7 +201,7 @@ class CheckInClientTest {
             assertEquals(each.toString(), "partial", row().getString("state"))
             assertEquals(1, row().getInt("count"))
             assertEquals(2, pendingCount())
-            WidgetStore.addPending(host.context, "user-1", 5, host.today, 2)
+            WidgetStore.addPending(host.context, "user-1", uuid(5), host.today, 2)
         }
         assertEquals(answers.size, server.requestCount)
     }

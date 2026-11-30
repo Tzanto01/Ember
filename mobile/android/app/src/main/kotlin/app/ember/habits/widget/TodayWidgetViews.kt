@@ -193,7 +193,7 @@ internal object TodayWidgetViews {
         }
         val row = RemoteViews(context.packageName, layout)
         val name = habit.optString("name")
-        val habitId = habit.optLong("id")
+        val habitId = RecordId.of(habit.opt("id")).orEmpty()
         val userId = snapshot.optString("userId")
         val date = snapshot.optString("date")
         var label = stateLabel(text, habit)

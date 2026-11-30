@@ -32,7 +32,8 @@ class EmberWidgetPlugin : Plugin() {
 
     /**
      * Validates and stores the snapshot ([WidgetStore.save], with the `held` rows of the day and of `next`) with a
-     * fresh tap token, then redraws the Today widget. Rejects an invalid snapshot and keeps the stored one.
+     * fresh tap token, then redraws the Today widget. Habit ids, in rows and `held`, are UUID strings. Rejects an
+     * invalid snapshot and keeps the stored one.
      */
     @PluginMethod
     fun update(call: PluginCall) {
@@ -131,7 +132,9 @@ class EmberWidgetPlugin : Plugin() {
 
     /**
      * Resolves `{ checkIns: [{ userId, habitId, date, count }] }` with the widget's unconfirmed check-ins (`count` is
-     * the absolute count each tap aimed for) and removes them, then redraws.
+     * the absolute count each tap aimed for) and removes them, then redraws. `habitId` is always a string: a UUID, or
+     * all digits for a tap an earlier app version stored with an old int id, which JS converts to the habit's UUID as
+     * it does any legacy id. The same holds for `habitId` in `widgetTap` events.
      */
     @PluginMethod
     fun takePending(call: PluginCall) {

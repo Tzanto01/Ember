@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import app.ember.habits.uuid
 import com.capacitorjs.plugins.localnotifications.LocalNotification
 import com.capacitorjs.plugins.localnotifications.LocalNotificationManager
 import com.capacitorjs.plugins.localnotifications.NotificationStorage
@@ -15,11 +16,11 @@ import org.json.JSONArray
 internal object PluginReminders {
 
     fun habitExtra(habitId: Long, date: String, userId: String = "user-1"): JSObject =
-        JSObject().put("userId", userId).put("habitId", habitId).put("date", date)
+        JSObject().put("userId", userId).put("habitId", uuid(habitId)).put("date", date)
 
     fun routineExtra(routineId: Long, date: String, vararg habitIds: Long): JSObject =
-        JSObject().put("userId", "user-1").put("routineId", routineId).put("date", date)
-            .put("habitIds", JSONArray(habitIds.toList()))
+        JSObject().put("userId", "user-1").put("routineId", uuid(routineId)).put("date", date)
+            .put("habitIds", JSONArray(habitIds.map { uuid(it) }))
 
     fun schedule(context: Context, id: Int, extra: JSObject, at: String = "2099-01-01T07:00:00.000Z") {
         val record = JSObject().put("id", id).put("title", "Ember").put("body", "A gentle nudge")

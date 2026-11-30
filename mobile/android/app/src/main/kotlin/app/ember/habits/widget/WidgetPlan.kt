@@ -106,7 +106,7 @@ internal data class WidgetPlan(
          * The data Uri of a row's PendingIntent, unique per action (check-in for an open or partial row, else open),
          * habit and date.
          */
-        fun uri(checkIn: Boolean, habitId: Long, date: String?) =
+        fun uri(checkIn: Boolean, habitId: String, date: String?) =
             "ember://widget/${if (checkIn) "check-in" else "open"}/$habitId/$date"
 
         /**

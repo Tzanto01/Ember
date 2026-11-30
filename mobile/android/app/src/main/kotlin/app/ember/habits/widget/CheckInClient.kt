@@ -51,7 +51,7 @@ internal object CheckInClient {
         key: String,
         token: String,
         userId: String,
-        habitId: Long,
+        habitId: String,
         date: String,
         deadline: Long,
     ) {
@@ -134,7 +134,7 @@ internal object CheckInClient {
         context: Context,
         apiBase: String,
         key: String,
-        habitId: Long,
+        habitId: String,
         date: String,
         deadline: Long,
         open: AtomicReference<HttpURLConnection?>,

@@ -5,6 +5,7 @@ import app.ember.habits.FakeAndroidKeyStore
 import app.ember.habits.HangingOrigin
 import app.ember.habits.TodayHost
 import app.ember.habits.TodayRefreshJob
+import app.ember.habits.uuid
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -162,7 +163,7 @@ class DayClientTest {
         FakeAndroidKeyStore.install()
         WidgetKey.set(host.context, key, "https://ember.example")
         WidgetStore.setStyle(host.context, "dark", true, "ember")
-        WidgetStore.addPending(host.context, "user-1", 1, yesterday, 1)
+        WidgetStore.addPending(host.context, "user-1", uuid(1), yesterday, 1)
         server.enqueue(
             MockResponse().setResponseCode(403).setHeader("Content-Type", "application/problem+json")
                 .setBody("""{"type":"consent_required","title":"Forbidden","status":403}"""),
@@ -203,7 +204,7 @@ class DayClientTest {
             TodayRefreshJob.run(host.context) { finished.countDown() }
             assertTrue(origin.accepted.tryAcquire(2, TimeUnit.SECONDS))
             CheckInClient.queue {
-                CheckInClient.send(host.context, base, key, token, "user-1", 1, yesterday, SystemClock.elapsedRealtime() + 8000)
+                CheckInClient.send(host.context, base, key, token, "user-1", uuid(1), yesterday, SystemClock.elapsedRealtime() + 8000)
             }
 
             assertEquals("/api/widget/check-in", server.takeRequest(2, TimeUnit.SECONDS)?.path)
@@ -219,7 +220,7 @@ class DayClientTest {
         val changes = listOf(
             {
                 val token = WidgetStore.stored(host.context)!!.getString("token")
-                WidgetStore.editRow(host.context, token, yesterday, 1) { row ->
+                WidgetStore.editRow(host.context, token, yesterday, uuid(1)) { row ->
                     row.put("state", "done").put("count", 1)
                     true
                 }

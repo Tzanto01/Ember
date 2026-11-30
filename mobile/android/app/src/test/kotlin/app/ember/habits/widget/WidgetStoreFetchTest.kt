@@ -1,6 +1,7 @@
 package app.ember.habits.widget
 
 import app.ember.habits.InMemoryContext
+import app.ember.habits.uuid
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -19,7 +20,7 @@ class WidgetStoreFetchTest {
     private val context = InMemoryContext()
 
     private fun row(id: Long, state: String = "open", count: Int = 0, timesPerDay: Int = 1) =
-        JSONObject().put("id", id).put("name", "Habit $id").put("state", state).put("count", count).put("timesPerDay", timesPerDay)
+        JSONObject().put("id", uuid(id)).put("name", "Habit $id").put("state", state).put("count", count).put("timesPerDay", timesPerDay)
 
     private fun day(date: String, vararg rows: JSONObject) = JSONObject()
         .put("date", date)
@@ -45,14 +46,14 @@ class WidgetStoreFetchTest {
 
     private fun JSONObject.row(id: Long): JSONObject {
         val habits = getJSONArray("habits")
-        return (0 until habits.length()).map { habits.getJSONObject(it) }.first { it.getLong("id") == id }
+        return (0 until habits.length()).map { habits.getJSONObject(it) }.first { it.getString("id") == uuid(id) }
     }
 
     @Test
     fun aPendingCheckInRaisesTheFetchedRowAndKeepsTheDaysDoneInStep() {
-        WidgetStore.addPending(context, "user-1", 1, "2027-03-11", 1)
-        WidgetStore.addPending(context, "user-1", 2, "2027-03-11", 2)
-        WidgetStore.addPending(context, "user-1", 3, "2027-03-12", 2)
+        WidgetStore.addPending(context, "user-1", uuid(1), "2027-03-11", 1)
+        WidgetStore.addPending(context, "user-1", uuid(2), "2027-03-11", 2)
+        WidgetStore.addPending(context, "user-1", uuid(3), "2027-03-12", 2)
 
         val fetched = answer(
             "2027-03-11",
@@ -83,8 +84,8 @@ class WidgetStoreFetchTest {
     @Test
     fun aRowTheAppHoldsKeepsItsStoredStateThroughEveryFetchOnTheSameDate() {
         push(
-            day("2027-03-10", row(1, "done", 1), row(2, "partial", 1, 3), row(3)).put("held", JSONArray().put(1).put(2)),
-            day("2027-03-11", row(1, "done", 1), row(2)).put("held", JSONArray().put(1)),
+            day("2027-03-10", row(1, "done", 1), row(2, "partial", 1, 3), row(3)).put("held", JSONArray().put(uuid(1)).put(uuid(2))),
+            day("2027-03-11", row(1, "done", 1), row(2)).put("held", JSONArray().put(uuid(1))),
         )
         val server = answer("2027-03-10", row(1), row(2), row(3, "done", 1), next = day("2027-03-11", row(1), row(2)))
 
@@ -116,7 +117,7 @@ class WidgetStoreFetchTest {
         assertTrue(fetch(answer("2027-03-10", row(1))))
         assertEquals("open", stored().row(1).getString("state"))
 
-        push(day("2027-03-10", row(1, "done", 1)).put("held", JSONArray().put(1)))
+        push(day("2027-03-10", row(1, "done", 1)).put("held", JSONArray().put(uuid(1))))
         assertTrue(fetch(answer("2027-03-11", row(1))))
         assertEquals("open", stored().row(1).getString("state"))
         assertEquals(0, stored().getInt("done"))
@@ -124,8 +125,8 @@ class WidgetStoreFetchTest {
 
     @Test
     fun aPendingCheckInNeverLowersARowTheServerAlreadyHasFurther() {
-        WidgetStore.addPending(context, "user-1", 1, "2027-03-11", 1)
-        WidgetStore.addPending(context, "user-1", 2, "2027-03-11", 1)
+        WidgetStore.addPending(context, "user-1", uuid(1), "2027-03-11", 1)
+        WidgetStore.addPending(context, "user-1", uuid(2), "2027-03-11", 1)
 
         assertTrue(fetch(answer("2027-03-11", row(1, "partial", 2, 3), row(2, "done", 1, 2))))
 
@@ -137,9 +138,9 @@ class WidgetStoreFetchTest {
 
     @Test
     fun pendingCheckInsOfAnotherUserOrDayLeaveTheRowAndEveryEntryStaysPending() {
-        WidgetStore.addPending(context, "user-2", 1, "2027-03-11", 1)
-        WidgetStore.addPending(context, "user-1", 1, "2027-03-09", 1)
-        WidgetStore.addPending(context, "user-1", 1, "2027-03-11", 1)
+        WidgetStore.addPending(context, "user-2", uuid(1), "2027-03-11", 1)
+        WidgetStore.addPending(context, "user-1", uuid(1), "2027-03-09", 1)
+        WidgetStore.addPending(context, "user-1", uuid(1), "2027-03-11", 1)
 
         assertTrue(fetch(answer("2027-03-11", row(1), row(2))))
 
@@ -176,7 +177,7 @@ class WidgetStoreFetchTest {
         val before = stored().toString()
         val invalid = listOf(
             answer("2027-03-11", row(2, "skipped")),
-            answer("2027-03-11", row(0)),
+            answer("2027-03-11", row(2).put("id", 2)),
             answer("11.03.2027", row(2)),
             answer("2027-03-11", row(2)).put("total", 5),
             answer("2027-03-11", row(2), next = day("2027-03-11", row(3))),
