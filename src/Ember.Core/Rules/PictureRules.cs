@@ -140,7 +140,7 @@ public static class PictureRules
 
     /// <summary>
     /// Whether writing <paramref name="sent"/> stores slot text the habit doesn't hold yet. Slot names and notes are free
-    /// text (often medication), so such a write needs health-data consent; clearing, shortening or resending the same
+    /// text (often medication), so such a write needs health-data consent; clearing slots or resending the same
     /// slots doesn't.
     /// </summary>
     public static bool WritesPillSlotText(IReadOnlyList<PillSlot> current, HabitPicture? picture, IEnumerable<PillSlot?>? sent)

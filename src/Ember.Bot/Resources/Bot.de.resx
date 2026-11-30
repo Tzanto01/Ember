@@ -26,7 +26,7 @@ Du kannst das jederzeit in Embers Einstellungen ändern.</value>
     <value>Eine kurze Frage 💙</value>
   </data>
   <data name="consent.body" xml:space="preserve">
-    <value>Ember speichert die Namen deiner Habits, deine Check-ins, Tiefs, Tagesnotizen, Habit-Notizen, Stimmungen, Ausrutscher mit den Gründen, die du angibst, und deine Liste „Was mir hilft“. Sie können etwas über deine Gesundheit verraten (etwa „Tabletten nehmen“ oder „8 Stunden schlafen“). Ember nutzt sie nur, um Ember für dich zu betreiben, verkauft sie nie und nutzt sie nicht für Werbung. Sie gehen nur an die Dienste, mit denen Ember läuft: Discord bekommt deine Erinnerungen, Cloudflare leitet die Verbindung zur Web-App weiter. Der Betreiber hat technisch Zugriff auf den Server.
+    <value>Ember speichert die Namen deiner Habits, deine Check-ins, Tiefs, Tagesnotizen, Habit-Notizen, Stimmungen, Ausrutscher mit den Gründen, die du angibst, Namen und Notizen deiner Pillenbox-Fächer und deine Liste „Was mir hilft“. Sie können etwas über deine Gesundheit verraten (etwa „Tabletten nehmen“ oder „8 Stunden schlafen“). Ember nutzt sie nur, um Ember für dich zu betreiben, verkauft sie nie und nutzt sie nicht für Werbung. Sie gehen nur an die Dienste, mit denen Ember läuft: Discord bekommt deine Erinnerungen, Cloudflare leitet die Verbindung zur Web-App weiter. Der Betreiber hat technisch Zugriff auf den Server.
 
 Ist das okay für dich? Du kannst jederzeit mit `/privacy withdraw` widerrufen. Dann speichert Ember nichts Neues, die Erinnerungen hören auf, und nach 30 Tagen löscht Ember deine Daten.</value>
   </data>

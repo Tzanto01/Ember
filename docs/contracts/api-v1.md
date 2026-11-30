@@ -194,7 +194,7 @@ Rate limits: per client IP (after forwarded headers) on the credential endpoints
     "discord": { "linked": true, "id": "123" },
     "timezone": "Europe/Berlin", "timezoneSet": true, "localToday": "2026-11-01",
     "graceDaysPerWeek": 1, "theme": null,
-    "consent": { "given": true, "policyVersion": "2026-11-v2", "currentPolicyVersion": "2026-11-v2", "withdrawnAt": null, "deletesAt": null },
+    "consent": { "given": true, "policyVersion": "2026-11-v3", "currentPolicyVersion": "2026-11-v3", "withdrawnAt": null, "deletesAt": null },
     "dmReminders": { "paused": false }
   }
   ```
