@@ -44,6 +44,24 @@ export async function legacyId(kind: IdKind, n: number): Promise<string> {
   return hex(bytes);
 }
 
+/** Orders record ids by ordinal string comparison, the way the server breaks ties between records. */
+export function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** True for a record id as the API writes it: a lowercase UUID with dashes. */
+export function isRecordId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)
+  );
+}
+
+/** True for a UUIDv7 with the RFC 9562 variant, the only id a creator may choose for a new record. */
+export function isNewId(value: unknown): value is string {
+  return isRecordId(value) && value[14] === '7' && '89ab'.includes(value[19]!);
+}
+
 /** True for an old int id written as text: a positive 32-bit int, digits only, no leading zero. */
 export function isLegacyId(text: string): boolean {
   return /^[1-9]\d{0,9}$/.test(text) && Number(text) <= 2_147_483_647;
@@ -54,7 +72,6 @@ export function isLegacyId(text: string): boolean {
  * back unchanged.
  */
 export async function currentId(kind: IdKind, id: unknown): Promise<unknown> {
-  if (typeof id === 'number' && Number.isInteger(id) && id > 0) return legacyId(kind, id);
-  if (typeof id === 'string' && isLegacyId(id)) return legacyId(kind, Number(id));
-  return id;
+  const text = typeof id === 'number' ? String(id) : id;
+  return typeof text === 'string' && isLegacyId(text) ? legacyId(kind, Number(text)) : id;
 }

@@ -35,6 +35,7 @@ import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Card, cardVariants } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
+import { uuidv7 } from '@/lib/ids';
 import { Skeleton } from '@/components/ui/skeleton';
 import { env } from '@/lib/env';
 import { letGoTemplates, templateDescription, templateName } from '@/lib/local/templates';
@@ -63,6 +64,7 @@ export default function HabitNewPage() {
   const [touched, setTouched] = useState(false);
   const [problem, setProblem] = useState<FriendlyProblem | null>(null);
   const submitting = useRef(false);
+  const [habitId] = useState(uuidv7);
   const reach = useReminderReach();
   const reminderHash = useReminderSettingsHash();
   const reminders = reach !== 'local';
@@ -75,7 +77,7 @@ export default function HabitNewPage() {
   const create = useMutation({
     mutationFn: async ({ body, ask }: { body: NewHabit; ask: boolean }) => {
       const allowed = ask ? await allowDeviceReminders() : true;
-      await api.createHabit(body);
+      await api.createHabit({ ...body, id: habitId });
       return allowed;
     },
     onSuccess: (allowed) => {

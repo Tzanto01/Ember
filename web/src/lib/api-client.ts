@@ -1,6 +1,7 @@
 import { type DayEdit, type NoteEdit, withDayEdit } from './device-store';
 import { type Http, longRequestTimeoutMs } from './http';
 import { currentLanguage } from './i18n';
+import { uuidv7 } from './ids';
 import {
   type AnyHabit,
   type Credentials,
@@ -78,7 +79,7 @@ function range(from?: LocalDateString, to?: LocalDateString): Record<string, str
  * "Offline day edits") and answered optimistically.
  */
 export class ApiClient {
-  private readonly known = new Map<number, Habit>();
+  private readonly known = new Map<string, Habit>();
 
   /** Called with every habit list loaded; set by the composition root. */
   onHabits: ((habits: AnyHabit[]) => void) | null = null;
@@ -86,7 +87,7 @@ export class ApiClient {
    * Called after a day edit that added to a day's check-ins was sent or queued (on a day whose count isn't known, one
    * that reaches `timesPerDay`); set by the composition root.
    */
-  onCheckIn: ((habitId: number, date: LocalDateString) => void) | null = null;
+  onCheckIn: ((habitId: string, date: LocalDateString) => void) | null = null;
 
   constructor(
     private readonly http: Http,
@@ -289,67 +290,70 @@ export class ApiClient {
   }
 
   /** The build habit `id` as the app last saw it, queued edits included; null when it didn't yet. */
-  seen(id: number): Habit | null {
+  seen(id: string): Habit | null {
     return this.known.get(id) ?? null;
   }
 
   /** `GET /api/habits/{id}`. */
-  async getHabit(id: number): Promise<AnyHabit> {
+  async getHabit(id: string): Promise<AnyHabit> {
     return this.remember(await this.http.request<AnyHabit>('GET', `/api/habits/${id}`));
   }
 
-  /** `POST /api/habits`: 409 `habit_limit`, 403 `consent_required`. */
+  /**
+   * `POST /api/habits`: 409 `habit_limit`, 403 `consent_required`. Without a `body.id` it sends a new UUIDv7; pass one
+   * kept across tries so a retried create stores the habit once. The same goes for routines and moods.
+   */
   createHabit(body: NewHabit): Promise<AnyHabit> {
-    return this.http.request('POST', '/api/habits', { body });
+    return this.http.request('POST', '/api/habits', { body: { id: uuidv7(), ...body } });
   }
 
   /** `PATCH /api/habits/{id}`. */
-  updateHabit(id: number, patch: HabitPatch): Promise<AnyHabit> {
+  updateHabit(id: string, patch: HabitPatch): Promise<AnyHabit> {
     return this.http.request('PATCH', `/api/habits/${id}`, { body: patch });
   }
 
   /** `DELETE /api/habits/{id}`. */
-  deleteHabit(id: number): Promise<void> {
+  deleteHabit(id: string): Promise<void> {
     return this.http.request('DELETE', `/api/habits/${id}`);
   }
 
   /** `POST /api/habits/{id}/pause`: `until` null resumes. */
-  pauseHabit(id: number, until: LocalDateString | null): Promise<AnyHabit> {
+  pauseHabit(id: string, until: LocalDateString | null): Promise<AnyHabit> {
     return this.http.request('POST', `/api/habits/${id}/pause`, { body: { until } });
   }
 
   /** `GET /api/habits/{id}/days`, oldest first. Default: 14 days ending today; at most 366 per call. */
-  getDays(id: number, from?: LocalDateString, to?: LocalDateString): Promise<DayEntry[]> {
+  getDays(id: string, from?: LocalDateString, to?: LocalDateString): Promise<DayEntry[]> {
     return this.http.request('GET', `/api/habits/${id}/days`, { params: range(from, to) });
   }
 
   /** `GET /api/habits/{id}/slips` (v1.21), oldest first, days with slips only; same range rules as `getDays`. */
-  getSlips(id: number, from?: LocalDateString, to?: LocalDateString): Promise<SlipDay[]> {
+  getSlips(id: string, from?: LocalDateString, to?: LocalDateString): Promise<SlipDay[]> {
     return this.http.request('GET', `/api/habits/${id}/slips`, { params: range(from, to) });
   }
 
   /** `POST /api/habits/{id}/slips` (v1.21): one more slip on `date` (start day to today), with an optional reason. */
-  addSlip(id: number, date: LocalDateString, reason?: SlipReason): Promise<LetGoHabit> {
+  addSlip(id: string, date: LocalDateString, reason?: SlipReason): Promise<LetGoHabit> {
     return this.http.request('POST', `/api/habits/${id}/slips`, { body: reason ? { date, reason } : { date } });
   }
 
   /** `DELETE /api/habits/{id}/slips/{date}` (v1.21): removes every slip that day; fine when there are none. */
-  clearSlips(id: number, date: LocalDateString): Promise<LetGoHabit> {
+  clearSlips(id: string, date: LocalDateString): Promise<LetGoHabit> {
     return this.http.request('DELETE', `/api/habits/${id}/slips/${seg(date)}`);
   }
 
   /** `GET /api/habits/{id}/made-it` (v1.24), oldest first, marked days only; same range rules as `getSlips`. */
-  getMadeIt(id: number, from?: LocalDateString, to?: LocalDateString): Promise<MadeItDay[]> {
+  getMadeIt(id: string, from?: LocalDateString, to?: LocalDateString): Promise<MadeItDay[]> {
     return this.http.request('GET', `/api/habits/${id}/made-it`, { params: range(from, to) });
   }
 
   /** `PUT /api/habits/{id}/made-it/{date}` (v1.24): marks a free day (start day to today) "made it"; marking again is fine. */
-  markMadeIt(id: number, date: LocalDateString): Promise<LetGoHabit> {
+  markMadeIt(id: string, date: LocalDateString): Promise<LetGoHabit> {
     return this.http.request('PUT', `/api/habits/${id}/made-it/${seg(date)}`);
   }
 
   /** `DELETE /api/habits/{id}/made-it/{date}` (v1.24): removes that day's mark; fine when there is none. */
-  clearMadeIt(id: number, date: LocalDateString): Promise<LetGoHabit> {
+  clearMadeIt(id: string, date: LocalDateString): Promise<LetGoHabit> {
     return this.http.request('DELETE', `/api/habits/${id}/made-it/${seg(date)}`);
   }
 
@@ -357,17 +361,17 @@ export class ApiClient {
    * `PUT /api/habits/{id}/days/{date}` `{ count }` (v1.6, absolute, 0 to `timesPerDay`): sets a multi-count day.
    * Offline, the edit is queued and answered optimistically.
    */
-  setDayCount(id: number, date: LocalDateString, count: number): Promise<Habit> {
+  setDayCount(id: string, date: LocalDateString, count: number): Promise<Habit> {
     return this.dayEdit({ habitId: id, date, completed: null, count });
   }
 
   /** `PUT /api/habits/{id}/days/{date}`: check-in or backfill. Offline, the edit is queued and answered optimistically. */
-  setDay(id: number, date: LocalDateString, completed: boolean): Promise<Habit> {
+  setDay(id: string, date: LocalDateString, completed: boolean): Promise<Habit> {
     return this.dayEdit({ habitId: id, date, completed });
   }
 
   /** `DELETE /api/habits/{id}/days/{date}`: clears the day. Offline, the edit is queued and answered optimistically. */
-  clearDay(id: number, date: LocalDateString): Promise<Habit> {
+  clearDay(id: string, date: LocalDateString): Promise<Habit> {
     return this.dayEdit({ habitId: id, date, completed: null });
   }
 
@@ -415,21 +419,21 @@ export class ApiClient {
 
   /** `POST /api/routines`: 409 `conflict` at 10 routines; listing a habit moves it from its old routine. */
   createRoutine(body: NewRoutine): Promise<Routine> {
-    return this.http.request('POST', '/api/routines', { body });
+    return this.http.request('POST', '/api/routines', { body: { id: uuidv7(), ...body } });
   }
 
   /** `PATCH /api/routines/{id}`. */
-  updateRoutine(id: number, patch: RoutinePatch): Promise<Routine> {
+  updateRoutine(id: string, patch: RoutinePatch): Promise<Routine> {
     return this.http.request('PATCH', `/api/routines/${id}`, { body: patch });
   }
 
   /** `PUT /api/routines/order`: `ids` lists every routine once, in the new order; 409 `conflict` when the routines changed meanwhile. */
-  setRoutineOrder(ids: number[]): Promise<void> {
+  setRoutineOrder(ids: string[]): Promise<void> {
     return this.http.request('PUT', '/api/routines/order', { body: { ids } });
   }
 
   /** `DELETE /api/routines/{id}`: its habits stay, ungrouped. */
-  deleteRoutine(id: number): Promise<void> {
+  deleteRoutine(id: string): Promise<void> {
     return this.http.request('DELETE', `/api/routines/${id}`);
   }
 
@@ -467,9 +471,9 @@ export class ApiClient {
   }
 
   /** `GET /api/habit-notes`, at most 366 days; `habitId` narrows it to one habit. Entries may be encrypted. */
-  listHabitNotes(from?: LocalDateString, to?: LocalDateString, habitId?: number): Promise<StoredHabitNote[]> {
+  listHabitNotes(from?: LocalDateString, to?: LocalDateString, habitId?: string): Promise<StoredHabitNote[]> {
     return this.http.request('GET', '/api/habit-notes', {
-      params: { ...range(from, to), habitId: habitId === undefined ? undefined : String(habitId) },
+      params: { ...range(from, to), habitId },
     });
   }
 
@@ -477,7 +481,7 @@ export class ApiClient {
    * `PUT /api/habits/{id}/notes/{date}`, or `DELETE` for a null body. Online only: a failure rejects and nothing is
    * queued. Pass an already encrypted body while the private journal is on.
    */
-  async saveHabitNote(habitId: number, date: LocalDateString, body: HabitNoteBody | null): Promise<StoredHabitNote | null> {
+  async saveHabitNote(habitId: string, date: LocalDateString, body: HabitNoteBody | null): Promise<StoredHabitNote | null> {
     const url = `/api/habits/${habitId}/notes/${seg(date)}`;
     if (body === null) {
       await this.http.request('DELETE', url);
@@ -493,11 +497,11 @@ export class ApiClient {
 
   /** `POST /api/moods`: 409 `conflict` at 20 non-archived moods. */
   createMood(body: NewMoodBody): Promise<StoredMood> {
-    return this.http.request('POST', '/api/moods', { body });
+    return this.http.request('POST', '/api/moods', { body: { id: uuidv7(), ...body } });
   }
 
   /** `PATCH /api/moods/{id}` (archive instead of delete). */
-  updateMood(id: number, patch: MoodPatchBody): Promise<StoredMood> {
+  updateMood(id: string, patch: MoodPatchBody): Promise<StoredMood> {
     return this.http.request('PATCH', `/api/moods/${id}`, { body: patch });
   }
 

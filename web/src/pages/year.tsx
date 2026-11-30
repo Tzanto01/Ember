@@ -57,7 +57,7 @@ export default function YearPage() {
 
   const habitsQuery = useQuery({ queryKey: [...yearKey, 'habits'], queryFn: loadHabits });
   const habits = habitsQuery.data;
-  const [habitId, setHabitId] = useState<number | null>(null);
+  const [habitId, setHabitId] = useState<string | null>(null);
   const habit = habitId === null ? null : (habits?.find((h) => h.id === habitId) ?? null);
 
   const start = today ? yearStart(today) : null;
@@ -99,7 +99,7 @@ export default function YearPage() {
   }
 
   function choose(event: ChangeEvent<HTMLSelectElement>) {
-    setHabitId(event.target.value === 'all' ? null : Number(event.target.value));
+    setHabitId(event.target.value === 'all' ? null : event.target.value);
     setSelected(null);
   }
 

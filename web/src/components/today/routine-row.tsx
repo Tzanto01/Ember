@@ -10,7 +10,7 @@ import { memberSettled } from '@/lib/native/reminder-plan';
 import { cn } from '@/lib/utils';
 
 export interface RoutineRowProps {
-  routineId: number;
+  routineId: string;
   name: string;
   /** "{name} routine", for the Edit link's label. */
   title: string;
@@ -27,7 +27,7 @@ export interface RoutineRowProps {
 }
 
 /** The DOM id of a routine's heading on Today, which also names its region. */
-export const routineHeadingId = (routineId: number) => `routine-${routineId}`;
+export const routineHeadingId = (routineId: string) => `routine-${routineId}`;
 
 /**
  * A routine's row on Today: its name as a disclosure button over the whole card, the members settled out of those for

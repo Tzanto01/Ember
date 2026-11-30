@@ -7,7 +7,7 @@ import type { AnyHabit, DayEntry, DayNoteBody, DayState, Habit, Routine } from '
  */
 export interface DayEdit {
   kind?: 'day';
-  habitId: number;
+  habitId: string;
   date: string;
   completed: boolean | null;
   count?: number;

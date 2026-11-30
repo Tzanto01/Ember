@@ -9,7 +9,7 @@ import { widgetDay } from '../today-plan';
 export type WidgetHabitState = 'done' | 'partial' | 'open' | 'rest';
 
 export interface WidgetHabit {
-  id: number;
+  id: string;
   name: string;
   state: WidgetHabitState;
   count: number;
@@ -27,7 +27,7 @@ export interface WidgetDay {
    * The listed habits with a day edit in the offline queue for `date` ({@link heldRows}): the widget keeps these rows
    * as pushed when it fetches the day itself. Ignored by native builds before it.
    */
-  held?: number[];
+  held?: string[];
 }
 
 /** What the "Today in Ember" widget shows: today's habits by the Today rules (`today-plan.ts`). */
@@ -81,8 +81,13 @@ export interface EmberWidgetPlugin {
   setWeeklyCheer?(options: { on: boolean; timeZone?: string; account?: boolean; texts?: WeeklyCheerText[] }): Promise<void>;
   /** True when a widget key is stored; missing on older native builds. */
   hasKey?(): Promise<{ value: boolean }>;
-  /** Returns and removes the widget check-ins not yet saved, each with the absolute count its tap aimed for; missing on older native builds. */
-  takePending?(): Promise<{ checkIns: Array<{ userId: string; habitId: number; date: LocalDateString; count: number }> }>;
+  /**
+   * Returns and removes the widget check-ins not yet saved, each with the absolute count its tap aimed for (an int
+   * `habitId` from a tap stored before v1.34); missing on older native builds.
+   */
+  takePending?(): Promise<{
+    checkIns: Array<{ userId: string; habitId: string | number; date: LocalDateString; count: number }>;
+  }>;
   /** True when the phone has a screen-time overview Ember can open; missing on older native builds. */
   canOpenScreenTime?(): Promise<{ available: boolean }>;
   /** Opens the phone's own screen-time overview; Ember reads nothing from it. Missing on older native builds. */
@@ -98,7 +103,7 @@ const EmberWidget = registerPlugin<EmberWidgetPlugin>('EmberWidget');
 export const capacitorWidget = async (): Promise<{ EmberWidget: EmberWidgetPlugin }> => ({ EmberWidget });
 
 /** The ids of `day`'s listed habits that one of the queued `edits` changes on its date. */
-export function heldRows(day: WidgetDay, edits: QueueEdit[]): number[] {
+export function heldRows(day: WidgetDay, edits: QueueEdit[]): string[] {
   const edited = new Set(edits.flatMap((edit) => (isDayEdit(edit) && edit.date === day.date ? [edit.habitId] : [])));
   return day.habits.filter((habit) => edited.has(habit.id)).map((habit) => habit.id);
 }

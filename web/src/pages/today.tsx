@@ -138,21 +138,21 @@ export default function TodayPage() {
   });
   const focusAfter = useRef<string | null>(null);
 
-  const inFlight = useRef(new Set<number>());
-  const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
-  const [rewards, setRewards] = useState<ReadonlyMap<number, RewardKeyword>>(new Map());
+  const inFlight = useRef(new Set<string>());
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [rewards, setRewards] = useState<ReadonlyMap<string, RewardKeyword>>(new Map());
   const [lowDayBusy, setLowDayBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const openHabit = searchParams.get('habit');
-  const [highlighted, setHighlighted] = useState<number | null>(null);
+  const [highlighted, setHighlighted] = useState<string | null>(null);
   const calm = useCalmMode();
   const order = me?.todayOrder ?? null;
   const [laterOpen, setLaterOpen] = useState(notTodayOpen);
   const [routinesOpen, setRoutinesOpen] = useState(openRoutines);
   const [note, setNote] = useState<{
-    habit: { id: number; name: string };
+    habit: { id: string; name: string };
     afterCheckIn: boolean;
     session: number;
   } | null>(null);
@@ -176,11 +176,11 @@ export default function TodayPage() {
 
   useEffect(() => {
     if (!data || query.isFetching || openHabit === null) return;
-    const target = data.habits.find((h) => String(h.id) === openHabit);
+    const target = data.habits.find((h) => h.id === openHabit);
     const row = target && document.getElementById(habitRowId(target.id));
     const closed = row?.closest<HTMLElement>('ul[hidden]');
     if (closed) {
-      const routineId = Number(closed.dataset['routineId']);
+      const routineId = closed.dataset['routineId'];
       // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the routine or the Not for today list the linked habit sits in
       if (routineId) setRoutinesOpen((open) => new Set(open).add(routineId));
       else setLaterOpen(true);
@@ -220,16 +220,16 @@ export default function TodayPage() {
 
   const setData = (fn: (data: TodayData) => TodayData) =>
     queryClient.setQueryData<TodayData>(todayKey, (current) => current && fn(current));
-  const updateHabit = (id: number, fn: (current: Habit) => Habit) =>
+  const updateHabit = (id: string, fn: (current: Habit) => Habit) =>
     setData((d) => ({ ...d, habits: d.habits.map((h) => (h.id === id ? fn(h) : h)) }));
-  const mark = (id: number, on: boolean) =>
+  const mark = (id: string, on: boolean) =>
     setBusy((set) => {
       const next = new Set(set);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
-  const setReward = (id: number, reward: RewardKeyword | null) =>
+  const setReward = (id: string, reward: RewardKeyword | null) =>
     setRewards((map) => {
       const next = new Map(map);
       if (reward) next.set(id, reward);
@@ -307,7 +307,7 @@ export default function TodayPage() {
     }
   }
 
-  function openNote(habit: { id: number; name: string }, afterCheckIn = false) {
+  function openNote(habit: { id: string; name: string }, afterCheckIn = false) {
     setNote((current) => ({
       habit: { id: habit.id, name: habit.name },
       afterCheckIn,
@@ -355,7 +355,7 @@ export default function TodayPage() {
    * Saves a routine's full `habitIds` after its shown members were rearranged, one request at a time, and hands the
    * saved routine to the Routines screens; a failure puts them back.
    */
-  function saveRoutineOrder(routine: Routine, shown: number[], announcement: string) {
+  function saveRoutineOrder(routine: Routine, shown: string[], announcement: string) {
     const habitIds = routineOrderAfterMove(routine.habitIds, shown);
     const moved = { ...routine, habitIds };
     const put = (from: Routine, to: Routine) =>
@@ -459,7 +459,7 @@ export default function TodayPage() {
   const nameOf = (list: string, key: string): string => {
     if (key.startsWith('r:'))
       return routineTitle(data?.routines?.find((r) => routineKey(r.id) === key)?.name ?? '');
-    const id = list.startsWith('routine-') ? Number(key) : Number(key.slice(2));
+    const id = list.startsWith('routine-') ? key : key.slice(2);
     return [...(data?.habits ?? []), ...(data?.letGo ?? [])].find((h) => h.id === id)?.name ?? '';
   };
   const moveSection = (index: 0 | 1, next: string[], announcement: string) =>
@@ -475,7 +475,7 @@ export default function TodayPage() {
       else if (list === 'letGo') moveSection(1, next, dropped);
       else {
         const routine = data?.routines?.find((r) => `routine-${r.id}` === list);
-        if (routine) saveRoutineOrder(routine, next.map(Number), dropped);
+        if (routine) saveRoutineOrder(routine, next, dropped);
       }
     },
     onCancel: () => setAnnouncement(t('today.order.cancelled')),
@@ -535,7 +535,7 @@ export default function TodayPage() {
       }
     />
   );
-  const toggleRoutine = (id: number, open: boolean) => {
+  const toggleRoutine = (id: string, open: boolean) => {
     rememberRoutineOpen(id, open);
     setRoutinesOpen((current) => {
       const next = new Set(current);
@@ -547,7 +547,7 @@ export default function TodayPage() {
   const routineBlock = (item: Extract<TodayItem, { kind: 'routine' }>, keys: string[]) => {
     const { routine } = item;
     const list = `routine-${routine.id}`;
-    const ids = item.habits.map((h) => String(h.id));
+    const ids = item.habits.map((h) => h.id);
     const title = routineTitle(routine.name);
     const open = routinesOpen.has(routine.id);
     const membersId = `routine-habits-${routine.id}`;
@@ -577,11 +577,11 @@ export default function TodayPage() {
             {...reorder.listProps(list, ids)}
           >
             {reorder.orderOf(list, ids).map((id) => {
-              const habit = item.habits.find((h) => String(h.id) === id)!;
+              const habit = item.habits.find((h) => h.id === id)!;
               const onMove = (by: -1 | 1) =>
                 saveRoutineOrder(
                   routine,
-                  moveKey(ids, id, by).map(Number),
+                  moveKey(ids, id, by),
                   movedText(habit.name, by),
                 );
               return habitRow(habit, 'h4', {

@@ -1,6 +1,7 @@
 import type { ApiClient } from '../api-client';
 import type { AuthService } from '../auth';
 import type { DeviceStore } from '../device-store';
+import { compareIds } from '../ids';
 import { type JournalApi, JournalLockedError } from '../journal/types';
 import type { AnyHabit, MoodKey, OwnMood } from '../models';
 import { ApiError, asApiError, problemToMessage } from '../problem';
@@ -70,8 +71,8 @@ function sameSorted(a: string[], b: string[]): boolean {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
-function customId(mood: MoodKey | null): number | null {
-  return mood?.startsWith('custom:') ? Number(mood.slice(7)) : null;
+function customId(mood: MoodKey | null): string | null {
+  return mood?.startsWith('custom:') ? mood.slice(7) : null;
 }
 
 /**
@@ -265,7 +266,7 @@ export class UpgradeService implements UpgradeApi {
     }
 
     let existing: OwnMood[] | null = null;
-    const accountMood = async (mood: LocalMood): Promise<number> => {
+    const accountMood = async (mood: LocalMood): Promise<string> => {
       const mapped = progress().moodIds[mood.id];
       if (mapped !== undefined) return mapped;
       existing ??= await this.journal.moods();
@@ -312,11 +313,11 @@ export class UpgradeService implements UpgradeApi {
 }
 
 /** Device habit id to account habit id after the import: habits of the same name and kind, paired in order. */
-function accountHabitIds(data: LocalData, account: AnyHabit[]): Map<number, number> {
+function accountHabitIds(data: LocalData, account: AnyHabit[]): Map<string, string> {
   const kindOf = (kind: string | undefined) => (kind === 'letGo' ? 'letGo' : 'build');
-  const waiting = [...account].sort((a, b) => a.id - b.id);
-  const ids = new Map<number, number>();
-  for (const habit of [...data.habits].sort((a, b) => a.id - b.id)) {
+  const waiting = [...account].sort((a, b) => compareIds(a.id, b.id));
+  const ids = new Map<string, string>();
+  for (const habit of [...data.habits].sort((a, b) => compareIds(a.id, b.id))) {
     const index = waiting.findIndex((h) => h.name === habit.name && kindOf(h.kind) === kindOf(habit.kind));
     if (index < 0) continue;
     ids.set(habit.id, waiting[index]!.id);

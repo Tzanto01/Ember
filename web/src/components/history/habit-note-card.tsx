@@ -16,7 +16,7 @@ export function HabitNoteCard({
   habit,
   date,
 }: {
-  habit: { id: number; name: string };
+  habit: { id: string; name: string };
   date: LocalDateString;
 }) {
   const { t } = useTranslation();

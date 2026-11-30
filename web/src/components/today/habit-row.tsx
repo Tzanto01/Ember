@@ -53,7 +53,7 @@ export interface HabitRowProps {
 }
 
 /** The DOM id of a habit's Today row. */
-export const habitRowId = (habitId: number) => `habit-row-${habitId}`;
+export const habitRowId = (habitId: string) => `habit-row-${habitId}`;
 
 function Progress({
   habit,

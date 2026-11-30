@@ -1,5 +1,6 @@
 import { type ApiClient, unreachable } from '../api-client';
 import { type DayEdit, type DeviceStore, withDayEdit } from '../device-store';
+import { isRecordId } from '../ids';
 import { addDays, isLocalDate } from '../local-date';
 import { limits } from '../local/limits';
 import { type AnyHabit, type DayEntry, type Habit, isLetGo, type LocalDateString, type Me } from '../models';
@@ -12,7 +13,7 @@ import { playChime, prepareChime, timerSound } from './timer-sound';
 /** The device's one habit timer as stored; never sent to the server. Exactly one of `endsAt` and `remainingMs` is set. */
 export interface TimerRecord {
   userId: string;
-  habitId: number;
+  habitId: string;
   name: string;
   minutes: number;
   /** The local day (account time zone) the timer started on. */
@@ -80,7 +81,7 @@ function parseRecord(value: unknown): TimerRecord | null {
   if (typeof value !== 'object' || value === null) return null;
   const { userId, habitId, name, minutes, date, endsAt, remainingMs, told } = value as Record<string, unknown>;
   if (typeof userId !== 'string' || !userId || typeof name !== 'string' || !name) return null;
-  if (!positiveInt(habitId) || !positiveInt(minutes) || minutes > limits.timerMinutes) return null;
+  if (!isRecordId(habitId) || !positiveInt(minutes) || minutes > limits.timerMinutes) return null;
   if (typeof date !== 'string' || !isLocalDate(date)) return null;
   const length = minutes * 60_000;
   const base = { userId, habitId, name, minutes, date };
@@ -201,7 +202,7 @@ export class HabitTimer {
   }
 
   /** A check-in of `habitId` on `date`: an ended timer of that habit and day is over. A running one keeps running. */
-  checkedIn(habitId: number, date: LocalDateString): void {
+  checkedIn(habitId: string, date: LocalDateString): void {
     const view = this.current();
     if (view?.phase === 'ended' && view.record.habitId === habitId && view.record.date === date) void this.drop();
   }

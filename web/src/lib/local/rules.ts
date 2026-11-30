@@ -65,13 +65,13 @@ function isOpen(date: LocalDateString, today: LocalDateString): boolean {
   return date <= today && date > addDays(today, -OPEN_DAYS);
 }
 
-function findHabit(data: LocalData, habitId: number): LocalHabit {
+function findHabit(data: LocalData, habitId: string): LocalHabit {
   const habit = data.habits.find((h) => h.id === habitId);
   if (!habit) throw new Error(`No local habit ${habitId}`);
   return habit;
 }
 
-function logsOf(data: LocalData, habitId: number): Map<LocalDateString, LocalLog> {
+function logsOf(data: LocalData, habitId: string): Map<LocalDateString, LocalLog> {
   const logs = new Map<LocalDateString, LocalLog>();
   for (const log of data.logs) if (log.habitId === habitId) logs.set(log.date, log);
   return logs;
@@ -107,7 +107,7 @@ function dayOn(
 /** Oldest first, inclusive. Days before start are `beforestart`. */
 export function habitDays(
   data: LocalData,
-  habitId: number,
+  habitId: string,
   from: LocalDateString,
   to: LocalDateString,
   today: LocalDateString,
@@ -126,13 +126,13 @@ export function isLocalLetGo(habit: LocalHabit): boolean {
   return habit.kind === 'letGo';
 }
 
-function slipsOf(data: LocalData, habitId: number): Map<LocalDateString, LocalSlip> {
+function slipsOf(data: LocalData, habitId: string): Map<LocalDateString, LocalSlip> {
   const slips = new Map<LocalDateString, LocalSlip>();
   for (const slip of data.slips ?? []) if (slip.habitId === habitId) slips.set(slip.date, slip);
   return slips;
 }
 
-function madeItOf(data: LocalData, habitId: number): Set<LocalDateString> {
+function madeItOf(data: LocalData, habitId: string): Set<LocalDateString> {
   return new Set((data.madeIt ?? []).filter((mark) => mark.habitId === habitId).map((mark) => mark.date));
 }
 
@@ -152,7 +152,7 @@ function letGoDayOn(
 }
 
 /** A let-go habit's days, oldest first, inclusive (Core `LetGoRules.DayOn`). */
-export function letGoDays(data: LocalData, habitId: number, from: LocalDateString, to: LocalDateString): LetGoToday[] {
+export function letGoDays(data: LocalData, habitId: string, from: LocalDateString, to: LocalDateString): LetGoToday[] {
   const habit = findHabit(data, habitId);
   const slips = slipsOf(data, habitId);
   const madeIt = madeItOf(data, habitId);
@@ -163,7 +163,7 @@ export function letGoDays(data: LocalData, habitId: number, from: LocalDateStrin
 }
 
 /** A let-go habit's stats on `today` (Core `LetGoRules.StatsOn`): paused days neither count nor break a stretch. */
-export function letGoStats(data: LocalData, habitId: number, today: LocalDateString): LetGoStats {
+export function letGoStats(data: LocalData, habitId: string, today: LocalDateString): LetGoStats {
   const start = habitStartDate(findHabit(data, habitId), data.profile.timezone);
   const monthStart = `${today.slice(0, 8)}01`;
   const windowStart = addDays(today, -29);
@@ -269,7 +269,7 @@ function weeklyProgress(habit: LocalHabit, logs: Map<LocalDateString, LocalLog>,
 }
 
 /** The full API `Habit` DTO (today, stats, pausedToday, startDate, routineId, reminderChannels, days, timesPerDay, …). */
-export function habitView(data: LocalData, habitId: number, today: LocalDateString): AnyHabit {
+export function habitView(data: LocalData, habitId: string, today: LocalDateString): AnyHabit {
   const habit = findHabit(data, habitId);
   if (isLocalLetGo(habit)) {
     const start = habitStartDate(habit, data.profile.timezone);
@@ -435,7 +435,7 @@ export function weeklySummary(data: LocalData, today: LocalDateString): WeeklySt
 /** The logs array after one day edit: `{completed:true}` sets count = timesPerDay, `{completed:false}` (a skip) count 0, explicitly not done and `skipped`, `{completed:null}` clears (removes the log), `{count}` absolute (0…timesPerDay; completed = count >= timesPerDay at write time). Every other edit clears `skipped`. Validation of ranges is the caller's. */
 export function writeDay(
   data: LocalData,
-  habitId: number,
+  habitId: string,
   date: LocalDateString,
   edit: { completed: boolean | null } | { count: number },
 ): LocalLog[] {
@@ -452,7 +452,7 @@ export function writeDay(
 }
 
 /** The logs array after the habit's timesPerDay changes to `timesPerDay`, per Core SetScheduleAsync: today's log and every log whose count reaches the new target are recomputed (done when the count reaches it, which also ends a skip, counts above it clamped to it); other done days stay done. */
-export function retarget(data: LocalData, habitId: number, timesPerDay: number, today: LocalDateString): LocalLog[] {
+export function retarget(data: LocalData, habitId: string, timesPerDay: number, today: LocalDateString): LocalLog[] {
   return data.logs.map((l) =>
     l.habitId === habitId && (l.date === today || l.count >= timesPerDay)
       ? retargeted(l, timesPerDay)

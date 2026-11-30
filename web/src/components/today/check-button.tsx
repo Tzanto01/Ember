@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import type { RewardKeyword } from './reward';
 
 /** The id of a habit's check button on Today, so focus can return to it. */
-export const checkButtonId = (habitId: number) => `check-${habitId}`;
+export const checkButtonId = (habitId: string) => `check-${habitId}`;
 
 export interface CheckButtonProps {
   id?: string;

@@ -1,4 +1,5 @@
 import type { Method } from '../http';
+import { compareIds, isNewId, isRecordId, uuidv7 } from '../ids';
 import { addDays, daysBetween, isLocalDate, isValidTimeZone } from '../local-date';
 import {
   builtinMoods,
@@ -193,7 +194,7 @@ export function exportDocument(data: LocalData, journal = true): Record<string, 
   };
 }
 
-function withoutMark(data: LocalData, habitId: number, date: string): LocalMadeItDay[] {
+function withoutMark(data: LocalData, habitId: string, date: string): LocalMadeItDay[] {
   return (data.madeIt ?? []).filter((mark) => mark.habitId !== habitId || mark.date !== date);
 }
 
@@ -353,14 +354,22 @@ function letGoFields(b: Body, errors: Errors): void {
     errors['reminderTimes'] = ['At most 1 for let-go habits.'];
 }
 
-function habitIdsField(value: unknown, errors: Errors): number[] | null {
+function habitIdsField(value: unknown, errors: Errors): string[] | null {
   if (value === null || value === undefined) return null;
-  if (!Array.isArray(value) || !value.every((id) => Number.isInteger(id))) {
+  if (!Array.isArray(value) || !value.every((id) => typeof id === 'string')) {
     errors['habitIds'] = ['Must be a list of habit ids.'];
     return null;
   }
   if (new Set(value).size !== value.length) errors['habitIds'] = ['Each habit can be listed once.'];
-  return value as number[];
+  return value as string[];
+}
+
+/** The id a create asks for (v1.34): its own UUIDv7, or a new one when it names none; anything else is 422 `invalid_id`. */
+function createdId(b: Body): string {
+  const id = b['id'];
+  if (id === undefined || id === null) return uuidv7();
+  if (!isNewId(id)) throw new Problem(422, 'invalid_id');
+  return id;
 }
 
 function rangeOf(
@@ -403,14 +412,14 @@ function routineDto(data: LocalData, routine: LocalRoutine): Routine {
     reminderChannels: routine.reminderChannels,
     habitIds: data.habits
       .filter((h) => h.routineId === routine.id)
-      .sort((a, b) => (a.routinePosition ?? 0) - (b.routinePosition ?? 0) || a.id - b.id)
+      .sort((a, b) => (a.routinePosition ?? 0) - (b.routinePosition ?? 0) || compareIds(a.id, b.id))
       .map((h) => h.id),
     reminderExclusions: [],
     serverReminders: false,
   };
 }
 
-function setMembers(data: LocalData, routineId: number, habitIds: number[]): void {
+function setMembers(data: LocalData, routineId: string, habitIds: string[]): void {
   if (habitIds.some((id) => !data.habits.some((h) => h.id === id))) throw notFound();
   if (data.habits.some((h) => isLocalLetGo(h) && habitIds.includes(h.id)))
     throw invalidField('habitIds', "Let-go habits can't be part of a routine.");
@@ -487,7 +496,7 @@ export class LocalBackend {
     private readonly options: { native: boolean; now?: () => Date },
   ) {
     this.now = options.now ?? (() => new Date());
-    const id = (m: RegExpExecArray, index = 1) => Number(m[index]);
+    const id = (m: RegExpExecArray) => m[1]!;
     const date = (m: RegExpExecArray, index: number) => {
       try {
         return decodeURIComponent(m[index]);
@@ -511,24 +520,24 @@ export class LocalBackend {
       ['GET', /^\/api\/habit-templates$/, async () => json(200, habitTemplates)],
       ['GET', /^\/api\/habits$/, () => this.listHabits()],
       ['POST', /^\/api\/habits$/, (_m, _q, b) => this.createHabit(bodyOf(b))],
-      ['GET', /^\/api\/habits\/(\d+)$/, async (m) => this.habitResult(await this.data(), id(m))],
-      ['PATCH', /^\/api\/habits\/(\d+)$/, (m, _q, b) => this.patchHabit(id(m), bodyOf(b))],
-      ['DELETE', /^\/api\/habits\/(\d+)$/, (m) => this.deleteHabit(id(m))],
-      ['POST', /^\/api\/habits\/(\d+)\/pause$/, (m, _q, b) => this.pauseHabit(id(m), bodyOf(b))],
-      ['GET', /^\/api\/habits\/(\d+)\/days$/, (m, q) => this.habitDays(id(m), q)],
-      ['GET', /^\/api\/habits\/(\d+)\/slips$/, (m, q) => this.listSlips(id(m), q)],
-      ['POST', /^\/api\/habits\/(\d+)\/slips$/, (m, _q, b) => this.addSlip(id(m), bodyOf(b))],
-      ['DELETE', /^\/api\/habits\/(\d+)\/slips\/([^/]+)$/, (m) => this.clearSlips(id(m), date(m, 2))],
-      ['GET', /^\/api\/habits\/(\d+)\/made-it$/, (m, q) => this.listMadeIt(id(m), q)],
-      ['PUT', /^\/api\/habits\/(\d+)\/made-it\/([^/]+)$/, (m) => this.markMadeIt(id(m), date(m, 2))],
-      ['DELETE', /^\/api\/habits\/(\d+)\/made-it\/([^/]+)$/, (m) => this.clearMadeIt(id(m), date(m, 2))],
-      ['PUT', /^\/api\/habits\/(\d+)\/days\/([^/]+)$/, (m, _q, b) => this.writeDay(id(m), date(m, 2), bodyOf(b))],
-      ['DELETE', /^\/api\/habits\/(\d+)\/days\/([^/]+)$/, (m) => this.writeDay(id(m), date(m, 2), null)],
+      ['GET', /^\/api\/habits\/([0-9a-f-]{36})$/, async (m) => this.habitResult(await this.data(), id(m))],
+      ['PATCH', /^\/api\/habits\/([0-9a-f-]{36})$/, (m, _q, b) => this.patchHabit(id(m), bodyOf(b))],
+      ['DELETE', /^\/api\/habits\/([0-9a-f-]{36})$/, (m) => this.deleteHabit(id(m))],
+      ['POST', /^\/api\/habits\/([0-9a-f-]{36})\/pause$/, (m, _q, b) => this.pauseHabit(id(m), bodyOf(b))],
+      ['GET', /^\/api\/habits\/([0-9a-f-]{36})\/days$/, (m, q) => this.habitDays(id(m), q)],
+      ['GET', /^\/api\/habits\/([0-9a-f-]{36})\/slips$/, (m, q) => this.listSlips(id(m), q)],
+      ['POST', /^\/api\/habits\/([0-9a-f-]{36})\/slips$/, (m, _q, b) => this.addSlip(id(m), bodyOf(b))],
+      ['DELETE', /^\/api\/habits\/([0-9a-f-]{36})\/slips\/([^/]+)$/, (m) => this.clearSlips(id(m), date(m, 2))],
+      ['GET', /^\/api\/habits\/([0-9a-f-]{36})\/made-it$/, (m, q) => this.listMadeIt(id(m), q)],
+      ['PUT', /^\/api\/habits\/([0-9a-f-]{36})\/made-it\/([^/]+)$/, (m) => this.markMadeIt(id(m), date(m, 2))],
+      ['DELETE', /^\/api\/habits\/([0-9a-f-]{36})\/made-it\/([^/]+)$/, (m) => this.clearMadeIt(id(m), date(m, 2))],
+      ['PUT', /^\/api\/habits\/([0-9a-f-]{36})\/days\/([^/]+)$/, (m, _q, b) => this.writeDay(id(m), date(m, 2), bodyOf(b))],
+      ['DELETE', /^\/api\/habits\/([0-9a-f-]{36})\/days\/([^/]+)$/, (m) => this.writeDay(id(m), date(m, 2), null)],
       ['GET', /^\/api\/routines$/, async () => this.listRoutines()],
       ['POST', /^\/api\/routines$/, (_m, _q, b) => this.createRoutine(bodyOf(b))],
-      ['PATCH', /^\/api\/routines\/(\d+)$/, (m, _q, b) => this.patchRoutine(id(m), bodyOf(b))],
+      ['PATCH', /^\/api\/routines\/([0-9a-f-]{36})$/, (m, _q, b) => this.patchRoutine(id(m), bodyOf(b))],
       ['PUT', /^\/api\/routines\/order$/, (_m, _q, b) => this.orderRoutines(bodyOf(b))],
-      ['DELETE', /^\/api\/routines\/(\d+)$/, (m) => this.deleteRoutine(id(m))],
+      ['DELETE', /^\/api\/routines\/([0-9a-f-]{36})$/, (m) => this.deleteRoutine(id(m))],
       ['GET', /^\/api\/low-days$/, (_m, q) => this.listLowDays(q)],
       ['PUT', /^\/api\/low-days\/([^/]+)$/, (m) => this.setLowDay(date(m, 1), true)],
       ['DELETE', /^\/api\/low-days\/([^/]+)$/, (m) => this.setLowDay(date(m, 1), false)],
@@ -538,11 +547,11 @@ export class LocalBackend {
       ['PUT', /^\/api\/day-notes\/([^/]+)$/, (m, _q, b) => this.putNote(date(m, 1), bodyOf(b))],
       ['DELETE', /^\/api\/day-notes\/([^/]+)$/, (m) => this.deleteNote(date(m, 1))],
       ['GET', /^\/api\/habit-notes$/, (_m, q) => this.listHabitNotes(q)],
-      ['PUT', /^\/api\/habits\/(\d+)\/notes\/([^/]+)$/, (m, _q, b) => this.putHabitNote(id(m), date(m, 2), bodyOf(b))],
-      ['DELETE', /^\/api\/habits\/(\d+)\/notes\/([^/]+)$/, (m) => this.deleteHabitNote(id(m), date(m, 2))],
+      ['PUT', /^\/api\/habits\/([0-9a-f-]{36})\/notes\/([^/]+)$/, (m, _q, b) => this.putHabitNote(id(m), date(m, 2), bodyOf(b))],
+      ['DELETE', /^\/api\/habits\/([0-9a-f-]{36})\/notes\/([^/]+)$/, (m) => this.deleteHabitNote(id(m), date(m, 2))],
       ['GET', /^\/api\/moods$/, async () => json(200, (await this.data()).moods.map(moodDto))],
       ['POST', /^\/api\/moods$/, (_m, _q, b) => this.createMood(bodyOf(b))],
-      ['PATCH', /^\/api\/moods\/(\d+)$/, (m, _q, b) => this.patchMood(id(m), bodyOf(b))],
+      ['PATCH', /^\/api\/moods\/([0-9a-f-]{36})$/, (m, _q, b) => this.patchMood(id(m), bodyOf(b))],
     ];
   }
 
@@ -669,9 +678,9 @@ export class LocalBackend {
         return d;
       }
       const valid = (key: string) => {
-        const match = /^([hr]):([1-9]\d{0,9})$/.exec(key);
+        const match = /^([hr]):(.+)$/.exec(key);
         if (!match) return false;
-        const id = Number(match[2]);
+        const id = match[2];
         return match[1] === 'r'
           ? d.routines.some((r) => r.id === id)
           : d.habits.some((h) => h.id === id && h.routineId === null);
@@ -702,7 +711,7 @@ export class LocalBackend {
     });
   }
 
-  private habitResult(data: LocalData, id: number, status = 200): Response {
+  private habitResult(data: LocalData, id: string, status = 200): Response {
     if (!data.habits.some((h) => h.id === id)) throw notFound();
     return json(status, habitView(data, id, this.today(data)));
   }
@@ -739,10 +748,10 @@ export class LocalBackend {
     if (letGo) letGoFields(b, errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
-    let created = 0;
+    const created = createdId(b);
     const data = await this.update((d) => {
+      if (d.habits.some((h) => h.id === created)) return d;
       if (d.habits.length >= limits.habits) throw new Problem(409, 'habit_limit');
-      created = d.profile.nextIds.habit++;
       d.habits.push({
         ...(letGo ? { kind: 'letGo' as const } : {}),
         id: created,
@@ -771,7 +780,7 @@ export class LocalBackend {
     return this.habitResult(data, created, 201);
   }
 
-  private async patchHabit(id: number, b: Body): Promise<Response> {
+  private async patchHabit(id: string, b: Body): Promise<Response> {
     const habit = (await this.data()).habits.find((h) => h.id === id);
     if (!habit) throw notFound();
     const errors: Errors = {};
@@ -844,7 +853,7 @@ export class LocalBackend {
     return this.habitResult(data, id);
   }
 
-  private async deleteHabit(id: number): Promise<Response> {
+  private async deleteHabit(id: string): Promise<Response> {
     await this.update((d) => {
       if (!d.habits.some((h) => h.id === id)) throw notFound();
       d.habits = d.habits.filter((h) => h.id !== id);
@@ -857,7 +866,7 @@ export class LocalBackend {
     return empty();
   }
 
-  private async pauseHabit(id: number, b: Body): Promise<Response> {
+  private async pauseHabit(id: string, b: Body): Promise<Response> {
     const until = b['until'];
     if (until !== null && until !== undefined && !isDate(until)) throw invalidField('until', dateMessage);
     const data = await this.update((d) => {
@@ -871,7 +880,7 @@ export class LocalBackend {
     return this.habitResult(data, id);
   }
 
-  private async habitDays(id: number, query: URLSearchParams): Promise<Response> {
+  private async habitDays(id: string, query: URLSearchParams): Promise<Response> {
     const data = await this.data();
     const today = this.today(data);
     const { from, to } = rangeOf(query, today, 13, { notAfterToday: true });
@@ -881,7 +890,7 @@ export class LocalBackend {
     return json(200, habitDays(data, id, from, to, today));
   }
 
-  private async listSlips(id: number, query: URLSearchParams): Promise<Response> {
+  private async listSlips(id: string, query: URLSearchParams): Promise<Response> {
     const data = await this.data();
     const { from, to } = rangeOf(query, this.today(data), 13, { notAfterToday: true });
     const habit = data.habits.find((h) => h.id === id);
@@ -896,7 +905,7 @@ export class LocalBackend {
     );
   }
 
-  private slipHabit(d: LocalData, id: number, date: string, inRange = true): LocalHabit {
+  private slipHabit(d: LocalData, id: string, date: string, inRange = true): LocalHabit {
     const habit = d.habits.find((h) => h.id === id);
     if (!habit) throw notFound();
     if (!isLocalLetGo(habit)) throw invalidField('kind', letGoOnly);
@@ -907,7 +916,7 @@ export class LocalBackend {
     return habit;
   }
 
-  private async addSlip(id: number, b: Body): Promise<Response> {
+  private async addSlip(id: string, b: Body): Promise<Response> {
     const date = b['date'];
     const reason = b['reason'];
     const data = await this.update((d) => {
@@ -928,7 +937,7 @@ export class LocalBackend {
     return this.habitResult(data, id);
   }
 
-  private async clearSlips(id: number, date: string): Promise<Response> {
+  private async clearSlips(id: string, date: string): Promise<Response> {
     const data = await this.update((d) => {
       this.slipHabit(d, id, date, false);
       d.slips = (d.slips ?? []).filter((slip) => slip.habitId !== id || slip.date !== date);
@@ -938,7 +947,7 @@ export class LocalBackend {
     return this.habitResult(data, id);
   }
 
-  private async listMadeIt(id: number, query: URLSearchParams): Promise<Response> {
+  private async listMadeIt(id: string, query: URLSearchParams): Promise<Response> {
     const data = await this.data();
     const { from, to } = rangeOf(query, this.today(data), 13, { notAfterToday: true });
     const habit = data.habits.find((h) => h.id === id);
@@ -953,7 +962,7 @@ export class LocalBackend {
     );
   }
 
-  private async markMadeIt(id: number, date: string): Promise<Response> {
+  private async markMadeIt(id: string, date: string): Promise<Response> {
     if (!isDate(date)) throw invalidField('date', dateMessage);
     const data = await this.update((d) => {
       const habit = this.slipHabit(d, id, date);
@@ -966,7 +975,7 @@ export class LocalBackend {
     return this.habitResult(data, id);
   }
 
-  private async clearMadeIt(id: number, date: string): Promise<Response> {
+  private async clearMadeIt(id: string, date: string): Promise<Response> {
     if (!isDate(date)) throw invalidField('date', dateMessage);
     const data = await this.update((d) => {
       this.slipHabit(d, id, date, false);
@@ -976,7 +985,7 @@ export class LocalBackend {
     return this.habitResult(data, id);
   }
 
-  private async writeDay(id: number, date: string, b: Body | null): Promise<Response> {
+  private async writeDay(id: string, date: string, b: Body | null): Promise<Response> {
     const errors: Errors = {};
     if (!isDate(date)) errors['date'] = [dateMessage];
     const completed = b?.['completed'];
@@ -1027,15 +1036,15 @@ export class LocalBackend {
     const habitIds = habitIdsField(b['habitIds'], errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
-    let created = 0;
+    const created = createdId(b);
     const data = await this.update((d) => {
+      if (d.routines.some((r) => r.id === created)) return d;
       if (d.routines.length >= limits.routines)
         throw new Problem(
           409,
           'conflict',
           `You already have ${limits.routines} routines, the most Ember can hold. Delete one to add another.`,
         );
-      created = d.profile.nextIds.routine++;
       d.routines.push({
         id: created,
         name: name!,
@@ -1048,7 +1057,7 @@ export class LocalBackend {
     return json(201, routineDto(data, data.routines.find((r) => r.id === created)!));
   }
 
-  private async patchRoutine(id: number, b: Body): Promise<Response> {
+  private async patchRoutine(id: string, b: Body): Promise<Response> {
     const errors: Errors = {};
     const nameGiven = b['name'] !== null && b['name'] !== undefined;
     const name = nameGiven ? validName(b['name'], limits.routineName) : null;
@@ -1087,7 +1096,7 @@ export class LocalBackend {
     return empty();
   }
 
-  private async deleteRoutine(id: number): Promise<Response> {
+  private async deleteRoutine(id: string): Promise<Response> {
     await this.update((d) => {
       if (!d.routines.some((r) => r.id === id)) throw notFound();
       d.routines = d.routines.filter((r) => r.id !== id);
@@ -1208,17 +1217,17 @@ export class LocalBackend {
     const data = await this.data();
     const { from, to } = rangeOf(query, this.today(data), limits.rangeDays - 1, { notAfterToday: false });
     const raw = query.get('habitId');
-    if (raw !== null && !/^\d+$/.test(raw)) throw invalidField('habitId', 'Must be a habit id.');
+    if (raw !== null && !isRecordId(raw)) throw invalidField('habitId', 'Must be a habit id.');
     return json(
       200,
       (data.habitNotes ?? [])
-        .filter((n) => n.date >= from && n.date <= to && (raw === null || n.habitId === Number(raw)))
-        .sort((a, b) => a.date.localeCompare(b.date) || a.habitId - b.habitId)
+        .filter((n) => n.date >= from && n.date <= to && (raw === null || n.habitId === raw))
+        .sort((a, b) => a.date.localeCompare(b.date) || compareIds(a.habitId, b.habitId))
         .map((n): HabitNote => ({ habitId: n.habitId, date: n.date, text: n.text })),
     );
   }
 
-  private async putHabitNote(habitId: number, date: string, b: Body): Promise<Response> {
+  private async putHabitNote(habitId: string, date: string, b: Body): Promise<Response> {
     if (!isDate(date)) throw invalidField('date', dateMessage);
     let note: HabitNote | null = null;
     await this.update((d) => {
@@ -1244,7 +1253,7 @@ export class LocalBackend {
     return json(200, note);
   }
 
-  private async deleteHabitNote(habitId: number, date: string): Promise<Response> {
+  private async deleteHabitNote(habitId: string, date: string): Promise<Response> {
     if (!isDate(date)) throw invalidField('date', dateMessage);
     await this.update((d) => {
       if (!d.habits.some((h) => h.id === habitId)) throw notFound();
@@ -1274,17 +1283,24 @@ export class LocalBackend {
     const archived = b['archived'] === true;
     if (Object.keys(errors).length) throw invalid(errors);
 
+    const id = createdId(b);
     let mood: OwnMood | null = null;
     await this.update((d) => {
+      const existing = d.moods.find((m) => m.id === id);
+      if (existing) {
+        mood = moodDto(existing);
+        return d;
+      }
       if (!archived && activeMoods(d) >= limits.activeMoods) throw moodLimit();
-      mood = { id: d.profile.nextIds.mood++, label: label!, emoji: emoji as string | null, archived };
-      d.moods.push(mood);
+      const created = { id, label: label!, emoji: emoji as string | null, archived };
+      d.moods.push(created);
+      mood = moodDto(created);
       return d;
     });
     return json(201, mood);
   }
 
-  private async patchMood(id: number, b: Body): Promise<Response> {
+  private async patchMood(id: string, b: Body): Promise<Response> {
     const errors: Errors = {};
     if (b['encrypted'] !== null && b['encrypted'] !== undefined)
       errors['encrypted'] = ['The private journal is off. Send this as plaintext.'];
@@ -1328,8 +1344,8 @@ function moodLimit(): Problem {
 
 function allowedMood(data: LocalData, mood: string): boolean {
   if ((builtinMoods as readonly string[]).includes(mood)) return true;
-  const match = /^custom:([1-9]\d*)$/.exec(mood);
-  return !!match && data.moods.some((m) => m.id === Number(match[1]) && !m.archived);
+  const match = /^custom:(.+)$/.exec(mood);
+  return !!match && data.moods.some((m) => m.id === match[1] && !m.archived);
 }
 
 async function backupText(store: LocalStore, now: Date): Promise<{ text: string; fileName: string }> {
@@ -1361,7 +1377,6 @@ export function newLocalData(profile: Pick<LocalData['profile'], 'timezone' | 't
       createdAt: now.toISOString(),
       lastBackupAt: null,
       backupReminderSnoozedUntil: null,
-      nextIds: { habit: 1, routine: 1, mood: 1 },
     },
     habits: [],
     logs: [],

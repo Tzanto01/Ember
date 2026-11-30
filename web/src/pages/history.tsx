@@ -41,7 +41,7 @@ async function loadHabits(): Promise<AnyHabit[]> {
   return api.listHabits();
 }
 
-const idFrom = (raw: string | undefined) => (raw === undefined ? null : Number(raw));
+const idFrom = (raw: string | undefined) => raw ?? null;
 
 /** `/history` and `/history/:habitId`: one habit's month calendar with stats, the legend and the day panel. */
 export default function HistoryPage() {
@@ -67,7 +67,7 @@ export default function HistoryPage() {
       ? habits[0]
       : (habits.find((h) => h.id === chosenId) ?? null);
 
-  const [shownMonth, setShownMonth] = useState<{ habitId: number; month: LocalDateString } | null>(null);
+  const [shownMonth, setShownMonth] = useState<{ habitId: string; month: LocalDateString } | null>(null);
   const month =
     selected && today
       ? shownMonth?.habitId === selected.id
@@ -133,7 +133,7 @@ export default function HistoryPage() {
   const canNext = !!month && !!today && canGoNext(month, today);
 
   function choose(event: ChangeEvent<HTMLSelectElement>) {
-    const id = Number(event.target.value);
+    const id = event.target.value;
     setChosenId(id);
     setOpen(null);
     setDayProblem(null);

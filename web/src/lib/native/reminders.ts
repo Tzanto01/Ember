@@ -7,6 +7,7 @@ import { addDays, isLocalDate } from '../local-date';
 import { localModeOn } from '../local/mode';
 import { type AnyHabit, isLetGo, type LocalDateString, type ReminderDestination, type Routine } from '../models';
 import { type OfflineQueue, shouldDrop } from '../offline-queue';
+import { currentId, isRecordId } from '../ids';
 import { asApiError } from '../problem';
 import { notificationColor } from '../theme';
 import { reminderNames } from './reminder-names';
@@ -31,10 +32,11 @@ const issuedKey = 'ember.reminderIssued';
 const plannedKey = 'ember.reminderPlanned';
 const exactAskedKey = 'ember.exactAlarmAsked';
 
+/** A reminder scheduled with "Done"; entries from before v1.34 hold the int `habitId` their notifications carry. */
 interface Issued {
   id: number;
   userId: string;
-  habitId: number;
+  habitId: string | number;
   date: LocalDateString;
 }
 
@@ -56,33 +58,37 @@ const capacitorNotifications = () => import('@capacitor/local-notifications');
 
 /** A validated check-in target from a notification `extra` or a widget tap. */
 export interface CheckInTarget {
-  habitId: number;
+  habitId: string;
   date: LocalDateString;
 }
 
 /**
- * `extra` as a check-in for `userId`: a string `userId` equal to it, a positive integer `habitId` and a real
- * `yyyy-MM-dd` `date`; anything else (other user, routine reminder, malformed) is null.
+ * `extra` as a check-in for `userId`: a string `userId` equal to it, a record id `habitId` (an int from a notification
+ * or widget tap made before v1.34 becomes its {@link legacyId}) and a real `yyyy-MM-dd` `date`; anything else (other
+ * user, routine reminder, malformed) is null.
  */
-export function checkInTarget(extra: unknown, userId: string): CheckInTarget | null {
+export async function checkInTarget(extra: unknown, userId: string): Promise<CheckInTarget | null> {
   if (typeof extra !== 'object' || extra === null) return null;
   const { userId: owner, habitId, date } = extra as Record<string, unknown>;
   if (typeof owner !== 'string' || owner !== userId) return null;
-  if (typeof habitId !== 'number' || !Number.isSafeInteger(habitId) || habitId <= 0) return null;
   if (typeof date !== 'string' || !isLocalDate(date)) return null;
-  return { habitId, date };
+  const id = await currentId('habit', habitId);
+  return isRecordId(id) ? { habitId: id, date } : null;
 }
 
 /** The habit ({@link checkInTarget}) or routine reminder of `userId` that `extra` names; null for anything else, the habit timer's included. */
-function remindedOf(extra: unknown, userId: string): Pick<PlannedReminder, 'habitId' | 'routineId' | 'date'> | null {
+async function remindedOf(
+  extra: unknown,
+  userId: string,
+): Promise<Pick<PlannedReminder, 'habitId' | 'routineId' | 'date'> | null> {
   if (typeof extra !== 'object' || extra === null || (extra as { timer?: unknown }).timer === true) return null;
-  const habit = checkInTarget(extra, userId);
+  const habit = await checkInTarget(extra, userId);
   if (habit) return habit;
   const { userId: owner, routineId, date } = extra as Record<string, unknown>;
   if (typeof owner !== 'string' || owner !== userId) return null;
-  if (typeof routineId !== 'number' || !Number.isSafeInteger(routineId) || routineId <= 0) return null;
   if (typeof date !== 'string' || !isLocalDate(date)) return null;
-  return { routineId, date };
+  const id = await currentId('routine', routineId);
+  return isRecordId(id) ? { routineId: id, date } : null;
 }
 
 /**
@@ -100,7 +106,7 @@ export class Reminders {
   private cleared = 0;
 
   /** Called when a check-in was queued here without going through {@link ApiClient}; set by the composition root. */
-  onCheckIn: ((habitId: number, date: LocalDateString) => void) | null = null;
+  onCheckIn: ((habitId: string, date: LocalDateString) => void) | null = null;
 
   constructor(
     private readonly api: ApiClient,
@@ -217,7 +223,7 @@ export class Reminders {
     extra: unknown,
     queue: OfflineQueue,
   ): Promise<string | null> {
-    const target = checkInTarget(extra, userId);
+    const target = await checkInTarget(extra, userId);
     if (!target || (extra as { timer?: unknown }).timer === true) return null;
     try {
       const loaded = await this.load(userId, timeZone);
@@ -244,10 +250,14 @@ export class Reminders {
       const { EmberWidget } = await this.widget();
       if (typeof EmberWidget.takePending !== 'function') return;
       const { checkIns } = await EmberWidget.takePending();
-      const pending = (Array.isArray(checkIns) ? checkIns : []).flatMap((entry) => {
-        const target = checkInTarget(entry, userId);
-        return target && Number.isSafeInteger(entry.count) && entry.count >= 1 ? [{ target, count: entry.count }] : [];
-      });
+      const pending = (
+        await Promise.all(
+          (Array.isArray(checkIns) ? checkIns : []).map(async (entry) => {
+            const target = await checkInTarget(entry, userId);
+            return target && Number.isSafeInteger(entry.count) && entry.count >= 1 ? [{ target, count: entry.count }] : [];
+          }),
+        )
+      ).flat();
       if (!pending.length) return;
       const loaded = await this.load(userId, timeZone, cleared);
       if (loaded === 'signedOut') return;
@@ -393,7 +403,7 @@ export class Reminders {
       const name =
         reminder.habitId !== undefined
           ? habitName.get(reminder.habitId)
-          : routineName.get(reminder.routineId ?? 0);
+          : routineName.get(reminder.routineId ?? '');
       const named = names && !!name;
       return {
         id: reminder.id,
@@ -516,10 +526,14 @@ export class Reminders {
       if (!delivered.length) return;
       const { notifications: records } = await plugin.getByIds({ ids: delivered.map(({ id }) => id) });
       const done = new Set(
-        records.flatMap(({ id, extra }) => {
-          const reminder = remindedOf(extra, userId);
-          return reminder && settled(habits, routines, reminder) ? [id] : [];
-        }),
+        (
+          await Promise.all(
+            records.map(async ({ id, extra }) => {
+              const reminder = await remindedOf(extra, userId);
+              return reminder && settled(habits, routines, reminder) ? [id] : [];
+            }),
+          )
+        ).flat(),
       );
       const notifications = delivered.filter(({ id }) => done.has(id));
       if (notifications.length) await plugin.removeDeliveredNotifications({ notifications });

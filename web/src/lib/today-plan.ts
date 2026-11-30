@@ -1,4 +1,5 @@
 import { isOffday } from './calendar';
+import { compareIds } from './ids';
 import { startOfWeek } from './local-date';
 import {
   type AnyHabit,
@@ -13,10 +14,10 @@ import {
 } from './models';
 
 /** The Today order key of a habit outside a routine (let-go habits included). */
-export const habitKey = (id: number): string => `h:${id}`;
+export const habitKey = (id: string): string => `h:${id}`;
 
 /** The Today order key of a routine. */
-export const routineKey = (id: number): string => `r:${id}`;
+export const routineKey = (id: string): string => `r:${id}`;
 
 /** A top-level For today item: a habit outside a routine, or a routine with its members that are for today. */
 export type TodayItem =
@@ -81,7 +82,7 @@ function placeOf(habit: Habit, date: LocalDateString): Place {
 
 interface Sortable {
   key: string;
-  id: number;
+  id: string;
   name: string;
   time: TimeOfDay | null;
 }
@@ -94,7 +95,7 @@ function automatic(a: Sortable, b: Sortable): number {
     if (b.time === null) return -1;
     return a.time < b.time ? -1 : 1;
   }
-  return byName.compare(a.name, b.name) || a.id - b.id || a.key.localeCompare(b.key);
+  return byName.compare(a.name, b.name) || compareIds(a.id, b.id) || compareIds(a.key, b.key);
 }
 
 /**
@@ -142,7 +143,7 @@ export function planToday(
 ): TodayPlan {
   const build = buildHabits(habits);
   const byId = new Map(build.map((h) => [h.id, h]));
-  const placed = new Set<number>();
+  const placed = new Set<string>();
   const today: (TodayItem & Sortable)[] = [];
   const notToday: (NotTodayItem & Sortable)[] = [];
   const later = (habit: Habit, reason: NotTodayReason) =>
@@ -244,9 +245,9 @@ export function orderAfterMove(
 
 /** A routine's full `habitIds` after its shown members were rearranged to `next`; hidden members keep their slots. */
 export function routineOrderAfterMove(
-  habitIds: readonly number[],
-  next: readonly number[],
-): number[] {
+  habitIds: readonly string[],
+  next: readonly string[],
+): string[] {
   const shown = new Set(next);
   let n = 0;
   return habitIds.map((id) => (shown.has(id) ? next[n++]! : id));
