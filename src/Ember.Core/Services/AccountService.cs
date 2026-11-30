@@ -1,4 +1,5 @@
 using Ember.Core.Data;
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Privacy;
 using Microsoft.EntityFrameworkCore;
@@ -134,22 +135,7 @@ public partial class AccountService
     /// <paramref name="withHabitNotes"/> (the full export).
     /// </summary>
     public Task<User?> GetUserForExportAsync(Guid userId, bool withHabitNotes = false)
-        => (withHabitNotes ? _db.Users.Include(u => u.Habits).ThenInclude(h => h.Notes) : (IQueryable<User>)_db.Users)
-            .AsNoTracking()
-            .Include(u => u.Logins)
-            .Include(u => u.Habits).ThenInclude(h => h.Logs)
-            .Include(u => u.Habits).ThenInclude(h => h.Slips)
-            .Include(u => u.Habits).ThenInclude(h => h.MadeItDays)
-            .Include(u => u.DayMarks)
-            .Include(u => u.PushSubscriptions)
-            .Include(u => u.ReminderPhones)
-            .Include(u => u.Routines)
-            .Include(u => u.DayNotes)
-            .Include(u => u.Moods)
-            .Include(u => u.JournalKey)
-            .Include(u => u.Helps)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(u => u.Id == userId);
+        => DataDocumentBuilder.LoadUserAsync(_db, userId, withHabitNotes);
 
     /// <summary>
     /// The web export's feedback reports linked to the user (oldest first), without their pictures, and the user's sign-in sessions (oldest first).

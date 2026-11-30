@@ -69,7 +69,8 @@ internal static class GoldenFile
         }
     }
 
-    private static List<string[]> ParseCsv(string text)
+    /// <summary>The rows of a CSV text, each as its unquoted cells.</summary>
+    public static List<string[]> ParseCsv(string text)
     {
         var rows = new List<string[]>();
         var cells = new List<string>();

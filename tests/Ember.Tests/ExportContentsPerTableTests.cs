@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Ember.Core.Data;
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Privacy;
 using Ember.Core.Services;
@@ -14,7 +16,7 @@ namespace Ember.Tests;
 /// <summary>
 /// Pins, on Postgres, which part of the export holds each registry entity through the real web and Discord loaders (feedback and session
 /// metadata among them, web only, decision D7), and that the entities registered as never exported, the session id and widget key hash,
-/// other people's or anonymous feedback leave no trace in the JSON or CSV.
+/// other people's or anonymous feedback leave no trace in the JSON or CSV, of the format version 2 export and of the data document.
 /// </summary>
 [Collection("Postgres")]
 public class ExportContentsPerTableTests(PostgresFixture postgres)
@@ -238,6 +240,39 @@ public class ExportContentsPerTableTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task DataDocument_HoldsEveryExportedEntityInItsSection_AndTheDiscordOneOnlyTheWebAndDiscordEntities()
+    {
+        await using var host = await SeededHostAsync();
+
+        var (web, discord) = await host.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<EmberDbContext>();
+            return ((await DataDocumentBuilder.BuildAsync(db, UserId))!.ToJson(), (await DataDocumentBuilder.BuildAsync(db, UserId, forDiscord: true))!.ToJson());
+        });
+
+        using var webJson = JsonDocument.Parse(web);
+        using var discordJson = JsonDocument.Parse(discord);
+        foreach (var entity in DataLifecycle.Entities.Where(e => e.Section is not null))
+        {
+            var path = entity.Entity == typeof(IdentityUserLogin<Guid>) ? "account.discordId" : entity.Section!.Path;
+            Holds(webJson.RootElement, path).Should().BeTrue($"the web document holds {entity.Entity.Name} in {path}");
+            Holds(discordJson.RootElement, path).Should().Be(entity.Export == ExportRule.WebAndDiscord, $"{entity.Entity.Name} is {entity.Export}");
+        }
+    }
+
+    private static bool Holds(JsonElement root, string path)
+    {
+        foreach (var name in path.Split('.'))
+            root = root.GetProperty(name);
+        return root.ValueKind switch
+        {
+            JsonValueKind.Array => root.GetArrayLength() > 0,
+            JsonValueKind.Null => false,
+            _ => true,
+        };
+    }
+
+    [DockerFact]
     public async Task NeverExportedEntitiesAndSecrets_AreInNeitherTheJsonNorTheCsvOfEitherExport()
     {
         await using var host = await SeededHostAsync();
@@ -250,7 +285,14 @@ public class ExportContentsPerTableTests(PostgresFixture postgres)
 
             var discord = (await accounts.GetUserForExportAsync(
                 await sp.GetRequiredService<HabitService>().FindDiscordUserAsync((ulong)TestUsers.DiscordIdOf(UserId))))!;
-            return new[] { BuildJson(web, feedbackAndSessions: linked), BuildCsv(web, feedbackAndSessions: linked), BuildJson(discord, forDiscord: true), BuildCsv(discord, forDiscord: true) };
+            var db = sp.GetRequiredService<EmberDbContext>();
+            var webDocument = (await DataDocumentBuilder.BuildAsync(db, UserId))!;
+            var discordDocument = (await DataDocumentBuilder.BuildAsync(db, UserId, forDiscord: true))!;
+            return new[]
+            {
+                BuildJson(web, feedbackAndSessions: linked), BuildCsv(web, feedbackAndSessions: linked), BuildJson(discord, forDiscord: true), BuildCsv(discord, forDiscord: true),
+                webDocument.ToJson(), DocumentCsv.Build(webDocument), discordDocument.ToJson(), DocumentCsv.Build(discordDocument),
+            };
         });
 
         foreach (var marker in NeverExportedMarkers.Values.SelectMany(m => m).Concat(SecretMarkers))

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 
@@ -407,22 +408,7 @@ public static class ExportBuilder
             if (index < 0) throw new ArgumentException($"Unknown CSV column {column}.", nameof(cells));
             row[index] = value;
         }
-        csv.AppendJoin(',', row.Select((value, i) => Cell(value, !IsBase64Column(CsvColumns[i]))));
+        csv.AppendJoin(',', row.Select((value, i) => DocumentCsv.Cell(value, !DocumentCsv.IsBase64Column(CsvColumns[i]))));
         csv.Append("\r\n");
-    }
-
-    private static bool IsBase64Column(string column)
-        => column is "cipher_iv" or "cipher_text" or "helps_encrypted" || column.StartsWith("passphrase_", StringComparison.Ordinal)
-           || column.StartsWith("recovery_", StringComparison.Ordinal);
-
-    private static string Cell(string value, bool formulaGuard)
-    {
-        var trimmed = value.TrimStart(' ', '\t', '\r', '\n');
-        if (formulaGuard && ((trimmed.Length > 0 && trimmed[0] is '=' or '+' or '-' or '@') || (value.Length > 0 && value[0] is '\t' or '\r')))
-            value = "'" + value;
-
-        return value.IndexOfAny([',', '"', '\r', '\n']) >= 0
-            ? "\"" + value.Replace("\"", "\"\"") + "\""
-            : value;
     }
 }
