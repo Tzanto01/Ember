@@ -7,7 +7,7 @@ public class HabitSlip
     public static readonly IReadOnlyList<string> ReasonIds = ["stressed", "bored", "tired", "lonely", "sad", "aroundOthers", "other"];
 
     public int Id { get; set; }
-    public int HabitId { get; set; }
+    public Guid HabitId { get; set; }
 
     /// <summary>The user's local calendar date (in <see cref="UserSettings.Timezone"/>) of the slips.</summary>
     public DateOnly Date { get; set; }

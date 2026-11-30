@@ -4,11 +4,11 @@ namespace Ember.Core.Rules;
 
 /// <summary>
 /// A habit as a create or an import sends it, each field as sent (null when missing). <c>ReminderTimes</c>, when sent, replaces
-/// <c>ReminderTime</c>. A pill slot's missing name or note is sent as empty.
+/// <c>ReminderTime</c>. A pill slot's missing name or note is sent as empty. <c>Id</c> is the id the creator chose, if any.
 /// </summary>
 public sealed record HabitDraft(
     string? Name, string? ReminderTime, string? Frequency, int? WeeklyTarget, string?[]? Days, int? TimesPerDay, string?[]? ReminderTimes,
-    string? Kind, int? TimerMinutes, string? Picture, int? PortionAmount, string? PortionUnit, PillSlot?[]? PillSlots = null);
+    string? Kind, int? TimerMinutes, string? Picture, int? PortionAmount, string? PortionUnit, PillSlot?[]? PillSlots = null, Guid? Id = null);
 
 /// <summary>
 /// A change to a habit as a PATCH sends it, each field as sent (null keeps it); the clear flags remove the reminder, the timer or the
@@ -76,7 +76,7 @@ public static class HabitValidation
         var pillSlots = ValidatePillSlots(draft.PillSlots, PictureRules.Apply(default, picture, draft.PortionAmount, portionUnit).Picture,
             errors);
         return (new HabitDefinition(name ?? "", kind ?? HabitKind.Build, frequency ?? FrequencyType.Daily, draft.WeeklyTarget, days, timesPerDay,
-            reminder, reminderTimes, draft.TimerMinutes, picture, draft.PortionAmount, portionUnit, pillSlots), errors);
+            reminder, reminderTimes, draft.TimerMinutes, picture, draft.PortionAmount, portionUnit, pillSlots, draft.Id), errors);
     }
 
     /// <summary>

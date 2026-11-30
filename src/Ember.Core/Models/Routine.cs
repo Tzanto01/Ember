@@ -3,7 +3,7 @@ namespace Ember.Core.Models;
 /// <summary>A named, ordered group of habits with an optional shared reminder.</summary>
 public class Routine
 {
-    public int Id { get; set; }
+    public Guid Id { get; set; }
     public Guid UserId { get; set; }
     public string Name { get; set; } = string.Empty;
 

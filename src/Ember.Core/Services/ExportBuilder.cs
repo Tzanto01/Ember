@@ -107,21 +107,21 @@ public static class ExportBuilder
     /// <c>PillSlots</c> are the pill box slots, each a <c>name</c> and a <c>note</c> (empty when unset); empty unless the picture is pills.
     /// </summary>
     public sealed record HabitRecord(
-        int Id, string Name, string Frequency, int? WeeklyTarget,
+        Guid Id, string Name, string Frequency, int? WeeklyTarget,
         TimeOnly? ReminderTime, DateOnly? PausedUntil, DateOnly? PausedFrom, DateTime CreatedAt, DateTime? NextReminderUtc,
         List<string> ReminderExclusions, List<string>? Days, int TimesPerDay, int? TimerMinutes,
-        string? Picture, int? PortionAmount, string? PortionUnit, bool PictureOfferAnswered, List<PillSlot> PillSlots, int? RoutineId, int? RoutinePosition,
+        string? Picture, int? PortionAmount, string? PortionUnit, bool PictureOfferAnswered, List<PillSlot> PillSlots, Guid? RoutineId, int? RoutinePosition,
         List<TimeOnly> ReminderTimes, string Kind);
 
     /// <summary>The slips of a let-go habit on one local day: how many and the reason ids picked (may be empty).</summary>
-    public sealed record SlipRecord(int HabitId, DateOnly Date, int Count, List<string> Reasons);
+    public sealed record SlipRecord(Guid HabitId, DateOnly Date, int Count, List<string> Reasons);
 
     /// <summary>A let-go habit's "made it today" mark on one local day.</summary>
-    public sealed record MadeItDayRecord(int HabitId, DateOnly Date);
+    public sealed record MadeItDayRecord(Guid HabitId, DateOnly Date);
 
     /// <summary>One routine; its members are the habits with its <c>RoutineId</c>. Timestamps are UTC. <c>ReminderExclusions</c> as for a habit.</summary>
     public sealed record RoutineRecord(
-        int Id, string Name, TimeOnly? ReminderTime, DateTime? NextReminderUtc, List<string> ReminderExclusions, DateTime CreatedAt);
+        Guid Id, string Name, TimeOnly? ReminderTime, DateTime? NextReminderUtc, List<string> ReminderExclusions, DateTime CreatedAt);
 
     /// <summary>A client-side AES-GCM ciphertext as stored (<c>V</c> format version, base64 <c>Iv</c> and <c>Ct</c>).</summary>
     public sealed record EncryptedRecord(int V, string Iv, string Ct);
@@ -130,10 +130,10 @@ public static class ExportBuilder
     public sealed record DayNoteRecord(DateOnly Date, string? Text, string? Mood, EncryptedRecord? Encrypted);
 
     /// <summary>The note on one habit for one local day: plaintext <c>Text</c>, or <c>Encrypted</c> with <c>Text</c> null.</summary>
-    public sealed record HabitNoteRecord(int HabitId, DateOnly Date, string? Text, EncryptedRecord? Encrypted);
+    public sealed record HabitNoteRecord(Guid HabitId, DateOnly Date, string? Text, EncryptedRecord? Encrypted);
 
     /// <summary>One own mood: plaintext <c>Label</c>/<c>Emoji</c>, or <c>Encrypted</c> with both null. <c>CreatedAt</c> is UTC.</summary>
-    public sealed record MoodRecord(int Id, string? Label, string? Emoji, bool Archived, EncryptedRecord? Encrypted, DateTime CreatedAt);
+    public sealed record MoodRecord(Guid Id, string? Label, string? Emoji, bool Archived, EncryptedRecord? Encrypted, DateTime CreatedAt);
 
     /// <summary>The journal key wrapped by the passphrase-derived key (base64).</summary>
     public sealed record PassphraseWrapRecord(string Salt, int Iterations, string Iv, string Wrapped);
@@ -158,7 +158,7 @@ public static class ExportBuilder
     /// <c>Completed</c> is the stored done flag (set when <c>Count</c> reached the target at the time of the check-in);
     /// <c>Skipped</c> is true for a day written by a skip (<see cref="HabitLog.Skipped"/>).
     /// </summary>
-    public sealed record LogRecord(int HabitId, DateOnly Date, bool Completed, string? GuildId, int Count, bool Skipped);
+    public sealed record LogRecord(Guid HabitId, DateOnly Date, bool Completed, string? GuildId, int Count, bool Skipped);
 
     /// <summary>One mark on a local day, such as a low day (<c>Kind</c> = <c>low_day</c>).</summary>
     public sealed record DayMarkRecord(DateOnly Date, string Kind);
@@ -250,7 +250,7 @@ public static class ExportBuilder
                     n.Date, n.Text, n.Mood, Encrypted(n.CipherVersion, n.CipherIv, n.CipherText))).ToList()
                 : null,
             full
-                ? user.Moods.OrderBy(m => m.Id).Select(m => new MoodRecord(
+                ? user.Moods.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).Select(m => new MoodRecord(
                     m.Id, m.Label, m.Emoji, m.Archived, Encrypted(m.CipherVersion, m.CipherIv, m.CipherText),
                     DateTime.SpecifyKind(m.CreatedAt, DateTimeKind.Utc))).ToList()
                 : null,
@@ -316,7 +316,7 @@ public static class ExportBuilder
             ("discord_weekly_summary", Bool(s.DiscordWeeklySummary)));
 
         foreach (var h in doc.Habits)
-            AppendRow(csv, "habit", ("habit_id", Num(h.Id)), ("name", h.Name), ("frequency", h.Frequency),
+            AppendRow(csv, "habit", ("habit_id", h.Id.ToString()), ("name", h.Name), ("frequency", h.Frequency),
                 ("weekly_target", h.WeeklyTarget is { } t ? Num(t) : ""), ("reminder_time", string.Join(';', h.ReminderTimes.Select(r => Time(r)))),
                 ("paused_until", Date(h.PausedUntil)), ("paused_from", Date(h.PausedFrom)),
                 ("created_at", Utc(h.CreatedAt)), ("next_reminder_utc", Utc(h.NextReminderUtc)),
@@ -325,19 +325,19 @@ public static class ExportBuilder
                 ("picture", h.Picture ?? ""), ("portion_amount", h.PortionAmount is { } amount ? Num(amount) : ""),
                 ("portion_unit", h.PortionUnit ?? ""), ("picture_offer_answered", Bool(h.PictureOfferAnswered)),
                 ("pill_slots", h.PillSlots.Count == 0 ? "" : JsonSerializer.Serialize(h.PillSlots, PillSlotsJson)),
-                ("routine_id", h.RoutineId is { } r ? Num(r) : ""),
+                ("routine_id", h.RoutineId is { } r ? r.ToString() : ""),
                 ("routine_position", h.RoutinePosition is { } p ? Num(p) : ""), ("kind", h.Kind));
 
         foreach (var l in doc.Logs)
-            AppendRow(csv, "log", ("habit_id", Num(l.HabitId)), ("date", Date(l.Date)), ("completed", Bool(l.Completed)),
+            AppendRow(csv, "log", ("habit_id", l.HabitId.ToString()), ("date", Date(l.Date)), ("completed", Bool(l.Completed)),
                 ("guild_id", l.GuildId ?? ""), ("count", Num(l.Count)), ("skipped", Bool(l.Skipped)));
 
         foreach (var sl in doc.Slips ?? [])
-            AppendRow(csv, "slip", ("habit_id", Num(sl.HabitId)), ("date", Date(sl.Date)), ("count", Num(sl.Count)),
+            AppendRow(csv, "slip", ("habit_id", sl.HabitId.ToString()), ("date", Date(sl.Date)), ("count", Num(sl.Count)),
                 ("reasons", string.Join(';', sl.Reasons)));
 
         foreach (var m in doc.MadeItDays ?? [])
-            AppendRow(csv, "made_it", ("habit_id", Num(m.HabitId)), ("date", Date(m.Date)));
+            AppendRow(csv, "made_it", ("habit_id", m.HabitId.ToString()), ("date", Date(m.Date)));
 
         foreach (var m in doc.DayMarks)
             AppendRow(csv, "day_mark", ("date", Date(m.Date)), ("kind", m.Kind));
@@ -350,7 +350,7 @@ public static class ExportBuilder
             AppendRow(csv, "phone", ("label", p.Label), ("enabled", Bool(p.Enabled)), ("created_at", Utc(p.CreatedAt)));
 
         foreach (var r in doc.Routines ?? [])
-            AppendRow(csv, "routine", ("routine_id", Num(r.Id)), ("name", r.Name), ("reminder_time", Time(r.ReminderTime)),
+            AppendRow(csv, "routine", ("routine_id", r.Id.ToString()), ("name", r.Name), ("reminder_time", Time(r.ReminderTime)),
                 ("next_reminder_utc", Utc(r.NextReminderUtc)), ("reminder_exclusions", string.Join(';', r.ReminderExclusions)),
                 ("created_at", Utc(r.CreatedAt)));
 
@@ -358,10 +358,10 @@ public static class ExportBuilder
             AppendRow(csv, "day_note", [("date", Date(n.Date)), ("text", n.Text ?? ""), ("mood", n.Mood ?? ""), .. Cipher(n.Encrypted)]);
 
         foreach (var n in doc.HabitNotes ?? [])
-            AppendRow(csv, "habit_note", [("habit_id", Num(n.HabitId)), ("date", Date(n.Date)), ("text", n.Text ?? ""), .. Cipher(n.Encrypted)]);
+            AppendRow(csv, "habit_note", [("habit_id", n.HabitId.ToString()), ("date", Date(n.Date)), ("text", n.Text ?? ""), .. Cipher(n.Encrypted)]);
 
         foreach (var m in doc.Moods ?? [])
-            AppendRow(csv, "mood", [("mood_id", Num(m.Id)), ("label", m.Label ?? ""), ("emoji", m.Emoji ?? ""),
+            AppendRow(csv, "mood", [("mood_id", m.Id.ToString()), ("label", m.Label ?? ""), ("emoji", m.Emoji ?? ""),
                 ("archived", Bool(m.Archived)), ("created_at", Utc(m.CreatedAt)), .. Cipher(m.Encrypted)]);
 
         if (doc.JournalKey is { } k)

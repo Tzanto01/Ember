@@ -10,10 +10,10 @@ public class ReminderMessage
     public Guid UserId { get; set; }
 
     /// <summary>The habit of a habit reminder; null for a routine reminder.</summary>
-    public int? HabitId { get; set; }
+    public Guid? HabitId { get; set; }
 
     /// <summary>The routine of a routine reminder; null for a habit reminder.</summary>
-    public int? RoutineId { get; set; }
+    public Guid? RoutineId { get; set; }
 
     /// <summary>The user's local day the reminder was sent for.</summary>
     public DateOnly Date { get; set; }

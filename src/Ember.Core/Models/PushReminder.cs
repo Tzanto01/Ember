@@ -9,8 +9,8 @@ public class PushReminder
 {
     public int Id { get; set; }
     public Guid UserId { get; set; }
-    public int? HabitId { get; set; }
-    public int? RoutineId { get; set; }
+    public Guid? HabitId { get; set; }
+    public Guid? RoutineId { get; set; }
 
     /// <summary>The user's local day the reminder was sent for.</summary>
     public DateOnly Date { get; set; }

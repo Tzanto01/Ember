@@ -1,5 +1,6 @@
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ember.Core.Services;
@@ -113,7 +114,7 @@ public partial class JournalService
     /// The notes on the user's habits from <paramref name="from"/> to <paramref name="to"/> (inclusive), oldest first, only of
     /// <paramref name="habitId"/> when set.
     /// </summary>
-    public Task<List<HabitNote>> GetHabitNotesAsync(Guid userId, DateOnly from, DateOnly to, int? habitId = null)
+    public Task<List<HabitNote>> GetHabitNotesAsync(Guid userId, DateOnly from, DateOnly to, Guid? habitId = null)
         => _db.HabitNotes
             .AsNoTracking()
             .Where(n => n.Habit.UserId == userId && n.Date >= from && n.Date <= to && (habitId == null || n.HabitId == habitId))
@@ -126,7 +127,7 @@ public partial class JournalService
     /// (<see cref="NoteWriteResult.ConsentRequired"/>); <see cref="NoteWriteResult.NotFound"/> when the habit isn't the user's.
     /// Callers validate the values and the date range.
     /// </summary>
-    public async Task<(NoteWriteResult Result, HabitNote? Note)> SetHabitNoteAsync(Guid userId, int habitId, DateOnly date, string? text,
+    public async Task<(NoteWriteResult Result, HabitNote? Note)> SetHabitNoteAsync(Guid userId, Guid habitId, DateOnly date, string? text,
         JournalCipher? cipher)
     {
         if (!await _consent.HasHealthDataConsentAsync(userId)) return (NoteWriteResult.ConsentRequired, null);
@@ -156,7 +157,7 @@ public partial class JournalService
     }
 
     /// <summary>Deletes the note on the user's habit for <paramref name="date"/>, if there is one. False when the habit isn't the user's.</summary>
-    public async Task<bool> DeleteHabitNoteAsync(Guid userId, int habitId, DateOnly date)
+    public async Task<bool> DeleteHabitNoteAsync(Guid userId, Guid habitId, DateOnly date)
     {
         if (!await _db.Habits.AnyAsync(h => h.Id == habitId && h.UserId == userId)) return false;
 
@@ -166,10 +167,10 @@ public partial class JournalService
 
     /// <summary>All the user's own moods, archived ones included, ordered by id.</summary>
     public Task<List<Mood>> GetMoodsAsync(Guid userId)
-        => _db.Moods.AsNoTracking().Where(m => m.UserId == userId).OrderBy(m => m.Id).ToListAsync();
+        => _db.Moods.AsNoTracking().Where(m => m.UserId == userId).OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).ToListAsync();
 
     /// <summary>The user's own mood, or null when it doesn't exist or isn't theirs.</summary>
-    public Task<Mood?> GetMoodAsync(Guid userId, int moodId)
+    public Task<Mood?> GetMoodAsync(Guid userId, Guid moodId)
         => _db.Moods.AsNoTracking().FirstOrDefaultAsync(m => m.Id == moodId && m.UserId == userId);
 
     /// <summary>
@@ -177,13 +178,13 @@ public partial class JournalService
     /// Needs the health-data consent (<see cref="MoodWriteResult.ConsentRequired"/>).
     /// </summary>
     public async Task<(MoodWriteResult Result, Mood? Mood)> AddMoodAsync(Guid userId, string? label, string? emoji, JournalCipher? cipher,
-        bool archived)
+        bool archived, Guid? id = null)
     {
         if (!await _consent.HasHealthDataConsentAsync(userId)) return (MoodWriteResult.ConsentRequired, null);
         if (!archived && await CountActiveMoodsAsync(userId) >= MaxActiveMoodsPerUser)
             return (MoodWriteResult.LimitReached, null);
 
-        var mood = new Mood { UserId = userId, Archived = archived, CreatedAt = _time.GetUtcNow().UtcDateTime };
+        var mood = new Mood { Id = id ?? Ids.New(), UserId = userId, Archived = archived, CreatedAt = _time.GetUtcNow().UtcDateTime };
         ApplyMood(mood, label, emoji, cipher);
         _db.Moods.Add(mood);
         await _db.SaveChangesAsync();
@@ -195,7 +196,7 @@ public partial class JournalService
     /// <paramref name="cipher"/> stores it encrypted; with neither, only <paramref name="archived"/> (when set) changes. Needs the
     /// health-data consent (<see cref="MoodWriteResult.ConsentRequired"/>), checked before the mood is looked up.
     /// </summary>
-    public async Task<(MoodWriteResult Result, Mood? Mood)> EditMoodAsync(Guid userId, int moodId, string? label, string? emoji,
+    public async Task<(MoodWriteResult Result, Mood? Mood)> EditMoodAsync(Guid userId, Guid moodId, string? label, string? emoji,
         JournalCipher? cipher, bool? archived)
     {
         if (!await _consent.HasHealthDataConsentAsync(userId)) return (MoodWriteResult.ConsentRequired, null);

@@ -39,17 +39,18 @@ public partial class HabitService
 
     /// <summary>
     /// Creates a routine at the end of the user's list. <paramref name="habitIds"/> (ordered) become its members,
-    /// moving them out of any other routine.
+    /// moving them out of any other routine. <paramref name="id"/> is the id the creator chose; null gets a new one.
     /// </summary>
     /// <exception cref="ArgumentException">One of <paramref name="habitIds"/> is a let-go habit; nothing is written.</exception>
     public async Task<(RoutineWriteResult Result, Routine? Routine)> AddRoutineAsync(Guid userId, string name, TimeOnly? reminderTime,
-        IReadOnlyCollection<string>? reminderExclusions, IReadOnlyList<int>? habitIds)
+        IReadOnlyCollection<string>? reminderExclusions, IReadOnlyList<Guid>? habitIds, Guid? id = null)
     {
         if (await _db.Routines.CountAsync(r => r.UserId == userId) >= Limits.RoutinesPerUser)
             return (RoutineWriteResult.LimitReached, null);
 
         var routine = new Routine
         {
+            Id = id ?? Ids.New(),
             UserId = userId,
             Name = name,
             ReminderTime = reminderTime,
@@ -72,8 +73,8 @@ public partial class HabitService
     /// listed habits move into this routine, members not listed leave it.
     /// </summary>
     /// <exception cref="ArgumentException">One of <paramref name="habitIds"/> is a let-go habit; nothing is written.</exception>
-    public async Task<RoutineWriteResult> EditRoutineAsync(Guid userId, int routineId, string? name, TimeOnly? reminderTime,
-        bool clearReminder, IReadOnlyCollection<string>? reminderExclusions, IReadOnlyList<int>? habitIds)
+    public async Task<RoutineWriteResult> EditRoutineAsync(Guid userId, Guid routineId, string? name, TimeOnly? reminderTime,
+        bool clearReminder, IReadOnlyCollection<string>? reminderExclusions, IReadOnlyList<Guid>? habitIds)
     {
         var routine = await _db.Routines
             .Include(r => r.Habits)
@@ -100,7 +101,7 @@ public partial class HabitService
     }
 
     /// <summary>Puts the user's routines in the order of <paramref name="routineIds"/>, which must list each of them once.</summary>
-    public async Task<RoutineOrderResult> SetRoutineOrderAsync(Guid userId, IReadOnlyList<int> routineIds)
+    public async Task<RoutineOrderResult> SetRoutineOrderAsync(Guid userId, IReadOnlyList<Guid> routineIds)
     {
         var routines = await _db.Routines.Where(r => r.UserId == userId).ToDictionaryAsync(r => r.Id);
         if (routineIds.Count != routines.Count || routineIds.Distinct().Count() != routines.Count
@@ -114,7 +115,7 @@ public partial class HabitService
     }
 
     /// <summary>Deletes the user's routine; its habits stay, ungrouped. False when the routine isn't the user's.</summary>
-    public async Task<bool> DeleteRoutineAsync(Guid userId, int routineId)
+    public async Task<bool> DeleteRoutineAsync(Guid userId, Guid routineId)
         => await _db.Routines
             .Where(r => r.Id == routineId && r.UserId == userId)
             .ExecuteDeleteAsync() == 1;
@@ -124,7 +125,7 @@ public partial class HabitService
     /// False, changing nothing, when any id isn't one of the user's habits.
     /// </summary>
     /// <exception cref="ArgumentException">One of the habits is a let-go habit, which can't be in a routine; nothing is changed.</exception>
-    private async Task<bool> SetRoutineHabitsAsync(Guid userId, Routine routine, IReadOnlyList<int> habitIds)
+    private async Task<bool> SetRoutineHabitsAsync(Guid userId, Routine routine, IReadOnlyList<Guid> habitIds)
     {
         var listed = await _db.Habits
             .Where(h => h.UserId == userId && habitIds.Contains(h.Id))

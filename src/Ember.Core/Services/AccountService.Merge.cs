@@ -29,7 +29,7 @@ public partial class AccountService
 
         var habitNames = await _db.Habits
             .Where(h => h.UserId == sourceUserId)
-            .OrderBy(h => h.Id)
+            .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)
             .Select(h => h.Name)
             .ToListAsync(cancellationToken);
         var logs = await _db.HabitLogs.CountAsync(l => l.Habit.UserId == sourceUserId, cancellationToken);
@@ -154,7 +154,7 @@ public partial class AccountService
         {
             var plaintext = await _db.Moods
                 .Where(m => (m.UserId == targetUserId || m.UserId == sourceUserId) && m.CipherVersion == null && m.Label != null)
-                .OrderBy(m => m.Id)
+                .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
                 .Select(m => new { m.Id, m.UserId, m.Label })
                 .ToListAsync(cancellationToken);
             foreach (var source in plaintext.Where(m => m.UserId == sourceUserId))

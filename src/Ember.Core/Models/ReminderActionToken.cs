@@ -14,7 +14,7 @@ public class ReminderActionToken
 
     public Guid UserId { get; set; }
 
-    public int HabitId { get; set; }
+    public Guid HabitId { get; set; }
 
     /// <summary>The user's local day the reminder was sent for; the check-in goes to this day.</summary>
     public DateOnly Day { get; set; }

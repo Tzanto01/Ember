@@ -8,7 +8,7 @@ namespace Ember.Core.Models;
 public class HabitNote
 {
     public int Id { get; set; }
-    public int HabitId { get; set; }
+    public Guid HabitId { get; set; }
 
     /// <summary>The user's local calendar date (in <see cref="UserSettings.Timezone"/>).</summary>
     public DateOnly Date { get; set; }

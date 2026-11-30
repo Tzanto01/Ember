@@ -31,9 +31,9 @@ public partial class HabitService
         FrequencyType frequency = FrequencyType.Daily, int? weeklyTarget = null, IReadOnlyCollection<string>? reminderExclusions = null,
         ScheduleDays? days = null, int timesPerDay = 1, IReadOnlyCollection<TimeOnly>? reminderTimes = null, HabitKind kind = HabitKind.Build,
         int? timerMinutes = null, HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null,
-        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null)
+        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null, Guid? id = null)
         => AddHabitAsync(userId, new HabitDefinition(name, kind, frequency, weeklyTarget, days, timesPerDay, reminderTime, reminderTimes,
-            timerMinutes, picture, portionAmount, portionUnit, pillSlots), reminderExclusions, pictureOfferAnswered);
+            timerMinutes, picture, portionAmount, portionUnit, pillSlots, id), reminderExclusions, pictureOfferAnswered);
 
     /// <summary>
     /// Creates the habit <paramref name="definition"/> makes (<see cref="HabitDefinition.ToHabit"/>) for the user. Needs the health-data
@@ -62,7 +62,7 @@ public partial class HabitService
         return (HabitWriteResult.Saved, habit);
     }
 
-    public async Task<Habit?> GetHabitAsync(Guid userId, int habitId)
+    public async Task<Habit?> GetHabitAsync(Guid userId, Guid habitId)
     {
         return await _db.Habits
             .Include(h => h.Logs)
@@ -126,7 +126,7 @@ public partial class HabitService
     /// (<see cref="DayEditResult.ConsentRequired"/>); <see cref="ClearDayAsync"/> doesn't. A skip (not done) on the local today ends that
     /// day's reminders whichever channel it came from (<see cref="SkipTodayRemindersAsync"/>); any other write of today takes such a skip back.
     /// </summary>
-    public Task<DayEditResult> CheckInAsync(Guid userId, int habitId, DateOnly date, bool completed, ulong? guildId = null)
+    public Task<DayEditResult> CheckInAsync(Guid userId, Guid habitId, DateOnly date, bool completed, ulong? guildId = null)
         => WriteCountAsync(userId, habitId, date, guildId, (habit, _) => completed ? habit.TimesPerDay : 0, skip: !completed);
 
     /// <summary>
@@ -134,7 +134,7 @@ public partial class HabitService
     /// (0 without a log) and marks it <see cref="HabitLog.Skipped"/>, so it stays not done. A day already done stays done and isn't marked.
     /// On the local today it ends that day's reminders either way.
     /// </summary>
-    public Task<DayEditResult> SkipDayAsync(Guid userId, int habitId, DateOnly date, ulong? guildId = null)
+    public Task<DayEditResult> SkipDayAsync(Guid userId, Guid habitId, DateOnly date, ulong? guildId = null)
         => WriteCountAsync(userId, habitId, date, guildId, (_, current) => current, skip: true);
 
     /// <summary>
@@ -143,7 +143,7 @@ public partial class HabitService
     /// This is never a skip, not even for a count of 0: it clears <see cref="HabitLog.Skipped"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is outside 0 to the habit's <see cref="Habit.TimesPerDay"/>; nothing is written.</exception>
-    public Task<DayEditResult> SetCountAsync(Guid userId, int habitId, DateOnly date, int count, ulong? guildId = null)
+    public Task<DayEditResult> SetCountAsync(Guid userId, Guid habitId, DateOnly date, int count, ulong? guildId = null)
         => WriteCountAsync(userId, habitId, date, guildId, (habit, _) => count >= 0 && count <= habit.TimesPerDay
             ? count
             : throw new ArgumentOutOfRangeException(nameof(count), count, $"Must be between 0 and {habit.TimesPerDay}."));
@@ -152,10 +152,10 @@ public partial class HabitService
     /// Adds one check-in to the day, capped at the habit's <see cref="Habit.TimesPerDay"/>, by the same day rules as <see cref="CheckInAsync"/>.
     /// Clears <see cref="HabitLog.Skipped"/>.
     /// </summary>
-    public Task<DayEditResult> AddCheckInAsync(Guid userId, int habitId, DateOnly date, ulong? guildId = null)
+    public Task<DayEditResult> AddCheckInAsync(Guid userId, Guid habitId, DateOnly date, ulong? guildId = null)
         => WriteCountAsync(userId, habitId, date, guildId, (habit, current) => Math.Min(current + 1, habit.TimesPerDay));
 
-    private async Task<DayEditResult> WriteCountAsync(Guid userId, int habitId, DateOnly date, ulong? guildId, Func<Habit, int, int> nextCount,
+    private async Task<DayEditResult> WriteCountAsync(Guid userId, Guid habitId, DateOnly date, ulong? guildId, Func<Habit, int, int> nextCount,
         bool skip = false)
     {
         var (habit, result) = await FindEditableHabitAsync(userId, habitId, date);
@@ -208,7 +208,7 @@ public partial class HabitService
     /// Removes the habit's log for the user's local <paramref name="date"/>, so the day is unlogged again.
     /// Same day range as <see cref="CheckInAsync"/>; clearing a day without a log is a no-op that still returns <see cref="DayEditResult.Saved"/>.
     /// </summary>
-    public async Task<DayEditResult> ClearDayAsync(Guid userId, int habitId, DateOnly date)
+    public async Task<DayEditResult> ClearDayAsync(Guid userId, Guid habitId, DateOnly date)
     {
         var (habit, result) = await FindEditableHabitAsync(userId, habitId, date);
         if (habit is null) return result;
@@ -223,7 +223,7 @@ public partial class HabitService
     /// Ends the habit's reminders for the user's local today, as a skip does: drops its pending second reminder and moves its next
     /// reminder to the first one after today (<see cref="HabitRules.NextReminderAfterDayUtc"/>). For a skip that keeps a day already done.
     /// </summary>
-    public async Task SkipTodayRemindersAsync(Guid userId, int habitId)
+    public async Task SkipTodayRemindersAsync(Guid userId, Guid habitId)
     {
         var habit = await _db.Habits
             .Include(h => h.User)
@@ -310,7 +310,7 @@ public partial class HabitService
     /// with each day's <see cref="DayState"/> and raw log. Null when the habit doesn't exist or isn't the user's.
     /// State precedence: before start, paused, low day, done, partial, offday, pending (open), not done.
     /// </summary>
-    public async Task<IReadOnlyList<HabitDay>?> GetHabitDaysAsync(Guid userId, int habitId, int days)
+    public async Task<IReadOnlyList<HabitDay>?> GetHabitDaysAsync(Guid userId, Guid habitId, int days)
     {
         var today = await _settings.GetLocalTodayAsync(userId);
         return await GetHabitDaysAsync(userId, habitId, today.AddDays(1 - days), today);
@@ -321,7 +321,7 @@ public partial class HabitService
     /// <paramref name="from"/> is after <paramref name="to"/>), by the rules of <see cref="HabitRules.DayOn"/>.
     /// Null when the habit doesn't exist or isn't the user's.
     /// </summary>
-    public async Task<IReadOnlyList<HabitDay>?> GetHabitDaysAsync(Guid userId, int habitId, DateOnly from, DateOnly to)
+    public async Task<IReadOnlyList<HabitDay>?> GetHabitDaysAsync(Guid userId, Guid habitId, DateOnly from, DateOnly to)
     {
         var habit = await _db.Habits
             .Include(h => h.User)
@@ -363,7 +363,7 @@ public partial class HabitService
     public Task<bool> IsLowDayStoredAsync(Guid userId, DateOnly date)
         => _db.DayMarks.AnyAsync(m => m.UserId == userId && m.Date == date && m.Kind == DayMarkKind.LowDay);
 
-    private async Task<(Habit? Habit, DayEditResult Result)> FindEditableHabitAsync(Guid userId, int habitId, DateOnly date)
+    private async Task<(Habit? Habit, DayEditResult Result)> FindEditableHabitAsync(Guid userId, Guid habitId, DateOnly date)
     {
         var habit = await _db.Habits
             .Include(h => h.User)
@@ -384,7 +384,7 @@ public partial class HabitService
     /// new target are dropped, keeping the earliest. Null when the habit isn't the user's.
     /// </summary>
     /// <exception cref="ArgumentException">The schedule fails <see cref="HabitValidation.CheckSchedule"/>; nothing is written.</exception>
-    public async Task<Habit?> SetScheduleAsync(Guid userId, int habitId, FrequencyType type, int? weeklyTarget, ScheduleDays? days,
+    public async Task<Habit?> SetScheduleAsync(Guid userId, Guid habitId, FrequencyType type, int? weeklyTarget, ScheduleDays? days,
         int timesPerDay)
     {
         var habit = await _db.Habits
@@ -421,7 +421,7 @@ public partial class HabitService
         return habit;
     }
 
-    public async Task<bool> DeleteHabitAsync(Guid userId, int habitId)
+    public async Task<bool> DeleteHabitAsync(Guid userId, Guid habitId)
     {
         var habit = await _db.Habits
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
@@ -451,7 +451,7 @@ public partial class HabitService
     /// longer pills. Writing slot text the habit doesn't hold yet (<see cref="PictureRules.WritesPillSlotText"/>) needs the health-data
     /// consent, as a new name does.
     /// </remarks>
-    public async Task<(HabitWriteResult Result, Habit? Habit)> EditHabitAsync(Guid userId, int habitId, string? newName,
+    public async Task<(HabitWriteResult Result, Habit? Habit)> EditHabitAsync(Guid userId, Guid habitId, string? newName,
         TimeOnly? newReminderTime, bool clearReminder, IReadOnlyCollection<string>? reminderExclusions = null,
         IReadOnlyCollection<TimeOnly>? newReminderTimes = null, int? timerMinutes = null, bool clearTimer = false,
         HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null, bool clearPicture = false,
@@ -520,7 +520,7 @@ public partial class HabitService
     /// A new pause starts today; extending a running pause keeps its start. Resuming ends the pause yesterday,
     /// so the days already paused stay protected; a pause that started today is removed entirely.
     /// </summary>
-    public async Task<Habit?> PauseHabitAsync(Guid userId, int habitId, DateOnly? pausedUntil)
+    public async Task<Habit?> PauseHabitAsync(Guid userId, Guid habitId, DateOnly? pausedUntil)
     {
         var habit = await _db.Habits
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);

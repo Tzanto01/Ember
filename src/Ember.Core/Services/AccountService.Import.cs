@@ -79,6 +79,7 @@ public partial class AccountService
         var tz = await _settings.GetTimeZoneAsync(userId);
         foreach (var routine in data.Routines)
         {
+            routine.Id = Ids.New();
             routine.UserId = userId;
             routine.NextReminderUtc = HabitRules.NextReminderUtc(routine, tz, _time.GetUtcNow().UtcDateTime);
         }
@@ -87,11 +88,12 @@ public partial class AccountService
 
         foreach (var habit in data.Habits)
         {
+            habit.Id = Ids.New();
             habit.UserId = userId;
             habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, tz, _time.GetUtcNow().UtcDateTime);
         }
         foreach (var mark in data.DayMarks) mark.UserId = userId;
-        foreach (var mood in data.Moods) mood.UserId = userId;
+        foreach (var mood in data.Moods) (mood.Id, mood.UserId) = (Ids.New(), userId);
         _db.Habits.AddRange(data.Habits);
         _db.DayMarks.AddRange(data.DayMarks);
         _db.Moods.AddRange(data.Moods);

@@ -15,7 +15,7 @@ public partial class ReminderService
     /// <paramref name="day"/> once, until the day's reminders expire on the user's wall clock (<see cref="ReminderExpiry.ExpiresLocal"/>).
     /// Stores only its hash.
     /// </summary>
-    public async Task<string> CreateReminderActionTokenAsync(Guid userId, int habitId, DateOnly day, CancellationToken cancellationToken = default)
+    public async Task<string> CreateReminderActionTokenAsync(Guid userId, Guid habitId, DateOnly day, CancellationToken cancellationToken = default)
     {
         var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var tz = await _settings.GetTimeZoneAsync(userId);

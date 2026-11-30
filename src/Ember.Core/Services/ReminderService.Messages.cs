@@ -14,7 +14,7 @@ public partial class ReminderService
     }
 
     /// <summary>The open reminder messages (untracked) of the habit or routine for the local day <paramref name="date"/>.</summary>
-    public Task<List<ReminderMessage>> GetReminderMessagesAsync(int? habitId, int? routineId, DateOnly date,
+    public Task<List<ReminderMessage>> GetReminderMessagesAsync(Guid? habitId, Guid? routineId, DateOnly date,
         CancellationToken cancellationToken = default)
         => _db.ReminderMessages
             .AsNoTracking()
@@ -50,7 +50,7 @@ public partial class ReminderService
         => _db.ReminderMessages.Where(m => m.MessageId == messageId).ExecuteDeleteAsync(cancellationToken);
 
     /// <summary>Bot only: remembers that the habit's or routine's reminder for <paramref name="date"/> was delivered by web push (at most once).</summary>
-    public async Task AddPushReminderAsync(Guid userId, int? habitId, int? routineId, DateOnly date, CancellationToken cancellationToken = default)
+    public async Task AddPushReminderAsync(Guid userId, Guid? habitId, Guid? routineId, DateOnly date, CancellationToken cancellationToken = default)
     {
         if (await _db.PushReminders.AnyAsync(r => r.UserId == userId && r.HabitId == habitId && r.RoutineId == routineId && r.Date == date,
                 cancellationToken))

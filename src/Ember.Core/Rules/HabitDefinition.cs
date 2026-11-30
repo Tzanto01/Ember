@@ -8,17 +8,18 @@ namespace Ember.Core.Rules;
 /// </summary>
 /// <param name="ReminderTimes">When given, replaces <paramref name="ReminderTime"/>.</param>
 /// <param name="PillSlots">The pill box slots, stored as <see cref="PictureRules.NormalizePillSlots"/> leaves them; only for the pills picture.</param>
+/// <param name="Id">The id the creator chose; null gets a new <see cref="Ids.New">UUIDv7</see>.</param>
 public sealed record HabitDefinition(
     string Name, HabitKind Kind = HabitKind.Build, FrequencyType Frequency = FrequencyType.Daily, int? WeeklyTarget = null,
     ScheduleDays? Days = null, int TimesPerDay = 1, TimeOnly? ReminderTime = null, IReadOnlyCollection<TimeOnly>? ReminderTimes = null,
     int? TimerMinutes = null, HabitPicture? Picture = null, int? PortionAmount = null, PortionUnit? PortionUnit = null,
-    IReadOnlyCollection<PillSlot?>? PillSlots = null)
+    IReadOnlyCollection<PillSlot?>? PillSlots = null, Guid? Id = null)
 {
     /// <summary>The picture and portion stored: <see cref="PictureRules.Apply"/> on a new habit, so a picture without a portion gets its default.</summary>
     public HabitPictureState PictureState => PictureRules.Apply(default, Picture, PortionAmount, PortionUnit);
 
     /// <summary>
-    /// A new, unsaved habit of this definition. <see cref="Days"/> is kept for <see cref="FrequencyType.Weekdays"/> habits only and
+    /// A new, unsaved habit of this definition, with <see cref="Id"/> or a new one. <see cref="Days"/> is kept for <see cref="FrequencyType.Weekdays"/> habits only and
     /// <see cref="WeeklyTarget"/> (default <see cref="HabitRules.DefaultWeeklyTarget"/>) for weekly ones, which always get
     /// <see cref="TimesPerDay"/> 1; <see cref="ReminderTimes"/> are kept as <see cref="HabitRules.NormalizeReminderTimes"/> does.
     /// Owner, reminder destinations, timestamps and the routine are the caller's.
@@ -29,6 +30,7 @@ public sealed record HabitDefinition(
         var (picture, portionAmount, portionUnit) = PictureState;
         var habit = new Habit
         {
+            Id = Id ?? Ids.New(),
             Name = Name,
             Kind = Kind,
             ReminderTime = ReminderTime,

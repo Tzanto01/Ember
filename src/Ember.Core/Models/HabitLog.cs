@@ -3,7 +3,7 @@ namespace Ember.Core.Models;
 public class HabitLog
 {
     public int Id { get; set; }
-    public int HabitId { get; set; }
+    public Guid HabitId { get; set; }
 
     /// <summary>
     /// The user's local calendar date (in <see cref="UserSettings.Timezone"/>) this log entry is for.

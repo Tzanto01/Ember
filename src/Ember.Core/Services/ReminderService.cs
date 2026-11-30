@@ -44,7 +44,7 @@ public partial class ReminderService
     /// when the reminder was sent (<paramref name="sentAtUtc"/>) more than <see cref="SnoozeWindow"/> ago, so an old DM can't displace the schedule,
     /// or when the snoozed reminder would land on a later local day than the one the reminder was sent on.
     /// </summary>
-    public async Task<bool> SnoozeReminderAsync(Guid userId, int habitId, DateTimeOffset sentAtUtc)
+    public async Task<bool> SnoozeReminderAsync(Guid userId, Guid habitId, DateTimeOffset sentAtUtc)
     {
         if (_time.GetUtcNow() - sentAtUtc > SnoozeWindow) return false;
 

@@ -49,7 +49,7 @@ public enum ReminderChannels
 
 public class Habit
 {
-    public int Id { get; set; }
+    public Guid Id { get; set; }
     public Guid UserId { get; set; }
     public string Name { get; set; } = string.Empty;
 
@@ -128,7 +128,7 @@ public class Habit
     public List<PillSlot> PillSlots { get; set; } = [];
 
     /// <summary>The routine this habit belongs to, if any.</summary>
-    public int? RoutineId { get; set; }
+    public Guid? RoutineId { get; set; }
 
     /// <summary>Order of this habit inside its routine.</summary>
     public int RoutinePosition { get; set; }

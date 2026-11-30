@@ -56,7 +56,7 @@ public enum MadeItResult
 public partial class HabitService
 {
     /// <summary>Kind of each of the user's habits by id, without loading anything else.</summary>
-    public Task<Dictionary<int, HabitKind>> GetHabitKindsAsync(Guid userId)
+    public Task<Dictionary<Guid, HabitKind>> GetHabitKindsAsync(Guid userId)
         => _db.Habits.Where(h => h.UserId == userId).ToDictionaryAsync(h => h.Id, h => h.Kind);
 
     /// <summary>
@@ -66,7 +66,7 @@ public partial class HabitService
     /// day's <see cref="MadeItDay"/> is removed.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="reason"/> isn't one of <see cref="HabitSlip.ReasonIds"/>; nothing is written.</exception>
-    public async Task<SlipResult> AddSlipAsync(Guid userId, int habitId, DateOnly date, string? reason = null)
+    public async Task<SlipResult> AddSlipAsync(Guid userId, Guid habitId, DateOnly date, string? reason = null)
     {
         if (reason is not null && !HabitSlip.ReasonIds.Contains(reason))
             throw new ArgumentException($"Unknown slip reason {reason}.", nameof(reason));
@@ -112,7 +112,7 @@ public partial class HabitService
     /// Removes the let-go habit's slips on the local <paramref name="date"/> (undo), and any made-it mark of that day; a day without
     /// slips is a no-op that still returns <see cref="SlipResult.Saved"/>.
     /// </summary>
-    public async Task<SlipResult> RemoveSlipsAsync(Guid userId, int habitId, DateOnly date)
+    public async Task<SlipResult> RemoveSlipsAsync(Guid userId, Guid habitId, DateOnly date)
     {
         var kind = await _db.Habits.Where(h => h.Id == habitId && h.UserId == userId).Select(h => (HabitKind?)h.Kind).FirstOrDefaultAsync();
         if (kind is null) return SlipResult.HabitNotFound;
@@ -127,7 +127,7 @@ public partial class HabitService
     /// The habit's slip days from <paramref name="from"/> through <paramref name="to"/>, oldest first (empty for a build habit).
     /// Null when the habit doesn't exist or isn't the user's.
     /// </summary>
-    public async Task<List<HabitSlip>?> GetSlipsAsync(Guid userId, int habitId, DateOnly from, DateOnly to)
+    public async Task<List<HabitSlip>?> GetSlipsAsync(Guid userId, Guid habitId, DateOnly from, DateOnly to)
     {
         if (!await _db.Habits.AnyAsync(h => h.Id == habitId && h.UserId == userId)) return null;
         return await _db.HabitSlips
@@ -143,7 +143,7 @@ public partial class HabitService
     /// Once saved, the day is checked for a slip again, so a slip noted at the same time removes the mark and the result is
     /// <see cref="MadeItResult.Slipped"/>.
     /// </summary>
-    public async Task<MadeItResult> MarkMadeItAsync(Guid userId, int habitId, DateOnly date)
+    public async Task<MadeItResult> MarkMadeItAsync(Guid userId, Guid habitId, DateOnly date)
     {
         var habit = await _db.Habits
             .Include(h => h.User)
@@ -180,7 +180,7 @@ public partial class HabitService
     }
 
     /// <summary>Removes the let-go habit's made-it mark on the local <paramref name="date"/> (undo); a day without one is a no-op that still returns <see cref="MadeItResult.Saved"/>.</summary>
-    public async Task<MadeItResult> RemoveMadeItAsync(Guid userId, int habitId, DateOnly date)
+    public async Task<MadeItResult> RemoveMadeItAsync(Guid userId, Guid habitId, DateOnly date)
     {
         var kind = await _db.Habits.Where(h => h.Id == habitId && h.UserId == userId).Select(h => (HabitKind?)h.Kind).FirstOrDefaultAsync();
         if (kind is null) return MadeItResult.HabitNotFound;
@@ -194,7 +194,7 @@ public partial class HabitService
     /// The habit's made-it days from <paramref name="from"/> through <paramref name="to"/>, oldest first (empty for a build habit).
     /// Null when the habit doesn't exist or isn't the user's.
     /// </summary>
-    public async Task<List<MadeItDay>?> GetMadeItDaysAsync(Guid userId, int habitId, DateOnly from, DateOnly to)
+    public async Task<List<MadeItDay>?> GetMadeItDaysAsync(Guid userId, Guid habitId, DateOnly from, DateOnly to)
     {
         if (!await _db.Habits.AnyAsync(h => h.Id == habitId && h.UserId == userId)) return null;
         return await _db.MadeItDays
@@ -204,9 +204,9 @@ public partial class HabitService
             .ToListAsync();
     }
 
-    private Task<bool> HasSlipOnAsync(int habitId, DateOnly date)
+    private Task<bool> HasSlipOnAsync(Guid habitId, DateOnly date)
         => _db.HabitSlips.AnyAsync(s => s.HabitId == habitId && s.Date == date && s.Count > 0);
 
-    private Task<int> RemoveMadeItDayAsync(int habitId, DateOnly date)
+    private Task<int> RemoveMadeItDayAsync(Guid habitId, DateOnly date)
         => _db.MadeItDays.Where(m => m.HabitId == habitId && m.Date == date).ExecuteDeleteAsync();
 }

@@ -7,7 +7,7 @@ namespace Ember.Core.Rules;
 /// One habit on the home screen widget: its <c>State</c> (<c>done</c>, <c>partial</c>, <c>open</c>, or <c>rest</c> on a low
 /// day), the day's check-in <c>Count</c> and the habit's <c>TimesPerDay</c>.
 /// </summary>
-public sealed record WidgetRow(int Id, string Name, string State, int Count, int TimesPerDay);
+public sealed record WidgetRow(Guid Id, string Name, string State, int Count, int TimesPerDay);
 
 /// <summary>
 /// One day on the widget: its first <see cref="WidgetDays.Rows"/> <c>Habits</c>, how many <c>More</c> follow, and <c>Done</c> of
@@ -30,7 +30,7 @@ public static class WidgetDays
     private const CompareOptions BaseLetters =
         CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreKanaType | CompareOptions.IgnoreWidth;
 
-    private sealed record Item(string Key, int Id, string Name, int? Minute, IReadOnlyList<Habit> Habits);
+    private sealed record Item(string Key, Guid Id, string Name, int? Minute, IReadOnlyList<Habit> Habits);
 
     /// <summary>
     /// The widget day for the local <paramref name="date"/>, given the user's local <paramref name="today"/>: For today's build
@@ -45,7 +45,7 @@ public static class WidgetDays
     {
         var build = habits.Where(h => h.Kind == HabitKind.Build).ToList();
         var byId = build.ToDictionary(h => h.Id);
-        var placed = new HashSet<int>();
+        var placed = new HashSet<Guid>();
         var items = new List<Item>();
         foreach (var routine in routines)
         {

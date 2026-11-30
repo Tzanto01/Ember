@@ -73,6 +73,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         modelBuilder.Entity<Habit>(entity =>
         {
             entity.HasKey(h => h.Id);
+            entity.Property(h => h.Id).ValueGeneratedNever();
             entity.Property(h => h.Name).HasMaxLength(Limits.HabitNameLength).IsRequired();
             entity.HasIndex(h => h.NextReminderUtc);
             entity.HasIndex(h => h.SecondReminderUtc);
@@ -100,6 +101,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         modelBuilder.Entity<Routine>(entity =>
         {
             entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).ValueGeneratedNever();
             entity.Property(r => r.Name).HasMaxLength(Limits.RoutineNameLength).IsRequired();
             entity.HasIndex(r => r.NextReminderUtc);
             entity.HasIndex(r => r.SecondReminderUtc);
@@ -131,7 +133,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         {
             entity.HasKey(n => n.Id);
             entity.Property(n => n.Text).HasMaxLength(JournalLimits.TextLength);
-            entity.Property(n => n.Mood).HasMaxLength(32);
+            entity.Property(n => n.Mood).HasMaxLength(64);
             entity.Property(n => n.CipherIv).HasMaxLength(64);
             entity.Property(n => n.CipherText).HasMaxLength(JournalLimits.CipherTextLength);
             entity.HasIndex(n => new { n.UserId, n.Date }).IsUnique();
@@ -144,6 +146,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         modelBuilder.Entity<Mood>(entity =>
         {
             entity.HasKey(m => m.Id);
+            entity.Property(m => m.Id).ValueGeneratedNever();
             entity.Property(m => m.Label).HasMaxLength(JournalLimits.LabelLength);
             entity.Property(m => m.Emoji).HasMaxLength(JournalLimits.EmojiLength);
             entity.Property(m => m.CipherIv).HasMaxLength(64);
