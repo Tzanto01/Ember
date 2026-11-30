@@ -236,7 +236,7 @@ export interface ParsedBackup {
 }
 
 export interface BackupApi {
-  /** The device data in the JSON export format v2 (`format_version: 2`); records the backup time. */
+  /** The device data as a data document v3 (`formatVersion: 3`). */
   exportBackup(): Promise<ExportFile>;
   /** Parses and validates an untrusted file's text; never throws. `error` is short user-facing copy. */
   parseBackup(text: string): ParsedBackup | { error: string };

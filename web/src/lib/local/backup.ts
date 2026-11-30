@@ -1,8 +1,19 @@
 import type { ExportFile } from '../api-client';
+import { formatVersion, readDocument } from '../document/read';
+import { type DataDocument, DocumentError } from '../document/types';
+import { v2ToV3, withFreshIds } from '../document/v2';
+import { deviceDestination } from '../document/write';
 import { t } from '../i18n';
-import { compareIds, isRecordId, uuidv7 } from '../ids';
+import { compareIds } from '../ids';
 import { isValidTimeZone } from '../local-date';
-import { builtinMoods, type MoodKey, type ReminderChannel, type SlipReason, slipReasons, type TimeOfDay } from '../models';
+import {
+  builtinMoods,
+  type MoodKey,
+  type ReminderChannel,
+  type SlipReason,
+  slipReasons,
+  type TimeOfDay,
+} from '../models';
 import { themes, type ThemeId } from '../theme';
 import {
   exportBackupFile,
@@ -11,7 +22,6 @@ import {
   isTime,
   limits,
   newLocalData,
-  parseChannels,
   parseFrequency,
   parseWeekdays,
   validName,
@@ -62,23 +72,11 @@ const copy = {
 
 class Rejected extends Error {}
 
-type Fields = Record<string, unknown>;
-
 function damaged(): never {
   throw new Rejected(copy.damaged);
 }
 
-function field(record: Fields, key: string): unknown {
-  return Object.hasOwn(record, key) ? record[key] : undefined;
-}
-
-function record(value: unknown): Fields {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) damaged();
-  return value as Fields;
-}
-
-function list(value: unknown, required = false): unknown[] {
-  if ((value === undefined || value === null) && !required) return [];
+function list(value: unknown): unknown[] {
   if (!Array.isArray(value)) damaged();
   return value;
 }
@@ -96,29 +94,18 @@ function optionalDate(value: unknown): string | null {
 function time(value: unknown): TimeOfDay | null {
   if (value === undefined || value === null) return null;
   if (isTime(value)) return value;
-  if (typeof value === 'string' && /^\d{2}:\d{2}:00$/.test(value) && isTime(value.slice(0, 5))) return value.slice(0, 5);
+  if (typeof value === 'string' && /^\d{2}:\d{2}:00$/.test(value) && isTime(value.slice(0, 5)))
+    return value.slice(0, 5);
   return damaged();
 }
 
-function channels(value: unknown): ReminderChannel[] {
-  if (value === undefined || value === null) return [];
-  return parseChannels(value) ?? damaged();
+/** This device's reminder channels from a record's reminder exclusions: on unless the device's own destination is excluded. */
+function channels(exclusions: unknown): ReminderChannel[] {
+  return list(exclusions).includes(deviceDestination) ? [] : ['mobile'];
 }
 
-/** A file's own record id: an int (files from before v1.34) or a UUID string, kept as text to resolve its references. */
-function uniqueId(value: unknown, seen: Set<string>): string {
-  const id = typeof value === 'string' && isRecordId(value) ? value : String(int(value, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER));
-  if (seen.has(id)) damaged();
-  seen.add(id);
-  return id;
-}
-
-/** A file's reference to one of its own records, as {@link uniqueId} keeps it; `''` (matching nothing) for anything else. */
-function fileRef(value: unknown): string {
-  return typeof value === 'number' || typeof value === 'string' ? String(value) : '';
-}
-
-function parse(text: string): ParsedBackup {
+/** The file as a data document v3 with new ids of this device: a v3 file read strictly, a v2 file through {@link v2ToV3}. */
+function documentOf(text: string): DataDocument {
   if (typeof text !== 'string') throw new Rejected(copy.notBackup);
   if (text.length > maxChars) throw new Rejected(copy.tooBig);
   let root: unknown;
@@ -128,81 +115,79 @@ function parse(text: string): ParsedBackup {
     throw new Rejected(copy.notBackup);
   }
   if (!root || typeof root !== 'object' || Array.isArray(root)) throw new Rejected(copy.notBackup);
-  const doc = root as Fields;
-  const version = field(doc, 'format_version');
-  if (version !== 2) {
-    const looksLikeEmber = Object.hasOwn(doc, 'settings') && Object.hasOwn(doc, 'habits');
-    throw new Rejected(version === undefined && !looksLikeEmber ? copy.notBackup : copy.version);
+  const version = formatVersion(root);
+  try {
+    if (version === 3) return withFreshIds(readDocument(root));
+    if (version === 2) return v2ToV3(root);
+  } catch (error) {
+    if (error instanceof DocumentError) damaged();
+    throw error;
   }
+  const looksLikeEmber = Object.hasOwn(root, 'settings') && Object.hasOwn(root, 'habits');
+  throw new Rejected(version === null && !looksLikeEmber ? copy.notBackup : copy.version);
+}
 
-  const settings = record(field(doc, 'settings'));
-  const timezone = field(settings, 'timezone');
+function parse(text: string): ParsedBackup {
+  const doc = documentOf(text);
+  const { settings } = doc;
+  const timezone: unknown = settings.timezone;
   if (typeof timezone !== 'string' || !isValidTimeZone(timezone)) damaged();
-  const graceDaysPerWeek = int(field(settings, 'grace_days_per_week'), 0, 3);
-  const theme = field(settings, 'theme') ?? null;
+  const graceDaysPerWeek = int(settings.graceDaysPerWeek, 0, 3);
+  const theme: unknown = settings.theme ?? null;
   if (theme !== null && !themes.some((t) => t.id === theme)) damaged();
 
-  const routineList = list(field(doc, 'routines'));
-  if (routineList.length > limits.routines) throw new Rejected(copy.routines);
-  const routineIds = new Map<string, string>();
-  const routineSeen = new Set<string>();
-  const routines = routineList.map((raw): LocalRoutine => {
-    const r = record(raw);
-    const fileId = uniqueId(field(r, 'id'), routineSeen);
-    const id = uuidv7();
-    routineIds.set(fileId, id);
+  if (doc.routines.length > limits.routines) throw new Rejected(copy.routines);
+  const routineIds = new Set<string>();
+  const routines = doc.routines.map((r): LocalRoutine => {
+    routineIds.add(r.id);
     return {
-      id,
-      name: validName(field(r, 'name'), limits.routineName) ?? damaged(),
-      reminderTime: time(field(r, 'reminder_time')),
-      reminderChannels: channels(field(r, 'reminder_channels')),
+      id: r.id,
+      name: validName(r.name, limits.routineName) ?? damaged(),
+      reminderTime: time(r.reminderTime),
+      reminderChannels: channels(r.reminderExclusions),
     };
   });
 
-  const habitList = list(field(doc, 'habits'), true);
-  if (habitList.length > limits.habits) throw new Rejected(copy.habits);
-  const habitIds = new Map<string, LocalHabit>();
-  const habitSeen = new Set<string>();
-  const habits = habitList.map((raw): LocalHabit => {
-    const h = record(raw);
-    const fileId = uniqueId(field(h, 'id'), habitSeen);
-    const kind = field(h, 'kind') ?? 'build';
-    if (kind !== 'build' && kind !== 'let_go') damaged();
-    const frequency = parseFrequency(field(h, 'frequency')) ?? damaged();
-    const weeklyTarget = field(h, 'weekly_target') ?? null;
-    const timesPerDay = int(field(h, 'times_per_day') ?? 1, 1, frequency === 'weekly' ? 1 : limits.timesPerDay);
-    const createdAt = field(h, 'created_at');
+  if (doc.habits.length > limits.habits) throw new Rejected(copy.habits);
+  const habitsById = new Map<string, LocalHabit>();
+  const habits = doc.habits.map((h): LocalHabit => {
+    const kind: unknown = h.kind;
+    if (kind !== 'build' && kind !== 'letGo') damaged();
+    const frequency = parseFrequency(h.frequency) ?? damaged();
+    const weeklyTarget: unknown = h.weeklyTarget ?? null;
+    const timesPerDay = int(h.timesPerDay, 1, frequency === 'weekly' ? 1 : limits.timesPerDay);
+    const createdAt: unknown = h.createdAt;
     if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt))) damaged();
-    const pausedFrom = optionalDate(field(h, 'paused_from'));
-    const pausedUntil = optionalDate(field(h, 'paused_until'));
+    const pausedFrom = optionalDate(h.pausedFrom);
+    const pausedUntil = optionalDate(h.pausedUntil);
     if (pausedFrom && pausedUntil && pausedFrom > pausedUntil) damaged();
-    const fileRoutine = field(h, 'routine_id') ?? null;
-    const routineId = fileRoutine === null ? null : (routineIds.get(fileRef(fileRoutine)) ?? damaged());
-    const position = field(h, 'routine_position') ?? null;
-    const listed = field(h, 'reminder_times');
-    const single = time(field(h, 'reminder_time'));
-    const reminderTimes =
-      listed === undefined || listed === null
-        ? single
-          ? [single]
-          : []
-        : [...new Set(list(listed).map((t) => time(t) ?? damaged()))].sort();
+    const routineId =
+      h.routineId === null ? null : routineIds.has(h.routineId) ? h.routineId : damaged();
+    const position: unknown = h.routinePosition ?? null;
+    const reminderTimes = [
+      ...new Set(list(h.reminderTimes).map((t) => time(t) ?? damaged())),
+    ].sort();
     if (reminderTimes.length > timesPerDay) damaged();
-    const timerMinutes = field(h, 'timer_minutes') ?? null;
-    const picture = field(h, 'picture') ?? null;
-    const portionAmount = field(h, 'portion_amount') ?? null;
-    const portionUnit = field(h, 'portion_unit') ?? null;
-    if (pictureError(kind === 'let_go' ? 'letGo' : 'build', picture, portionAmount, portionUnit)) damaged();
-    const pictureOfferAnswered = field(h, 'picture_offer_answered') ?? false;
+    const timerMinutes: unknown = h.timerMinutes ?? null;
+    const picture: unknown = h.picture ?? null;
+    const portionAmount: unknown = h.portionAmount ?? null;
+    const portionUnit: unknown = h.portionUnit ?? null;
+    if (pictureError(kind, picture, portionAmount, portionUnit)) damaged();
+    const pictureOfferAnswered: unknown = h.pictureOfferAnswered;
     if (typeof pictureOfferAnswered !== 'boolean') damaged();
-    const pillSlots = normalizePillSlots(field(h, 'pill_slots') ?? []) ?? damaged();
+    const pillSlots = normalizePillSlots(h.pillSlots) ?? damaged();
     if (pillSlotsError(picture, pillSlots)) damaged();
     const habit: LocalHabit = {
-      id: uuidv7(),
-      name: validName(field(h, 'name'), limits.habitName) ?? damaged(),
+      id: h.id,
+      name: validName(h.name, limits.habitName) ?? damaged(),
       frequency,
-      weeklyTarget: frequency === 'weekly' ? (weeklyTarget === null ? 3 : int(weeklyTarget, 1, limits.weeklyTarget)) : null,
-      days: frequency === 'weekdays' ? (parseWeekdays(field(h, 'days')) ?? damaged()) : null,
+      weeklyTarget:
+        frequency === 'weekly'
+          ? weeklyTarget === null
+            ? 3
+            : int(weeklyTarget, 1, limits.weeklyTarget)
+          : null,
+      days: frequency === 'weekdays' ? (parseWeekdays(h.days) ?? damaged()) : null,
       timesPerDay,
       timerMinutes: timerMinutes === null ? null : int(timerMinutes, 1, limits.timerMinutes),
       picture: picture as LocalHabit['picture'],
@@ -212,7 +197,7 @@ function parse(text: string): ParsedBackup {
       ...(pillSlots.length ? { pillSlots } : {}),
       reminderTime: reminderTimes[0] ?? null,
       reminderTimes,
-      reminderChannels: channels(field(h, 'reminder_channels')),
+      reminderChannels: channels(h.reminderExclusions),
       pausedFrom,
       pausedUntil,
       createdAt: new Date(createdAt).toISOString(),
@@ -220,63 +205,82 @@ function parse(text: string): ParsedBackup {
       routinePosition: position === null ? null : int(position, 0, Number.MAX_SAFE_INTEGER),
     };
     if (frequency !== 'weekly' && weeklyTarget !== null) damaged();
-    if (kind === 'let_go') {
-      if (frequency !== 'daily' || timesPerDay !== 1 || reminderTimes.length > 1 || routineId !== null || timerMinutes !== null) damaged();
+    if (kind === 'letGo') {
+      if (
+        frequency !== 'daily' ||
+        timesPerDay !== 1 ||
+        reminderTimes.length > 1 ||
+        routineId !== null ||
+        timerMinutes !== null
+      )
+        damaged();
       habit.kind = 'letGo';
       habit.routinePosition = null;
     }
-    habitIds.set(fileId, habit);
+    habitsById.set(habit.id, habit);
     return habit;
   });
   for (const routine of routines) {
     habits
       .filter((h) => h.routineId === routine.id)
-      .sort((a, b) => (a.routinePosition ?? Infinity) - (b.routinePosition ?? Infinity) || compareIds(a.id, b.id))
+      .sort(
+        (a, b) =>
+          (a.routinePosition ?? Infinity) - (b.routinePosition ?? Infinity) ||
+          compareIds(a.id, b.id),
+      )
       .forEach((h, position) => (h.routinePosition = position));
   }
   for (const habit of habits) if (habit.routineId === null) habit.routinePosition = null;
 
   const seenDays = new Set<string>();
-  const logs = list(field(doc, 'logs'), true).map((raw): LocalLog => {
-    const l = record(raw);
-    const habit = habitIds.get(fileRef(field(l, 'habit_id'))) ?? damaged();
+  const logs = doc.logs.map((l): LocalLog => {
+    const habit = habitsById.get(l.habitId) ?? damaged();
     if (habit.kind === 'letGo') damaged();
-    const date = optionalDate(field(l, 'date')) ?? damaged();
-    const completed = field(l, 'completed');
+    const date = optionalDate(l.date) ?? damaged();
+    const completed: unknown = l.completed;
     if (typeof completed !== 'boolean') damaged();
-    const count = int(field(l, 'count') ?? (completed ? habit.timesPerDay : 0), 0, habit.timesPerDay);
-    const skipped = field(l, 'skipped') ?? false;
-    if (typeof skipped !== 'boolean' || (skipped && (completed || count >= habit.timesPerDay))) damaged();
+    const count = int(l.count, 0, habit.timesPerDay);
+    const skipped: unknown = l.skipped;
+    if (typeof skipped !== 'boolean' || (skipped && (completed || count >= habit.timesPerDay)))
+      damaged();
     const key = `${habit.id}|${date}`;
     if (seenDays.has(key)) damaged();
     seenDays.add(key);
-    const log: LocalLog = { habitId: habit.id, date, completed: completed || count >= habit.timesPerDay, count };
+    const log: LocalLog = {
+      habitId: habit.id,
+      date,
+      completed: completed || count >= habit.timesPerDay,
+      count,
+    };
     return skipped ? { ...log, skipped } : log;
   });
 
   const today = localToday(timezone);
   const slipDays = new Set<string>();
-  const slips = list(field(doc, 'slips')).map((raw): LocalSlip => {
-    const s = record(raw);
-    const habit = habitIds.get(fileRef(field(s, 'habit_id'))) ?? damaged();
+  const slips = doc.slips.map((s): LocalSlip => {
+    const habit = habitsById.get(s.habitId) ?? damaged();
     if (habit.kind !== 'letGo') damaged();
-    const date = optionalDate(field(s, 'date')) ?? damaged();
+    const date = optionalDate(s.date) ?? damaged();
     if (date > today || date < habitStartDate(habit, timezone)) damaged();
     const key = `${habit.id}|${date}`;
     if (slipDays.has(key)) damaged();
     slipDays.add(key);
-    const reasons = list(field(s, 'reasons')).map((reason) =>
+    const reasons = list(s.reasons).map((reason) =>
       (slipReasons as readonly unknown[]).includes(reason) ? (reason as SlipReason) : damaged(),
     );
-    return { habitId: habit.id, date, count: int(field(s, 'count'), 1, Number.MAX_SAFE_INTEGER), reasons: [...new Set(reasons)] };
+    return {
+      habitId: habit.id,
+      date,
+      count: int(s.count, 1, Number.MAX_SAFE_INTEGER),
+      reasons: [...new Set(reasons)],
+    };
   });
 
   const markedDays = new Set<string>();
-  const madeIt = list(field(doc, 'made_it_days')).flatMap((raw): LocalMadeItDay[] => {
-    const m = record(raw);
-    const habit = habitIds.get(fileRef(field(m, 'habit_id'))) ?? damaged();
+  const madeIt = doc.madeItDays.flatMap((m): LocalMadeItDay[] => {
+    const habit = habitsById.get(m.habitId) ?? damaged();
     if (habit.kind !== 'letGo') damaged();
-    const date = optionalDate(field(m, 'date')) ?? damaged();
+    const date = optionalDate(m.date) ?? damaged();
     if (date > today || date < habitStartDate(habit, timezone)) damaged();
     const key = `${habit.id}|${date}`;
     if (markedDays.has(key)) damaged();
@@ -285,75 +289,69 @@ function parse(text: string): ParsedBackup {
   });
 
   const lowDays = new Set<string>();
-  for (const raw of list(field(doc, 'day_marks'))) {
-    const mark = record(raw);
-    const date = optionalDate(field(mark, 'date')) ?? damaged();
-    if (typeof field(mark, 'kind') !== 'string') damaged();
-    if (field(mark, 'kind') === 'low_day') lowDays.add(date);
+  for (const mark of doc.dayMarks) {
+    const date = optionalDate(mark.date) ?? damaged();
+    if (typeof mark.kind !== 'string') damaged();
+    if (mark.kind === 'lowDay') lowDays.add(date);
   }
 
   let skippedEncrypted = 0;
-  const moodIds = new Map<string, string>();
+  const moodIds = new Set<string>();
   const encryptedMoods = new Set<string>();
-  const moodSeen = new Set<string>();
   const moods: LocalMood[] = [];
-  for (const raw of list(field(doc, 'moods'))) {
-    const m = record(raw);
-    const fileId = uniqueId(field(m, 'id'), moodSeen);
-    if (field(m, 'encrypted') !== undefined && field(m, 'encrypted') !== null) {
-      encryptedMoods.add(fileId);
+  for (const m of doc.moods ?? []) {
+    if (m.encrypted !== null) {
+      encryptedMoods.add(m.id);
       skippedEncrypted++;
       continue;
     }
-    const emoji = field(m, 'emoji') ?? null;
+    const emoji: unknown = m.emoji ?? null;
     if (emoji !== null && !isEmoji(emoji)) damaged();
-    const archived = field(m, 'archived') ?? false;
+    const archived: unknown = m.archived;
     if (typeof archived !== 'boolean') damaged();
-    const mood: LocalMood = {
-      id: uuidv7(),
-      label: validName(field(m, 'label'), limits.moodLabel) ?? damaged(),
+    moods.push({
+      id: m.id,
+      label: validName(m.label, limits.moodLabel) ?? damaged(),
       emoji,
       archived,
-    };
-    moodIds.set(fileId, mood.id);
-    moods.push(mood);
+    });
+    moodIds.add(m.id);
   }
   if (moods.filter((m) => !m.archived).length > limits.activeMoods) throw new Rejected(copy.moods);
 
   const noteDays = new Set<string>();
   const notes: LocalNote[] = [];
-  for (const raw of list(field(doc, 'day_notes'))) {
-    const n = record(raw);
-    const date = optionalDate(field(n, 'date')) ?? damaged();
+  for (const n of doc.dayNotes ?? []) {
+    const date = optionalDate(n.date) ?? damaged();
     if (noteDays.has(date)) damaged();
     noteDays.add(date);
-    if (field(n, 'encrypted') !== undefined && field(n, 'encrypted') !== null) {
+    if (n.encrypted !== null) {
       skippedEncrypted++;
       continue;
     }
-    const rawText = field(n, 'text') ?? null;
+    const rawText: unknown = n.text ?? null;
     if (rawText !== null && typeof rawText !== 'string') damaged();
     const text = rawText?.trim() || null;
     if (text !== null && text.length > limits.noteText) damaged();
-    const note: LocalNote = { date, text, mood: noteMood(field(n, 'mood') ?? null, moodIds, encryptedMoods) };
+    const note: LocalNote = { date, text, mood: noteMood(n.mood ?? null, moodIds, encryptedMoods) };
     if (note.text !== null || note.mood !== null) notes.push(note);
   }
 
   const habitNoteDays = new Set<string>();
   const habitNotes: LocalHabitNote[] = [];
-  for (const raw of list(field(doc, 'habit_notes'))) {
-    const n = record(raw);
-    const habit = habitIds.get(fileRef(field(n, 'habit_id'))) ?? damaged();
-    const date = optionalDate(field(n, 'date')) ?? damaged();
+  for (const n of doc.habitNotes ?? []) {
+    const habit = habitsById.get(n.habitId) ?? damaged();
+    const date = optionalDate(n.date) ?? damaged();
     const key = `${habit.id}|${date}`;
     if (habitNoteDays.has(key) || date > today) damaged();
     habitNoteDays.add(key);
-    if (field(n, 'encrypted') !== undefined && field(n, 'encrypted') !== null) {
+    if (n.encrypted !== null) {
       skippedEncrypted++;
       continue;
     }
-    const text = field(n, 'text');
-    if (typeof text !== 'string' || !text.trim() || text.trim().length > limits.habitNoteText) damaged();
+    const text: unknown = n.text;
+    if (typeof text !== 'string' || !text.trim() || text.trim().length > limits.habitNoteText)
+      damaged();
     habitNotes.push({ habitId: habit.id, date, text: text.trim() });
   }
 
@@ -382,18 +380,20 @@ function parse(text: string): ParsedBackup {
   };
 }
 
-function noteMood(value: unknown, moodIds: Map<string, string>, encrypted: Set<string>): MoodKey | null {
+function noteMood(value: unknown, moodIds: Set<string>, encrypted: Set<string>): MoodKey | null {
   if (value === null) return null;
   if ((builtinMoods as readonly unknown[]).includes(value)) return value as MoodKey;
   const match = typeof value === 'string' ? /^custom:(.+)$/.exec(value) : null;
   if (!match) damaged();
-  const fileId = match[1]!;
-  const id = moodIds.get(fileId);
-  if (id !== undefined) return `custom:${id}`;
-  return encrypted.has(fileId) ? null : damaged();
+  const id = match[1]!;
+  if (moodIds.has(id)) return `custom:${id}`;
+  return encrypted.has(id) ? null : damaged();
 }
 
-/** Backup files of no-account mode (export format v2) and the 30-day backup reminder. */
+/**
+ * Backup files of no-account mode and the 30-day backup reminder. Backups are written as data document v3; restore
+ * reads v3 and, until the v2 sunset, v2 files. Restored records get new ids of this device.
+ */
 export class BackupService implements BackupApi {
   constructor(private readonly store: LocalStore) {}
 
@@ -412,7 +412,8 @@ export class BackupService implements BackupApi {
   async restoreBackup(backup: ParsedBackup): Promise<void> {
     const { settings, ...data } = backup.data;
     await this.store.upsert((stored) => {
-      const current = stored ?? newLocalData({ timezone: settings.timezone, theme: settings.theme }, new Date());
+      const current =
+        stored ?? newLocalData({ timezone: settings.timezone, theme: settings.theme }, new Date());
       const next: LocalData = {
         profile: {
           ...current.profile,
@@ -444,7 +445,8 @@ export class BackupService implements BackupApi {
     const data = await this.store.load();
     if (!data) return false;
     const { lastBackupAt, createdAt, backupReminderSnoozedUntil } = data.profile;
-    if (backupReminderSnoozedUntil && now.getTime() < Date.parse(backupReminderSnoozedUntil)) return false;
+    if (backupReminderSnoozedUntil && now.getTime() < Date.parse(backupReminderSnoozedUntil))
+      return false;
     return now.getTime() - Date.parse(lastBackupAt ?? createdAt) >= reminderMs;
   }
 
