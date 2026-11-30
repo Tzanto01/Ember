@@ -2,6 +2,7 @@ import { type DayEdit, type NoteEdit, withDayEdit } from './device-store';
 import { type Http, longRequestTimeoutMs } from './http';
 import { currentLanguage } from './i18n';
 import { uuidv7 } from './ids';
+import { derivedIds, type HandOverIds } from './local/legacy-ids';
 import {
   type AnyHabit,
   type Credentials,
@@ -88,6 +89,8 @@ export class ApiClient {
    * that reaches `timesPerDay`); set by the composition root.
    */
   onCheckIn: ((habitId: string, date: LocalDateString) => void) | null = null;
+  /** Resolves the old int ids that queued edits from before v1.34 carry; set by the composition root. */
+  handOverIds: HandOverIds = derivedIds;
 
   constructor(
     private readonly http: Http,
@@ -375,9 +378,14 @@ export class ApiClient {
     return this.dayEdit({ habitId: id, date, completed: null });
   }
 
-  /** Sends one day edit (`completed` null clears) without the offline fallback; `replay` marks queue replays. */
-  async sendDayEdit(edit: DayEdit, replay = false): Promise<Habit> {
-    const url = `/api/habits/${edit.habitId}/days/${seg(edit.date)}`;
+  /**
+   * Sends one day edit (`completed` null clears) without the offline fallback; `replayOf` is the user whose queue a
+   * replay sends, and an old int `habitId` there (queued before v1.34) goes out as its current id.
+   */
+  async sendDayEdit(edit: DayEdit, replayOf: string | null = null): Promise<Habit> {
+    const replay = replayOf !== null;
+    const habitId = replay ? String(await this.handOverIds('habit', edit.habitId, replayOf)) : edit.habitId;
+    const url = `/api/habits/${habitId}/days/${seg(edit.date)}`;
     const habit =
       edit.count !== undefined
         ? await this.http.request<Habit>('PUT', url, { body: { count: edit.count }, replay })
@@ -460,14 +468,23 @@ export class ApiClient {
     }
   }
 
-  /** Sends one journal edit without the offline fallback; `replay` marks queue replays. */
-  async sendNoteEdit(edit: NoteEdit, replay = false): Promise<StoredDayNote | null> {
+  /**
+   * Sends one journal edit without the offline fallback; `replayOf` is the user whose queue a replay sends, and a
+   * plaintext `custom:<int>` mood there (queued before v1.34) goes out as its current id.
+   */
+  async sendNoteEdit(edit: NoteEdit, replayOf: string | null = null): Promise<StoredDayNote | null> {
+    const replay = replayOf !== null;
     const url = `/api/day-notes/${seg(edit.date)}`;
     if (edit.body === null) {
       await this.http.request('DELETE', url, { replay });
       return null;
     }
-    return this.http.request<StoredDayNote>('PUT', url, { body: edit.body, replay });
+    let body = edit.body;
+    if (replay && 'mood' in body && body.mood?.startsWith('custom:')) {
+      const id = await this.handOverIds('mood', body.mood.slice(7), replayOf);
+      body = { ...body, mood: `custom:${String(id)}` };
+    }
+    return this.http.request<StoredDayNote>('PUT', url, { body, replay });
   }
 
   /** `GET /api/habit-notes`, at most 366 days; `habitId` narrows it to one habit. Entries may be encrypted. */

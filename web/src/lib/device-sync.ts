@@ -75,7 +75,7 @@ export class DeviceSync {
     if (!me || this.auth.leaving) return;
     const result = await this.queue
       .replay(me.id, (edit) =>
-        isDayEdit(edit) ? this.api.sendDayEdit(edit, true) : this.api.sendNoteEdit(edit, true),
+        isDayEdit(edit) ? this.api.sendDayEdit(edit, me.id) : this.api.sendNoteEdit(edit, me.id),
       )
       .catch(() => null);
     if (result?.dropped) this.dropped.update((count) => count + result.dropped);

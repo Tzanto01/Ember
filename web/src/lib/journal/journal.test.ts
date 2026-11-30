@@ -242,7 +242,7 @@ describe('JournalService', () => {
     await journal.restore();
     const replay = () =>
       queue.replay(baseMe.id, (edit) =>
-        isDayEdit(edit) ? api.sendDayEdit(edit, true) : api.sendNoteEdit(edit, true),
+        isDayEdit(edit) ? api.sendDayEdit(edit, baseMe.id) : api.sendNoteEdit(edit, baseMe.id),
       );
     return { auth, journal, queue, replay };
   }

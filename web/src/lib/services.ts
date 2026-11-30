@@ -31,6 +31,7 @@ export const localStore = new LocalStore();
 export const handOverIds = storedIds(localStore);
 export const offlineQueue = new OfflineQueue(deviceStore);
 export const api = new ApiClient(http, offlineQueue);
+api.handOverIds = handOverIds;
 
 /** Native build only (null on the web): bearer tokens. */
 export const tokens = env.native ? new TokenStore(http, capacitorSecureStore) : null;

@@ -222,7 +222,7 @@ describe('DeviceSync', () => {
       );
       const sync = new DeviceSync(auth, api, queue, reminders);
       sync.start();
-      return { fetch, queue, auth, sync, rebuild };
+      return { fetch, queue, auth, sync, rebuild, device, api };
     }
 
     async function queueFailedEdit(ctx: Awaited<ReturnType<typeof setup>>) {
@@ -243,6 +243,41 @@ describe('DeviceSync', () => {
       await queueFailedEdit(ctx);
 
       window.dispatchEvent(new Event('online'));
+
+      (await ctx.fetch.next('PUT', putUrl)).respond(200, habit);
+      await vi.waitFor(() => expect(ctx.queue.pending.get()).toBe(0));
+    });
+
+    it('sends int ids queued after the device migration (an old tab) under their current ids', async () => {
+      const ctx = await setup(false);
+      await ctx.device.addEdit(me.id, { habitId: '12', date: '2026-11-01', completed: true });
+      await ctx.device.addEdit(me.id, {
+        kind: 'note',
+        date: '2026-11-01',
+        body: { text: 'ok', mood: 'custom:5' },
+      });
+
+      ctx.auth.setMe(me);
+
+      (
+        await ctx.fetch.next('PUT', `/api/habits/${await legacyId('habit', 12)}/days/2026-11-01`)
+      ).respond(200, habit);
+      const note = await ctx.fetch.next('PUT', '/api/day-notes/2026-11-01');
+      expect(note.body).toEqual({ text: 'ok', mood: `custom:${await legacyId('mood', 5)}` });
+      note.respond(200, { date: '2026-11-01', text: 'ok', mood: null });
+      await vi.waitFor(() => expect(ctx.queue.pending.get()).toBe(0));
+    });
+
+    it("sends a no-account user's int ids queued after the device migration under the ids it renumbered them to", async () => {
+      const ctx = await setup(false);
+      const local = new LocalStore();
+      await local.replace({
+        profile: { userId: me.id, legacyIds: { habit: { '12': uid(1) }, routine: {}, mood: {} } },
+      } as unknown as LocalData);
+      ctx.api.handOverIds = storedIds(local);
+      await ctx.device.addEdit(me.id, { habitId: '12', date: '2026-11-01', completed: true });
+
+      ctx.auth.setMe(me);
 
       (await ctx.fetch.next('PUT', putUrl)).respond(200, habit);
       await vi.waitFor(() => expect(ctx.queue.pending.get()).toBe(0));
