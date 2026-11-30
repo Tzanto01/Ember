@@ -1431,7 +1431,7 @@
   "settings.timezone.results_one": "{{count}} timezone found",
   "settings.timezone.results_other": "{{count}} timezones found",
   "settings.timezone.none": "No timezone matches that. Try a city or region, like Berlin.",
-  "export.intro": "Download everything Ember keeps about you: your settings, every habit (paused ones too), all check-ins and low days, your email, your Discord ID, the text of the feedback you sent with your account, and your sign-ins. For pictures you sent with feedback, email contact@nicowoellnitz.de. JSON is handy for other apps, CSV opens in a spreadsheet.",
+  "export.intro": "Download everything Ember keeps about you: your settings, every habit and routine (paused ones too), all check-ins, slips and low days, your notes, moods and “What helps me” list, your email, your Discord ID, your consent and where your reminders go, the text of the feedback you sent with your account, and your sign-ins. For pictures you sent with feedback, email contact@nicowoellnitz.de. JSON is handy for other apps, CSV opens in a spreadsheet.",
   "export.onWeb": "Download on the web",
   "export.download": "Download {{format}}",
   "settings.privacy.given": "You agreed that Ember may store your habits, check-ins, notes and moods.",
