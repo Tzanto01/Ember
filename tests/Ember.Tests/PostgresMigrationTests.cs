@@ -395,7 +395,8 @@ public class PostgresMigrationTests(PostgresFixture postgres)
 
         await migrator.MigrateAsync();
 
-        (await db.Routines.AsNoTracking().OrderBy(r => r.Id).Select(r => r.Position).ToListAsync()).Should().Equal(2, 0, 0, 1);
+        (await db.Routines.AsNoTracking().OrderBy(r => r.Name).Select(r => r.Name + " " + r.Position).ToListAsync())
+            .Should().Equal("Middle 1", "Newest 2", "Oldest 0", "Other 0");
     }
 
     [DockerFact]
@@ -446,8 +447,9 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
         DateTime At(int month, int day) => new(2026, month, day, 8, 0, 0, DateTimeKind.Utc);
         db.Users.AddRange(new User { Id = Id(1) }, new User { Id = Id(2) }, new User { Id = Id(3) });
-        db.Habits.AddRange(new Habit { UserId = Id(1), Name = "Read", CreatedAt = At(10, 1) }, new Habit { UserId = Id(1), Name = "Walk", CreatedAt = At(10, 5) },
-            new Habit { UserId = Id(2), Name = "Stretch", CreatedAt = At(9, 20) });
+        db.Habits.AddRange(new Habit { Id = TestIds.Habit(1), UserId = Id(1), Name = "Read", CreatedAt = At(10, 1) },
+            new Habit { Id = TestIds.Habit(2), UserId = Id(1), Name = "Walk", CreatedAt = At(10, 5) },
+            new Habit { Id = TestIds.Habit(3), UserId = Id(2), Name = "Stretch", CreatedAt = At(9, 20) });
         db.AuthSessions.AddRange(
             new AuthSession { Id = Guid.NewGuid(), UserId = Id(1), CreatedUtc = At(9, 15), ExpiresUtc = At(12, 1) },
             new AuthSession { Id = Guid.NewGuid(), UserId = Id(2), CreatedUtc = At(10, 2), ExpiresUtc = At(12, 1) });
