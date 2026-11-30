@@ -81,8 +81,10 @@ public partial class HabitService
     /// </summary>
     private async Task<(HabitWriteResult Result, Habit? Habit)?> ChosenHabitIdInUseAsync(Guid userId, Guid id)
     {
-        if (await GetHabitAsync(userId, id) is { } own) return (HabitWriteResult.Exists, own);
-        return await _db.Habits.AnyAsync(h => h.Id == id) ? (HabitWriteResult.IdTaken, null) : null;
+        var owner = await _db.Habits.Where(h => h.Id == id).Select(h => (Guid?)h.UserId).FirstOrDefaultAsync();
+        if (owner is null) return null;
+        if (owner != userId) return (HabitWriteResult.IdTaken, null);
+        return await GetHabitAsync(userId, id) is { } own ? (HabitWriteResult.Exists, own) : null;
     }
 
     public async Task<Habit?> GetHabitAsync(Guid userId, Guid habitId)

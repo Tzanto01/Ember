@@ -93,11 +93,13 @@ public partial class HabitService
     /// </summary>
     private async Task<(RoutineWriteResult Result, Routine? Routine)?> ChosenRoutineIdInUseAsync(Guid userId, Guid id)
     {
+        var owner = await _db.Routines.Where(r => r.Id == id).Select(r => (Guid?)r.UserId).FirstOrDefaultAsync();
+        if (owner is null) return null;
+        if (owner != userId) return (RoutineWriteResult.IdTaken, null);
         var own = await _db.Routines.AsNoTracking()
             .Include(r => r.Habits.OrderBy(h => h.RoutinePosition))
             .FirstOrDefaultAsync(r => r.Id == id && r.UserId == userId);
-        if (own is not null) return (RoutineWriteResult.Exists, own);
-        return await _db.Routines.AnyAsync(r => r.Id == id) ? (RoutineWriteResult.IdTaken, null) : null;
+        return own is null ? null : (RoutineWriteResult.Exists, own);
     }
 
     /// <summary>

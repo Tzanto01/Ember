@@ -215,8 +215,10 @@ public partial class JournalService
     /// </summary>
     private async Task<(MoodWriteResult Result, Mood? Mood)?> ChosenMoodIdInUseAsync(Guid userId, Guid id)
     {
-        if (await GetMoodAsync(userId, id) is { } own) return (MoodWriteResult.Exists, own);
-        return await _db.Moods.AnyAsync(m => m.Id == id) ? (MoodWriteResult.IdTaken, null) : null;
+        var owner = await _db.Moods.Where(m => m.Id == id).Select(m => (Guid?)m.UserId).FirstOrDefaultAsync();
+        if (owner is null) return null;
+        if (owner != userId) return (MoodWriteResult.IdTaken, null);
+        return await GetMoodAsync(userId, id) is { } own ? (MoodWriteResult.Exists, own) : null;
     }
 
     /// <summary>
