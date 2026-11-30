@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 namespace Ember.Api.Tests.Contract;
 
@@ -196,16 +197,18 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
 
     private async Task ImportEncrypted()
     {
+        var source = await Host.SignedInAsync();
+        await (await source.Put(JournalKey, Key())).Expect(HttpStatusCode.OK);
+        var habit = await IdOf(await source.Post("/api/habits", new { name = "Water", frequency = "daily" }));
+        await IdOf(await source.Post(Moods, new { encrypted = Blob() }));
+        await (await source.Put(Url(DayNote, 0), new { encrypted = Blob() })).Expect(HttpStatusCode.OK);
+        await (await source.Put($"/api/habits/{habit}/notes/{Host.Today.Iso()}", new { encrypted = Blob() })).Expect(HttpStatusCode.OK);
+        var document = JsonElement.Parse(await (await source.Get("/api/me/export")).Expect(HttpStatusCode.OK));
+        await (await source.Post("/api/me/delete", new { password = ApiClient.Passphrase })).Expect(HttpStatusCode.NoContent);
+
         var user = await Host.SignedInAsync();
-        await Rec("import.encrypted.ok", "/api/me/import", user.Post("/api/me/import", new
-        {
-            format_version = 2,
-            journal_key = Key(),
-            habits = new[] { new { id = 1, name = "Water", frequency = "daily", created_at = "2026-10-20T08:00:00Z" } },
-            moods = new[] { new { id = 1, encrypted = Blob() } },
-            day_notes = new[] { new { date = "2026-10-21", encrypted = Blob() } },
-            habit_notes = new[] { new { habit_id = 1, date = "2026-10-21", encrypted = Blob() } },
-        }));
+        await (await user.Put(JournalKey, Key())).Expect(HttpStatusCode.OK);
+        await Rec("import.encrypted.ok", "/api/me/import", user.Post("/api/me/import", document));
         await Rec("export.encrypted.ok", "/api/me/export", user.Get("/api/me/export"));
     }
 }

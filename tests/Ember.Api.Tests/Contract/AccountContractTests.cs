@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Ember.Api.TestHost;
 using Ember.Core.Models;
 using Ember.Core.Services;
@@ -91,70 +93,53 @@ public class AccountContractTests(PostgresFixture postgres) : ContractTestBase(p
         await Rec("export.bad-format", "/api/me/export", user.Get("/api/me/export?format=xml"));
     }
 
-    private static object ImportDoc() => new
-    {
-        format_version = 2,
-        settings = new
-        {
-            grace_days_per_week = 2,
-            theme = "tidepool",
-            second_reminder_minutes = 30,
-            show_streaks = false,
-            language = "de",
-            calm_mode = true,
-            tips_seen = new[] { "routines" },
-            offer_habit_note = false,
-        },
-        routines = new[] { new { id = 1, name = "Morning", reminder_time = "08:00" } },
-        habits = new object[]
-        {
-            new { id = 1, name = "Water", frequency = "daily", times_per_day = 2, created_at = "2026-10-20T08:00:00Z", reminder_times = new[] { "09:00", "18:00" }, routine_id = 1, routine_position = 0 },
-            new { id = 2, name = "Gym", frequency = "weekdays", days = new[] { "mon", "wed" }, created_at = "2026-10-20T08:00:00Z", paused_from = "2026-10-25", paused_until = "2026-10-28" },
-            new { id = 3, name = "Read", frequency = "weekly", weekly_target = 3, created_at = "2026-10-20T08:00:00Z" },
-            new { id = 4, name = "No sugar", frequency = "daily", kind = "let_go", created_at = "2026-10-20T08:00:00Z" },
-        },
-        logs = new[]
-        {
-            new { habit_id = 1, date = "2026-10-21", completed = true, count = 2 },
-            new { habit_id = 3, date = "2026-10-22", completed = true, count = 1 },
-        },
-        slips = new[] { new { habit_id = 4, date = "2026-10-22", count = 2, reasons = new[] { "tired", "other" } } },
-        day_marks = new[] { new { date = "2026-10-23", kind = "low_day" } },
-        moods = new object[] { new { id = 1, label = "Proud", emoji = "\U0001F31F" }, new { id = 2, label = "Old", archived = true } },
-        day_notes = new object[] { new { date = "2026-10-24", text = "Good day", mood = "good" }, new { date = "2026-10-25", mood = "custom:1" } },
-        habit_notes = new[] { new { habit_id = 1, date = "2026-10-21", text = "Felt easy" } },
-    };
-
     private async Task Import()
     {
-        var user = await Host.SignedInAsync();
         const string route = "/api/me/import";
-        await Rec("import.ok", route, user.Post(route, ImportDoc()));
-        await Rec("import.not-empty", route, user.Post(route, ImportDoc()));
+        var today = Host.Today.Iso();
+        var source = await Host.SignedInAsync();
+        var empty = await ExportJsonAsync(source);
+        await (await source.Patch("/api/me", new { graceDaysPerWeek = 2, theme = "tidepool", language = "de", calmMode = true })).ExpectJson();
+        var water = await IdOf(await source.Post("/api/habits", new { name = "Water", frequency = "daily", timesPerDay = 2, reminderTimes = new[] { "09:00", "18:00" } }));
+        var sugar = await IdOf(await source.Post("/api/habits", new { name = "No sugar", frequency = "daily", kind = "letGo" }));
+        await (await source.Post("/api/routines", new { name = "Morning", reminderTime = "08:00", habitIds = new[] { water } })).ExpectJson(HttpStatusCode.Created);
+        await (await source.Put($"/api/habits/{water}/days/{today}", new { count = 2 })).ExpectJson();
+        await (await source.Post($"/api/habits/{sugar}/slips", new { date = today, reason = "tired" })).ExpectJson();
+        await (await source.Put($"/api/low-days/{today}")).Expect(HttpStatusCode.NoContent);
+        var proud = await IdOf(await source.Post("/api/moods", new { label = "Proud", emoji = "\U0001F31F" }));
+        await (await source.Put($"/api/day-notes/{today}", new { text = "Good day", mood = $"custom:{proud}" })).ExpectJson();
+        await (await source.Put($"/api/habits/{water}/notes/{today}", new { text = "Felt easy" })).ExpectJson();
+        var document = await ExportJsonAsync(source);
+        await (await source.Post("/api/me/delete", new { password = ApiClient.Passphrase })).Expect(HttpStatusCode.NoContent);
+
+        var user = await Host.SignedInAsync();
+        await Rec("import.ok", route, user.Post(route, document));
+        await Rec("import.retry", route, user.Post(route, document));
+        await Rec("import.not-empty", route, user.Post(route, empty));
         await Rec("export.json.ok", "/api/me/export", user.Get("/api/me/export"));
         await Rec("export.csv.ok", "/api/me/export", user.Get("/api/me/export?format=csv"));
 
         var fresh = await Host.SignedInAsync();
-        await Rec("import.wrong-version", route, fresh.Post(route, new { format_version = 1 }));
+        await Rec("import.foreign-id", route, fresh.Post(route, document));
+        await Rec("import.v2", route, fresh.Post(route, new { format_version = 2, habits = new[] { new { id = 1, name = "Water", frequency = "daily" } } }));
+        await Rec("import.wrong-version", route, fresh.Post(route, new { formatVersion = 1 }));
         await Rec("import.wrong-type", route, fresh.Post(route, new[] { 1 }));
-        await Rec("import.wrong-field-type", route, fresh.Post(route, new { format_version = "two" }));
-        await Rec("import.invalid", route, fresh.Post(route, new
-        {
-            format_version = 2,
-            settings = new { theme = "neon" },
-            habits = new object[] { new { id = 1, name = "", frequency = "hourly" } },
-            logs = new[] { new { habit_id = 9, date = "2026-10-21", count = 1 } },
-            day_marks = new[] { new { date = "2026-10-23", kind = "party" } },
-        }));
-        await Rec("import.habit-limit", route, fresh.Post(route, new
-        {
-            format_version = 2,
-            habits = Enumerable.Range(1, 26).Select(i => new { id = i, name = $"Habit {i}", frequency = "daily" }),
-        }));
+        await Rec("import.unreadable", route, fresh.Post(route, new { formatVersion = 3, habits = "none" }));
+        var invalid = JsonNode.Parse(document.GetRawText())!;
+        invalid["settings"]!["theme"] = "neon";
+        invalid["habits"]![0]!["name"] = "";
+        invalid["dayMarks"]![0]!["date"] = Host.Today.AddDays(1).Iso();
+        await Rec("import.invalid", route, fresh.Post(route, invalid));
 
         var withoutConsent = await Host.SignedInAsync(consent: false);
-        await Rec("import.consent-required", route, withoutConsent.Post(route, new { format_version = 2 }));
+        await Rec("import.consent-required", route, withoutConsent.Post(route, empty));
     }
+
+    private static async Task<Guid> IdOf(HttpResponseMessage response)
+        => (await response.ExpectJson(HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+    private static async Task<JsonElement> ExportJsonAsync(ApiClient user)
+        => JsonElement.Parse(await (await user.Get("/api/me/export")).Expect(HttpStatusCode.OK));
 
     private async Task TwoFactor()
     {

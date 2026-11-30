@@ -256,10 +256,12 @@ public class DataDocumentReaderTests
     public void A_written_document_reads_back_unchanged()
         => Read(Json).Document!.ToJson().Should().Be(Json);
 
-    [Fact]
-    public void An_older_format_is_refused_with_its_version()
+    [Theory]
+    [InlineData("""{ "formatVersion": 2, "habits": [] }""")]
+    [InlineData("""{ "format_version": 2, "habits": [] }""")]
+    public void An_older_format_is_refused_with_its_version_in_either_spelling(string json)
     {
-        var read = Read("""{ "formatVersion": 2, "habits": [] }""");
+        var read = Read(json);
 
         (read.Document, read.FormatVersion, read.Path).Should().Be(((DataDocument?)null, (int?)2, "formatVersion"));
     }
