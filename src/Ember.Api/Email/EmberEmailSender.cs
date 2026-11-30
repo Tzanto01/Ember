@@ -62,7 +62,7 @@ internal sealed class EmberEmailSender(
         var expires = (time.GetUtcNow() + CodeLifetime).UtcDateTime;
         var userId = user.Id;
         var link = $"{Origin}/confirm-email?user={userId}&code={code}";
-        var t = TextsFor(user.Language);
+        var t = TextsFor(user.Settings.Language);
         return Send(user.Email ?? email, t.Get("email.confirm.subject"), $"{t.Format("email.confirm.body", code, link)}\n\n{Footer(t)}",
             async () =>
             {
@@ -78,7 +78,7 @@ internal sealed class EmberEmailSender(
     {
         var to = user.Email ?? email;
         var link = $"{Origin}/reset-password?email={Uri.EscapeDataString(to)}&code={Uri.EscapeDataString(resetCode)}";
-        var t = TextsFor(user.Language);
+        var t = TextsFor(user.Settings.Language);
         return Send(to, t.Get("email.reset.subject"), t.Format("email.reset.body", link));
     }
 

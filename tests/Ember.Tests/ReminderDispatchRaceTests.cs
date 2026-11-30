@@ -115,7 +115,7 @@ internal static class Race
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Users.Add(new User
             {
-                Id = UserId, Logins = TestUsers.Discord(DiscordUser), Timezone = "Europe/Berlin", SecondReminderMinutes = secondReminderMinutes,
+                Id = UserId, Logins = TestUsers.Discord(DiscordUser), Settings = new() { Timezone = "Europe/Berlin", SecondReminderMinutes = secondReminderMinutes },
                 PushSubscriptions = [new PushSubscription { Endpoint = "https://push.example/u10", P256dh = "k", Auth = "a" }],
             });
             seed(db);

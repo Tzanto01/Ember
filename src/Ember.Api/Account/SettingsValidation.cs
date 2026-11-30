@@ -10,13 +10,13 @@ internal static class SettingsValidation
     {
         if (graceDaysPerWeek is < 0 or > 3)
             errors["graceDaysPerWeek"] = ["Must be between 0 and 3."];
-        if (theme is not null && !User.Themes.Contains(theme))
+        if (theme is not null && !UserSettings.Themes.Contains(theme))
             errors["theme"] = ["Unknown theme."];
     }
 
     internal static void ValidateSecondReminder(int? minutes, Dictionary<string, string[]> errors)
     {
-        if (minutes is { } m && !User.SecondReminderChoices.Contains(m))
+        if (minutes is { } m && !UserSettings.SecondReminderChoices.Contains(m))
             errors["secondReminderMinutes"] = ["Must be 0, 15, 30, 60 or 120."];
     }
 

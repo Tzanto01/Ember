@@ -230,15 +230,15 @@ public partial class HabitService
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
         if (habit is null) return;
 
-        SkipToday(habit, TimeZones.LocalToday(habit.User.Timezone, _time.GetUtcNow()));
+        SkipToday(habit, TimeZones.LocalToday(habit.User.Settings.Timezone, _time.GetUtcNow()));
         await _db.SaveChangesAsync();
     }
 
     private void SkipToday(Habit habit, DateOnly date)
     {
-        if (date != TimeZones.LocalToday(habit.User.Timezone, _time.GetUtcNow())) return;
+        if (date != TimeZones.LocalToday(habit.User.Settings.Timezone, _time.GetUtcNow())) return;
         habit.SecondReminderUtc = null;
-        habit.NextReminderUtc = HabitRules.NextReminderAfterDayUtc(habit, TimeZones.Find(habit.User.Timezone) ?? TimeZoneInfo.Utc, date,
+        habit.NextReminderUtc = HabitRules.NextReminderAfterDayUtc(habit, TimeZones.Find(habit.User.Settings.Timezone) ?? TimeZoneInfo.Utc, date,
             _time.GetUtcNow().UtcDateTime);
         var entry = _db.Entry(habit);
         entry.Property(h => h.SecondReminderUtc).IsModified = true;
@@ -248,8 +248,8 @@ public partial class HabitService
     /// <summary>Brings back the rest of today's reminders that a skip of the local today moved past it.</summary>
     private void UnskipToday(Habit habit, DateOnly date)
     {
-        if (date != TimeZones.LocalToday(habit.User.Timezone, _time.GetUtcNow())) return;
-        var tz = TimeZones.Find(habit.User.Timezone) ?? TimeZoneInfo.Utc;
+        if (date != TimeZones.LocalToday(habit.User.Settings.Timezone, _time.GetUtcNow())) return;
+        var tz = TimeZones.Find(habit.User.Settings.Timezone) ?? TimeZoneInfo.Utc;
         if (habit.NextReminderUtc is { } next && TimeZones.LocalDay(next, tz) > date)
             habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, tz, _time.GetUtcNow().UtcDateTime);
     }
@@ -330,8 +330,8 @@ public partial class HabitService
 
         if (habit is null) return null;
 
-        var tz = TimeZones.Find(habit.User.Timezone) ?? TimeZoneInfo.Utc;
-        var today = TimeZones.LocalToday(habit.User.Timezone, _time.GetUtcNow());
+        var tz = TimeZones.Find(habit.User.Settings.Timezone) ?? TimeZoneInfo.Utc;
+        var today = TimeZones.LocalToday(habit.User.Settings.Timezone, _time.GetUtcNow());
         var lowDays = await GetLowDaysAsync(userId);
 
         var result = new List<HabitDay>();
@@ -371,8 +371,8 @@ public partial class HabitService
 
         if (habit is null) return (null, DayEditResult.HabitNotFound);
         if (habit.Kind == HabitKind.LetGo) return (null, DayEditResult.LetGoHabit);
-        if (date > TimeZones.LocalToday(habit.User.Timezone, _time.GetUtcNow())) return (null, DayEditResult.InFuture);
-        if (date < HabitRules.StartDate(habit, TimeZones.Find(habit.User.Timezone) ?? TimeZoneInfo.Utc)) return (null, DayEditResult.BeforeHabitStart);
+        if (date > TimeZones.LocalToday(habit.User.Settings.Timezone, _time.GetUtcNow())) return (null, DayEditResult.InFuture);
+        if (date < HabitRules.StartDate(habit, TimeZones.Find(habit.User.Settings.Timezone) ?? TimeZoneInfo.Utc)) return (null, DayEditResult.BeforeHabitStart);
         return (habit, DayEditResult.Saved);
     }
 
@@ -555,7 +555,7 @@ public partial class HabitService
     {
         var rows = await _db.Users
             .Where(u => u.Habits.Any() && u.ConsentWithdrawnAt == null)
-            .Select(u => new { u.Id, u.Timezone })
+            .Select(u => new { u.Id, u.Settings.Timezone })
             .ToListAsync(cancellationToken);
         return rows.Select(r => (r.Id, r.Timezone)).ToList();
     }

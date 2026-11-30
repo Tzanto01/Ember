@@ -20,7 +20,7 @@ public class UserSettingsBaselineTests
         => await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = UserId, Logins = TestUsers.Discord(31), Timezone = timezone };
+            var user = new User { Id = UserId, Logins = TestUsers.Discord(31), Settings = new() { Timezone = timezone }};
             if (withHabit) user.Habits.Add(new Habit { Name = "Walk", CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
             db.Users.Add(user);
             await db.SaveChangesAsync();
@@ -165,8 +165,8 @@ public class UserSettingsBaselineTests
             id.Should().NotBe(Guid.Empty);
             (await sp.GetRequiredService<UserSettingsService>().GetShowStreaksAsync(await TestUsers.UserIdAsync(sp, 78UL))).Should().Be(show);
             (await sp.GetRequiredService<UserSettingsService>().NeedsStreaksQuestionAsync(await TestUsers.UserIdAsync(sp, 78UL))).Should().BeFalse();
-            (await sp.GetRequiredService<EmberDbContext>().Users.Where(u => u.Id == id).Select(u => u.TipsSeen).SingleAsync())
-                .Should().Contain(User.StreaksTip);
+            (await sp.GetRequiredService<EmberDbContext>().Users.Where(u => u.Id == id).Select(u => u.Settings.TipsSeen).SingleAsync())
+                .Should().Contain(UserSettings.StreaksTip);
         });
     }
 
@@ -177,7 +177,7 @@ public class UserSettingsBaselineTests
         await SeedUserAsync(host, "UTC");
 
         (await InServiceAsync(host, s => s.NeedsStreaksQuestionAsync(UserId))).Should().BeTrue();
-        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().MarkTipSeenAsync(UserId, User.StreaksTip));
+        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().MarkTipSeenAsync(UserId, UserSettings.StreaksTip));
 
         (await InServiceAsync(host, s => s.NeedsStreaksQuestionAsync(UserId))).Should().BeFalse();
     }

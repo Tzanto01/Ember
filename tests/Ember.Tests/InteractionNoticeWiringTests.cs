@@ -39,7 +39,7 @@ public class InteractionNoticeWiringTests
             db.Users.Add(new User
             {
                 Id = TestUsers.Id(DiscordId),
-                Timezone = "UTC",
+                Settings = new() { Timezone = "UTC" },
                 Logins = TestUsers.Discord(DiscordId),
                 DmRemindersPausedAt = DateTime.UtcNow,
                 Habits = [new Habit { Name = "Stretch" }],

@@ -121,8 +121,8 @@ public class HealthDataDeletionJob : IJob
         if (!_discord.IsLoggedIn) discordId = null;
         if (discordId is null && pushIds.Count == 0) return false;
 
-        var t = BotTexts.For(user.Language);
-        var tz = TimeZones.Find(user.Timezone) ?? TimeZoneInfo.Utc;
+        var t = BotTexts.For(user.Settings.Language);
+        var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
         var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(deletesAtUtc, DateTimeKind.Utc), tz))
             .ToString(t.Get("date.full"), t.Culture);
 

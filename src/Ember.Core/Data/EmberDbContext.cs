@@ -50,16 +50,20 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.Property(u => u.Timezone).HasMaxLength(64).IsRequired();
+            entity.ComplexProperty(u => u.Settings, settings =>
+            {
+                settings.Property(s => s.Timezone).HasMaxLength(64).IsRequired();
+                settings.Property(s => s.Theme).HasMaxLength(32);
+                settings.Property(s => s.Language).HasMaxLength(8).IsRequired();
+                settings.Property(s => s.SuggestPictures).HasDefaultValue(true).HasSentinel(true);
+                settings.Property(s => s.Units).HasDefaultValue(UnitSystem.Metric);
+                settings.Property(s => s.DiscordWeeklySummary).HasDefaultValue(true).HasSentinel(true);
+                foreach (var property in settings.Metadata.ComplexType.GetProperties()) property.SetColumnName(property.Name);
+            });
             entity.Property(u => u.ConsentPolicyVersion).HasMaxLength(16);
             entity.Property(u => u.FiresideConsentVersion).HasMaxLength(16);
             entity.Property(u => u.EmailCodeHash).HasMaxLength(64);
             entity.Property(u => u.EmailCodeKeyHash).HasMaxLength(64);
-            entity.Property(u => u.Theme).HasMaxLength(32);
-            entity.Property(u => u.Language).HasMaxLength(8).IsRequired();
-            entity.Property(u => u.SuggestPictures).HasDefaultValue(true).HasSentinel(true);
-            entity.Property(u => u.Units).HasDefaultValue(UnitSystem.Metric);
-            entity.Property(u => u.DiscordWeeklySummary).HasDefaultValue(true).HasSentinel(true);
             entity.HasMany(u => u.Logins)
                   .WithOne()
                   .HasForeignKey(l => l.UserId)

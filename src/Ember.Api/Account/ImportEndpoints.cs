@@ -94,7 +94,7 @@ internal static class ImportEndpoints
         SettingsValidation.ValidateGraceAndTheme(doc.Settings?.GraceDaysPerWeek, doc.Settings?.Theme, local);
         SettingsValidation.ValidateSecondReminder(doc.Settings?.SecondReminderMinutes, local);
         SettingsValidation.ValidateLanguage(doc.Settings?.Language, local);
-        if (doc.Settings?.TodayOrder?.Count > User.MaxTodayOrderEntries) local["today_order"] = [$"At most {User.MaxTodayOrderEntries} entries."];
+        if (doc.Settings?.TodayOrder?.Count > UserSettings.MaxTodayOrderEntries) local["today_order"] = [$"At most {UserSettings.MaxTodayOrderEntries} entries."];
         var units = SettingsValidation.ParseUnits(doc.Settings?.Units, local);
         Nest(errors, "settings", local);
 
@@ -319,7 +319,7 @@ internal static class ImportEndpoints
 
         return new ImportData(routines, habits, marks, moods, notes, material, doc.Settings?.GraceDaysPerWeek, doc.Settings?.Theme,
             doc.Settings?.SecondReminderMinutes ?? 0, doc.Settings?.ShowStreaks, doc.Settings?.Language, doc.Settings?.CalmMode,
-            doc.Settings?.TipsSeen?.Where(t => t is not null && User.TipIds.Contains(t)).Select(t => t!).ToList(),
+            doc.Settings?.TipsSeen?.Where(t => t is not null && UserSettings.TipIds.Contains(t)).Select(t => t!).ToList(),
             doc.Settings?.OfferHabitNote,
             doc.Settings?.TodayOrder?.Select(k => TodayOrderEntry(k, habitById, routineById)).OfType<ImportTodayOrderEntry>().ToList(),
             doc.Settings?.SuggestPictures, units, doc.Settings?.DiscordWeeklySummary);

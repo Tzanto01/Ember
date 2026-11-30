@@ -49,26 +49,26 @@ public class UserSettingsService
     public async Task<int> GetGraceDaysAsync(Guid userId)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        return user?.GraceDaysPerWeek ?? 1;
+        return user?.Settings.GraceDaysPerWeek ?? 1;
     }
 
     public async Task SetGraceDaysAsync(Guid userId, int graceDays)
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.GraceDaysPerWeek, graceDays));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.GraceDaysPerWeek, graceDays));
     }
 
     /// <summary>The user's <see cref="User.Language"/>; <see cref="Languages.English"/> when the user doesn't exist.</summary>
     public async Task<string> GetLanguageAsync(Guid userId)
-        => await _db.Users.Where(u => u.Id == userId).Select(u => u.Language).FirstOrDefaultAsync() ?? Languages.English;
+        => await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings.Language).FirstOrDefaultAsync() ?? Languages.English;
 
     /// <summary>Sets <see cref="User.Language"/>; the caller passes one of <see cref="Languages.All"/>.</summary>
     public async Task SetLanguageAsync(Guid userId, string language)
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Language, language));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Language, language));
     }
 
     /// <summary>Sets <see cref="User.OfferHabitNote"/>.</summary>
@@ -76,7 +76,7 @@ public class UserSettingsService
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.OfferHabitNote, offer));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.OfferHabitNote, offer));
     }
 
     /// <summary>Sets <see cref="User.SuggestPictures"/>.</summary>
@@ -84,7 +84,7 @@ public class UserSettingsService
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.SuggestPictures, suggest));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.SuggestPictures, suggest));
     }
 
     /// <summary>Sets <see cref="User.DiscordWeeklySummary"/>.</summary>
@@ -92,7 +92,7 @@ public class UserSettingsService
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.DiscordWeeklySummary, on));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.DiscordWeeklySummary, on));
     }
 
     /// <summary>Sets <see cref="User.Units"/>.</summary>
@@ -100,7 +100,7 @@ public class UserSettingsService
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Units, units));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Units, units));
     }
 
     /// <summary>
@@ -122,7 +122,7 @@ public class UserSettingsService
         }
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.TodayOrder, kept));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.TodayOrder, kept));
         return kept;
     }
 
@@ -131,34 +131,34 @@ public class UserSettingsService
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.CalmMode, calmMode));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.CalmMode, calmMode));
     }
 
     public async Task SetThemeAsync(Guid userId, string theme)
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Theme, theme));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Theme, theme));
     }
 
     /// <summary>The user's time zone; UTC when the user doesn't exist or has no known time zone.</summary>
     public async Task<TimeZoneInfo> GetTimeZoneAsync(Guid userId)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        return TimeZones.Find(user?.Timezone ?? "UTC") ?? TimeZoneInfo.Utc;
+        return TimeZones.Find(user?.Settings.Timezone ?? "UTC") ?? TimeZoneInfo.Utc;
     }
 
     /// <summary>The user's current local day (UTC when the user has no known timezone).</summary>
     public async Task<DateOnly> GetLocalTodayAsync(Guid userId)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        return TimeZones.LocalToday(user?.Timezone, _time.GetUtcNow());
+        return TimeZones.LocalToday(user?.Settings.Timezone, _time.GetUtcNow());
     }
 
     public async Task<bool> HasTimezoneSetAsync(Guid userId)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        return user?.Timezone is not null && user.Timezone != "UTC";
+        return user?.Settings.Timezone is not null && user.Settings.Timezone != "UTC";
     }
 
     /// <summary>Stores the user's timezone id. Does not reschedule reminders.</summary>
@@ -166,20 +166,20 @@ public class UserSettingsService
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Timezone, timezoneId));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Timezone, timezoneId));
     }
 
     /// <summary>The account's <see cref="User.ShowStreaks"/>; false when there is no account.</summary>
     public async Task<bool> GetShowStreaksAsync(Guid userId)
-        => await _db.Users.Where(u => u.Id == userId).Select(u => u.ShowStreaks).FirstOrDefaultAsync();
+        => await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings.ShowStreaks).FirstOrDefaultAsync();
 
     /// <summary>Sets the account's <see cref="User.ShowStreaks"/> and marks the <see cref="User.StreaksTip"/> seen.</summary>
     public async Task SetShowStreaksAsync(Guid userId, bool show)
     {
         await _db.Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.ShowStreaks, show));
-        await MarkTipSeenAsync(userId, User.StreaksTip);
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.ShowStreaks, show));
+        await MarkTipSeenAsync(userId, UserSettings.StreaksTip);
     }
 
     /// <summary>Adds <paramref name="tipId"/> to the account's <see cref="User.TipsSeen"/> unless it is already there.</summary>
@@ -192,5 +192,5 @@ public class UserSettingsService
     /// <see cref="User.StreaksTip"/>.
     /// </summary>
     public async Task<bool> NeedsStreaksQuestionAsync(Guid userId)
-        => await _db.Users.AnyAsync(u => u.Id == userId && !u.ShowStreaks && !u.TipsSeen.Contains(User.StreaksTip));
+        => await _db.Users.AnyAsync(u => u.Id == userId && !u.Settings.ShowStreaks && !u.Settings.TipsSeen.Contains(UserSettings.StreaksTip));
 }

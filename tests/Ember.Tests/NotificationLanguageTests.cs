@@ -26,9 +26,7 @@ public class NotificationLanguageTests
         Id = TestUsers.Id(id),
         Logins = TestUsers.Discord(id),
         DiscordReminders = true,
-        Timezone = "Europe/Berlin",
-        Language = language,
-        SecondReminderMinutes = secondReminderMinutes,
+        Settings = new() { Timezone = "Europe/Berlin", Language = language, SecondReminderMinutes = secondReminderMinutes },
     };
 
     private static Habit DueHabit(int id, long userId, string name) => new()
@@ -105,7 +103,7 @@ public class NotificationLanguageTests
         {
             var db = sp.GetRequiredService<EmberDbContext>();
             var today = DateOnly.FromDateTime(SundayMorningUtc.UtcDateTime);
-            var user = new User { Id = TestUsers.Id(56), Logins = TestUsers.Discord(56), Timezone = "UTC", Language = "de", ShowStreaks = true };
+            var user = new User { Id = TestUsers.Id(56), Logins = TestUsers.Discord(56), Settings = new() { Timezone = "UTC", Language = "de", ShowStreaks = true }};
             var habit = new Habit { UserId = user.Id, Name = "Meditieren", CreatedAt = SundayMorningUtc.UtcDateTime.AddDays(-8) };
             habit.Logs.Add(new HabitLog { Date = today.AddDays(-1), Completed = true });
             habit.Logs.Add(new HabitLog { Date = today.AddDays(-3), Completed = true });
@@ -136,7 +134,7 @@ public class NotificationLanguageTests
         var vapidKey = vapid.ExportParameters(true);
 
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now),
-            [new User { Id = TestUsers.Id(40), UserName = "web40@example.com", Timezone = "Europe/Berlin", Language = "de" }],
+            [new User { Id = TestUsers.Id(40), UserName = "web40@example.com", Settings = new() { Timezone = "Europe/Berlin", Language = "de" }}],
             [DueHabit(4, 40, "Lesen")],
             args: [$"--WebPush:PublicKey={Base64Url(PublicKey(vapidKey.Q))}", $"--WebPush:PrivateKey={Base64Url(vapidKey.D!)}",
                 "--WebPush:Subject=mailto:test@example.test"],

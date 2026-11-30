@@ -975,9 +975,6 @@ namespace Ember.Core.Data.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("CalmMode")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text");
@@ -1003,11 +1000,6 @@ namespace Ember.Core.Data.Migrations
 
                     b.Property<DateTime?>("DiscordRemindersAskedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("DiscordWeeklySummary")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
 
                     b.Property<int>("DmFailureCount")
                         .HasColumnType("integer");
@@ -1062,16 +1054,8 @@ namespace Ember.Core.Data.Migrations
                     b.Property<bool>("FiresideNotify")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("GraceDaysPerWeek")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime?>("HealthDataConsentAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Language")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
@@ -1087,9 +1071,6 @@ namespace Ember.Core.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
-                    b.Property<bool>("OfferHabitNote")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
 
@@ -1099,43 +1080,11 @@ namespace Ember.Core.Data.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("SecondReminderMinutes")
-                        .HasColumnType("integer");
-
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
-                    b.Property<bool>("ShowStreaks")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("SuggestPictures")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<string>("Theme")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<string>("Timezone")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.PrimitiveCollection<List<string>>("TipsSeen")
-                        .IsRequired()
-                        .HasColumnType("text[]");
-
-                    b.PrimitiveCollection<List<string>>("TodayOrder")
-                        .HasColumnType("text[]");
-
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean");
-
-                    b.Property<int>("Units")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0);
 
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
@@ -1143,6 +1092,75 @@ namespace Ember.Core.Data.Migrations
 
                     b.Property<DateTime?>("WarmthAskUntilUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "Ember.Core.Models.User.Settings#UserSettings", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("CalmMode")
+                                .HasColumnType("boolean")
+                                .HasColumnName("CalmMode");
+
+                            b1.Property<bool>("DiscordWeeklySummary")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("boolean")
+                                .HasDefaultValue(true)
+                                .HasColumnName("DiscordWeeklySummary");
+
+                            b1.Property<int>("GraceDaysPerWeek")
+                                .HasColumnType("integer")
+                                .HasColumnName("GraceDaysPerWeek");
+
+                            b1.Property<string>("Language")
+                                .IsRequired()
+                                .HasMaxLength(8)
+                                .HasColumnType("character varying(8)")
+                                .HasColumnName("Language");
+
+                            b1.Property<bool>("OfferHabitNote")
+                                .HasColumnType("boolean")
+                                .HasColumnName("OfferHabitNote");
+
+                            b1.Property<int>("SecondReminderMinutes")
+                                .HasColumnType("integer")
+                                .HasColumnName("SecondReminderMinutes");
+
+                            b1.Property<bool>("ShowStreaks")
+                                .HasColumnType("boolean")
+                                .HasColumnName("ShowStreaks");
+
+                            b1.Property<bool>("SuggestPictures")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("boolean")
+                                .HasDefaultValue(true)
+                                .HasColumnName("SuggestPictures");
+
+                            b1.Property<string>("Theme")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("Theme");
+
+                            b1.Property<string>("Timezone")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("Timezone");
+
+                            b1.PrimitiveCollection<List<string>>("TipsSeen")
+                                .IsRequired()
+                                .HasColumnType("text[]")
+                                .HasColumnName("TipsSeen");
+
+                            b1.PrimitiveCollection<List<string>>("TodayOrder")
+                                .HasColumnType("text[]")
+                                .HasColumnName("TodayOrder");
+
+                            b1.Property<int>("Units")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer")
+                                .HasDefaultValue(0)
+                                .HasColumnName("Units");
+                        });
 
                     b.HasKey("Id");
 

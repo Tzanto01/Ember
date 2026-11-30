@@ -23,7 +23,7 @@ public class ConsentTests
             var user = new User
             {
                 Id = TestUsers.Id(userId), Logins = TestUsers.Discord(userId),
-                Timezone = "Pacific/Auckland",
+                Settings = new() { Timezone = "Pacific/Auckland" },
                 HealthDataConsentAt = policyVersion is null ? null : new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 ConsentPolicyVersion = policyVersion,
             };

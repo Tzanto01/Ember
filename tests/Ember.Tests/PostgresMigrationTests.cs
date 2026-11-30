@@ -228,7 +228,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
             "\"PhoneNumberConfirmed\", \"TwoFactorEnabled\", \"LockoutEnabled\", \"AccessFailedCount\", \"SecondReminderMinutes\") " +
             "VALUES ('00000000-0000-0000-0000-000000000002', 'Europe/Berlin', 1, 0, FALSE, FALSE, FALSE, FALSE, 0, 0)");
 
-        (await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.ShowStreaks).ToListAsync()).Should().Equal(true, false);
+        (await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.Settings.ShowStreaks).ToListAsync()).Should().Equal(true, false);
 
         await migrator.MigrateAsync("20261112101409_AddFeedbackTitleAndImages");
         (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.columns WHERE column_name = 'ShowStreaks'").ToListAsync())
@@ -252,7 +252,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
 
         await migrator.MigrateAsync();
         var user = await db.Users.AsNoTracking().SingleAsync();
-        (user.Language, user.CalmMode).Should().Be(("en", false));
+        (user.Settings.Language, user.Settings.CalmMode).Should().Be(("en", false));
         db.UserHelps.Add(new UserHelps { UserId = user.Id, Encrypted = "ciphertext", Version = 1, UpdatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync();
 
@@ -285,7 +285,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         db.Users.Add(new User { Id = Guid.Parse("00000000-0000-0000-0000-000000000003") });
         await db.SaveChangesAsync();
 
-        (await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.TipsSeen).ToListAsync())
+        (await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.Settings.TipsSeen).ToListAsync())
             .Should().BeEquivalentTo(new List<string>[] { ["streaks"], [], [] }, o => o.WithStrictOrdering());
 
         await migrator.MigrateAsync(previous);
@@ -471,7 +471,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
         DateTime At(int month, int day) => new(2026, month, day, 8, 0, 0, DateTimeKind.Utc);
         var release = DateTimeOffset.Parse(RestoreTodayOrder.TodayOrderRelease, CultureInfo.InvariantCulture).UtcDateTime;
-        db.Users.AddRange(new User { Id = Id(1) }, new User { Id = Id(2), TodayOrder = ["h:30"] }, new User { Id = Id(3) },
+        db.Users.AddRange(new User { Id = Id(1) }, new User { Id = Id(2), Settings = new() { TodayOrder = ["h:30"] }}, new User { Id = Id(3) },
             new User { Id = Id(4) }, new User { Id = Id(5) }, new User { Id = Id(6) });
         db.Routines.AddRange(
             new Routine { Id = 1, UserId = Id(1), Name = "Morning", Position = 1, CreatedAt = At(10, 1) },
@@ -506,7 +506,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         await db.SaveChangesAsync();
 
         async Task<List<List<string>?>> OrdersAsync()
-            => await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.TodayOrder).ToListAsync();
+            => await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.Settings.TodayOrder).ToListAsync();
         await migrator.MigrateAsync("20261120221811_AddMadeItDays");
         await migrator.MigrateAsync();
 
@@ -563,7 +563,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         var newId = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
         await migrator.MigrateAsync();
-        db.Users.Add(new User { Id = existingId, SuggestPictures = false, Units = UnitSystem.Imperial });
+        db.Users.Add(new User { Id = existingId, Settings = new() { SuggestPictures = false, Units = UnitSystem.Imperial }});
         db.Habits.Add(new Habit
         {
             UserId = existingId, Name = "Water", Picture = HabitPicture.Bottle, PortionAmount = 250,
@@ -575,14 +575,14 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         db.ChangeTracker.Clear();
 
         var existing = await db.Users.AsNoTracking().SingleAsync(u => u.Id == existingId);
-        (existing.SuggestPictures, existing.Units).Should().Be((true, UnitSystem.Metric));
+        (existing.Settings.SuggestPictures, existing.Settings.Units).Should().Be((true, UnitSystem.Metric));
         var habit = await db.Habits.AsNoTracking().SingleAsync();
         (habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered).Should().Be(((HabitPicture?)null, (int?)null, (PortionUnit?)null, false));
 
-        db.Users.Add(new User { Id = newId, SuggestPictures = false });
+        db.Users.Add(new User { Id = newId, Settings = new() { SuggestPictures = false }});
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        (await db.Users.AsNoTracking().SingleAsync(u => u.Id == newId)).SuggestPictures.Should().BeFalse();
+        (await db.Users.AsNoTracking().SingleAsync(u => u.Id == newId)).Settings.SuggestPictures.Should().BeFalse();
     }
 
     [DockerFact]
@@ -596,18 +596,18 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         var newId = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
         await migrator.MigrateAsync();
-        db.Users.Add(new User { Id = existingId, DiscordWeeklySummary = false });
+        db.Users.Add(new User { Id = existingId, Settings = new() { DiscordWeeklySummary = false }});
         await db.SaveChangesAsync();
         await migrator.MigrateAsync("20261129090000_AddPillSlots");
         await migrator.MigrateAsync();
         db.ChangeTracker.Clear();
 
-        (await db.Users.AsNoTracking().SingleAsync(u => u.Id == existingId)).DiscordWeeklySummary.Should().BeTrue();
+        (await db.Users.AsNoTracking().SingleAsync(u => u.Id == existingId)).Settings.DiscordWeeklySummary.Should().BeTrue();
 
-        db.Users.Add(new User { Id = newId, DiscordWeeklySummary = false });
+        db.Users.Add(new User { Id = newId, Settings = new() { DiscordWeeklySummary = false }});
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        (await db.Users.AsNoTracking().SingleAsync(u => u.Id == newId)).DiscordWeeklySummary.Should().BeFalse();
+        (await db.Users.AsNoTracking().SingleAsync(u => u.Id == newId)).Settings.DiscordWeeklySummary.Should().BeFalse();
     }
 
     [DockerFact]

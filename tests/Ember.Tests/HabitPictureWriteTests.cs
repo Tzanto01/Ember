@@ -20,7 +20,7 @@ public class HabitPictureWriteTests
         var habitId = await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(1), Logins = TestUsers.Discord(1), Timezone = "UTC" };
+            var user = new User { Id = TestUsers.Id(1), Logins = TestUsers.Discord(1), Settings = new() { Timezone = "UTC" }};
             var habit = new Habit
             {
                 Name = "Read", CreatedAt = Now.UtcDateTime.AddDays(-3),

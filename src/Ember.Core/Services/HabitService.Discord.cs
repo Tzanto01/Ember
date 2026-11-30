@@ -46,7 +46,7 @@ public partial class HabitService
             NormalizedUserName = userName.ToUpperInvariant(),
             SecurityStamp = Guid.NewGuid().ToString("N").ToUpperInvariant(),
             ConcurrencyStamp = Guid.NewGuid().ToString(),
-            Language = language is not null && Languages.All.Contains(language) ? language : Languages.English,
+            Settings = new() { Language = language is not null && Languages.All.Contains(language) ? language : Languages.English },
             CreatedUtc = _time.GetUtcNow().UtcDateTime,
         };
         user.Logins.Add(new IdentityUserLogin<Guid>
@@ -81,7 +81,7 @@ public partial class HabitService
         var key = DiscordLogin.Key(discordUserId);
         return await _db.UserLogins
             .Where(l => l.LoginProvider == DiscordLogin.Provider && l.ProviderKey == key)
-            .Join(_db.Users, l => l.UserId, u => u.Id, (_, u) => u.Language)
+            .Join(_db.Users, l => l.UserId, u => u.Id, (_, u) => u.Settings.Language)
             .FirstOrDefaultAsync() ?? Languages.FromLocale(discordLocale);
     }
 }

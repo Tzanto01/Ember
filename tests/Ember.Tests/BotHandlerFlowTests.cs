@@ -477,7 +477,7 @@ public class BotHandlerFlowTests
 
         unknown.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Format("timezone.not-found", "Mars/Olympus"));
         set.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Format("timezone.set", "Europe/Berlin") + "\n" + English.Format("timezone.rescheduled", 1));
-        (await AccountAsync(host)).Timezone.Should().Be("Europe/Berlin");
+        (await AccountAsync(host)).Settings.Timezone.Should().Be("Europe/Berlin");
         (await HabitAsync(host, habitId)).NextReminderUtc.Should().Be(new DateTime(2027, 1, 15, 17, 0, 0, DateTimeKind.Utc));
     }
 
@@ -505,6 +505,6 @@ public class BotHandlerFlowTests
 
         unknownZone.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Get("onboard.tz.unknown"));
         unknownRegion.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Get("onboard.region.unknown"));
-        (await AccountAsync(host)).Timezone.Should().Be("Pacific/Auckland");
+        (await AccountAsync(host)).Settings.Timezone.Should().Be("Pacific/Auckland");
     }
 }

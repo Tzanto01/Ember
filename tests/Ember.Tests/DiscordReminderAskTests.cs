@@ -192,7 +192,7 @@ public class DiscordReminderAskTests
             var id = await TestUsers.UserIdAsync(sp, 77);
             return await sp.GetRequiredService<EmberDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == id);
         });
-        (user.Language, user.DiscordReminders, user.DiscordRemindersAskedAt).Should().Be(("de", false, Now.UtcDateTime));
+        (user.Settings.Language, user.DiscordReminders, user.DiscordRemindersAskedAt).Should().Be(("de", false, Now.UtcDateTime));
     }
 
     [DockerFact]

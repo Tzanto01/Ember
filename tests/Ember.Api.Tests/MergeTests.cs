@@ -58,7 +58,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var merged = await Host.Db(db => db.Users.Include(u => u.ReminderPhones).SingleAsync(u => u.Id == userId));
         (merged.DiscordReminders, merged.DiscordRemindersAskedAt).Should().Be((true, askedAt));
         merged.ReminderPhones.Should().ContainSingle(p => p.Label == "Pixel 8" && p.SessionId != null);
-        merged.TipsSeen.Should().Equal("routines", "streaks");
+        merged.Settings.TipsSeen.Should().Equal("routines", "streaks");
     }
 
     [DockerFact]

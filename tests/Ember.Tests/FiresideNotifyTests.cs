@@ -41,7 +41,7 @@ public class FiresideNotifyTests
             db.Users.Add(new User
             {
                 Id = TestUsers.Id(id),
-                Timezone = "UTC",
+                Settings = new() { Timezone = "UTC" },
                 DiscordReminders = true,
                 Logins = TestUsers.Discord(id),
                 FiresideEnabled = true,

@@ -56,7 +56,7 @@ public class BotHostStartTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(920), Timezone = "UTC", Logins = TestUsers.Discord(920), DiscordReminders = true };
+            var user = new User { Id = TestUsers.Id(920), Settings = new() { Timezone = "UTC" }, Logins = TestUsers.Discord(920), DiscordReminders = true };
             db.Users.Add(user);
             db.Habits.Add(new Habit
             {
@@ -91,8 +91,8 @@ public class BotHostStartTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var reminded = new User { Id = TestUsers.Id(920), Timezone = "UTC", Logins = TestUsers.Discord(920), DiscordReminders = true };
-            var unasked = new User { Id = TestUsers.Id(921), Timezone = "UTC", Logins = TestUsers.Discord(921) };
+            var reminded = new User { Id = TestUsers.Id(920), Settings = new() { Timezone = "UTC" }, Logins = TestUsers.Discord(920), DiscordReminders = true };
+            var unasked = new User { Id = TestUsers.Id(921), Settings = new() { Timezone = "UTC" }, Logins = TestUsers.Discord(921) };
             db.Users.AddRange(reminded, unasked);
             db.Habits.Add(new Habit
             {
@@ -126,7 +126,7 @@ public class BotHostStartTests
             await host.WithScopeAsync(async sp =>
             {
                 var db = sp.GetRequiredService<EmberDbContext>();
-                db.Users.Add(new User { Id = userId, Timezone = "UTC", Logins = TestUsers.Discord(910) });
+                db.Users.Add(new User { Id = userId, Settings = new() { Timezone = "UTC" }, Logins = TestUsers.Discord(910) });
                 await db.SaveChangesAsync();
             });
 

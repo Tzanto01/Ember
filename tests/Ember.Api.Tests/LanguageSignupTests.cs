@@ -27,10 +27,10 @@ public class LanguageSignupTests(PostgresFixture postgres) : ApiTestBase(postgre
     }
 
     private Task<string> LanguageOf(string email)
-        => Host.Db(db => db.Users.Where(u => u.NormalizedEmail == email.ToUpperInvariant()).Select(u => u.Language).SingleAsync());
+        => Host.Db(db => db.Users.Where(u => u.NormalizedEmail == email.ToUpperInvariant()).Select(u => u.Settings.Language).SingleAsync());
 
     private Task<string> DiscordLanguageOf(ulong discordId)
-        => Host.Db(db => db.Users.Where(u => u.UserName == DiscordLogin.UserName(discordId)).Select(u => u.Language).SingleAsync());
+        => Host.Db(db => db.Users.Where(u => u.UserName == DiscordLogin.UserName(discordId)).Select(u => u.Settings.Language).SingleAsync());
 
     [DockerFact]
     public async Task Email_sign_up_takes_the_first_supported_Accept_Language()

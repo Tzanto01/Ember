@@ -189,7 +189,7 @@ public class WeeklySummaryTests
     {
         // Gap at today-2 is bridged by the user's grace allowance.
         var user = UserWith(HabitFactory.Make((1, true), (3, true)));
-        user.GraceDaysPerWeek = 2;
+        user.Settings = user.Settings with { GraceDaysPerWeek = 2 };
 
         var summary = WeeklySummary.Build(user, WeekEnd);
 

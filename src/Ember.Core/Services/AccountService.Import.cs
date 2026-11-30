@@ -127,16 +127,16 @@ public partial class AccountService
         await _db.Users
             .Where(u => u.Id == userId)
             .ExecuteUpdateAsync(s => s
-                .SetProperty(u => u.GraceDaysPerWeek, u => grace ?? u.GraceDaysPerWeek)
-                .SetProperty(u => u.Theme, u => theme ?? u.Theme)
-                .SetProperty(u => u.SecondReminderMinutes, secondReminderMinutes)
-                .SetProperty(u => u.ShowStreaks, u => showStreaks ?? u.ShowStreaks)
-                .SetProperty(u => u.Language, u => language ?? u.Language)
-                .SetProperty(u => u.CalmMode, u => calmMode ?? u.CalmMode)
-                .SetProperty(u => u.OfferHabitNote, u => offerHabitNote ?? u.OfferHabitNote)
-                .SetProperty(u => u.SuggestPictures, u => suggestPictures ?? u.SuggestPictures)
-                .SetProperty(u => u.Units, u => units ?? u.Units)
-                .SetProperty(u => u.DiscordWeeklySummary, u => discordWeeklySummary ?? u.DiscordWeeklySummary));
+                .SetProperty(u => u.Settings.GraceDaysPerWeek, u => grace ?? u.Settings.GraceDaysPerWeek)
+                .SetProperty(u => u.Settings.Theme, u => theme ?? u.Settings.Theme)
+                .SetProperty(u => u.Settings.SecondReminderMinutes, secondReminderMinutes)
+                .SetProperty(u => u.Settings.ShowStreaks, u => showStreaks ?? u.Settings.ShowStreaks)
+                .SetProperty(u => u.Settings.Language, u => language ?? u.Settings.Language)
+                .SetProperty(u => u.Settings.CalmMode, u => calmMode ?? u.Settings.CalmMode)
+                .SetProperty(u => u.Settings.OfferHabitNote, u => offerHabitNote ?? u.Settings.OfferHabitNote)
+                .SetProperty(u => u.Settings.SuggestPictures, u => suggestPictures ?? u.Settings.SuggestPictures)
+                .SetProperty(u => u.Settings.Units, u => units ?? u.Settings.Units)
+                .SetProperty(u => u.Settings.DiscordWeeklySummary, u => discordWeeklySummary ?? u.Settings.DiscordWeeklySummary));
         foreach (var tip in data.TipsSeen ?? []) await _settings.MarkTipSeenAsync(userId, tip);
         if (data.TodayOrder is { } order) await _settings.SetTodayOrderAsync(userId, order.Select(e => e.Key).ToList());
         await transaction.CommitAsync();

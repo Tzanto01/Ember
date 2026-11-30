@@ -42,13 +42,13 @@ public static class WeeklySummary
     public static UserSummary Build(User user, DateOnly weekEnd)
     {
         var from = weekEnd.AddDays(-(WindowDays - 1));
-        var tz = TimeZones.Find(user.Timezone) ?? TimeZoneInfo.Utc;
+        var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
         var lowDays = user.DayMarks.Where(m => m.Kind == DayMarkKind.LowDay).Select(m => m.Date).ToHashSet();
 
         var habits = user.Habits
             .Where(h => h.Kind == HabitKind.Build)
             .OrderBy(h => h.CreatedAt)
-            .Select(h => BuildHabit(h, user.GraceDaysPerWeek, from, weekEnd, tz, lowDays))
+            .Select(h => BuildHabit(h, user.Settings.GraceDaysPerWeek, from, weekEnd, tz, lowDays))
             .ToList();
 
         var today = weekEnd.AddDays(1);

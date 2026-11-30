@@ -197,7 +197,7 @@ public partial class RulesFixtureTests
                 MoodLabel = MaxLength<Mood>(nameof(Mood.Label)),
                 NoteText = MaxLength<DayNote>(nameof(DayNote.Text)),
                 HabitNoteText = MaxLength<HabitNote>(nameof(HabitNote.Text)),
-                TodayOrder = User.MaxTodayOrderEntries,
+                TodayOrder = UserSettings.MaxTodayOrderEntries,
                 TimesPerDay = Limits.TimesPerDay,
                 PillSlotName = Limits.PillSlotNameLength,
                 PillSlotNote = Limits.PillSlotNoteLength,
@@ -293,7 +293,7 @@ public partial class RulesFixtureTests
     /// <summary>What <c>GET /api/stats/weekly</c> returns on <c>today</c>, from <see cref="WeeklySummary"/> as the API maps it.</summary>
     private static WeeklyOut Weekly(CaseInput input, List<Habit> habits)
     {
-        var user = new User { Timezone = input.Timezone, GraceDaysPerWeek = input.GraceDaysPerWeek, Language = Languages.English };
+        var user = new User { Settings = new() { Timezone = input.Timezone, GraceDaysPerWeek = input.GraceDaysPerWeek, Language = Languages.English }};
         foreach (var habit in habits) user.Habits.Add(habit);
         foreach (var day in input.LowDays) user.DayMarks.Add(new DayMark { Date = day, Kind = DayMarkKind.LowDay });
 

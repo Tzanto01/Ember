@@ -26,7 +26,7 @@ public class BackfillTests
     {
         var db = sp.GetRequiredService<EmberDbContext>();
         var userId = await TestUsers.UserIdAsync(sp, UserId);
-        await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Timezone, timezone));
+        await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Timezone, timezone));
     }
 
     private static Task<DayEditResult> CheckInAsync(IntegrationTestHost host, int habitId, DateOnly date, bool completed = true)

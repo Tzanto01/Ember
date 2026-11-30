@@ -80,8 +80,8 @@ internal static class MeEndpoints
 
         api.MapPut("/me/today-order", async (TodayOrderRequest request, ClaimsPrincipal principal, UserSettingsService settings) =>
         {
-            if (request.Order?.Count > User.MaxTodayOrderEntries)
-                return Problems.Validation("order", $"At most {User.MaxTodayOrderEntries} entries.");
+            if (request.Order?.Count > UserSettings.MaxTodayOrderEntries)
+                return Problems.Validation("order", $"At most {UserSettings.MaxTodayOrderEntries} entries.");
 
             return Results.Ok(new TodayOrderDto(await settings.SetTodayOrderAsync(principal.UserId(), request.Order)));
         });
@@ -111,7 +111,7 @@ internal static class MeEndpoints
 
         api.MapPut("/me/tips/{id}", async (string id, ClaimsPrincipal principal, UserSettingsService settings) =>
         {
-            if (!User.TipIds.Contains(id)) return Problems.Validation("id", "Unknown tip.");
+            if (!UserSettings.TipIds.Contains(id)) return Problems.Validation("id", "Unknown tip.");
 
             await settings.MarkTipSeenAsync(principal.UserId(), id);
             return Results.NoContent();
@@ -188,14 +188,14 @@ internal static class MeEndpoints
         return new MeDto(
             user.Id, user.Email, user.EmailConfirmed, await users.HasPasswordAsync(user),
             new DiscordDto(discordId is not null, discordId),
-            user.Timezone, await settings.HasTimezoneSetAsync(user.Id), TimeZones.LocalToday(user.Timezone, time.GetUtcNow()),
-            user.GraceDaysPerWeek, user.Theme, user.SecondReminderMinutes, user.ShowStreaks, user.Language, user.CalmMode,
+            user.Settings.Timezone, await settings.HasTimezoneSetAsync(user.Id), TimeZones.LocalToday(user.Settings.Timezone, time.GetUtcNow()),
+            user.Settings.GraceDaysPerWeek, user.Settings.Theme, user.Settings.SecondReminderMinutes, user.Settings.ShowStreaks, user.Settings.Language, user.Settings.CalmMode,
             new ConsentDto(await consent.HasHealthDataConsentAsync(user.Id), user.ConsentPolicyVersion, ConsentService.CurrentConsentPolicyVersion,
                 user.ConsentWithdrawnAt,
                 user.ConsentWithdrawnAt is { } withdrawn && await consent.HasHealthDataAsync(user.Id) ? ConsentService.DeletionDueUtc(withdrawn, user.DeletionReminderSentAt) : null),
             new DmRemindersDto(user.DmRemindersPausedAt is not null),
             await journal.GetJournalStateAsync(user.Id),
-            [.. user.TipsSeen], user.TodayOrder?.ToArray(), user.OfferHabitNote, user.SuggestPictures,
-            user.Units.ToString().ToLowerInvariant(), user.DiscordWeeklySummary);
+            [.. user.Settings.TipsSeen], user.Settings.TodayOrder?.ToArray(), user.Settings.OfferHabitNote, user.Settings.SuggestPictures,
+            user.Settings.Units.ToString().ToLowerInvariant(), user.Settings.DiscordWeeklySummary);
     }
 }

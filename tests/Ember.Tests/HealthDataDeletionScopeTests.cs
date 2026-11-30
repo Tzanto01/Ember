@@ -28,10 +28,7 @@ public class HealthDataDeletionScopeTests
             {
                 Id = UserId,
                 Logins = TestUsers.Discord(1),
-                Timezone = "Europe/Berlin",
-                Language = "de",
-                GraceDaysPerWeek = 3,
-                Theme = "tidepool",
+                Settings = new() { Timezone = "Europe/Berlin", Language = "de", GraceDaysPerWeek = 3, Theme = "tidepool" },
                 FiresideEnabled = true,
                 FiresideName = "Sam",
                 HealthDataConsentAt = Now.UtcDateTime.AddDays(-60),
@@ -88,7 +85,7 @@ public class HealthDataDeletionScopeTests
         deleted.Should().BeTrue();
         (await CountsAsync(host)).Should().Be(new Counts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1));
         var user = await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.AsNoTracking().SingleAsync());
-        (user.Timezone, user.Language, user.GraceDaysPerWeek, user.Theme).Should().Be(("Europe/Berlin", "de", 3, "tidepool"));
+        (user.Settings.Timezone, user.Settings.Language, user.Settings.GraceDaysPerWeek, user.Settings.Theme).Should().Be(("Europe/Berlin", "de", 3, "tidepool"));
         (user.FiresideEnabled, user.FiresideName).Should().Be((true, "Sam"));
         user.ConsentWithdrawnAt.Should().NotBeNull("the withdrawal stays recorded after the deletion");
     }

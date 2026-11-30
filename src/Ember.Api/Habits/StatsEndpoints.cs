@@ -24,7 +24,7 @@ internal static partial class StatsEndpoints
             var user = await accounts.GetUserForExportAsync(principal.UserId());
             if (user is null) return Problems.NotFound();
 
-            return Results.Ok(Weekly(user, TimeZones.LocalToday(user.Timezone, time.GetUtcNow())));
+            return Results.Ok(Weekly(user, TimeZones.LocalToday(user.Settings.Timezone, time.GetUtcNow())));
         }).Produces<WeeklyDto>();
 
         api.MapGet("/stats/days", async (string? from, string? to, ClaimsPrincipal principal, HabitService habits, UserSettingsService settings) =>
@@ -46,7 +46,7 @@ internal static partial class StatsEndpoints
     {
         var summary = WeeklySummary.Build(user, today.AddDays(-1));
         var (headline, footer) = summary.HasSummarableWeek
-            ? WeeklySummary.ToneLines(summary.TotalDone, summary.TotalPossible, new Texts(user.Language, Texts.CoreResources))
+            ? WeeklySummary.ToneLines(summary.TotalDone, summary.TotalPossible, new Texts(user.Settings.Language, Texts.CoreResources))
             : ("", "");
         return new WeeklyDto(summary.TotalDone, summary.TotalPossible, PlainText(headline), PlainText(footer),
             summary.Habits.Select(h => new WeeklyHabitDto(h.Habit.Id, h.Habit.Name, h.Done, h.Possible,

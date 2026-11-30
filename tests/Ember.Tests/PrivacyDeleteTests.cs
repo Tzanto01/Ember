@@ -25,7 +25,7 @@ public class PrivacyDeleteTests
             var db = sp.GetRequiredService<EmberDbContext>();
             foreach (var userId in new long[] { 1, 2 })
             {
-                var user = new User { Id = TestUsers.Id(userId), Logins = TestUsers.Discord(userId), Timezone = "Europe/Berlin" };
+                var user = new User { Id = TestUsers.Id(userId), Logins = TestUsers.Discord(userId), Settings = new() { Timezone = "Europe/Berlin" }};
                 for (var i = 0; i < 2; i++)
                 {
                     var habit = new Habit { Name = $"Habit {userId}-{i}", ReminderTime = new TimeOnly(9, 0), NextReminderUtc = DateTime.UtcNow };
@@ -125,7 +125,7 @@ public class PrivacyDeleteTests
                 var habit = new Habit { Name = $"Habit {userId}", CreatedAt = now.UtcDateTime.AddDays(created) };
                 if (withLogs)
                     habit.Logs.Add(new HabitLog { Date = DateOnly.FromDateTime(now.UtcDateTime).AddDays(-1), Completed = true });
-                var user = new User { Id = TestUsers.Id(userId), Logins = TestUsers.Discord(userId), Timezone = "UTC" };
+                var user = new User { Id = TestUsers.Id(userId), Logins = TestUsers.Discord(userId), Settings = new() { Timezone = "UTC" }};
                 user.Habits.Add(habit);
                 db.Users.Add(user);
             }

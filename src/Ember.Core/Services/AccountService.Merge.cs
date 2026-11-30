@@ -113,7 +113,7 @@ public partial class AccountService
             await _reminders.TrimReminderPhonesAsync(targetUserId, cancellationToken);
 
             var source = await _db.Users.Where(u => u.Id == sourceUserId)
-                .Select(u => new { u.DiscordReminders, u.DiscordRemindersAskedAt, u.TipsSeen })
+                .Select(u => new { u.DiscordReminders, u.DiscordRemindersAskedAt, u.Settings.TipsSeen })
                 .FirstAsync(cancellationToken);
             await _db.Users
                 .Where(u => u.Id == targetUserId && u.DiscordReminders == null)

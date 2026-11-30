@@ -77,7 +77,7 @@ public class MissedDayReflectionJob : IJob
                     || !await accounts.UserExistsAsync(user.Id, context.CancellationToken))
                     continue;
 
-                var yesterday = TimeZones.LocalToday(user.Timezone, _time.GetUtcNow()).AddDays(-1);
+                var yesterday = TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow()).AddDays(-1);
                 await ProcessUserAsync(user, discordId, yesterday);
             }
             catch (Exception ex)
@@ -93,7 +93,7 @@ public class MissedDayReflectionJob : IJob
 
         var open = new List<string>();
         var weekly = new List<(string Name, string Progress)>();
-        var tz = TimeZones.Find(user.Timezone) ?? TimeZoneInfo.Utc;
+        var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
 
         foreach (var habit in user.Habits)
         {
@@ -110,7 +110,7 @@ public class MissedDayReflectionJob : IJob
 
         if (open.Count == 0 && weekly.Count == 0) return;
 
-        var t = BotTexts.For(user.Language);
+        var t = BotTexts.For(user.Settings.Language);
         var parts = new List<string>();
         if (open.Count == 1)
             parts.Add(t.Format("missedday.open.one", open[0]));

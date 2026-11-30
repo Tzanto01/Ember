@@ -77,7 +77,7 @@ public class LowDayTests
     public void WeeklySummary_DoesNotCountALowDayAgainstTheWeek()
     {
         var habit = HabitFactory.Make((1, true), (2, true), (3, true), (4, true), (5, true));
-        var user = new User { Timezone = "UTC", GraceDaysPerWeek = 0, Habits = { habit } };
+        var user = new User { Settings = new() { Timezone = "UTC", GraceDaysPerWeek = 0 }, Habits = { habit } };
         user.DayMarks.Add(new DayMark { Date = Today.AddDays(-6), Kind = DayMarkKind.LowDay });
 
         var summary = WeeklySummary.Build(user, Today.AddDays(-1));

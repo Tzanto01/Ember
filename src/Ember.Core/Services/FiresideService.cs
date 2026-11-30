@@ -201,7 +201,7 @@ public class FiresideService
     private async Task<List<FiresideFriend>> GetFriendsAsync(Guid userId, int? linkId, CancellationToken cancellationToken)
     {
         var now = Now;
-        var timezone = await _db.Users.Where(u => u.Id == userId).Select(u => u.Timezone).FirstOrDefaultAsync(cancellationToken);
+        var timezone = await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings.Timezone).FirstOrDefaultAsync(cancellationToken);
         var (start, end) = LocalDayUtc(timezone, _time);
         var rows = await _db.FiresideLinks.AsNoTracking()
             .Where(l => l.OwnerId == userId && (linkId == null || l.Id == linkId))
@@ -215,7 +215,7 @@ public class FiresideService
                 l.KnownName,
                 l.JoinedViaMyCode,
                 Name = l.Friend.FiresideName,
-                l.Friend.Timezone,
+                l.Friend.Settings.Timezone,
                 l.Friend.WarmthAskUntilUtc,
                 FlameShared = l.Friend.ConsentWithdrawnAt == null
                     && _db.FiresideLinks.Any(r => r.OwnerId == l.FriendId && r.FriendId == userId && r.ShareFlame),
@@ -424,7 +424,7 @@ public class FiresideService
             .FirstOrDefaultAsync(cancellationToken);
         if (friend is null) return FiresideSendResult.NotFound;
 
-        var timezone = await _db.Users.Where(u => u.Id == userId).Select(u => u.Timezone).FirstAsync(cancellationToken);
+        var timezone = await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings.Timezone).FirstAsync(cancellationToken);
         var (start, end) = LocalDayUtc(timezone, _time);
         var sent = await _db.Warmth.CountAsync(w => w.FromUserId == userId && w.ToUserId == toId && w.SentAtUtc >= start && w.SentAtUtc < end,
             cancellationToken);
@@ -511,7 +511,7 @@ public class FiresideService
     /// <summary>Shows "Could use some warmth today" until the user's next local midnight and returns that instant (UTC); null when Fireside is off.</summary>
     public async Task<DateTime?> AskAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var timezone = await _db.Users.Where(u => u.Id == userId && u.FiresideEnabled).Select(u => u.Timezone).FirstOrDefaultAsync(cancellationToken);
+        var timezone = await _db.Users.Where(u => u.Id == userId && u.FiresideEnabled).Select(u => u.Settings.Timezone).FirstOrDefaultAsync(cancellationToken);
         if (timezone is null) return null;
         var (_, until) = LocalDayUtc(timezone, _time);
         return await _db.Users.Where(u => u.Id == userId && u.FiresideEnabled)

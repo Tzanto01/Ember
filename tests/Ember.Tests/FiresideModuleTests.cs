@@ -51,7 +51,7 @@ public class FiresideModuleTests
         => await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            db.Users.Add(new User { Id = TestUsers.Id(id), Timezone = "UTC", Logins = TestUsers.Discord(id), FiresideEnabled = fireside, FiresideName = name });
+            db.Users.Add(new User { Id = TestUsers.Id(id), Settings = new() { Timezone = "UTC" }, Logins = TestUsers.Discord(id), FiresideEnabled = fireside, FiresideName = name });
             await db.SaveChangesAsync();
         });
 

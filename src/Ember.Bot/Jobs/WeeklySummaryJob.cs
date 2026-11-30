@@ -75,12 +75,12 @@ public class WeeklySummaryJob : IJob
             {
                 // Only Discord users get the summary DM; a web-only user has nowhere to receive it yet.
                 if (user.DiscordId() is not { } discordId
-                    || !user.DiscordWeeklySummary
+                    || !user.Settings.DiscordWeeklySummary
                     || user.DmRemindersPausedAt is not null
                     || !await accounts.UserExistsAsync(user.Id, context.CancellationToken))
                     continue;
 
-                var weekEnd = TimeZones.LocalToday(user.Timezone, _time.GetUtcNow()).AddDays(-1);
+                var weekEnd = TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow()).AddDays(-1);
                 await SendSummaryAsync(user, discordId, weekEnd);
             }
             catch (Exception ex)
@@ -99,7 +99,7 @@ public class WeeklySummaryJob : IJob
             return;
         }
 
-        var t = BotTexts.For(user.Language);
+        var t = BotTexts.For(user.Settings.Language);
         var (headline, footer) = WeeklySummary.ToneLines(summary.TotalDone, summary.TotalPossible, t);
 
         if (WebLinks.Origin(_config) is { } origin)
@@ -122,7 +122,7 @@ public class WeeklySummaryJob : IJob
             : 0;
 
         foreach (var h in habits.Take(overflow > 0 ? EmbedBuilder.MaxFieldCount - 1 : habits.Count))
-            embed.AddField(h.Habit.Name, FormatHabitLine(t, h, user.ShowStreaks), inline: false);
+            embed.AddField(h.Habit.Name, FormatHabitLine(t, h, user.Settings.ShowStreaks), inline: false);
 
         if (overflow > 0)
             embed.AddField(t.Get("weekly.overflow.title"), t.Format("weekly.overflow", overflow), inline: false);

@@ -216,13 +216,13 @@ public static class ExportBuilder
         var habits = user.Habits.OrderBy(h => h.CreatedAt).ThenBy(h => h.Id).ToList();
         var full = !forDiscord;
         return new ExportDocument(
-            new SettingsRecord(user.Timezone, user.GraceDaysPerWeek, user.Theme,
+            new SettingsRecord(user.Settings.Timezone, user.Settings.GraceDaysPerWeek, user.Settings.Theme,
                 user.DmFailureCount, AsUtc(user.DmRemindersPausedAt), AsUtc(user.DmPauseNoticeSentAt),
                 AsUtc(user.HealthDataConsentAt), user.ConsentPolicyVersion, user.ConsentPromptedOn, user.TwoFactorEnabled,
-                user.SecondReminderMinutes, user.ShowStreaks, user.Language, user.CalmMode, user.TipsSeen,
+                user.Settings.SecondReminderMinutes, user.Settings.ShowStreaks, user.Settings.Language, user.Settings.CalmMode, user.Settings.TipsSeen,
                 user.FiresideEnabled, user.FiresideName, user.FiresideNotify, AsUtc(user.ConsentWithdrawnAt),
-                user.OfferHabitNote, full ? user.TodayOrder : null, user.SuggestPictures, user.Units.ToString().ToLowerInvariant(),
-                user.DiscordWeeklySummary),
+                user.Settings.OfferHabitNote, full ? user.Settings.TodayOrder : null, user.Settings.SuggestPictures, user.Settings.Units.ToString().ToLowerInvariant(),
+                user.Settings.DiscordWeeklySummary),
             habits.Select(h => new HabitRecord(
                 h.Id, h.Name, h.FrequencyType.ToString().ToLowerInvariant(), h.WeeklyTarget,
                 h.ReminderTime, h.PausedUntil, h.PausedFrom, DateTime.SpecifyKind(h.CreatedAt, DateTimeKind.Utc),
