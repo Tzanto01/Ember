@@ -63,6 +63,37 @@ public class PostgresTransactionTests(PostgresFixture postgres)
         }
     }
 
+    /// <summary>
+    /// Runs <c>action</c> once, before the first write that starts with <c>verb</c> and touches <c>table</c>, and lets that write go on when
+    /// the action is done or after <see cref="BlockedAfter"/>, so an action that waits for the caller's locks doesn't hang it.
+    /// </summary>
+    private sealed class BeforeWrite : DbCommandInterceptor
+    {
+        public static readonly TimeSpan BlockedAfter = TimeSpan.FromSeconds(2);
+
+        private (string Verb, string Table, Func<Task> Action)? _armed;
+
+        public Task? Running { get; private set; }
+
+        public bool Blocked { get; private set; }
+
+        public void Arm(string verb, string table, Func<Task> action) => _armed = (verb, table, action);
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (_armed is { } armed && command.CommandText.TrimStart().StartsWith(armed.Verb, StringComparison.Ordinal)
+                && command.CommandText.Contains($"\"{armed.Table}\"", StringComparison.Ordinal))
+            {
+                _armed = null;
+                Running = Task.Run(armed.Action);
+                await Task.WhenAny(Running, Task.Delay(BlockedAfter, cancellationToken));
+                Blocked = !Running.IsCompleted;
+            }
+            return await base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
     private async Task<(IntegrationTestHost Host, FailOnWrite Failure)> HostAsync()
     {
         var failure = new FailOnWrite();
@@ -142,6 +173,39 @@ public class PostgresTransactionTests(PostgresFixture postgres)
 
         await AssertRolledBackAsync(host, failure, before, () => host.WithScopeAsync(sp =>
             sp.GetRequiredService<AccountService>().MergeBotOnlyAccountAsync(TestUsers.Id(6), TestUsers.Id(5), 5)));
+    }
+
+    [DockerFact]
+    public async Task A_bot_check_in_during_a_merge_waits_for_it_and_is_never_lost_unseen()
+    {
+        var race = new BeforeWrite();
+        await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now),
+            configureDb: o => o.AddInterceptors(race), postgresConnectionString: await postgres.CreateDatabaseAsync());
+        var today = DateOnly.FromDateTime(Now.UtcDateTime);
+        var source = Consented(new User { Id = TestUsers.Id(5), Logins = TestUsers.Discord(5), Settings = new() { Timezone = "UTC" } });
+        var walk = new Habit { Name = "Walk", TimesPerDay = 2, CreatedAt = Now.UtcDateTime.AddDays(-20) };
+        walk.Logs.Add(new HabitLog { Date = today.AddDays(-1), Count = 1 });
+        source.Habits.Add(walk);
+        var target = Consented(new User { Id = TestUsers.Id(6), UserName = "web@example.test", NormalizedUserName = "WEB@EXAMPLE.TEST", Email = "web@example.test" });
+        await SeedAsync(host, db => db.Users.AddRange(source, target));
+        var checkIns = new List<Task<DayEditResult>>();
+        race.Arm("UPDATE", "AspNetUserLogins", () =>
+        {
+            Task<DayEditResult> CheckIn(DateOnly date)
+                => host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().AddCheckInAsync(TestUsers.Id(5), walk.Id, date));
+            checkIns.AddRange([CheckIn(today), CheckIn(today.AddDays(-1))]);
+            return Task.WhenAll(checkIns);
+        });
+
+        var merge = await host.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().MergeBotOnlyAccountAsync(TestUsers.Id(6), TestUsers.Id(5), 5));
+        await race.Running!.ContinueWith(_ => { });
+
+        merge.Result.Should().Be(AccountMergeResult.Merged);
+        var counts = await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().HabitLogs
+            .Where(l => l.HabitId == walk.Id).ToDictionaryAsync(l => l.Date, l => l.Count));
+        if (checkIns[0].IsCompletedSuccessfully) counts.GetValueOrDefault(today).Should().Be(1, "a check-in saved today must not be lost");
+        if (checkIns[1].IsCompletedSuccessfully) counts[today.AddDays(-1)].Should().Be(2, "a second check-in saved yesterday must not be lost");
+        race.Blocked.Should().BeTrue("the check-ins wait for the merge's locks");
     }
 
     [DockerFact]
