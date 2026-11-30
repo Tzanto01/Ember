@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Ember.Core.Rules;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
@@ -416,6 +417,36 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var me = await (await user.Get("/api/me")).ExpectJson();
         me.GetProperty("todayOrder").EnumerateArray().Select(k => k.GetString())
             .Should().Equal($"h:{habits["Read"]}", $"r:{routine}", $"h:{habits["Water"]}");
+    }
+
+    [DockerFact]
+    public async Task A_file_with_uuid_ids_and_int_ids_from_before_v1_34_resolves_each_reference_and_gets_new_ids()
+    {
+        var user = await Host.SignedInAsync();
+        var (water, routine, mood) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var habits = new object[]
+        {
+            new { id = water, name = "Water", frequency = "daily", times_per_day = 1, created_at = "2026-10-20T08:00:00Z", routine_id = routine, routine_position = 0 },
+            new { id = 5, name = "Read", frequency = "daily", times_per_day = 1, created_at = "2026-10-20T08:00:00Z" },
+        };
+        var doc = Doc(habits: habits,
+            logs: [new { habit_id = water, date = "2026-10-21", completed = true, count = 1 }, new { habit_id = Ids.LegacyId(IdKind.Habit, 5), date = "2026-10-21", completed = true, count = 1 }],
+            moods: [new { id = mood, label = "Proud", archived = false }],
+            dayNotes: [new { date = "2026-10-21", mood = $"custom:{mood}" }],
+            settings: new { today_order = new[] { "h:5", $"r:{routine}", $"h:{water}" } });
+
+        await (await Import(user, WithRoutines(doc, new { id = routine, name = "Mornings" }))).Expect(HttpStatusCode.NoContent);
+
+        var userId = await user.IdAsync();
+        var stored = await Host.Db(db => db.Habits.AsNoTracking().Where(h => h.UserId == userId).Include(h => h.Logs).ToDictionaryAsync(h => h.Name));
+        var storedRoutine = await Host.Db(db => db.Routines.AsNoTracking().SingleAsync(r => r.UserId == userId));
+        var storedMood = await Host.Db(db => db.Moods.AsNoTracking().SingleAsync(m => m.UserId == userId));
+        new[] { stored["Water"].Id, stored["Read"].Id, storedRoutine.Id, storedMood.Id }.Should().NotIntersectWith([water, routine, mood, Ids.LegacyId(IdKind.Habit, 5)]);
+        stored["Water"].RoutineId.Should().Be(storedRoutine.Id);
+        stored.Values.Should().OnlyContain(h => h.Logs.Count == 1, "the int and the UUID form of an id name the same habit");
+        (await Host.Db(db => db.DayNotes.AsNoTracking().SingleAsync(n => n.UserId == userId))).Mood.Should().Be($"custom:{storedMood.Id}");
+        (await (await user.Get("/api/me")).ExpectJson()).GetProperty("todayOrder").EnumerateArray().Select(k => k.GetString())
+            .Should().Equal($"h:{stored["Read"].Id}", $"r:{storedRoutine.Id}");
     }
 
     [DockerFact]
