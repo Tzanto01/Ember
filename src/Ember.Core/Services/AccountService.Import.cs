@@ -1,3 +1,4 @@
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Privacy;
 using Ember.Core.Rules;
@@ -50,7 +51,7 @@ public enum ImportResult
     ConsentRequired,
 }
 
-/// <summary>Import of an export file into an empty account.</summary>
+/// <summary>Import of an export file into an empty account: a data document (format v3) or, until the API switches, a v2 file.</summary>
 public partial class AccountService
 {
     /// <summary>Whether the user has no habits, routines, own moods, day notes or low days, so an import may write into the account.</summary>
@@ -119,4 +120,23 @@ public partial class AccountService
         await transaction.CommitAsync();
         return ImportResult.Imported;
     }
+
+    /// <summary>
+    /// Applies <paramref name="document"/> to the user's account in <see cref="ApplyMode.Import"/>, in one transaction under the user's
+    /// row lock, all or nothing (<see cref="DataApply"/>). The account may already hold records the document holds, so a retried upload
+    /// writes nothing new. The document's journal key and "What helps me" list are not taken. Needs the health-data consent
+    /// (<see cref="ApplyOutcome.ConsentRequired"/>). Doesn't reschedule reminders beyond the imported habits' and routines' next one.
+    /// </summary>
+    public async Task<ApplyResult> ImportAsync(Guid userId, DataDocument document, CancellationToken cancellationToken = default)
+    {
+        if (!await _consent.HasHealthDataConsentAsync(userId)) return ApplyResult.Of(ApplyOutcome.ConsentRequired);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR UPDATE""", cancellationToken);
+        var result = await Apply.ApplyAsync(userId, document, ApplyMode.Import, cancellationToken);
+        if (result.Outcome == ApplyOutcome.Applied) await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    private DataApply Apply => new(_db, _settings, _time);
 }

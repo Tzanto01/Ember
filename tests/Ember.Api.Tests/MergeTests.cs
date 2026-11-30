@@ -9,6 +9,8 @@ namespace Ember.Api.Tests;
 public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
     private const string MergeUrl = "/api/account/merge";
+    private const string Iv = "AAAAAAAAAAAAAAAA";
+    private const string Ct = "AAAAAAAAAAAAAAAAAAAAAA==";
 
     /// <summary>A bot-only user with consent, one habit per name (each checked in today) and low days on the given offsets from today.</summary>
     private async Task<(Guid UserId, ulong DiscordId)> BotOnlyAsync(string[] habitNames, params int[] lowDayOffsets)
@@ -283,7 +285,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var userId = await user.IdAsync();
         var bot = await BotOnlyAsync(["Water"], 0);
 
-        (await Host.Service<AccountService, AccountMergeResult>(s => s.MergeBotOnlyAccountAsync(userId, bot.UserId, bot.DiscordId)))
+        (await Host.Service<AccountService, AccountMerge>(s => s.MergeBotOnlyAccountAsync(userId, bot.UserId, bot.DiscordId))).Result
             .Should().Be(AccountMergeResult.ConsentRequired);
 
         (await UserExists(bot.UserId)).Should().BeTrue();
@@ -396,9 +398,9 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await Host.Db(db => db.Habits.Where(h => h.UserId == bot.UserId)
             .ExecuteUpdateAsync(u => u.SetProperty(h => h.RoutineId, routine.Id)));
         var mood = await Seed(new Mood { UserId = bot.UserId, Label = "Proud" });
-        var secret = await Seed(new Mood { UserId = bot.UserId, CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
+        var secret = await Seed(new Mood { UserId = bot.UserId, CipherVersion = 1, CipherIv = Iv, CipherText = Ct });
         await Seed(new DayNote { UserId = bot.UserId, Date = Host.Today.AddDays(-1), Text = "A walk", Mood = $"custom:{mood.Id}" });
-        await Seed(new DayNote { UserId = bot.UserId, Date = Host.Today, CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
+        await Seed(new DayNote { UserId = bot.UserId, Date = Host.Today, CipherVersion = 1, CipherIv = Iv, CipherText = Ct });
         await Seed(Key(bot.UserId));
         await Seed(new UserHelps { UserId = bot.UserId, Encrypted = "aGVscHM=", Version = 3, UpdatedAt = DateTime.UtcNow });
         await StartMergeAsync(user, bot.DiscordId);
@@ -414,7 +416,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
             .Should().Equal($"custom:{mood.Id}", null);
         (await Host.Db(db => db.JournalKeys.Where(k => k.UserId == userId).Select(k => k.PassphraseWrapped).SingleAsync()))
             .Should().Be("d3JhcA==");
-        (await Host.Db(db => db.UserHelps.Where(h => h.UserId == userId).Select(h => h.Version).SingleAsync())).Should().Be(3);
+        (await Host.Db(db => db.UserHelps.Where(h => h.UserId == userId).Select(h => h.Encrypted).SingleAsync())).Should().Be("aGVscHM=");
         (await UserExists(bot.UserId)).Should().BeFalse();
     }
 
@@ -442,7 +444,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
     }
 
     [DockerFact]
-    public async Task On_a_date_both_accounts_journaled_the_signed_in_accounts_entry_is_kept()
+    public async Task On_a_date_both_accounts_journaled_the_entries_are_joined_with_the_signed_in_accounts_first()
     {
         var user = await Host.SignedInAsync();
         var userId = await user.IdAsync();
@@ -455,7 +457,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await (await user.Post(MergeUrl)).Expect(HttpStatusCode.NoContent);
 
         (await Host.Db(db => db.DayNotes.Where(n => n.UserId == userId).OrderBy(n => n.Date).Select(n => n.Text).ToListAsync()))
-            .Should().Equal("Older", "Mine");
+            .Should().Equal("Older", "Mine\n\nTheirs");
     }
 
     [DockerFact]
@@ -466,7 +468,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await Seed(Key(userId));
         var bot = await BotOnlyAsync(["Read"]);
         await Seed(new Routine { UserId = bot.UserId, Name = "Evening" });
-        await Seed(new DayNote { UserId = bot.UserId, Date = Host.Today, CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
+        await Seed(new DayNote { UserId = bot.UserId, Date = Host.Today, CipherVersion = 1, CipherIv = Iv, CipherText = Ct });
         await Seed(Key(bot.UserId));
         await StartMergeAsync(user, bot.DiscordId);
 

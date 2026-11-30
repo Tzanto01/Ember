@@ -49,7 +49,7 @@ public class MergeRefusalTests(PostgresFixture postgres)
             return (await accounts.GetMergePreviewAsync(targetId, sourceId, 5), await accounts.MergeBotOnlyAccountAsync(targetId, sourceId, 5));
         });
 
-        result.Should().Be(AccountMergeResult.Conflict);
+        result.Result.Should().Be(AccountMergeResult.Conflict);
         if (previewRefused) preview.Should().BeNull();
         await host.WithScopeAsync(async sp =>
         {

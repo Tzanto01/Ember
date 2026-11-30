@@ -37,9 +37,9 @@ internal static class MergeEndpoints
             if (PendingMerge.Read(http, user) is not { } pending) return Problems.NotFound();
 
             await sessions.EndSessionsAsync(pending.SourceUserId);
-            switch (await accounts.MergeBotOnlyAccountAsync(user.Id, pending.SourceUserId, pending.DiscordId, AuthSessions.IdOf(http.User)))
+            switch ((await accounts.MergeBotOnlyAccountAsync(user.Id, pending.SourceUserId, pending.DiscordId, AuthSessions.IdOf(http.User))).Result)
             {
-                case AccountMergeResult.Conflict:
+                case AccountMergeResult.Conflict or AccountMergeResult.Invalid:
                     return Problems.Conflict("This Discord account can no longer be merged into yours.");
                 case AccountMergeResult.JournalConflict:
                     return Problems.Conflict("Both accounts have a private journal. Turn it off in one of them first.");

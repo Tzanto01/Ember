@@ -321,7 +321,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         return kept.ToList();
     }
 
-    private static EncryptedValue? Cipher(int? version, string? iv, string? ct) => version is { } v ? new EncryptedValue(v, iv ?? "", ct ?? "") : null;
+    internal static EncryptedValue? Cipher(int? version, string? iv, string? ct) => version is { } v ? new EncryptedValue(v, iv ?? "", ct ?? "") : null;
 
     private static DateTime Utc(DateTime value)
         => value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc);
