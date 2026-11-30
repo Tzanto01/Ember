@@ -24,6 +24,12 @@ public enum MoodWriteResult
 
     /// <summary>The user hasn't agreed to the current health-data consent. Nothing was written.</summary>
     ConsentRequired,
+
+    /// <summary>A create whose chosen id is already one of the user's moods, which comes back as stored. Nothing was written.</summary>
+    Exists,
+
+    /// <summary>A create whose chosen id belongs to another account. Nothing was written.</summary>
+    IdTaken,
 }
 
 /// <summary>Outcome of writing a day note or a habit note.</summary>
@@ -175,20 +181,42 @@ public partial class JournalService
 
     /// <summary>
     /// Creates an own mood, plaintext (<paramref name="label"/>, <paramref name="emoji"/>) or encrypted (<paramref name="cipher"/>).
-    /// Needs the health-data consent (<see cref="MoodWriteResult.ConsentRequired"/>).
+    /// Needs the health-data consent (<see cref="MoodWriteResult.ConsentRequired"/>). <paramref name="id"/> is the id the creator
+    /// chose; null gets a new one. A chosen id that is already the user's mood returns it unchanged
+    /// (<see cref="MoodWriteResult.Exists"/>), so a retried create stores nothing twice; one another account holds is
+    /// <see cref="MoodWriteResult.IdTaken"/>. A concurrent create with the same id ends the same way through the primary key.
     /// </summary>
     public async Task<(MoodWriteResult Result, Mood? Mood)> AddMoodAsync(Guid userId, string? label, string? emoji, JournalCipher? cipher,
         bool archived, Guid? id = null)
     {
         if (!await _consent.HasHealthDataConsentAsync(userId)) return (MoodWriteResult.ConsentRequired, null);
+        if (id is { } chosen && await ChosenMoodIdInUseAsync(userId, chosen) is { } inUse) return inUse;
         if (!archived && await CountActiveMoodsAsync(userId) >= MaxActiveMoodsPerUser)
             return (MoodWriteResult.LimitReached, null);
 
         var mood = new Mood { Id = id ?? Ids.New(), UserId = userId, Archived = archived, CreatedAt = _time.GetUtcNow().UtcDateTime };
         ApplyMood(mood, label, emoji, cipher);
         _db.Moods.Add(mood);
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException e) when (id is not null && DbErrors.IsPrimaryKeyTaken(e, "Moods"))
+        {
+            _db.ChangeTracker.Clear();
+            return await ChosenMoodIdInUseAsync(userId, mood.Id) ?? (MoodWriteResult.IdTaken, null);
+        }
         return (MoodWriteResult.Saved, mood);
+    }
+
+    /// <summary>
+    /// <see cref="MoodWriteResult.Exists"/> with the mood when <paramref name="id"/> is already one of the user's,
+    /// <see cref="MoodWriteResult.IdTaken"/> when another account has it, null when it is free.
+    /// </summary>
+    private async Task<(MoodWriteResult Result, Mood? Mood)?> ChosenMoodIdInUseAsync(Guid userId, Guid id)
+    {
+        if (await GetMoodAsync(userId, id) is { } own) return (MoodWriteResult.Exists, own);
+        return await _db.Moods.AnyAsync(m => m.Id == id) ? (MoodWriteResult.IdTaken, null) : null;
     }
 
     /// <summary>

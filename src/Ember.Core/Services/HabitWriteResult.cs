@@ -16,4 +16,10 @@ public enum HabitWriteResult
 
     /// <summary>The user hasn't agreed to the current health-data consent. Nothing was written.</summary>
     ConsentRequired,
+
+    /// <summary>A create whose chosen id is already one of the user's habits, which comes back as stored. Nothing was written.</summary>
+    Exists,
+
+    /// <summary>A create whose chosen id belongs to another account. Nothing was written.</summary>
+    IdTaken,
 }
