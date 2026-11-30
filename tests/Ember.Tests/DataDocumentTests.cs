@@ -63,7 +63,7 @@ public class DataDocumentTests
 
     [Fact]
     public void Csv_MatchesTheGolden()
-        => GoldenFile.AssertMatches("document-v3.csv", DocumentCsv.Build(Web(FixtureUser())));
+        => GoldenFile.AssertMatches("document-v3.csv", ExportCsvGoldenTests.WithCrlfRows(DocumentCsv.Build(Web(FixtureUser()))));
 
     [Fact]
     public void TheGoldenUser_FillsEverySectionTheRegistryNames()

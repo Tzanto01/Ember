@@ -113,7 +113,7 @@ public class ExportCsvGoldenTests
         return user;
     }
 
-    private static string WithCrlfRows(string csv)
+    internal static string WithCrlfRows(string csv)
     {
         csv.Should().EndWith("\r\n");
         csv.Replace("\r\n", "").Should().NotContain("\n", "every CSV row ends in CRLF");
