@@ -93,7 +93,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
     private async Task LogAsync(string habitIdStr, string timestampStr, bool completed, string todayKey, string earlierKey)
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!Guid.TryParse(habitIdStr, out var habitId))
+        if (!HabitRef.TryParse(habitIdStr, out var habitId))
         {
             await RespondAsync(t.Get("checkin.button-error"), ephemeral: true);
             return;
@@ -190,7 +190,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
     public async Task OnSnoozeAsync(string habitIdStr, string timestampStr)
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!Guid.TryParse(habitIdStr, out var habitId)
+        if (!HabitRef.TryParse(habitIdStr, out var habitId)
             || !long.TryParse(timestampStr, out var sentUnix) || sentUnix is < 0 or > 253402300799)
         {
             await RespondAsync(t.Get("checkin.button-error"), ephemeral: true);

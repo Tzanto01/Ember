@@ -39,7 +39,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
     public async Task OnSelectHistoryAsync(string[] values)
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!Guid.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
+        if (!HabitRef.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
         await RenderAsync(t, await _habits.FindDiscordUserAsync(Context.User.Id), habitId);
     }
 
@@ -48,7 +48,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
         if (!IsOwner(ownerIdStr)) { await NotYoursAsync(t); return; }
-        if (!Guid.TryParse(habitIdStr, out var habitId) || !TryParseDate(dateStr, out var date)) { await BadIdAsync(t); return; }
+        if (!HabitRef.TryParse(habitIdStr, out var habitId) || !TryParseDate(dateStr, out var date)) { await BadIdAsync(t); return; }
 
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         switch (await CycleDayAsync(_habits, _settings, userId, habitId, date, Context.Guild?.Id))
@@ -75,7 +75,7 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
         if (!IsOwner(ownerIdStr)) { await NotYoursAsync(t); return; }
-        if (!Guid.TryParse(habitIdStr, out var habitId) || !TryParseDate(values[0], out var date)) { await BadIdAsync(t); return; }
+        if (!HabitRef.TryParse(habitIdStr, out var habitId) || !TryParseDate(values[0], out var date)) { await BadIdAsync(t); return; }
 
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         switch (await ToggleLowDayAsync(_habits, userId, date))
