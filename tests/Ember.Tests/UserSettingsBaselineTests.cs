@@ -197,6 +197,27 @@ public class UserSettingsBaselineTests
     }
 
     [DockerFact]
+    public async Task A_settings_save_writes_only_the_settings_it_changes_so_a_tip_marked_meanwhile_stays()
+    {
+        var race = new DoubleTapTests.RaceInterceptor();
+        await using var host = await IntegrationTestHost.CreateAsync(start: false, configureDb: o => o.AddInterceptors(race));
+        await SeedUserAsync(host, "UTC");
+        race.Competitor = async connectionString =>
+        {
+            var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+            await using var other = new EmberDbContext(options);
+            await new UserSettingsService(other, TimeProvider.System).MarkTipSeenAsync(UserId, UserSettings.StreaksTip);
+        };
+
+        await InServiceAsync(host, s => s.UpdateAsync(UserId, new SettingsChange(CalmMode: true)));
+
+        var stored = await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users
+            .Where(u => u.Id == UserId).Select(u => new { u.Settings.CalmMode, u.Settings.TipsSeen }).SingleAsync());
+        stored.CalmMode.Should().BeTrue();
+        stored.TipsSeen.Should().Contain(UserSettings.StreaksTip);
+    }
+
+    [DockerFact]
     public async Task NeedsStreaksQuestion_IsTrueForAFreshAccountAndFalseOnceStreaksAreOnOrTheTipIsSeen()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
