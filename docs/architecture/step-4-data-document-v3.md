@@ -97,4 +97,5 @@ Users see these changes in their download:
 - an `account` section;
 - the CSV changes above;
 - device backups are written as v3, and v2 stays readable until the sunset;
+- a merge now checks the Discord account's data first and refuses with 409 when it fails the rules a new record must meet (S7 counts how many production accounts that affects);
 - a merge now joins plain day notes, where before the target's note won. It keeps the target's note for encrypted notes or notes over the length limit, and lists those dates first.

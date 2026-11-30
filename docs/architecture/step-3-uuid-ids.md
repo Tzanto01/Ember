@@ -60,7 +60,7 @@ The wire cutover goes out together with raising `ANDROID_MIN_VERSION`:
 | S6 | backend | S1 | Ops seeds and probes, plus a check that grants still hold |
 | S4 | web | S3 | String ids, `ids.ts`, the device migration runner, router redirects, legacy mood resolution, guide re-stamps |
 | S5 | mobile | S3 | Kotlin `Long` to `String` ids, tolerating old prefs, an old-APK check |
-| S7 | department lead | all, plus step 4 | Restore test on a scratch copy of production inside `homeserver-postgres`: `pg_dump` into `pg_restore`, the migrator timed, aggregate checks only. Needs Nico's go |
+| S7 | department lead | all, plus step 4 | Restore test on a scratch copy of production inside `homeserver-postgres`: `pg_dump` into `pg_restore`, the migrator timed, aggregate checks only. Also counts the bot-only accounts whose document fails merge validation (a merge now validates first and refuses with 409). Needs Nico's go |
 
 ## Release (needs Nico's go)
 
