@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Ember.Core.Data;
 using Ember.Core.Models;
 using Ember.Core.Privacy;
@@ -56,7 +57,8 @@ public sealed record ApplyResult(ApplyOutcome Outcome, IReadOnlyDictionary<strin
 /// <summary>
 /// Writes a <see cref="DataDocument"/> into an account (step 4, R5/R7), inside the caller's transaction. The whole document is checked
 /// first through <see cref="HabitValidation"/>, <see cref="SettingsValidation"/> and <see cref="JournalValidation"/>, and nothing is
-/// written when anything fails. Records keep their ids. A habit, routine or mood the account already has stays as it is; a day both
+/// written when anything fails. Records keep their ids. A habit, routine or mood the account already has stays as it is, and the document's
+/// record of it must match it (its day records are checked against the stored habit, its active moods count once); a day both
 /// hold is combined: the higher count wins and a done day stays done, slips take the higher count and all reasons, and plain notes
 /// are joined, the account's first (<see cref="JoinedText"/>). A journal key is never taken from an import.
 /// </summary>
@@ -67,6 +69,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
 
     private const string UniqueId = "Each id can be used once in this section.";
     private const string HabitReference = "Must be the id of a habit in this document.";
+    private const string NotThisAccountsRecord = "Doesn't match this account's record with this id.";
     private static readonly string BeforeEarliestDate = $"Can't be before {Limits.EarliestDate:yyyy-MM-dd}.";
 
     private static readonly Type[] HandledImportBlockers = [typeof(Habit), typeof(Routine), typeof(Mood), typeof(DayNote), typeof(DayMark)];
@@ -83,7 +86,8 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         var key = mode == ApplyMode.Merge && accountKey is null && document.JournalKey is { } documentKey
             ? new JournalKey { TurningOff = documentKey.TurningOff }
             : accountKey;
-        var errors = Validate(document, mode, tz, await settings.GetLocalTodayAsync(userId), now, key);
+        var stored = await StoredAsync(userId, document, cancellationToken);
+        var errors = Validate(document, mode, tz, await settings.GetLocalTodayAsync(userId), now, key, stored);
         if (errors.Count > 0) return new ApplyResult(ApplyOutcome.Invalid, errors, []);
 
         if (mode == ApplyMode.Import && !await HoldsOnlyDocumentRecordsAsync(userId, document, cancellationToken))
@@ -125,6 +129,19 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         => targetCipher is not null || sourceCipher is not null
             ? targetCipher != sourceCipher || targetText != sourceText
             : JoinedText(targetText, sourceText)?.Length > maxLength;
+
+    /// <summary>The account's habits and routines with an id of the document, and all of its moods, as stored.</summary>
+    private sealed record Stored(Dictionary<Guid, Habit> Habits, Dictionary<Guid, Routine> Routines, Dictionary<Guid, Mood> Moods);
+
+    private async Task<Stored> StoredAsync(Guid userId, DataDocument document, CancellationToken cancellationToken)
+    {
+        var habitIds = document.Habits.OfType<HabitRecord>().Select(h => h.Id).ToList();
+        var routineIds = document.Routines.OfType<RoutineRecord>().Select(r => r.Id).ToList();
+        return new Stored(
+            await db.Habits.AsNoTracking().Where(h => h.UserId == userId && habitIds.Contains(h.Id)).ToDictionaryAsync(h => h.Id, cancellationToken),
+            await db.Routines.AsNoTracking().Where(r => r.UserId == userId && routineIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, cancellationToken),
+            await db.Moods.AsNoTracking().Where(m => m.UserId == userId).ToDictionaryAsync(m => m.Id, cancellationToken));
+    }
 
     private async Task<bool> HoldsOnlyDocumentRecordsAsync(Guid userId, DataDocument document, CancellationToken cancellationToken)
     {
@@ -346,6 +363,21 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
     private static DateTime Utc(DateTime value)
         => value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
+    /// <summary><paramref name="value"/> to the microsecond, as the database stores it.</summary>
+    private static DateTime Microseconds(DateTime value) => new(value.Ticks - value.Ticks % 10, value.Kind);
+
+    /// <summary>
+    /// What an import keeps of a habit's record: everything but its reminder exclusions (never imported) and next reminder (recomputed), as
+    /// JSON, since the record's lists don't compare by value.
+    /// </summary>
+    private static string DefinitionOf(Habit habit)
+        => JsonSerializer.Serialize(DataDocumentBuilder.HabitRecordOf(habit) with
+        {
+            ReminderExclusions = [],
+            NextReminderUtc = null,
+            CreatedAt = Microseconds(Utc(habit.CreatedAt)),
+        }, DataDocument.JsonOptions);
+
     /// <summary>The habit a record describes, read through <see cref="HabitValidation.ValidateNew"/>, with the errors it breaks.</summary>
     private static (Habit Habit, Dictionary<string, string[]> Errors) Define(HabitRecord h)
     {
@@ -370,7 +402,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         s.SuggestPictures, WireFormat.Name(s.Units), s.DiscordWeeklySummary, s.TipsSeen, s.TodayOrder);
 
     private static Dictionary<string, string[]> Validate(DataDocument document, ApplyMode mode, TimeZoneInfo tz, DateOnly today,
-        DateTime now, JournalKey? key)
+        DateTime now, JournalKey? key, Stored stored)
     {
         var import = mode == ApplyMode.Import;
         var errors = new Dictionary<string, string[]>();
@@ -386,7 +418,8 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             errors["habits"] = [$"At most {Limits.HabitsPerUser} habits."];
         if (import && document.Routines.Count > Limits.RoutinesPerUser)
             errors["routines"] = [$"At most {Limits.RoutinesPerUser} routines."];
-        if (import && document.Moods?.Count(m => m is { Archived: false }) > JournalService.MaxActiveMoodsPerUser)
+        if (import && stored.Moods.Values.Count(m => !m.Archived)
+                + document.Moods?.Count(m => m is { Archived: false } && !stored.Moods.ContainsKey(m.Id)) > JournalService.MaxActiveMoodsPerUser)
             errors["moods"] = [$"At most {JournalService.MaxActiveMoodsPerUser} active moods."];
         if (import && OverDayRecordCaps(document, today, errors)) return errors;
 
@@ -397,6 +430,9 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             if (!routineIds.Add(r.Id)) local["id"] = [UniqueId];
             if (r.ReminderExclusions.Any(e => e is null)) local["reminderExclusions"] = ["Can't hold null."];
             Nest(errors, path, local);
+            if (stored.Routines.TryGetValue(r.Id, out var storedRoutine) && (r.Name?.Trim() != storedRoutine.Name
+                    || r.ReminderTime != storedRoutine.ReminderTime || Microseconds(Utc(r.CreatedAt)) != Microseconds(Utc(storedRoutine.CreatedAt))))
+                errors[path] = [NotThisAccountsRecord];
         }
 
         var habits = new Dictionary<Guid, Habit>();
@@ -413,8 +449,10 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             if (h.RoutineId is { } routineId && !routineIds.Contains(routineId)) local["routineId"] = ["Must be the id of a routine in this document."];
             else if (h.RoutineId is not null && h.Kind == HabitKind.LetGo) local["routineId"] = ["Let-go habits can't be in a routine."];
             if (h.RoutinePosition < 0) local["routinePosition"] = ["Can't be negative."];
-            if (habit is not null && !habits.TryAdd(h.Id, habit)) local["id"] = [UniqueId];
+            var storedHabit = stored.Habits.GetValueOrDefault(h.Id);
+            if (habit is not null && !habits.TryAdd(h.Id, storedHabit ?? habit)) local["id"] = [UniqueId];
             Nest(errors, path, local);
+            if (habit is not null && storedHabit is not null && DefinitionOf(habit) != DefinitionOf(storedHabit)) errors[path] = [NotThisAccountsRecord];
         }
 
         var logged = new HashSet<(Guid, DateOnly)>();
@@ -481,6 +519,10 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             }
             if (!moodIds.Add(m.Id)) local["id"] = [UniqueId];
             Nest(errors, path, local);
+            if (stored.Moods.TryGetValue(m.Id, out var storedMood) && DataDocumentBuilder.MoodRecordOf(storedMood) != new MoodRecord(
+                    m.Id, m.Encrypted is null ? m.Label?.Trim() : null, m.Encrypted is null ? m.Emoji : null, m.Archived, m.Encrypted,
+                    Microseconds(Utc(m.CreatedAt))))
+                errors[path] = [NotThisAccountsRecord];
         }
 
         var noted = new HashSet<DateOnly>();
