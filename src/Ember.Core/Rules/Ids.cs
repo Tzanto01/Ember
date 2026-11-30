@@ -1,0 +1,41 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Ember.Core.Rules;
+
+/// <summary>The kinds of record whose int ids from before UUID ids have a derived <see cref="Ids.LegacyId"/>.</summary>
+public enum IdKind { Habit, Routine, Mood }
+
+/// <summary>
+/// Record ids: a UUIDv7 for every new habit, routine and mood, and a derived UUIDv8 for those that had an int id before. The
+/// derivation is shared with the TypeScript client and the migration SQL through <c>docs/contracts/fixtures/legacy-ids-v1.json</c>.
+/// </summary>
+public static class Ids
+{
+    /// <summary>A new UUIDv7.</summary>
+    public static Guid New() => Guid.CreateVersion7();
+
+    /// <summary>
+    /// The UUID of the record of <paramref name="kind"/> that had int id <paramref name="n"/>: the first 16 bytes of
+    /// SHA-256(<c>ember-legacy:{kind}:{n}</c>) in big-endian order, with version 8 and the RFC 9562 variant.
+    /// </summary>
+    public static Guid LegacyId(IdKind kind, int n)
+    {
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(Encoding.UTF8.GetBytes($"ember-legacy:{Name(kind)}:{n.ToString(CultureInfo.InvariantCulture)}"), hash);
+        var bytes = hash[..16];
+        bytes[6] = (byte)((bytes[6] & 0x0F) | 0x80);
+        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
+        return new Guid(bytes, bigEndian: true);
+    }
+
+    /// <summary>The kind's name inside the hashed text: <c>habit</c>, <c>routine</c> or <c>mood</c>.</summary>
+    public static string Name(IdKind kind) => kind switch
+    {
+        IdKind.Habit => "habit",
+        IdKind.Routine => "routine",
+        IdKind.Mood => "mood",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+}

@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "about": "Derived UUIDs of records that had an int id before API v1.34. id = the first 16 bytes of SHA-256(UTF-8 \"ember-legacy:{kind}:{n}\"), byte 6 = (byte 6 & 0x0f) | 0x80 (version 8), byte 8 = (byte 8 & 0x3f) | 0x80 (RFC 9562 variant), read big-endian and written lowercase with dashes. kind is habit, routine or mood; n is the decimal int id without sign or leading zeros.",
+  "cases": [
+    {
+      "kind": "habit",
+      "n": 1,
+      "id": "82c5585f-faef-85a4-b3cf-63da84c98a94"
+    },
+    {
+      "kind": "habit",
+      "n": 2,
+      "id": "bf041d7b-c3bc-8510-919e-2da40462efb9"
+    },
+    {
+      "kind": "habit",
+      "n": 42,
+      "id": "52532f5f-69c5-8a94-9f9c-2b2c96ec9531"
+    },
+    {
+      "kind": "habit",
+      "n": 2147483647,
+      "id": "6786ec50-da79-8028-bfe7-c98ee516d1c2"
+    },
+    {
+      "kind": "routine",
+      "n": 1,
+      "id": "4e0eec15-8ab9-826c-b712-ddb8b9eb3180"
+    },
+    {
+      "kind": "routine",
+      "n": 2,
+      "id": "4e468c28-cc85-869a-b05b-d41cd16928d2"
+    },
+    {
+      "kind": "routine",
+      "n": 42,
+      "id": "98d3bc23-b560-8b6a-a506-b959fc168af2"
+    },
+    {
+      "kind": "routine",
+      "n": 2147483647,
+      "id": "4ad22b6f-fbab-8ff5-8179-fe868080a223"
+    },
+    {
+      "kind": "mood",
+      "n": 1,
+      "id": "c9f0f8bc-cdb4-8a4c-8cc7-74ad667a11f9"
+    },
+    {
+      "kind": "mood",
+      "n": 2,
+      "id": "3ba57524-944a-8814-928a-da194844c34f"
+    },
+    {
+      "kind": "mood",
+      "n": 42,
+      "id": "11b3f4a7-a78f-8334-8acf-57215a236601"
+    },
+    {
+      "kind": "mood",
+      "n": 2147483647,
+      "id": "877ca403-112b-8463-b8f0-b55dcf1fac4b"
+    }
+  ]
+}
