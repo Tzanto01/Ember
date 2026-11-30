@@ -80,7 +80,7 @@ public partial class HabitService
             .Include(h => h.Slips)
             .Include(h => h.MadeItDays)
             .AsSplitQuery()
-            .OrderBy(h => h.CreatedAt)
+            .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)
             .ToListAsync();
     }
 
@@ -92,7 +92,7 @@ public partial class HabitService
         => _db.Habits
             .Where(h => h.UserId == userId)
             .Include(h => h.Slips)
-            .OrderBy(h => h.CreatedAt)
+            .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)
             .ToListAsync();
 
     /// <summary>The user's habits in creation order with only their logs of the local <paramref name="date"/> loaded.</summary>
@@ -100,7 +100,7 @@ public partial class HabitService
         => _db.Habits
             .Where(h => h.UserId == userId)
             .Include(h => h.Logs.Where(l => l.Date == date))
-            .OrderBy(h => h.CreatedAt)
+            .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)
             .ToListAsync();
 
     /// <summary>
@@ -111,7 +111,7 @@ public partial class HabitService
         => _db.Habits
             .Where(h => h.UserId == userId)
             .Include(h => h.Logs.Where(l => l.Date >= from))
-            .OrderBy(h => h.CreatedAt)
+            .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)
             .ToListAsync();
 
     /// <summary>How many habits the user has.</summary>
@@ -300,7 +300,7 @@ public partial class HabitService
     {
         var oldest = await _db.Habits
             .Where(h => h.UserId == userId)
-            .OrderBy(h => h.CreatedAt)
+            .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)
             .FirstOrDefaultAsync();
         return oldest is null ? (DateOnly?)null : HabitRules.StartDate(oldest, await _settings.GetTimeZoneAsync(userId));
     }
