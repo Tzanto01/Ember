@@ -94,7 +94,7 @@ public class LetGoApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await ExpectFieldAsync(await user.Post($"/api/habits/{id}/slips", new { date = Host.Today.AddDays(-1).Iso() }), "date");
         await ExpectFieldAsync(await user.Post($"/api/habits/{id}/slips", new { date = "yesterday" }), "date");
         await ExpectFieldAsync(await user.Post($"/api/habits/{build}/slips", new { date = Host.Today.Iso() }), "kind");
-        await (await user.Post("/api/habits/999999/slips", new { date = Host.Today.Iso() })).ExpectProblem(HttpStatusCode.NotFound, "not_found");
+        await (await user.Post($"/api/habits/{Guid.CreateVersion7()}/slips", new { date = Host.Today.Iso() })).ExpectProblem(HttpStatusCode.NotFound, "not_found");
 
         (await (await user.Get($"/api/habits/{id}/slips")).ExpectJson()).GetArrayLength().Should().Be(0);
     }

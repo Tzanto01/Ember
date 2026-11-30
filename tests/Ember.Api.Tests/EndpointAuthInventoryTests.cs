@@ -32,17 +32,17 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         DELETE /api/fireside/ask -> authenticated
         DELETE /api/fireside/code -> authenticated
         DELETE /api/fireside/friends/{id:int} -> authenticated
-        DELETE /api/habits/{id:int} -> authenticated
-        DELETE /api/habits/{id:int}/days/{date} -> authenticated
-        DELETE /api/habits/{id:int}/made-it/{date} -> authenticated
-        DELETE /api/habits/{id:int}/notes/{date} -> authenticated
-        DELETE /api/habits/{id:int}/slips/{date} -> authenticated
+        DELETE /api/habits/{id:guid} -> authenticated
+        DELETE /api/habits/{id:guid}/days/{date} -> authenticated
+        DELETE /api/habits/{id:guid}/made-it/{date} -> authenticated
+        DELETE /api/habits/{id:guid}/notes/{date} -> authenticated
+        DELETE /api/habits/{id:guid}/slips/{date} -> authenticated
         DELETE /api/low-days/{date} -> authenticated
         DELETE /api/me/discord -> authenticated
         DELETE /api/me/helps -> authenticated
         DELETE /api/me/journal-key -> authenticated
         DELETE /api/me/push-subscriptions -> authenticated
-        DELETE /api/routines/{id:int} -> authenticated
+        DELETE /api/routines/{id:guid} -> authenticated
         GET /api/account/merge -> authenticated
         GET /api/auth/antiforgery -> anonymous
         GET /api/auth/discord/link -> authenticated
@@ -55,10 +55,10 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         GET /api/habit-notes -> authenticated
         GET /api/habit-templates -> anonymous
         GET /api/habits -> authenticated
-        GET /api/habits/{id:int} -> authenticated
-        GET /api/habits/{id:int}/days -> authenticated
-        GET /api/habits/{id:int}/made-it -> authenticated
-        GET /api/habits/{id:int}/slips -> authenticated
+        GET /api/habits/{id:guid} -> authenticated
+        GET /api/habits/{id:guid}/days -> authenticated
+        GET /api/habits/{id:guid}/made-it -> authenticated
+        GET /api/habits/{id:guid}/slips -> authenticated
         GET /api/low-days -> authenticated
         GET /api/me -> authenticated
         GET /api/me/2fa -> authenticated
@@ -76,11 +76,11 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         GET /{*path:nonfile} -> anonymous
         HEAD /{*path:nonfile} -> anonymous
         PATCH /api/fireside/friends/{id:int} -> authenticated
-        PATCH /api/habits/{id:int} -> authenticated
+        PATCH /api/habits/{id:guid} -> authenticated
         PATCH /api/me -> authenticated
         PATCH /api/me/reminder-destinations/{id} -> authenticated
-        PATCH /api/moods/{id:int} -> authenticated
-        PATCH /api/routines/{id:int} -> authenticated
+        PATCH /api/moods/{id:guid} -> authenticated
+        PATCH /api/routines/{id:guid} -> authenticated
         POST /api/account/merge -> authenticated
         POST /api/auth/confirm-email-code -> anonymous
         POST /api/auth/confirmEmail -> anonymous
@@ -103,8 +103,8 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         POST /api/fireside/join -> authenticated
         POST /api/fireside/warmth/{id:int}/dismiss -> authenticated
         POST /api/habits -> authenticated
-        POST /api/habits/{id:int}/pause -> authenticated
-        POST /api/habits/{id:int}/slips -> authenticated
+        POST /api/habits/{id:guid}/pause -> authenticated
+        POST /api/habits/{id:guid}/slips -> authenticated
         POST /api/me/2fa/disable -> authenticated
         POST /api/me/2fa/enable -> authenticated
         POST /api/me/2fa/recovery-codes -> authenticated
@@ -126,9 +126,9 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         PUT /api/day-notes/{date} -> authenticated
         PUT /api/fireside/ -> authenticated
         PUT /api/fireside/ask -> authenticated
-        PUT /api/habits/{id:int}/days/{date} -> authenticated
-        PUT /api/habits/{id:int}/made-it/{date} -> authenticated
-        PUT /api/habits/{id:int}/notes/{date} -> authenticated
+        PUT /api/habits/{id:guid}/days/{date} -> authenticated
+        PUT /api/habits/{id:guid}/made-it/{date} -> authenticated
+        PUT /api/habits/{id:guid}/notes/{date} -> authenticated
         PUT /api/low-days/{date} -> authenticated
         PUT /api/me/helps -> authenticated
         PUT /api/me/journal-key -> authenticated
@@ -235,7 +235,10 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
             _ => "",
         }))));
 
-    private static string SampleValue(RoutePatternParameterPart parameter) => parameter.IsCatchAll ? "sample/path" : "1";
+    private static string SampleValue(RoutePatternParameterPart parameter)
+        => parameter.IsCatchAll ? "sample/path"
+            : parameter.ParameterPolicies.Any(p => p.Content == "guid") ? "0192f3c4-5b6a-7c8d-9e0f-1a2b3c4d5e6f"
+            : "1";
 
     private static Dictionary<string, string> Parse(string inventory)
         => inventory.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

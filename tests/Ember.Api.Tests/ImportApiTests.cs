@@ -71,21 +71,21 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var routines = Reindex(root["routines"]!);
         var moods = Reindex(root["moods"]!);
         foreach (var habit in root["habits"]!.AsArray())
-            if (habit!["routine_id"] is { } routineId) habit["routine_id"] = routines[(int)routineId];
+            if (habit!["routine_id"] is { } routineId) habit["routine_id"] = routines[(string)routineId!];
         foreach (var log in root["logs"]!.AsArray())
-            log!["habit_id"] = habits[(int)log["habit_id"]!];
+            log!["habit_id"] = habits[(string)log["habit_id"]!];
         foreach (var note in root["day_notes"]!.AsArray())
             if ((string?)note!["mood"] is { } mood && mood.StartsWith("custom:"))
-                note["mood"] = $"custom:{moods[int.Parse(mood[7..])]}";
+                note["mood"] = $"custom:{moods[mood[7..]]}";
         return root.ToJsonString();
     }
 
-    private static Dictionary<int, int> Reindex(JsonNode section)
+    private static Dictionary<string, int> Reindex(JsonNode section)
     {
-        var map = new Dictionary<int, int>();
+        var map = new Dictionary<string, int>();
         foreach (var item in section.AsArray())
         {
-            map[(int)item!["id"]!] = map.Count;
+            map[(string)item!["id"]!] = map.Count;
             item["id"] = map.Count - 1;
         }
         return map;

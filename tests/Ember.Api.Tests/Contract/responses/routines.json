@@ -4,7 +4,7 @@
     "route": "/api/routines",
     "request": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
       "name": "string"
     },
@@ -57,7 +57,7 @@
     "route": "/api/routines",
     "request": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
       "name": "string"
     },
@@ -100,11 +100,11 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/routines/{id}"
+      "Location": "/api/routines/<guid>"
     },
     "body": {
       "habitIds": [],
-      "id": "integer",
+      "id": "guid",
       "name": "string",
       "reminderChannels": [
         "enum(mobile)"
@@ -139,7 +139,7 @@
     "route": "/api/routines",
     "request": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
       "name": "string",
       "reminderExclusions": [
@@ -150,13 +150,13 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/routines/{id}"
+      "Location": "/api/routines/<guid>"
     },
     "body": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
-      "id": "integer",
+      "id": "guid",
       "name": "string",
       "reminderChannels": [
         "enum(mobile)"
@@ -173,7 +173,7 @@
     "route": "/api/routines",
     "request": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
       "name": "string"
     },
@@ -188,7 +188,7 @@
   },
   "delete.again": {
     "method": "DELETE",
-    "route": "/api/routines/{p1:int}",
+    "route": "/api/routines/{p1:guid}",
     "status": 404,
     "contentType": "application/problem+json",
     "headers": {},
@@ -200,7 +200,7 @@
   },
   "delete.ok": {
     "method": "DELETE",
-    "route": "/api/routines/{p1:int}",
+    "route": "/api/routines/{p1:guid}",
     "status": 204,
     "contentType": null,
     "headers": {}
@@ -358,7 +358,7 @@
   },
   "habit.in-routine": {
     "method": "GET",
-    "route": "/api/habits/{p1:int}",
+    "route": "/api/habits/{p1:guid}",
     "status": 200,
     "contentType": "application/json",
     "headers": {},
@@ -366,7 +366,7 @@
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(daily)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -383,7 +383,7 @@
       "reminderExclusions": [],
       "reminderTime": "null",
       "reminderTimes": [],
-      "routineId": "integer",
+      "routineId": "guid",
       "serverReminders": "boolean",
       "startDate": "date",
       "stats": {
@@ -420,13 +420,13 @@
     "status": 201,
     "contentType": "application/json",
     "headers": {
-      "Location": "/api/habits/{id}"
+      "Location": "/api/habits/<guid>"
     },
     "body": {
       "createdAt": "datetime",
       "days": "null",
       "frequency": "enum(weekly)",
-      "id": "integer",
+      "id": "guid",
       "kind": "enum(build)",
       "name": "string",
       "pausedFrom": "null",
@@ -489,9 +489,9 @@
     "body": [
       {
         "habitIds": [
-          "integer"
+          "guid"
         ],
-        "id": "integer",
+        "id": "guid",
         "name": "string",
         "reminderChannels": [
           "enum(mobile)"
@@ -703,7 +703,7 @@
     "route": "/api/routines/order",
     "request": {
       "ids": [
-        "integer"
+        "guid"
       ]
     },
     "status": 400,
@@ -725,7 +725,7 @@
     "route": "/api/routines/order",
     "request": {
       "ids": [
-        "integer"
+        "guid"
       ]
     },
     "status": 409,
@@ -761,7 +761,7 @@
     "route": "/api/routines/order",
     "request": {
       "ids": [
-        "integer"
+        "guid"
       ]
     },
     "status": 204,
@@ -770,7 +770,7 @@
   },
   "patch.clear-reminder": {
     "method": "PATCH",
-    "route": "/api/routines/{p1:int}",
+    "route": "/api/routines/{p1:guid}",
     "request": {
       "clearReminder": "boolean"
     },
@@ -779,9 +779,9 @@
     "headers": {},
     "body": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
-      "id": "integer",
+      "id": "guid",
       "name": "string",
       "reminderChannels": [
         "enum(mobile)"
@@ -795,7 +795,7 @@
   },
   "patch.conflict": {
     "method": "PATCH",
-    "route": "/api/routines/{p1:int}",
+    "route": "/api/routines/{p1:guid}",
     "request": {
       "clearReminder": "boolean",
       "reminderTime": "time"
@@ -816,10 +816,10 @@
   },
   "patch.habits": {
     "method": "PATCH",
-    "route": "/api/routines/{p1:int}",
+    "route": "/api/routines/{p1:guid}",
     "request": {
       "habitIds": [
-        "integer"
+        "guid"
       ]
     },
     "status": 200,
@@ -827,9 +827,9 @@
     "headers": {},
     "body": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
-      "id": "integer",
+      "id": "guid",
       "name": "string",
       "reminderChannels": [
         "enum(mobile)"
@@ -841,10 +841,10 @@
   },
   "patch.invalid": {
     "method": "PATCH",
-    "route": "/api/routines/{p1:int}",
+    "route": "/api/routines/{p1:guid}",
     "request": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
       "name": "string"
     },
@@ -867,7 +867,7 @@
   },
   "patch.not-found": {
     "method": "PATCH",
-    "route": "/api/routines/{p1:int}",
+    "route": "/api/routines/{p1:guid}",
     "request": {
       "name": "string"
     },
@@ -882,7 +882,7 @@
   },
   "patch.ok": {
     "method": "PATCH",
-    "route": "/api/routines/{p1:int}",
+    "route": "/api/routines/{p1:guid}",
     "request": {
       "name": "string",
       "reminderTime": "time"
@@ -892,9 +892,9 @@
     "headers": {},
     "body": {
       "habitIds": [
-        "integer"
+        "guid"
       ],
-      "id": "integer",
+      "id": "guid",
       "name": "string",
       "reminderChannels": [
         "enum(mobile)"

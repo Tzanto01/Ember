@@ -33,7 +33,7 @@ public class TodayOrderApiTests(PostgresFixture postgres) : ApiTestBase(postgres
         {
             order = new[]
             {
-                $"r:{routine}", $"h:{member}", $"h:{solo}", $"h:{solo}", $"h:0{solo}", $"h:{foreign}", "h:999999", "x:1", "r:abc", "",
+                $"r:{routine}", $"h:{member}", $"h:{solo}", $"h:{solo}", $"h:0{solo}", $"h:{foreign}", $"h:{Guid.CreateVersion7()}", "x:1", "r:abc", "",
             },
         }));
 

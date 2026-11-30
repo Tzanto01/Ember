@@ -217,14 +217,15 @@ public sealed class ApiMetricsHostTests(PostgresFixture postgres) : ApiTestBase(
     public async Task Requests_are_recorded_by_route_template_without_ids_or_query_values_and_the_health_check_is_left_out()
     {
         using var client = Host.CreateClient();
-        (await client.GetAsync("/api/habits/987654?note=synthetic-secret")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        const string id = "0192f3c4-5b6a-7c8d-9e0f-1a2b3c4d5e6f";
+        (await client.GetAsync($"/api/habits/{id}?note=synthetic-secret")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         await client.GetAsync("/health");
 
         var minutes = Host.Services.GetRequiredService<RequestMetrics>().Snapshot(null).Minutes;
 
-        minutes.Select(m => m.Route).Should().Equal("/api/habits/{id:int}");
+        minutes.Select(m => m.Route).Should().Equal("/api/habits/{id:guid}");
         var json = JsonSerializer.Serialize(minutes);
-        json.Should().NotContain("987654").And.NotContain("synthetic-secret");
+        json.Should().NotContain(id).And.NotContain("synthetic-secret");
         Host.Services.GetServices<IHostedService>().OfType<MetricsServer>().Single().Address.Should().NotBeNull();
     }
 }

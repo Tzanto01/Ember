@@ -106,7 +106,7 @@ public class PushContractTests(PostgresFixture postgres) : ContractTestBase(post
         await Rec("check-in.bad-date", CheckIn, WidgetCheckIn($"Widget {key}", new { habitId = habit, date = "today" }));
         await Rec("check-in.not-today", CheckIn, WidgetCheckIn($"Widget {key}", new { habitId = habit, date = Host.Today.AddDays(-1).Iso() }));
         await Rec("check-in.let-go", CheckIn, WidgetCheckIn($"Widget {key}", new { habitId = letGo, date = today }));
-        await Rec("check-in.not-found", CheckIn, WidgetCheckIn($"Widget {key}", new { habitId = 9999, date = today }));
+        await Rec("check-in.not-found", CheckIn, WidgetCheckIn($"Widget {key}", new { habitId = Missing, date = today }));
         await Rec("check-in.cookie-session-is-not-a-key", CheckIn, (await Host.SignedInAsync()).Post(CheckIn, new { habitId = habit, date = today }));
 
         await Rec("today.ok", Today, WidgetToday($"Widget {key}"));

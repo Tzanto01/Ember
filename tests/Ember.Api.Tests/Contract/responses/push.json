@@ -4,7 +4,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "enum(today)",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 400,
     "contentType": "application/problem+json",
@@ -25,7 +25,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 401,
     "contentType": "application/problem+json",
@@ -41,7 +41,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 200,
     "contentType": "application/json",
@@ -57,7 +57,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 401,
     "contentType": "application/problem+json",
@@ -73,7 +73,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 400,
     "contentType": "application/problem+json",
@@ -94,7 +94,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 200,
     "contentType": "application/json",
@@ -130,7 +130,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 401,
     "contentType": "application/problem+json",
@@ -146,7 +146,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 404,
     "contentType": "application/problem+json",
@@ -162,7 +162,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 400,
     "contentType": "application/problem+json",
@@ -183,7 +183,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 200,
     "contentType": "application/json",
@@ -199,7 +199,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 401,
     "contentType": "application/problem+json",
@@ -215,7 +215,7 @@
     "route": "/api/widget/check-in",
     "request": {
       "date": "date",
-      "habitId": "integer"
+      "habitId": "guid"
     },
     "status": 401,
     "contentType": "application/problem+json",
@@ -520,7 +520,7 @@
       "habits": [
         {
           "count": "integer",
-          "id": "integer",
+          "id": "guid",
           "name": "string",
           "state": "enum(done,rest)",
           "timesPerDay": "integer"
@@ -533,7 +533,7 @@
         "habits": [
           {
             "count": "integer",
-            "id": "integer",
+            "id": "guid",
             "name": "string",
             "state": "enum(open)",
             "timesPerDay": "integer"
