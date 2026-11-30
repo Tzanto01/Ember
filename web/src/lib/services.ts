@@ -8,6 +8,7 @@ import { Http } from './http';
 import { JournalService } from './journal/journal';
 import { Keyring } from './journal/keyring';
 import { LocalBackend } from './local/backend';
+import { storedIds } from './local/legacy-ids';
 import { BackupService } from './local/backup';
 import { LocalMode } from './local/mode';
 import { LocalStore } from './local/store';
@@ -24,6 +25,10 @@ import { PageNotification } from './timer/page-notification';
 /** The app's single instances. Tests build their own with fakes instead of importing these. */
 export const http = new Http({ native: env.native, apiBase: env.apiBase });
 export const deviceStore = new DeviceStore();
+/** No-account mode: the device data (IndexedDB `ember-local`). */
+export const localStore = new LocalStore();
+/** Resolves old int ids handed over from before v1.34, the no-account user's through its store. */
+export const handOverIds = storedIds(localStore);
 export const offlineQueue = new OfflineQueue(deviceStore);
 export const api = new ApiClient(http, offlineQueue);
 
@@ -31,6 +36,7 @@ export const api = new ApiClient(http, offlineQueue);
 export const tokens = env.native ? new TokenStore(http, capacitorSecureStore) : null;
 /** Native build only (null on the web): local reminder notifications. */
 export const reminders = env.native ? new Reminders(api, deviceStore) : null;
+if (reminders) reminders.handOverIds = handOverIds;
 
 export const push = new PushService(api, env.native ? async () => null : serviceWorkerRegistration);
 export const auth = new AuthService(
@@ -71,8 +77,6 @@ http.session = auth;
 http.bearer = tokens;
 http.onHabitWrite = () => deviceSync.rebuildReminders();
 
-/** No-account mode: the device data (IndexedDB `ember-local`). */
-export const localStore = new LocalStore();
 /** No-account mode: answers own `/api` requests from the device data while `Http.local` points at it. */
 export const localBackend = new LocalBackend(localStore, { native: env.native });
 /** Which data source the app runs on (account, device, or upgrading from device to account). */

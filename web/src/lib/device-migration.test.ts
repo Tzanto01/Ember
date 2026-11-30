@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { migrateDevice } from './device-migration';
 import { type CachedHabits, DeviceStore, type QueueEdit } from './device-store';
 import { isNewId, legacyId } from './ids';
+import { storedIds } from './local/legacy-ids';
 import { LocalStore } from './local/store';
 import type { LocalData } from './local/types';
 
@@ -155,6 +156,21 @@ describe('migrateDevice', () => {
     const once = await snapshot(deviceStore, local);
     await migrateDevice(deviceStore, local);
     expect(await snapshot(deviceStore, local)).toEqual(once);
+  });
+
+  it("keeps the no-account store's old ids, so ids handed over later still find its records", async () => {
+    await local.replace(oldLocal as unknown as LocalData);
+
+    await migrateDevice(deviceStore, local);
+
+    const data = (await local.load())!;
+    const walk = data.habits.find((h) => h.name === 'Walk')!.id;
+    const ids = storedIds(local);
+    expect(await ids('habit', '2', device)).toBe(walk);
+    expect(await ids('routine', 1, device)).toBe(data.routines[0]!.id);
+    expect(await ids('mood', '1')).toBe(data.moods[0]!.id);
+    expect(await ids('habit', '9', device)).toBe('9');
+    expect(await ids('habit', '2', account)).toBe(await legacyId('habit', 2));
   });
 
   it('leaves a fresh install as it is', async () => {

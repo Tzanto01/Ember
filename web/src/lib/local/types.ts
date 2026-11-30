@@ -1,4 +1,5 @@
 import type { ExportFile } from '../api-client';
+import type { IdKind } from '../ids';
 import type {
   Frequency,
   HabitKind,
@@ -141,7 +142,16 @@ export interface LocalProfile {
   lastBackupAt: string | null;
   /** ISO instant until which the backup reminder stays quiet, or null. */
   backupReminderSnoozedUntil: string | null;
+  /**
+   * The int ids this store's habits, routines and moods had before API v1.34 (as digits) and the UUIDv7 each got then,
+   * so an old id handed over later (an Android widget tap or notification, a link, a queued edit) still finds its
+   * record. Missing on stores that never had int ids. Step 5 drops it.
+   */
+  legacyIds?: LegacyIds;
 }
+
+/** Old int id (as digits) to the UUIDv7 that replaced it, per kind of record. */
+export type LegacyIds = Record<IdKind, Record<string, string>>;
 
 /** Everything no-account mode keeps, stored as one IndexedDB record so every write is all or nothing. */
 export interface LocalData {

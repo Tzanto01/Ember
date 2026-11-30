@@ -2,15 +2,17 @@ import type { CachedHabits, DeviceStore, QueuedEdit } from './device-store';
 import { currentId, type IdKind, isLegacyId, legacyId, uuidv7 } from './ids';
 import { localModeOn } from './local/mode';
 import type { LocalStore } from './local/store';
-import type { LocalData } from './local/types';
+import type { LegacyIds, LocalData } from './local/types';
 
 type Row = Record<string, unknown>;
 
 /** The no-account store's old int ids and the fresh UUIDv7 each got, for the rest of the device data of its user. */
 interface LocalIds {
   userId: string;
-  ids: Record<IdKind, Map<number, string>>;
+  ids: LegacyIds;
 }
+
+const noIds = (): LegacyIds => ({ habit: {}, routine: {}, mood: {} });
 
 /** Resolves an id of `kind` that may still be an old int, for the user the data belongs to. */
 type Resolve = (kind: IdKind, id: unknown) => Promise<unknown>;
@@ -40,7 +42,7 @@ export async function migrateDevice(
     async (kind, id) => {
       if (!localIds || userId !== localIds.userId) return currentId(kind, id);
       const n = asInt(id);
-      return n === null ? id : (localIds.ids[kind].get(n) ?? id);
+      return n === null ? id : (localIds.ids[kind][n] ?? id);
     };
   await migrateDeviceStore(device, resolverFor).catch(() => undefined);
   await migrateStorage(storage, resolverFor, localIds).catch(() => undefined);
@@ -50,19 +52,17 @@ async function migrateLocal(store: LocalStore): Promise<LocalIds | null> {
   const before = await store.load();
   if (!before) return null;
   const userId = before.profile.userId;
-  if (!needsLocal(before))
-    return { userId, ids: { habit: new Map(), routine: new Map(), mood: new Map() } };
+  if (!needsLocal(before)) return { userId, ids: noIds() };
   const accountMoods = new Map<number, string>();
   for (const value of Object.values(before.upgrade?.moodIds ?? {})) {
     const n = asInt(value);
     if (n !== null) accountMoods.set(n, await legacyId('mood', n));
   }
-  let ids: LocalIds['ids'] = { habit: new Map(), routine: new Map(), mood: new Map() };
-  await store.update((data) => {
-    if (needsLocal(data)) ids = renumberLocal(data, accountMoods);
+  const after = await store.update((data) => {
+    if (needsLocal(data)) renumberLocal(data, accountMoods);
     return data;
   });
-  return { userId, ids };
+  return { userId, ids: after.profile.legacyIds ?? noIds() };
 }
 
 function needsLocal(data: LocalData): boolean {
@@ -72,26 +72,29 @@ function needsLocal(data: LocalData): boolean {
   );
 }
 
-/** Gives the store's int-id habits, routines and moods fresh UUIDv7s (in their old order) and rewrites every reference. */
-function renumberLocal(data: LocalData, accountMoods: Map<number, string>): LocalIds['ids'] {
+/**
+ * Gives the store's int-id habits, routines and moods fresh UUIDv7s (in their old order), rewrites every reference and
+ * adds the old ids to `profile.legacyIds`.
+ */
+function renumberLocal(data: LocalData, accountMoods: Map<number, string>): void {
   const renumber = (records: Row[]) => {
-    const ids = new Map<number, string>();
+    const ids: Record<string, string> = {};
     const numbered = records.filter((r) => typeof r['id'] === 'number');
     for (const record of numbered.sort((a, b) => (a['id'] as number) - (b['id'] as number))) {
       const id = uuidv7();
-      ids.set(record['id'] as number, id);
+      ids[String(record['id'])] = id;
       record['id'] = id;
     }
     return ids;
   };
-  const ids = {
+  const ids: LegacyIds = {
     habit: renumber(data.habits as unknown as Row[]),
     routine: renumber(data.routines as unknown as Row[]),
     mood: renumber(data.moods as unknown as Row[]),
   };
   const ref = (kind: IdKind, value: unknown) => {
     const n = asInt(value);
-    return n === null ? value : (ids[kind].get(n) ?? value);
+    return n === null ? value : (ids[kind][n] ?? value);
   };
   for (const habit of data.habits as unknown as Row[])
     habit['routineId'] = ref('routine', habit['routineId']);
@@ -102,13 +105,17 @@ function renumberLocal(data: LocalData, accountMoods: Map<number, string>): Loca
     data.habitNotes ?? [],
   ].flat() as unknown as Row[];
   for (const row of byHabit) row['habitId'] = ref('habit', row['habitId']);
-  for (const note of data.notes) note.mood = moodRef(note.mood, (n) => ids.mood.get(n));
+  for (const note of data.notes) note.mood = moodRef(note.mood, (n) => ids.mood[n]);
   const profile = data.profile as typeof data.profile & { nextIds?: unknown };
   if (profile.todayOrder)
-    profile.todayOrder = profile.todayOrder.map((key) =>
-      keyRef(key, (kind, n) => ids[kind].get(n)),
-    );
+    profile.todayOrder = profile.todayOrder.map((key) => keyRef(key, (kind, n) => ids[kind][n]));
   delete profile.nextIds;
+  const kept = profile.legacyIds ?? noIds();
+  profile.legacyIds = {
+    habit: { ...kept.habit, ...ids.habit },
+    routine: { ...kept.routine, ...ids.routine },
+    mood: { ...kept.mood, ...ids.mood },
+  };
   const upgrade = data.upgrade;
   if (upgrade) {
     upgrade.moodIds = Object.fromEntries(
@@ -124,7 +131,6 @@ function renumberLocal(data: LocalData, accountMoods: Map<number, string>): Loca
       return `${String(ref('habit', done.slice(0, at)))}${done.slice(at)}`;
     });
   }
-  return ids;
 }
 
 /** `custom:<n>` with `n` replaced by `lookup(n)` when it has one; anything else unchanged. */

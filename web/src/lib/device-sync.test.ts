@@ -7,6 +7,9 @@ import { AuthService } from './auth';
 import { DeviceStore } from './device-store';
 import { DeviceSync } from './device-sync';
 import { Http } from './http';
+import { storedIds } from './local/legacy-ids';
+import { LocalStore } from './local/store';
+import type { LocalData } from './local/types';
 import { reminderNames } from './native/reminder-names';
 import { type CheerTarget, weeklyCheerOn } from './native/weekly-cheer';
 import { Reminders } from './native/reminders';
@@ -515,6 +518,24 @@ describe('DeviceSync', () => {
       (await fetch.next('PUT', `/api/habits/${derived.id}/days/2026-11-01`)).respond(200, derived);
 
       await vi.waitFor(() => expect(paths).toEqual(['/today']));
+    });
+
+    it("checks in and opens a no-account user's widget rows stored with int ids at the habit the device migration renumbered", async () => {
+      const { fetch, paths, reminders } = await setup();
+      const local = new LocalStore();
+      await local.replace({
+        profile: { userId: me.id, legacyIds: { habit: { '12': uid(1) }, routine: {}, mood: {} } },
+      } as unknown as LocalData);
+      reminders.handOverIds = storedIds(local);
+
+      native.listeners.get('widgetTap')?.({ ...today, habitId: '12' });
+      (await fetch.next('GET', '/api/habits')).respond(200, [twice]);
+      (await fetch.next('GET', '/api/routines')).respond(200, []);
+      (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, twice);
+      await vi.waitFor(() => expect(paths).toEqual(['/today']));
+
+      native.listeners.get('widgetTap')?.({ ...today, habitId: '12', open: true });
+      await vi.waitFor(() => expect(paths).toEqual(['/today', `/today?habit=${uid(1)}`]));
     });
 
     it('only opens Today at the habit for a widget tap marked open, writing nothing', async () => {
