@@ -1,5 +1,4 @@
 using Ember.Core.Data;
-using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Microsoft.EntityFrameworkCore;
@@ -7,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Ember.Core.Services;
 
 /// <summary>
-/// The account's settings: time zone and local day, language, Today order, grace days, theme, calm mode, the habit note offer,
-/// whether streaks show, and the tips the account has seen.
+/// The account's <see cref="UserSettings"/>: reading them (an account that doesn't exist reads as the defaults), the local day they
+/// lead to, and changing them.
 /// </summary>
 public class UserSettingsService
 {
@@ -21,176 +20,100 @@ public class UserSettingsService
         _time = time;
     }
 
-    /// <summary>The settings <see cref="UpdateAsync"/> changes; a null one stays as it is. The caller validates the values.</summary>
-    public sealed record SettingsUpdate(int? GraceDaysPerWeek = null, string? Theme = null, bool? ShowStreaks = null,
-        string? Language = null, bool? CalmMode = null, bool? OfferHabitNote = null, string? Timezone = null, bool? SuggestPictures = null,
-        UnitSystem? Units = null, bool? DiscordWeeklySummary = null);
+    /// <summary>The account's settings, not tracked; the defaults when the account doesn't exist.</summary>
+    public async Task<UserSettings> GetAsync(Guid userId)
+        => await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings).FirstOrDefaultAsync() ?? new UserSettings();
+
+    public async Task<int> GetGraceDaysAsync(Guid userId) => (await GetAsync(userId)).GraceDaysPerWeek;
+
+    public async Task<string> GetLanguageAsync(Guid userId) => (await GetAsync(userId)).Language;
+
+    /// <summary>The account's time zone; UTC when its id is unknown.</summary>
+    public async Task<TimeZoneInfo> GetTimeZoneAsync(Guid userId) => TimeZones.Find((await GetAsync(userId)).Timezone) ?? TimeZoneInfo.Utc;
+
+    /// <summary>The account's current local day (UTC when its time zone is unknown).</summary>
+    public async Task<DateOnly> GetLocalTodayAsync(Guid userId) => TimeZones.LocalToday((await GetAsync(userId)).Timezone, _time.GetUtcNow());
+
+    public async Task<bool> HasTimezoneSetAsync(Guid userId) => (await GetAsync(userId)).Timezone != "UTC";
+
+    public async Task<bool> GetShowStreaksAsync(Guid userId) => (await GetAsync(userId)).ShowStreaks;
 
     /// <summary>
-    /// Stores the non-null settings of <paramref name="update"/> with the setters below (a time zone without rescheduling reminders),
-    /// then stops tracking every entity this database context holds. The writes bypass the context, so reads later in the same scope,
-    /// such as the signed-in user the sign-in loaded, see the stored values, including earlier set-based writes in that scope.
+    /// Whether the bot should ask the streaks question: the account exists, shows no streaks and has not seen the
+    /// <see cref="UserSettings.StreaksTip"/>.
     /// </summary>
-    public async Task UpdateAsync(Guid userId, SettingsUpdate update)
-    {
-        if (update.GraceDaysPerWeek is { } grace) await SetGraceDaysAsync(userId, grace);
-        if (update.Theme is { } theme) await SetThemeAsync(userId, theme);
-        if (update.ShowStreaks is { } showStreaks) await SetShowStreaksAsync(userId, showStreaks);
-        if (update.Language is { } language) await SetLanguageAsync(userId, language);
-        if (update.CalmMode is { } calmMode) await SetCalmModeAsync(userId, calmMode);
-        if (update.OfferHabitNote is { } offer) await SetOfferHabitNoteAsync(userId, offer);
-        if (update.Timezone is { } timezone) await SetTimezoneAsync(userId, timezone);
-        if (update.SuggestPictures is { } suggest) await SetSuggestPicturesAsync(userId, suggest);
-        if (update.Units is { } units) await SetUnitsAsync(userId, units);
-        if (update.DiscordWeeklySummary is { } weekly) await SetDiscordWeeklySummaryAsync(userId, weekly);
-        _db.ChangeTracker.Clear();
-    }
+    public async Task<bool> NeedsStreaksQuestionAsync(Guid userId)
+        => await _db.Users.AnyAsync(u => u.Id == userId && !u.Settings.ShowStreaks && !u.Settings.TipsSeen.Contains(UserSettings.StreaksTip));
 
-    public async Task<int> GetGraceDaysAsync(Guid userId)
-    {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        return user?.Settings.GraceDaysPerWeek ?? 1;
-    }
+    /// <summary>
+    /// The user's own change (<c>PATCH /me</c>, the bot), stored like <see cref="StoreAsync"/>; setting <c>ShowStreaks</c> also answers
+    /// the <see cref="UserSettings.StreaksTip"/>. Returns the field errors; nothing is stored when there are any.
+    /// </summary>
+    public Task<Dictionary<string, string[]>> UpdateAsync(Guid userId, SettingsChange change)
+        => StoreAsync(userId, change.ShowStreaks is null ? change : change with { TipsSeen = [.. change.TipsSeen ?? [], UserSettings.StreaksTip] });
 
-    public async Task SetGraceDaysAsync(Guid userId, int graceDays)
+    /// <summary>
+    /// Checks <paramref name="change"/> (<see cref="SettingsValidation.Validate"/>) and, without errors, stores it: the account's settings
+    /// are read fresh, changed and saved once, writing only the settings whose value changed. Tips are then added with
+    /// <see cref="MarkTipSeenAsync"/>, and a Today order keeps the entries <see cref="SetTodayOrderAsync"/> keeps. Doesn't reschedule
+    /// reminders, and stores nothing for an account that doesn't exist. Afterwards the tracked account holds the stored settings.
+    /// </summary>
+    internal async Task<Dictionary<string, string[]>> StoreAsync(Guid userId, SettingsChange change)
     {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.GraceDaysPerWeek, graceDays));
-    }
+        var errors = SettingsValidation.Validate(change);
+        if (errors.Count > 0 || await FreshUserAsync(userId) is not { } user) return errors;
 
-    /// <summary>The user's <see cref="User.Language"/>; <see cref="Languages.English"/> when the user doesn't exist.</summary>
-    public async Task<string> GetLanguageAsync(Guid userId)
-        => await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings.Language).FirstOrDefaultAsync() ?? Languages.English;
+        var settings = change.ApplyTo(user.Settings);
+        if (change.TodayOrder is { } order) settings = settings with { TodayOrder = await OwnEntriesAsync(userId, order) };
+        user.Settings = settings;
+        await _db.SaveChangesAsync();
 
-    /// <summary>Sets <see cref="User.Language"/>; the caller passes one of <see cref="Languages.All"/>.</summary>
-    public async Task SetLanguageAsync(Guid userId, string language)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Language, language));
-    }
-
-    /// <summary>Sets <see cref="User.OfferHabitNote"/>.</summary>
-    public async Task SetOfferHabitNoteAsync(Guid userId, bool offer)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.OfferHabitNote, offer));
-    }
-
-    /// <summary>Sets <see cref="User.SuggestPictures"/>.</summary>
-    public async Task SetSuggestPicturesAsync(Guid userId, bool suggest)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.SuggestPictures, suggest));
-    }
-
-    /// <summary>Sets <see cref="User.DiscordWeeklySummary"/>.</summary>
-    public async Task SetDiscordWeeklySummaryAsync(Guid userId, bool on)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.DiscordWeeklySummary, on));
-    }
-
-    /// <summary>Sets <see cref="User.Units"/>.</summary>
-    public async Task SetUnitsAsync(Guid userId, UnitSystem units)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Units, units));
+        var newTips = (change.TipsSeen ?? []).OfType<string>().Where(UserSettings.TipIds.Contains).Except(settings.TipsSeen).ToList();
+        foreach (var tip in newTips) await MarkTipSeenAsync(userId, tip);
+        if (newTips.Count > 0) await _db.Entry(user).ReloadAsync();
+        return errors;
     }
 
     /// <summary>
-    /// Stores <paramref name="order"/> as the user's <see cref="User.TodayOrder"/>, keeping only the first occurrence of each
+    /// Stores <paramref name="order"/> as the account's <see cref="UserSettings.TodayOrder"/>, keeping only the first occurrence of each
     /// <c>h:&lt;id&gt;</c> of the user's habits outside a routine and <c>r:&lt;id&gt;</c> of the user's routines, in canonical form.
-    /// Null resets to automatic. Returns what was stored. Callers enforce <see cref="User.MaxTodayOrderEntries"/>.
+    /// Null resets to automatic. Returns what was stored. Callers enforce <see cref="UserSettings.MaxTodayOrderEntries"/>.
     /// </summary>
     public async Task<List<string>?> SetTodayOrderAsync(Guid userId, IReadOnlyList<string?>? order)
     {
-        List<string>? kept = null;
-        if (order is not null)
+        var kept = order is null ? null : await OwnEntriesAsync(userId, order);
+        if (await FreshUserAsync(userId) is { } user)
         {
-            var valid = (await _db.Habits.Where(h => h.UserId == userId && h.RoutineId == null).Select(h => h.Id).ToListAsync())
-                .Select(id => $"h:{id}")
-                .Concat((await _db.Routines.Where(r => r.UserId == userId).Select(r => r.Id).ToListAsync()).Select(id => $"r:{id}"))
-                .ToHashSet();
-            var seen = new HashSet<string>();
-            kept = order.OfType<string>().Where(k => valid.Contains(k) && seen.Add(k)).ToList();
+            user.Settings = user.Settings with { TodayOrder = kept };
+            await _db.SaveChangesAsync();
         }
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.TodayOrder, kept));
         return kept;
     }
 
-    /// <summary>Sets <see cref="User.CalmMode"/>.</summary>
-    public async Task SetCalmModeAsync(Guid userId, bool calmMode)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.CalmMode, calmMode));
-    }
-
-    public async Task SetThemeAsync(Guid userId, string theme)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Theme, theme));
-    }
-
-    /// <summary>The user's time zone; UTC when the user doesn't exist or has no known time zone.</summary>
-    public async Task<TimeZoneInfo> GetTimeZoneAsync(Guid userId)
-    {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        return TimeZones.Find(user?.Settings.Timezone ?? "UTC") ?? TimeZoneInfo.Utc;
-    }
-
-    /// <summary>The user's current local day (UTC when the user has no known timezone).</summary>
-    public async Task<DateOnly> GetLocalTodayAsync(Guid userId)
-    {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        return TimeZones.LocalToday(user?.Settings.Timezone, _time.GetUtcNow());
-    }
-
-    public async Task<bool> HasTimezoneSetAsync(Guid userId)
-    {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        return user?.Settings.Timezone is not null && user.Settings.Timezone != "UTC";
-    }
-
-    /// <summary>Stores the user's timezone id. Does not reschedule reminders.</summary>
-    public async Task SetTimezoneAsync(Guid userId, string timezoneId)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Timezone, timezoneId));
-    }
-
-    /// <summary>The account's <see cref="User.ShowStreaks"/>; false when there is no account.</summary>
-    public async Task<bool> GetShowStreaksAsync(Guid userId)
-        => await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings.ShowStreaks).FirstOrDefaultAsync();
-
-    /// <summary>Sets the account's <see cref="User.ShowStreaks"/> and marks the <see cref="User.StreaksTip"/> seen.</summary>
-    public async Task SetShowStreaksAsync(Guid userId, bool show)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.ShowStreaks, show));
-        await MarkTipSeenAsync(userId, UserSettings.StreaksTip);
-    }
-
-    /// <summary>Adds <paramref name="tipId"/> to the account's <see cref="User.TipsSeen"/> unless it is already there.</summary>
+    /// <summary>
+    /// Adds <paramref name="tipId"/> to the account's <see cref="UserSettings.TipsSeen"/> unless it is already there. One atomic
+    /// statement, so tips marked at the same time all stay.
+    /// </summary>
     public Task MarkTipSeenAsync(Guid userId, string tipId)
         => _db.Database.ExecuteSqlAsync(
             $"""UPDATE "AspNetUsers" SET "TipsSeen" = array_append("TipsSeen", {tipId}) WHERE "Id" = {userId} AND NOT ({tipId} = ANY("TipsSeen"))""");
 
-    /// <summary>
-    /// Whether the bot should ask the streaks question: the account exists, shows no streaks and has not seen the
-    /// <see cref="User.StreaksTip"/>.
-    /// </summary>
-    public async Task<bool> NeedsStreaksQuestionAsync(Guid userId)
-        => await _db.Users.AnyAsync(u => u.Id == userId && !u.Settings.ShowStreaks && !u.Settings.TipsSeen.Contains(UserSettings.StreaksTip));
+    private async Task<List<string>> OwnEntriesAsync(Guid userId, IReadOnlyList<string?> order)
+    {
+        var valid = (await _db.Habits.Where(h => h.UserId == userId && h.RoutineId == null).Select(h => h.Id).ToListAsync())
+            .Select(id => $"h:{id}")
+            .Concat((await _db.Routines.Where(r => r.UserId == userId).Select(r => r.Id).ToListAsync()).Select(id => $"r:{id}"))
+            .ToHashSet();
+        var seen = new HashSet<string>();
+        return order.OfType<string>().Where(k => valid.Contains(k) && seen.Add(k)).ToList();
+    }
+
+    /// <summary>The tracked account with its stored values, reloaded when this context already tracked it; null when it doesn't exist.</summary>
+    private async Task<User?> FreshUserAsync(Guid userId)
+    {
+        if (_db.Users.Local.FindEntry(userId) is not { } tracked) return await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+        await tracked.ReloadAsync();
+        return tracked.Entity;
+    }
 }

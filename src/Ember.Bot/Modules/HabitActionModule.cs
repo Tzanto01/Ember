@@ -480,7 +480,8 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        await _settings.SetGraceDaysAsync(await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale)), days);
+        await _settings.UpdateAsync(await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale)),
+            new SettingsChange(GraceDaysPerWeek: days));
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
 
         await ((SocketMessageComponent)Context.Interaction)
@@ -499,7 +500,7 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
         if (state is not ("on" or "off")) { await BadIdAsync(await BotTexts.ForAsync(_habits, Context.Interaction)); return; }
 
         var userId = await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale));
-        await _settings.SetShowStreaksAsync(userId, state == "on");
+        await _settings.UpdateAsync(userId, new SettingsChange(ShowStreaks: state == "on"));
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
         var (pages, toggle) = await StatsReply.RenderAsync(t, _habits, _settings, userId);
 
@@ -522,7 +523,8 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
         if (state is not ("on" or "off")) { await BadIdAsync(t); return; }
 
-        await _settings.SetShowStreaksAsync(await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale)), state == "on");
+        await _settings.UpdateAsync(await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale)),
+            new SettingsChange(ShowStreaks: state == "on"));
         await ((SocketMessageComponent)Context.Interaction)
             .UpdateAsync(m =>
             {

@@ -13,7 +13,7 @@ internal static class StatsReply
 {
     /// <summary>
     /// The <c>/habit streak</c> reply: one stats embed per page of habits (none without habits) and the button that flips
-    /// <see cref="User.ShowStreaks"/> ("habit:streaks:on" / "habit:streaks:off"). With streaks off the stats have no streak lines.
+    /// <see cref="UserSettings.ShowStreaks"/> ("habit:streaks:on" / "habit:streaks:off"). With streaks off the stats have no streak lines.
     /// </summary>
     internal static async Task<(List<Embed> Pages, MessageComponent Toggle)> RenderAsync(Texts t, HabitService service, UserSettingsService settings,
         Guid userId)

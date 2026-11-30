@@ -9,7 +9,7 @@ v1.1 (API v1.31), Nico on the pill box: "you'd need a way to customize each part
 - Multi-count check-ins: `Habit.TimesPerDay` (1 to `Limits.TimesPerDay` = 10, always 1 for weekly habits) and `HabitLog.Count`. A tap is `PUT /api/habits/{id}/days/{date} { count: current + 1 }`; "undo one" and a pill slot undo are the same call with a lower count. No new day endpoint.
 - Optional habit field pattern: `Habit.TimerMinutes` (v1.28) end to end: entity, migration `AddHabitTimerMinutes`, `HabitValidation`, `HabitService.AddHabitAsync`/`EditHabitAsync`, `HabitDto`, export and import, web model, local store and backups.
 - Enum pattern: `Habit.Kind` (integer column, lowercase string on the wire, snake case in export).
-- Account preference pattern: `User.CalmMode` and `User.OfferHabitNote` through `GET`/`PATCH /api/me`, `SettingsValidation`, `UserSettingsService.SettingsUpdate`, the export `settings` record, `LocalProfile`.
+- Account preference pattern: one field on the `UserSettings` record (`CalmMode`, `OfferHabitNote`), through `GET`/`PATCH /api/me`, `SettingsChange` and `SettingsValidation` in Core, the export `settings` record, `LocalProfile`.
 - Tips: `tip-slot.tsx` and `lib/tips.ts` choose one tip at a time; the per-user `TipsSeen` list is not per habit, so the "asked once" answer lives on the habit.
 
 ## Habit fields

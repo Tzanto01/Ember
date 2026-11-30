@@ -78,7 +78,4 @@ public sealed record UserSettings
 
     /// <summary>Most entries <see cref="TodayOrder"/> may hold.</summary>
     public const int MaxTodayOrderEntries = 500;
-
-    /// <summary>Most days per week <see cref="GraceDaysPerWeek"/> may forgive.</summary>
-    public const int MaxGraceDaysPerWeek = 3;
 }

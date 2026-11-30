@@ -45,7 +45,7 @@ public class BotRoutingTests
         {
             var service = sp.GetRequiredService<HabitService>();
             await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, Owner));
-            if (timezone) await sp.GetRequiredService<UserSettingsService>().SetTimezoneAsync(await TestUsers.ResolveOrCreateAsync(sp, Owner), "Europe/Berlin");
+            if (timezone) await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, Owner), new SettingsChange(Timezone: "Europe/Berlin"));
             var userId = await service.FindDiscordUserAsync(Owner);
             var build = (await service.AddHabitAsync(userId, "Walk", new TimeOnly(9, 0))).Habit!;
             var letGo = (await service.AddHabitAsync(userId, "Smoking", null, kind: HabitKind.LetGo)).Habit!;

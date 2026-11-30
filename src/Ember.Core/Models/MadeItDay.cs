@@ -9,7 +9,7 @@ public class MadeItDay
     public int Id { get; set; }
     public int HabitId { get; set; }
 
-    /// <summary>The user's local calendar date (in <see cref="User.Timezone"/>) of the mark.</summary>
+    /// <summary>The user's local calendar date (in <see cref="UserSettings.Timezone"/>) of the mark.</summary>
     public DateOnly Date { get; set; }
 
     public DateTime CreatedAt { get; set; }

@@ -34,7 +34,7 @@ public static class WidgetDays
 
     /// <summary>
     /// The widget day for the local <paramref name="date"/>, given the user's local <paramref name="today"/>: For today's build
-    /// habits in the account's <paramref name="order"/> (<see cref="User.TodayOrder"/>, null for automatic), routines flattened in
+    /// habits in the account's <paramref name="order"/> (<see cref="UserSettings.TodayOrder"/>, null for automatic), routines flattened in
     /// member order, done ones kept, let-go habits and Not for today (paused, a rest day of a weekdays habit, before the start on a
     /// day other than its own today, a weekly target met before <paramref name="date"/>) left out, and none before its start. Rows
     /// carry the day state on <paramref name="today"/> and are open with count 0 on any other date. Needs the habits' logs of

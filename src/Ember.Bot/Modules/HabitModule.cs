@@ -18,15 +18,13 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
     private readonly HabitService _habits;
     private readonly ConsentService _consent;
     private readonly UserSettingsService _settings;
-    private readonly ReminderService _reminders;
     private readonly IConfiguration _config;
 
-    public HabitModule(HabitService habits, ConsentService consent, UserSettingsService settings, ReminderService reminders, IConfiguration config)
+    public HabitModule(HabitService habits, ConsentService consent, UserSettingsService settings, IConfiguration config)
     {
         _habits = habits;
         _consent = consent;
         _settings = settings;
-        _reminders = reminders;
         _config = config;
     }
 
@@ -375,7 +373,8 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
     public async Task SecondReminderAsync([Summary("delay", "How long after a reminder")] SecondReminderDelay delay)
     {
         var minutes = (int)delay;
-        await _reminders.SetSecondReminderMinutesAsync(await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale)), minutes);
+        await _settings.UpdateAsync(await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale)),
+            new SettingsChange(SecondReminderMinutes: minutes));
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
 
         await RespondAsync(minutes == 0
@@ -393,7 +392,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
     });
 }
 
-/// <summary>The <c>/habit second-reminder</c> choices; each value is <see cref="Core.Models.User.SecondReminderMinutes"/>.</summary>
+/// <summary>The <c>/habit second-reminder</c> choices; each value is <see cref="UserSettings.SecondReminderMinutes"/>.</summary>
 public enum SecondReminderDelay
 {
     [ChoiceDisplay("Off")] Off = 0,

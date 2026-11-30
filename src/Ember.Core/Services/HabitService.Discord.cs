@@ -31,7 +31,7 @@ public partial class HabitService
     /// Safe against concurrent calls: losing the insert race to another request is not an error.
     /// </summary>
     /// <param name="discordUserId">The Discord user.</param>
-    /// <param name="language">The new user's <see cref="User.Language"/> (one of <see cref="Languages.All"/>); ignored for an existing user.</param>
+    /// <param name="language">The new user's <see cref="UserSettings.Language"/> (one of <see cref="Languages.All"/>); ignored for an existing user.</param>
     /// <param name="cancellationToken">Cancels the lookup and the insert.</param>
     public async Task<Guid> ResolveOrCreateDiscordUserAsync(ulong discordUserId, string? language = null, CancellationToken cancellationToken = default)
     {
@@ -73,7 +73,7 @@ public partial class HabitService
     }
 
     /// <summary>
-    /// The language to speak to this Discord user in: the linked account's <see cref="User.Language"/>, or for someone Ember stores
+    /// The language to speak to this Discord user in: the linked account's <see cref="UserSettings.Language"/>, or for someone Ember stores
     /// nothing about, their Discord locale (<see cref="Languages.FromLocale"/>).
     /// </summary>
     public async Task<string> GetDiscordLanguageAsync(ulong discordUserId, string? discordLocale)

@@ -23,7 +23,7 @@ public enum DeliveryOutcome
 /// <param name="Day">The user's local day the reminder is for.</param>
 /// <param name="Second">True for the one second reminder that follows a sent regular reminder.</param>
 /// <param name="PushSubscriptionIds">The push subscriptions the reminder may go to (<see cref="ReminderTargets.PushSubscriptionIds"/>); null or empty sends no web push.</param>
-/// <param name="Language">The user's language (<see cref="User.Language"/>) the reminder is written in.</param>
+/// <param name="Language">The user's language (<see cref="UserSettings.Language"/>) the reminder is written in.</param>
 /// <param name="LetGo">
 /// True for a <see cref="HabitKind.LetGo"/> habit's quiet check-in: the <c>letgo.reminder</c> text without Done, Skip or Snooze
 /// buttons, push actions or action tokens, never recorded for closing.

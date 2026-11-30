@@ -8,6 +8,7 @@ using Ember.Bot.Modules;
 using Ember.Core.Data;
 using Ember.Core.Localization;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -396,7 +397,7 @@ public class BotHandlerFlowTests
     public async Task Withdraw_confirm_for_an_account_without_consent_or_data_withdraws_nothing()
     {
         await using var host = await HostAsync();
-        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().SetGraceDaysAsync(await TestUsers.ResolveOrCreateAsync(sp, User), 2));
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, User), new SettingsChange(GraceDaysPerWeek: 2)));
 
         await PrivacyAsync(host, m => m.OnConfirmWithdrawAsync(User.ToString()));
 
@@ -465,17 +466,19 @@ public class BotHandlerFlowTests
     }
 
     [DockerFact]
-    public async Task Timezone_set_stores_the_zone_and_reschedules_reminders_while_an_unknown_zone_changes_nothing()
+    public async Task Timezone_set_stores_the_zone_and_reschedules_reminders_while_an_unknown_or_windows_zone_changes_nothing()
     {
         await using var host = await HostAsync();
         var habitId = await SeedHabitAsync(host);
         await host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().EditHabitAsync(await TestUsers.UserIdAsync(sp, User), habitId, null, new TimeOnly(18, 0), false));
 
         var unknown = await DriveAsync(host, (sp, r) => new RecordingTimezoneModule(sp, r), m => m.SetAsync("Mars/Olympus"), slash: true);
+        var windows = await DriveAsync(host, (sp, r) => new RecordingTimezoneModule(sp, r), m => m.SetAsync("W. Europe Standard Time"), slash: true);
         (await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().HasTimezoneSetAsync(await TestUsers.UserIdAsync(sp, User)))).Should().BeFalse();
         var set = await DriveAsync(host, (sp, r) => new RecordingTimezoneModule(sp, r), m => m.SetAsync("Europe/Berlin"), slash: true);
 
         unknown.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Format("timezone.not-found", "Mars/Olympus"));
+        windows.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Format("timezone.not-found", "W. Europe Standard Time"));
         set.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Format("timezone.set", "Europe/Berlin") + "\n" + English.Format("timezone.rescheduled", 1));
         (await AccountAsync(host)).Settings.Timezone.Should().Be("Europe/Berlin");
         (await HabitAsync(host, habitId)).NextReminderUtc.Should().Be(new DateTime(2027, 1, 15, 17, 0, 0, DateTimeKind.Utc));
@@ -485,7 +488,7 @@ public class BotHandlerFlowTests
     public async Task Timezone_show_names_the_stored_zone()
     {
         await using var host = await HostAsync();
-        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().SetTimezoneAsync(await TestUsers.ResolveOrCreateAsync(sp, User), "Asia/Tokyo"));
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, User), new SettingsChange(Timezone: "Asia/Tokyo")));
 
         var replies = await DriveAsync(host, (sp, r) => new RecordingTimezoneModule(sp, r), m => m.ShowAsync(), slash: true);
 

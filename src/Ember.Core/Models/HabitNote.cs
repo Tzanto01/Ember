@@ -10,7 +10,7 @@ public class HabitNote
     public int Id { get; set; }
     public int HabitId { get; set; }
 
-    /// <summary>The user's local calendar date (in <see cref="User.Timezone"/>).</summary>
+    /// <summary>The user's local calendar date (in <see cref="UserSettings.Timezone"/>).</summary>
     public DateOnly Date { get; set; }
 
     /// <summary>Free text, up to 280 characters. Null when encrypted.</summary>

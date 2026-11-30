@@ -8,7 +8,7 @@ public static class Languages
     public const string English = "en";
     public const string German = "de";
 
-    /// <summary>The values <see cref="Models.User.Language"/> may hold.</summary>
+    /// <summary>The values <see cref="Models.UserSettings.Language"/> may hold.</summary>
     public static readonly IReadOnlySet<string> All = new HashSet<string> { English, German };
 
     /// <summary><see cref="German"/> for <c>de</c> or <c>de-*</c> (any case), else <see cref="English"/>.</summary>

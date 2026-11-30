@@ -9,7 +9,7 @@ public class DayNote
     public int Id { get; set; }
     public Guid UserId { get; set; }
 
-    /// <summary>The user's local calendar date (in <see cref="User.Timezone"/>).</summary>
+    /// <summary>The user's local calendar date (in <see cref="UserSettings.Timezone"/>).</summary>
     public DateOnly Date { get; set; }
 
     /// <summary>Free text, up to 2000 characters. Null when unset or encrypted.</summary>

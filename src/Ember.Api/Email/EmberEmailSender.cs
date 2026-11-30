@@ -12,7 +12,7 @@ namespace Ember.Api.Email;
 
 /// <summary>
 /// The account emails (sign-up code, password reset, already registered), with links into the web app at <c>Ember:WebOrigin</c>
-/// (never the request host), in the account's <see cref="User.Language"/>.
+/// (never the request host), in the account's <see cref="UserSettings.Language"/>.
 /// </summary>
 internal sealed class EmberEmailSender(
     IEmailTransport transport, IConfiguration configuration, TimeProvider time, IServiceScopeFactory scopes,
@@ -84,7 +84,7 @@ internal sealed class EmberEmailSender(
 
     /// <summary>Sent instead of a confirmation when someone registers with an address that already has an account.</summary>
     /// <param name="email">The account's address.</param>
-    /// <param name="language">The account's <see cref="User.Language"/>.</param>
+    /// <param name="language">The account's <see cref="UserSettings.Language"/>.</param>
     public Task SendAlreadyRegisteredAsync(string email, string language)
     {
         var t = TextsFor(language);

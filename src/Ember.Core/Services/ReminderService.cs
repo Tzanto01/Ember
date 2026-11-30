@@ -129,12 +129,4 @@ public partial class ReminderService
                 .SetProperty(u => u.DmRemindersPausedAt, (DateTime?)null)
                 .SetProperty(u => u.DmPauseNoticeSentAt, (DateTime?)null));
     }
-
-    /// <summary>Sets the account's <see cref="User.SecondReminderMinutes"/> (one of <see cref="User.SecondReminderChoices"/>).</summary>
-    public async Task SetSecondReminderMinutesAsync(Guid userId, int minutes)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.SecondReminderMinutes, minutes));
-    }
 }

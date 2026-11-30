@@ -1,5 +1,6 @@
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -114,7 +115,7 @@ public class UserSettingsBaselineTests
         await host.WithScopeAsync(async sp =>
         {
             var service = sp.GetRequiredService<UserSettingsService>();
-            await service.SetLanguageAsync(UserId, "de");
+            await service.UpdateAsync(UserId, new SettingsChange(Language: "de"));
             (await service.GetLanguageAsync(UserId)).Should().Be("en");
         });
 
@@ -128,7 +129,7 @@ public class UserSettingsBaselineTests
         await SeedUserAsync(host, "UTC");
 
         (await InServiceAsync(host, s => s.GetLanguageAsync(UserId))).Should().Be("en");
-        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().SetLanguageAsync(UserId, "de"));
+        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().UpdateAsync(UserId, new SettingsChange(Language: "de")));
 
         (await InServiceAsync(host, s => s.GetLanguageAsync(UserId))).Should().Be("de");
     }
@@ -156,7 +157,7 @@ public class UserSettingsBaselineTests
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
 
-        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().SetShowStreaksAsync(await TestUsers.ResolveOrCreateAsync(sp, 78UL), show));
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, 78UL), new SettingsChange(ShowStreaks: show)));
 
         await host.WithScopeAsync(async sp =>
         {
@@ -191,10 +192,10 @@ public class UserSettingsBaselineTests
         await SeedUserAsync(host, "UTC");
         (await InServiceAsync(host, s => s.HasTimezoneSetAsync(UserId))).Should().BeFalse();
 
-        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().SetTimezoneAsync(UserId, "Europe/Berlin"));
+        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().UpdateAsync(UserId, new SettingsChange(Timezone: "Europe/Berlin")));
         (await InServiceAsync(host, s => s.HasTimezoneSetAsync(UserId))).Should().BeTrue();
 
-        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().SetTimezoneAsync(UserId, "UTC"));
+        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().UpdateAsync(UserId, new SettingsChange(Timezone: "UTC")));
         (await InServiceAsync(host, s => s.HasTimezoneSetAsync(UserId))).Should().BeFalse();
     }
 
@@ -206,8 +207,8 @@ public class UserSettingsBaselineTests
         await host.WithScopeAsync(async sp =>
         {
             var service = sp.GetRequiredService<HabitService>();
-            await sp.GetRequiredService<UserSettingsService>().SetTimezoneAsync(await TestUsers.ResolveOrCreateAsync(sp, 79UL), "Asia/Tokyo");
-            await sp.GetRequiredService<UserSettingsService>().SetGraceDaysAsync(await TestUsers.ResolveOrCreateAsync(sp, 80UL), 3);
+            await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, 79UL), new SettingsChange(Timezone: "Asia/Tokyo"));
+            await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, 80UL), new SettingsChange(GraceDaysPerWeek: 3));
         });
 
         await host.WithScopeAsync(async sp =>
@@ -216,5 +217,26 @@ public class UserSettingsBaselineTests
             (await sp.GetRequiredService<UserSettingsService>().HasTimezoneSetAsync(await TestUsers.UserIdAsync(sp, 79UL))).Should().BeTrue();
             (await sp.GetRequiredService<UserSettingsService>().GetGraceDaysAsync(await TestUsers.UserIdAsync(sp, 80UL))).Should().Be(3);
         });
+    }
+
+    [DockerFact]
+    public async Task A_change_from_a_scope_that_loaded_the_account_earlier_keeps_what_another_scope_stored_since()
+    {
+        await using var host = await IntegrationTestHost.CreateAsync(start: false);
+        await SeedUserAsync(host, "UTC");
+
+        await host.WithScopeAsync(async sp =>
+        {
+            var earlier = await sp.GetRequiredService<EmberDbContext>().Users.SingleAsync(u => u.Id == UserId);
+            await host.WithScopeAsync(other => other.GetRequiredService<UserSettingsService>()
+                .UpdateAsync(UserId, new SettingsChange(Theme: "tidepool", GraceDaysPerWeek: 3)));
+
+            await sp.GetRequiredService<UserSettingsService>().UpdateAsync(UserId, new SettingsChange(CalmMode: true, GraceDaysPerWeek: 1));
+
+            (earlier.Settings.Theme, earlier.Settings.CalmMode, earlier.Settings.GraceDaysPerWeek).Should().Be(("tidepool", true, 1));
+        });
+
+        var stored = await InServiceAsync(host, s => s.GetAsync(UserId));
+        (stored.Theme, stored.CalmMode, stored.GraceDaysPerWeek).Should().Be(("tidepool", true, 1));
     }
 }

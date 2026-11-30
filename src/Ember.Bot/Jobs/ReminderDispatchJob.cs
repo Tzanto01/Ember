@@ -32,7 +32,7 @@ namespace Ember.Bot.Jobs;
 /// A reminder that no channel delivered because a send failed transiently (timeout, 5xx, 429, network), or a first or routine
 /// reminder whose processing threw, stays due and is retried up to <see cref="ReminderRetries.MaxAttempts"/> attempts in all, <see cref="ReminderRetries.Spacing"/> apart;
 /// after that it moves to its next reminder time and, for a Discord send, counts once towards the DM pause.
-/// A delivered regular (not snoozed) reminder schedules one second reminder <see cref="User.SecondReminderMinutes"/> later when that
+/// A delivered regular (not snoozed) reminder schedules one second reminder <see cref="UserSettings.SecondReminderMinutes"/> later when that
 /// is on, falls on the same local day and comes before the habit's next regular reminder; it is sent like the first only if the day
 /// (and a weekly habit's week) is still open then, and never followed by another.
 /// A <see cref="Core.Models.HabitKind.LetGo"/> habit's reminder is its quiet check-in (<see cref="Reminder.LetGo"/>): sent at its time

@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Globalization;
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -179,7 +180,7 @@ public class PostgresTransactionTests(PostgresFixture postgres)
         var data = new ImportData([new Routine { Name = "Morning" }], [habit], [new DayMark { Date = new DateOnly(2027, 1, 11) }], [mood],
             [(new DayNote { Date = new DateOnly(2027, 1, 12), Text = "Fine" }, mood)],
             new JournalKey { PassphraseSalt = "cw==", PassphraseIv = "aXY=", PassphraseWrapped = "d3I=", RecoverySalt = "cw==", RecoveryIv = "aXY=", RecoveryWrapped = "d3I=" },
-            2, "tidepool", 30);
+            new SettingsChange(GraceDaysPerWeek: 2, Theme: "tidepool", SecondReminderMinutes: 30));
         failure.Arm("UPDATE", "AspNetUsers");
 
         await AssertRolledBackAsync(host, failure, before, () => host.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().ImportAsync(TestUsers.Id(7), data)));

@@ -12,7 +12,7 @@ public class DayMark
     public int Id { get; set; }
     public Guid UserId { get; set; }
 
-    /// <summary>The user's local calendar date (in <see cref="User.Timezone"/>).</summary>
+    /// <summary>The user's local calendar date (in <see cref="UserSettings.Timezone"/>).</summary>
     public DateOnly Date { get; set; }
 
     public DayMarkKind Kind { get; set; }

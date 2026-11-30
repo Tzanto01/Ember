@@ -221,14 +221,14 @@ public class OnboardingModule : InteractionModuleBase<SocketInteractionContext>
         var tzId = selected[0];
         var tz = TimeZones.Find(tzId);
 
-        if (tz is null)
+        if (tz is not { HasIanaId: true })
         {
             await RespondAsync((await BotTexts.ForAsync(_habits, Context.Interaction)).Get("onboard.tz.unknown"), ephemeral: true);
             return;
         }
 
         var userId = await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale));
-        await _settings.SetTimezoneAsync(userId, tz.Id);
+        await _settings.UpdateAsync(userId, new SettingsChange(Timezone: tz.Id));
         await _reminders.RescheduleRemindersAsync(userId);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
 

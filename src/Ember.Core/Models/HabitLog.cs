@@ -6,7 +6,7 @@ public class HabitLog
     public int HabitId { get; set; }
 
     /// <summary>
-    /// The user's local calendar date (in <see cref="User.Timezone"/>) this log entry is for.
+    /// The user's local calendar date (in <see cref="UserSettings.Timezone"/>) this log entry is for.
     /// Logs written before <see cref="Rules.TimeZones.SwitchoverDate"/> carry the UTC date.
     /// </summary>
     public DateOnly Date { get; set; }

@@ -123,16 +123,16 @@ public class BotLanguageTests
                 await ConsentModule.TryAnswerAsync(habits, sp.GetRequiredService<ConsentService>(), discordId.ToString(), discordId, agreed: true, language);
                 break;
             case "grace":
-                await settings.SetGraceDaysAsync(await habits.ResolveOrCreateDiscordUserAsync(discordId, language), 2);
+                await settings.UpdateAsync(await habits.ResolveOrCreateDiscordUserAsync(discordId, language), new SettingsChange(GraceDaysPerWeek: 2));
                 break;
             case "timezone":
-                await settings.SetTimezoneAsync(await habits.ResolveOrCreateDiscordUserAsync(discordId, language), "Europe/Berlin");
+                await settings.UpdateAsync(await habits.ResolveOrCreateDiscordUserAsync(discordId, language), new SettingsChange(Timezone: "Europe/Berlin"));
                 break;
             case "second-reminder":
-                await sp.GetRequiredService<ReminderService>().SetSecondReminderMinutesAsync(await habits.ResolveOrCreateDiscordUserAsync(discordId, language), 30);
+                await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await habits.ResolveOrCreateDiscordUserAsync(discordId, language), new SettingsChange(SecondReminderMinutes: 30));
                 break;
             default:
-                await settings.SetShowStreaksAsync(await habits.ResolveOrCreateDiscordUserAsync(discordId, language), true);
+                await settings.UpdateAsync(await habits.ResolveOrCreateDiscordUserAsync(discordId, language), new SettingsChange(ShowStreaks: true));
                 break;
         }
     }

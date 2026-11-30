@@ -48,14 +48,14 @@ public class TimezoneModule : InteractionModuleBase<SocketInteractionContext>
         [Summary("timezone", "Start typing your city or region"), Autocomplete(typeof(TimezoneAutocompleteHandler))] string tzId)
     {
         var tz = TimeZones.Find(tzId);
-        if (tz is null)
+        if (tz is not { HasIanaId: true })
         {
             await RespondAsync((await BotTexts.ForAsync(_habits, Context.Interaction)).Format("timezone.not-found", tzId), ephemeral: true);
             return;
         }
 
         var userId = await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale));
-        await _settings.SetTimezoneAsync(userId, tz.Id);
+        await _settings.UpdateAsync(userId, new SettingsChange(Timezone: tz.Id));
 
         var rescheduled = await _reminders.RescheduleRemindersAsync(userId);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);

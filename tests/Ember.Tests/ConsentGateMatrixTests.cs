@@ -1,5 +1,6 @@
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ public class ConsentGateMatrixTests
     private static readonly DateOnly Today = new(2027, 1, 15);
     private static readonly Guid UserId = TestUsers.Id(1);
 
-    private static readonly ImportData EmptyImport = new([], [], [], [], [], null, null, null, 0);
+    private static readonly ImportData EmptyImport = new([], [], [], [], [], null, new SettingsChange(SecondReminderMinutes: 0));
 
     private static readonly Dictionary<string, Func<HabitService, int, int, Task<string>>> Operations = new()
     {

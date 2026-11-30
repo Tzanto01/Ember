@@ -89,13 +89,12 @@ internal static class ImportEndpoints
     private static ImportData Validate(ImportDocument doc, JournalKey? accountKey, TimeZoneInfo tz, DateOnly today, DateTime now,
         Dictionary<string, string[]> errors)
     {
-        var local = new Dictionary<string, string[]>();
-
-        SettingsValidation.ValidateGraceAndTheme(doc.Settings?.GraceDaysPerWeek, doc.Settings?.Theme, local);
-        SettingsValidation.ValidateSecondReminder(doc.Settings?.SecondReminderMinutes, local);
-        SettingsValidation.ValidateLanguage(doc.Settings?.Language, local);
-        if (doc.Settings?.TodayOrder?.Count > UserSettings.MaxTodayOrderEntries) local["today_order"] = [$"At most {UserSettings.MaxTodayOrderEntries} entries."];
-        var units = SettingsValidation.ParseUnits(doc.Settings?.Units, local);
+        var sent = doc.Settings;
+        var settings = new SettingsChange(GraceDaysPerWeek: sent?.GraceDaysPerWeek, Theme: sent?.Theme,
+            SecondReminderMinutes: sent?.SecondReminderMinutes ?? 0, ShowStreaks: sent?.ShowStreaks, Language: sent?.Language,
+            CalmMode: sent?.CalmMode, OfferHabitNote: sent?.OfferHabitNote, SuggestPictures: sent?.SuggestPictures, Units: sent?.Units,
+            DiscordWeeklySummary: sent?.DiscordWeeklySummary, TipsSeen: sent?.TipsSeen);
+        var local = SettingsValidation.Validate(settings with { TodayOrder = sent?.TodayOrder });
         Nest(errors, "settings", local);
 
         var routines = new List<Routine>();
@@ -317,12 +316,8 @@ internal static class ImportEndpoints
             Nest(errors, "journal_key", local);
         }
 
-        return new ImportData(routines, habits, marks, moods, notes, material, doc.Settings?.GraceDaysPerWeek, doc.Settings?.Theme,
-            doc.Settings?.SecondReminderMinutes ?? 0, doc.Settings?.ShowStreaks, doc.Settings?.Language, doc.Settings?.CalmMode,
-            doc.Settings?.TipsSeen?.Where(t => t is not null && UserSettings.TipIds.Contains(t)).Select(t => t!).ToList(),
-            doc.Settings?.OfferHabitNote,
-            doc.Settings?.TodayOrder?.Select(k => TodayOrderEntry(k, habitById, routineById)).OfType<ImportTodayOrderEntry>().ToList(),
-            doc.Settings?.SuggestPictures, units, doc.Settings?.DiscordWeeklySummary);
+        return new ImportData(routines, habits, marks, moods, notes, material, settings,
+            sent?.TodayOrder?.Select(k => TodayOrderEntry(k, habitById, routineById)).OfType<ImportTodayOrderEntry>().ToList());
     }
 
     /// <summary>The habit or routine of this file a canonical <c>h:&lt;id&gt;</c> or <c>r:&lt;id&gt;</c> key names; null for any other key.</summary>
