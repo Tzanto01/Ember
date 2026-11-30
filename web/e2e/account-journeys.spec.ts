@@ -111,11 +111,11 @@ test('the plain JSON export keeps a private journal encrypted', async ({ page })
   const plainFile = await (await plainDownload).path();
   const plainText = readFileSync(plainFile, 'utf8');
   const plain = JSON.parse(plainText);
-  expect(plain.format_version).toBe(2);
+  expect(plain.formatVersion).toBe(3);
   expect(plain.habits.map((habit: { name: string }) => habit.name)).toContain('Stretch');
   expect(plainText).not.toContain(note);
-  expect(plain.day_notes.length).toBeGreaterThan(0);
-  expect(plain.day_notes[0].encrypted).toBeTruthy();
+  expect(plain.dayNotes.length).toBeGreaterThan(0);
+  expect(plain.dayNotes[0].encrypted).toBeTruthy();
 });
 
 test('no-account mode moves device data into a new account', async ({ page }) => {
@@ -147,4 +147,38 @@ test('no-account mode moves device data into a new account', async ({ page }) =>
   expect(me.email).toBe(email);
   const habits: { name: string }[] = await (await page.request.get('/api/habits')).json();
   expect(habits.map((habit) => habit.name)).toEqual(['Local stretch']);
+});
+
+test('no-account mode moves its journal into a new account as a private journal that stays readable', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto('/local');
+  await page.getByRole('button', { name: 'Start without an account' }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await createHabit(page, 'Local stretch');
+  const note = 'Synthetic device note about a slow morning';
+  await saveTodayNote(page, note);
+
+  await openSettingsGroup(page, 'Account & sign-in');
+  await page.getByRole('button', { name: 'Create an account and keep my data' }).click();
+  const email = uniqueEmail();
+  await signUp(page, email);
+  await confirmEmail(page, email);
+  await page.getByRole('checkbox', { name: "I'm at least 16" }).check();
+  await page.getByRole('button', { name: 'I agree' }).click();
+  await expect(page).toHaveURL(/\/keep-data/);
+  await page.getByLabel('Keep my journal private (end-to-end encrypted)').check();
+  await page.getByLabel('Journal passphrase', { exact: true }).fill('synthetic harbour lantern');
+  await page.getByLabel('Type it again').fill('synthetic harbour lantern');
+  await page.getByLabel('Your login password').fill(SECRET);
+  await page.getByLabel('Remember on this device').check();
+  await page.getByRole('button', { name: 'Move my data' }).click();
+  await expect(page.getByRole('heading', { name: 'Your data is in your account' })).toBeVisible();
+  await page.getByLabel("I've saved my recovery code").check();
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page).toHaveURL(/\/today$/);
+
+  await expect(page.getByLabel('A few words')).toHaveValue(note);
+  const notesText = await (await page.request.get('/api/day-notes')).text();
+  expect(notesText).not.toContain(note);
+  expect(JSON.parse(notesText)).toEqual([expect.objectContaining({ encrypted: expect.objectContaining({ v: 1 }) })]);
 });

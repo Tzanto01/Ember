@@ -1,5 +1,5 @@
 import type { CachedHabits, DeviceStore, QueuedEdit, Rewrite } from './device-store';
-import { currentId, type IdKind, isLegacyId, legacyId, uuidv7 } from './ids';
+import { currentId, type IdKind, isLegacyId, uuidv7 } from './ids';
 import { localModeOn } from './local/mode';
 import type { LocalStore } from './local/store';
 import type { LegacyIds, LocalData } from './local/types';
@@ -26,7 +26,7 @@ const isNumbered = (records: Row[]) => records.some((r) => typeof r['id'] === 'n
 
 /**
  * Brings what this device stored before API v1.34 to UUID ids, before anything else reads it. Server records (queued
- * day edits, cached habit lists, the kept `me`) take the derived {@link legacyId}; the no-account store's own records
+ * day edits, cached habit lists, the kept `me`) take the derived `legacyId`; the no-account store's own records
  * take fresh UUIDv7s, never derived ones, which could match another account's records once moved into an account, and
  * every reference to them follows, through the map the store keeps (`profile.legacyIds`). Data already in the current
  * form, and a fresh install's, are left alone, so it is safe on every start. A run that can't read the no-account store
@@ -62,13 +62,8 @@ function keptIds(data: LocalData): LocalIds {
 
 async function migrateLocal(store: LocalStore, before: LocalData): Promise<LocalIds> {
   if (!needsLocal(before)) return keptIds(before);
-  const accountMoods = new Map<number, string>();
-  for (const value of Object.values(before.upgrade?.moodIds ?? {})) {
-    const n = asInt(value);
-    if (n !== null) accountMoods.set(n, await legacyId('mood', n));
-  }
   const after = await store.update((data) => {
-    if (needsLocal(data)) renumberLocal(data, accountMoods);
+    if (needsLocal(data)) renumberLocal(data);
     return data;
   });
   return keptIds(after);
@@ -85,7 +80,7 @@ function needsLocal(data: LocalData): boolean {
  * Gives the store's int-id habits, routines and moods fresh UUIDv7s (in their old order), rewrites every reference and
  * adds the old ids to `profile.legacyIds`.
  */
-function renumberLocal(data: LocalData, accountMoods: Map<number, string>): void {
+function renumberLocal(data: LocalData): void {
   const renumber = (records: Row[]) => {
     const ids: Record<string, string> = {};
     const numbered = records.filter((r) => typeof r['id'] === 'number');
@@ -125,21 +120,6 @@ function renumberLocal(data: LocalData, accountMoods: Map<number, string>): void
     routine: { ...kept.routine, ...ids.routine },
     mood: { ...kept.mood, ...ids.mood },
   };
-  const upgrade = data.upgrade;
-  if (upgrade) {
-    upgrade.moodIds = Object.fromEntries(
-      Object.entries(upgrade.moodIds).map(([device, account]) => [
-        String(ref('mood', device)),
-        accountMoods.get(asInt(account) ?? 0) ?? account,
-      ]),
-    );
-    upgrade.archivedMoods = upgrade.archivedMoods.map((id) => String(ref('mood', id)));
-    upgrade.habitNotesDone = upgrade.habitNotesDone?.map((done) => {
-      const at = done.indexOf('|');
-      if (at < 0) return done;
-      return `${String(ref('habit', done.slice(0, at)))}${done.slice(at)}`;
-    });
-  }
 }
 
 /** `custom:<n>` with `n` replaced by `lookup(n)` when it has one; anything else unchanged. */

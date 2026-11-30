@@ -14,6 +14,7 @@ const preview: MergePreview = {
   habitNames: ['Stretch', 'Read a page'],
   kept: { timezone: 'Europe/Berlin', graceDaysPerWeek: 1 },
   firesideDropped: 0,
+  keptNoteDates: [],
 };
 
 describe('LinkMergePage', () => {
@@ -39,5 +40,19 @@ describe('LinkMergePage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings'));
     expect(router.state.location.search).toBe('?discord=linked');
+    expect(screen.queryByRole('list', { name: 'Days whose note stays as it is' })).not.toBeInTheDocument();
+  });
+
+  it('lists the days whose note stays as it is before the move is confirmed', async () => {
+    auth.setMe(me);
+    const fetch = mockFetch();
+    renderPage('/link/merge', LinkMergePage, '/link/merge');
+    (await fetch.next('GET', '/api/account/merge')).respond(200, { ...preview, keptNoteDates: ['2026-11-03', '2026-11-20'] });
+
+    const list = await screen.findByRole('list', { name: 'Days whose note stays as it is' });
+
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['November 3, 2026', 'November 20, 2026']);
+    expect(screen.getByText(/On these days, this account's note stays as it is/)).toBeInTheDocument();
+    expect(list.compareDocumentPosition(screen.getByRole('button', { name: 'Move everything here' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });

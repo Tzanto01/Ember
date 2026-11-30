@@ -119,7 +119,7 @@ describe('LocalBackend through ApiClient', () => {
     expect(skipped.today).toEqual({ date: today, state: 'pending', completed: false, count: 0, skipped: true });
     expect((await api.getDays(uid(1), today, today))[0].skipped).toBe(true);
     const doc = JSON.parse(await (await api.exportData('json')).blob.text());
-    expect(doc.logs).toEqual([{ habit_id: uid(1), date: today, completed: false, count: 0, skipped: true }]);
+    expect(doc.logs).toEqual([{ habitId: uid(1), date: today, count: 0, completed: false, skipped: true, guildId: null }]);
 
     expect((await api.setDayCount(uid(1), today, 0)).today.skipped).toBe(false);
   });
@@ -539,19 +539,19 @@ describe('LocalBackend through ApiClient', () => {
     expect((await api.getMe()).secondReminderMinutes).toBe(30);
   });
 
-  it('exports the device data as a format v2 backup file without recording the backup time', async () => {
+  it('exports the device data as a data document v3 backup file without recording the backup time', async () => {
     await store.replace(seed([localHabit(1)]));
 
     const file = await api.exportData('json');
 
     expect(file.fileName).toBe('ember-backup-2026-11-01.json');
     const doc = JSON.parse(await file.blob.text());
-    expect(doc.format_version).toBe(2);
+    expect(doc.formatVersion).toBe(3);
     expect(doc.habits[0]).toMatchObject({
       id: uid(1),
       name: 'Habit 1',
-      times_per_day: 1,
-      routine_id: null,
+      timesPerDay: 1,
+      routineId: null,
     });
     expect((await store.load())?.profile.lastBackupAt).toBeNull();
   });
@@ -563,7 +563,7 @@ describe('LocalBackend through ApiClient', () => {
 
     const doc = JSON.parse(await (await api.exportData('json')).blob.text());
 
-    expect(doc.logs).toEqual([{ habit_id: uid(1), date: '2026-10-25', completed: true, count: 2, skipped: false }]);
+    expect(doc.logs).toEqual([{ habitId: uid(1), date: '2026-10-25', count: 2, completed: true, skipped: false, guildId: null }]);
   });
 
   it('sets, keeps and clears a timer length, and refuses one the API would refuse', async () => {
@@ -795,14 +795,14 @@ describe('LocalBackend through ApiClient', () => {
         { habitId: uid(1), date: '2026-10-27' },
       ];
       await store.replace(data);
-      const exported = async () => JSON.parse(await (await api.exportData('json')).blob.text()).made_it_days;
+      const exported = async () => JSON.parse(await (await api.exportData('json')).blob.text()).madeItDays;
 
       expect(await exported()).toEqual([
-        { habit_id: uid(1), date: '2026-10-27' },
-        { habit_id: uid(2), date: '2026-10-26' },
+        { habitId: uid(1), date: '2026-10-27' },
+        { habitId: uid(2), date: '2026-10-26' },
       ]);
       await api.deleteHabit(uid(1));
-      expect(await exported()).toEqual([{ habit_id: uid(2), date: '2026-10-26' }]);
+      expect(await exported()).toEqual([{ habitId: uid(2), date: '2026-10-26' }]);
       expect((await store.load())?.madeIt).toEqual([{ habitId: uid(2), date: '2026-10-26' }]);
     });
 
@@ -847,15 +847,15 @@ describe('LocalBackend through ApiClient', () => {
       ).toBeTruthy();
     });
 
-    it('exports kind let_go and its slips, and drops the slips with the habit', async () => {
+    it('exports kind letGo and its slips, and drops the slips with the habit', async () => {
       const data = seed([letGo(1), localHabit(2)]);
       data.slips = [{ habitId: uid(1), date: '2026-10-25', count: 2, reasons: ['lonely'] }];
       await store.replace(data);
 
       const doc = JSON.parse(await (await api.exportData('json')).blob.text());
-      expect(doc.habits.map((h: { kind: string }) => h.kind)).toEqual(['let_go', 'build']);
+      expect(doc.habits.map((h: { kind: string }) => h.kind)).toEqual(['letGo', 'build']);
       expect(doc.slips).toEqual([
-        { habit_id: uid(1), date: '2026-10-25', count: 2, reasons: ['lonely'] },
+        { habitId: uid(1), date: '2026-10-25', count: 2, reasons: ['lonely'] },
       ]);
 
       await api.deleteHabit(uid(1));

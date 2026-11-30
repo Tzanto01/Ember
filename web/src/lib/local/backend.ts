@@ -1,3 +1,4 @@
+import { deviceDocument } from '../document/write';
 import type { Method } from '../http';
 import { compareIds, isNewId, isRecordId, uuidv7 } from '../ids';
 import { addDays, daysBetween, isLocalDate, isValidTimeZone } from '../local-date';
@@ -112,86 +113,9 @@ export function parseWeekdays(value: unknown): Weekday[] | null {
 }
 
 /** Distinct reminder channels, or null when `value` isn't an array of channel names. */
-export function parseChannels(value: unknown): ReminderChannel[] | null {
+function parseChannels(value: unknown): ReminderChannel[] | null {
   if (!Array.isArray(value) || !value.every((c) => channelNames.includes(c as ReminderChannel))) return null;
   return channelNames.filter((c) => value.includes(c));
-}
-
-/** The JSON export format v2 document (`format_version: 2`) of the device data; `journal` false leaves moods and entries out. */
-export function exportDocument(data: LocalData, journal = true): Record<string, unknown> {
-  const order = new Map(data.habits.map((habit, index) => [habit.id, index]));
-  const timesPerDay = new Map(data.habits.map((habit) => [habit.id, habit.timesPerDay]));
-  return {
-    format_version: 2,
-    settings: {
-      timezone: data.profile.timezone,
-      grace_days_per_week: data.profile.graceDaysPerWeek,
-      theme: data.profile.theme,
-    },
-    habits: data.habits.map((h) => ({
-      id: h.id,
-      kind: h.kind === 'letGo' ? 'let_go' : 'build',
-      name: h.name,
-      frequency: h.frequency,
-      weekly_target: h.weeklyTarget,
-      reminder_time: h.reminderTime,
-      reminder_times: reminderTimesOf(h),
-      paused_until: h.pausedUntil,
-      paused_from: h.pausedFrom,
-      created_at: h.createdAt,
-      reminder_channels: h.reminderChannels,
-      days: h.days,
-      times_per_day: h.timesPerDay,
-      timer_minutes: h.timerMinutes ?? null,
-      picture: h.picture ?? null,
-      portion_amount: h.portionAmount ?? null,
-      portion_unit: h.portionUnit ?? null,
-      picture_offer_answered: h.pictureOfferAnswered ?? false,
-      pill_slots: h.pillSlots ?? [],
-      routine_id: h.routineId,
-      routine_position: h.routinePosition,
-    })),
-    logs: data.logs
-      .filter((log) => order.has(log.habitId))
-      .sort((a, b) => order.get(a.habitId)! - order.get(b.habitId)! || a.date.localeCompare(b.date))
-      .map((log) => ({
-        habit_id: log.habitId,
-        date: log.date,
-        completed: log.completed,
-        count: Math.min(log.count, timesPerDay.get(log.habitId)!),
-        skipped: log.skipped === true,
-      })),
-    slips: (data.slips ?? [])
-      .filter((slip) => order.has(slip.habitId))
-      .sort((a, b) => order.get(a.habitId)! - order.get(b.habitId)! || a.date.localeCompare(b.date))
-      .map((slip) => ({ habit_id: slip.habitId, date: slip.date, count: slip.count, reasons: slip.reasons })),
-    made_it_days: (data.madeIt ?? [])
-      .filter((mark) => order.has(mark.habitId))
-      .sort((a, b) => order.get(a.habitId)! - order.get(b.habitId)! || a.date.localeCompare(b.date))
-      .map((mark) => ({ habit_id: mark.habitId, date: mark.date })),
-    day_marks: [...data.lowDays].sort().map((date) => ({ date, kind: 'low_day' })),
-    routines: data.routines.map((r) => ({
-      id: r.id,
-      name: r.name,
-      reminder_time: r.reminderTime,
-      reminder_channels: r.reminderChannels,
-    })),
-    moods: journal
-      ? data.moods.map((m) => ({ id: m.id, label: m.label, emoji: m.emoji, archived: m.archived }))
-      : [],
-    day_notes: journal
-      ? [...data.notes]
-          .sort((a, b) => a.date.localeCompare(b.date))
-          .map((n) => ({ date: n.date, text: n.text, mood: n.mood }))
-      : [],
-    habit_notes: journal
-      ? (data.habitNotes ?? [])
-          .filter((n) => order.has(n.habitId))
-          .sort((a, b) => order.get(a.habitId)! - order.get(b.habitId)! || a.date.localeCompare(b.date))
-          .map((n) => ({ habit_id: n.habitId, date: n.date, text: n.text }))
-      : [],
-    journal_key: null,
-  };
 }
 
 function withoutMark(data: LocalData, habitId: string, date: string): LocalMadeItDay[] {
@@ -1352,7 +1276,7 @@ async function backupText(store: LocalStore, now: Date): Promise<{ text: string;
   const data = await store.load();
   if (!data) throw new Error('No device data.');
   return {
-    text: JSON.stringify(exportDocument(data)),
+    text: JSON.stringify(deviceDocument(data), null, 2),
     fileName: `ember-backup-${localToday(data.profile.timezone, now)}.json`,
   };
 }
