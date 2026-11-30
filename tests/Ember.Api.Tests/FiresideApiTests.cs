@@ -404,7 +404,7 @@ public partial class FiresideApiTests(PostgresFixture postgres) : ApiTestBase(po
         var viewer = await PersonAsync("Viewer");
         var friend = await PersonAsync("Friend");
         var (viewerToFriend, friendToViewer) = await BefriendAsync(viewer, friend);
-        var habitId = (await friend.Client.CreateHabitAsync()).GetProperty("id").GetInt32();
+        var habitId = (await friend.Client.CreateHabitAsync()).GetProperty("id").GetGuid();
 
         (await FriendAsync(viewer, friend)).GetProperty("checkedInToday").ValueKind.Should().Be(JsonValueKind.Null);
 

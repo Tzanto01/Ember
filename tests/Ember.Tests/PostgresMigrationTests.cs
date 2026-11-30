@@ -658,7 +658,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     private static async Task KeepLegacyIdsAsync(EmberDbContext db, string table, IdKind kind, IEnumerable<int> numbers)
     {
         foreach (var n in numbers)
-            await db.Database.ExecuteSqlRawAsync($"UPDATE \"{table}\" SET \"LegacyId\" = {n} WHERE \"Id\" = '{Ids.LegacyId(kind, n)}'");
+            await db.Database.ExecuteSqlRawAsync("UPDATE \"" + table + "\" SET \"LegacyId\" = {0} WHERE \"Id\" = {1}", n, Ids.LegacyId(kind, n));
     }
 
     [DockerFact]

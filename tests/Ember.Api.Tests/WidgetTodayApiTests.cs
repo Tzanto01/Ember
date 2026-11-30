@@ -212,7 +212,7 @@ public class WidgetTodayRateLimitTests(PostgresFixture postgres) : ApiTestBase(p
         async Task<HttpResponseMessage> Send(HttpMethod method, string url, string ip)
         {
             var request = new HttpRequestMessage(method, url);
-            if (method == HttpMethod.Post) request.Content = JsonContent.Create(new { habitId = 1, date = Host.Today.Iso() });
+            if (method == HttpMethod.Post) request.Content = JsonContent.Create(new { habitId = Guid.Empty, date = Host.Today.Iso() });
             request.Headers.TryAddWithoutValidation("Authorization", "Widget unknown-key");
             request.Headers.Add("X-Forwarded-For", ip);
             return await Host.NewClient().Http.SendAsync(request);

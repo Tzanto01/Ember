@@ -15,7 +15,7 @@ public class RateLimitContractTests(PostgresFixture postgres) : ContractTestBase
     };
 
     private Task<HttpResponseMessage> Widget()
-        => Host.NewClient().Post("/api/widget/check-in", new { habitId = 1, date = Host.Today.Iso() });
+        => Host.NewClient().Post("/api/widget/check-in", new { habitId = Guid.Empty, date = Host.Today.Iso() });
 
     [DockerFact]
     public async Task Rate_limit_exchanges_match_the_golden()

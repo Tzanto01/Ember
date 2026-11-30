@@ -233,7 +233,7 @@ public class WidgetCheckInRateLimitTests(PostgresFixture postgres) : ApiTestBase
     {
         async Task<HttpResponseMessage> CheckIn(string ip)
         {
-            var request = new HttpRequestMessage(HttpMethod.Post, "/api/widget/check-in") { Content = JsonContent.Create(new { habitId = 1, date = Host.Today.Iso() }) };
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/widget/check-in") { Content = JsonContent.Create(new { habitId = Guid.Empty, date = Host.Today.Iso() }) };
             request.Headers.TryAddWithoutValidation("Authorization", "Widget unknown-key");
             request.Headers.Add("X-Forwarded-For", ip);
             return await Host.NewClient().Http.SendAsync(request);
