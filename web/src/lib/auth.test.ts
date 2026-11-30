@@ -191,6 +191,21 @@ describe('AuthService', () => {
   });
 
   describe('loadMe', () => {
+    it('asks again when forced during an older load and keeps the newer answer, even when the older one arrives last', async () => {
+      const auth = setup();
+      const keyed = { ...me, journal: { ...me.journal, encrypted: true } };
+
+      const older = auth.loadMe();
+      const olderCall = await mock.next('GET', '/api/me');
+      const forced = auth.loadMe(true);
+      (await mock.next('GET', '/api/me')).respond(200, keyed);
+      await expect(forced).resolves.toEqual(keyed);
+      olderCall.respond(200, me);
+
+      await expect(older).resolves.toEqual(keyed);
+      expect(auth.me.get()).toEqual(keyed);
+    });
+
     it('leaves me null when the response arrives after the session was cleared', async () => {
       const auth = setup();
 
