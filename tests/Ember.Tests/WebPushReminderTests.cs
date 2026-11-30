@@ -281,10 +281,10 @@ public class WebPushReminderTests
         time.Advance(TimeSpan.FromMinutes(16));
         await RunJobAsync(host);
 
-        push.Endpoints.Should().Equal(Endpoint("build"), Endpoint("letgo"));
+        push.Endpoints.Should().BeEquivalentTo([Endpoint("build"), Endpoint("letgo")]);
         var length = (string endpoint) => push.Requests.Single(r => r.Endpoint == Endpoint(endpoint)).BodyLength;
         var expected = WebPushSender.BuildPayload(Ember.Bot.BotTexts.English.Get("letgo.reminder.nameless"),
-            tag: WebPushSender.HabitTag(TestIds.Habit(40)), url: "/history/40").Length;
+            tag: WebPushSender.HabitTag(TestIds.Habit(40)), url: $"/history/{TestIds.Habit(40)}").Length;
         var build = WebPushSender.BuildPayload(Ember.Bot.BotTexts.English.Get("push.reminder.first"),
             new string('x', 43), WebPushSender.HabitTag(TestIds.Habit(30))).Length;
         (length("letgo") - length("build")).Should().Be(expected - build);

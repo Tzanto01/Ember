@@ -81,7 +81,7 @@ public class ReminderMessageTests
 
         var first = host.Discord.Messages.Should().ContainSingle().Subject;
         (await OpenMessagesAsync(host)).Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new { HabitId = (int?)1, RoutineId = (int?)null, Date = Today, ChannelId = Channel, first.MessageId });
+            new { HabitId = (Guid?)TestIds.Habit(1), RoutineId = (Guid?)null, Date = Today, ChannelId = Channel, first.MessageId });
 
         time.SetUtcNow(new DateTimeOffset(2027, 1, 16, 8, 59, 0, TimeSpan.Zero));
         await RunJobAsync(host);
@@ -151,8 +151,8 @@ public class ReminderMessageTests
         await using var host = await CreateHostAsync(time, 0, DueHabit(1));
         var sent = Now.ToUnixTimeSeconds().ToString();
         var buttons = new ComponentBuilder()
-            .WithButton("Done ✅", $"checkin:done:1:{sent}", ButtonStyle.Success)
-            .WithButton("Skip for today", $"checkin:skip:1:{sent}", ButtonStyle.Secondary)
+            .WithButton("Done ✅", $"checkin:done:{TestIds.Habit(1)}:{sent}", ButtonStyle.Success)
+            .WithButton("Skip for today", $"checkin:skip:{TestIds.Habit(1)}:{sent}", ButtonStyle.Secondary)
             .Build().Components;
         Task<string?> ExpiredLine(string timestamp) => host.WithScopeAsync(sp =>
             CheckInButtonModule.ExpiredLineAsync(Ember.Bot.BotTexts.English, sp.GetRequiredService<HabitService>(), sp.GetRequiredService<UserSettingsService>(), time,
@@ -187,7 +187,7 @@ public class ReminderMessageTests
         var second = host.Discord.Messages.Should().HaveCount(2).And.Subject.Last();
         second.Text.Should().Be("🔔 One more nudge for **Habit 1**, in case the first one got buried. Did you get to it today?");
         var at = time.GetUtcNow().ToUnixTimeSeconds();
-        ButtonIds(second.Components).Should().Equal($"checkin:done:1:{at}", $"checkin:skip:1:{at}", $"checkin:snooze:1:{at}", "discordreminders:stop:10");
+        ButtonIds(second.Components).Should().Equal($"checkin:done:{TestIds.Habit(1)}:{at}", $"checkin:skip:{TestIds.Habit(1)}:{at}", $"checkin:snooze:{TestIds.Habit(1)}:{at}", "discordreminders:stop:10");
         host.Discord.Changes.Should().Equal(new ChangedDiscordDm(Channel, first.MessageId, null));
         (await OpenMessagesAsync(host)).Should().ContainSingle().Which.MessageId.Should().Be(second.MessageId);
 
@@ -367,10 +367,10 @@ public class ReminderMessageTests
 
         var second = host.Discord.Messages.Should().HaveCount(2).And.Subject.Last();
         second.Text.Should().Be("🔔 One more nudge for your **Morning** routine. Still open today:\n• Habit 1");
-        ButtonIds(second.Components).Should().Equal($"checkin:done:1:{time.GetUtcNow().ToUnixTimeSeconds()}", "discordreminders:stop:10");
+        ButtonIds(second.Components).Should().Equal($"checkin:done:{TestIds.Habit(1)}:{time.GetUtcNow().ToUnixTimeSeconds()}", "discordreminders:stop:10");
         host.Discord.Changes.Should().Equal(new ChangedDiscordDm(Channel, first.MessageId, null));
         (await OpenMessagesAsync(host)).Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new { HabitId = (int?)null, RoutineId = (int?)1, second.MessageId });
+            new { HabitId = (Guid?)null, RoutineId = (Guid?)TestIds.Routine(1), second.MessageId });
 
         await CheckInAsync(host, TestIds.Habit(1));
         time.Advance(TimeSpan.FromHours(1));

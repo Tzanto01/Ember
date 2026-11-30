@@ -111,8 +111,8 @@ public class ExportBuilderTests
             && r["account_created_at"] == "2025-05-30T07:00:00Z"
             && r["second_reminder_minutes"] == "30" && r["show_streaks"] == "true"
             && r["language"] == "de" && r["calm_mode"] == "true" && r["tips_seen"] == "streaks;routines");
-        rows.Where(r => r["record_type"] == "habit").Select(r => r["habit_id"]).Should().BeEquivalentTo(["10", "11"]);
-        rows.Should().ContainSingle(r => r["record_type"] == "habit" && r["habit_id"] == "11"
+        rows.Where(r => r["record_type"] == "habit").Select(r => r["habit_id"]).Should().BeEquivalentTo([TestIds.Habit(10).ToString(), TestIds.Habit(11).ToString()]);
+        rows.Should().ContainSingle(r => r["record_type"] == "habit" && r["habit_id"] == TestIds.Habit(11).ToString()
             && r["reminder_time"] == "08:30" && r["next_reminder_utc"] == "2025-06-19T06:30:00Z"
             && r["paused_from"] == "2025-06-17" && r["paused_until"] == "2025-06-20");
         rows.Where(r => r["record_type"] == "log").Should().HaveCount(2)
@@ -138,15 +138,15 @@ public class ExportBuilderTests
         var json = JsonElement.Parse(ExportBuilder.BuildJson(user));
         var rows = Rows(ExportBuilder.BuildCsv(user));
 
-        json.GetProperty("habits").EnumerateArray().ToDictionary(h => h.GetProperty("id").GetInt32(), h => h.GetProperty("kind").GetString())
-            .Should().BeEquivalentTo(new Dictionary<int, string?> { [10] = "build", [11] = "build", [12] = "let_go" });
+        json.GetProperty("habits").EnumerateArray().ToDictionary(h => h.GetProperty("id").GetGuid(), h => h.GetProperty("kind").GetString())
+            .Should().BeEquivalentTo(new Dictionary<Guid, string?> { [TestIds.Habit(10)] = "build", [TestIds.Habit(11)] = "build", [TestIds.Habit(12)] = "let_go" });
         var slips = json.GetProperty("slips").EnumerateArray().ToList();
         slips.Select(sl => sl.GetProperty("date").GetString()).Should().Equal("2025-06-02", "2025-06-10");
-        slips.Select(sl => sl.GetProperty("habit_id").GetInt32()).Should().OnlyContain(id => id == 12);
+        slips.Select(sl => sl.GetProperty("habit_id").GetGuid()).Should().OnlyContain(id => id == TestIds.Habit(12));
         slips[1].GetProperty("count").GetInt32().Should().Be(2);
         slips[1].GetProperty("reasons").EnumerateArray().Select(r => r.GetString()).Should().Equal("stressed", "bored");
-        rows.Should().ContainSingle(r => r["record_type"] == "habit" && r["habit_id"] == "12" && r["kind"] == "let_go");
-        rows.Should().ContainSingle(r => r["record_type"] == "slip" && r["habit_id"] == "12" && r["date"] == "2025-06-10"
+        rows.Should().ContainSingle(r => r["record_type"] == "habit" && r["habit_id"] == TestIds.Habit(12).ToString() && r["kind"] == "let_go");
+        rows.Should().ContainSingle(r => r["record_type"] == "slip" && r["habit_id"] == TestIds.Habit(12).ToString() && r["date"] == "2025-06-10"
             && r["count"] == "2" && r["reasons"] == "stressed;bored");
         rows.Count(r => r["record_type"] == "slip").Should().Be(2);
     }
@@ -164,10 +164,10 @@ public class ExportBuilderTests
         var rows = Rows(ExportBuilder.BuildCsv(user));
 
         foreach (var json in new[] { full, discord })
-            json.GetProperty("made_it_days").EnumerateArray().Select(m => (m.GetProperty("habit_id").GetInt32(), m.GetProperty("date").GetString()))
-                .Should().Equal((12, "2025-06-04"), (12, "2025-06-12"));
+            json.GetProperty("made_it_days").EnumerateArray().Select(m => (m.GetProperty("habit_id").GetGuid(), m.GetProperty("date").GetString()))
+                .Should().Equal((TestIds.Habit(12), "2025-06-04"), (TestIds.Habit(12), "2025-06-12"));
         rows.Where(r => r["record_type"] == "made_it").Select(r => (r["habit_id"], r["date"]))
-            .Should().Equal(("12", "2025-06-04"), ("12", "2025-06-12"));
+            .Should().Equal((TestIds.Habit(12).ToString(), "2025-06-04"), (TestIds.Habit(12).ToString(), "2025-06-12"));
     }
 
     [Fact]
@@ -299,17 +299,17 @@ public class ExportBuilderTests
         var rows = Rows(csv);
 
         rows.Should().ContainSingle(r => r["record_type"] == "settings" && r["two_factor_enabled"] == "true");
-        rows.Should().ContainSingle(r => r["record_type"] == "habit" && r["habit_id"] == "10"
-            && r["days"] == "mon;wed;sun" && r["times_per_day"] == "3" && r["routine_id"] == "7" && r["routine_position"] == "1");
+        rows.Should().ContainSingle(r => r["record_type"] == "habit" && r["habit_id"] == TestIds.Habit(10).ToString()
+            && r["days"] == "mon;wed;sun" && r["times_per_day"] == "3" && r["routine_id"] == TestIds.Routine(7).ToString() && r["routine_position"] == "1");
         rows.Should().ContainSingle(r => r["record_type"] == "log" && r["guild_id"] == "123456789012345678" && r["count"] == "2");
-        rows.Should().ContainSingle(r => r["record_type"] == "routine" && r["routine_id"] == "7" && r["name"] == "Morning"
+        rows.Should().ContainSingle(r => r["record_type"] == "routine" && r["routine_id"] == TestIds.Routine(7).ToString() && r["name"] == "Morning"
             && r["reminder_time"] == "07:30" && r["reminder_exclusions"] == "discord;phone-4" && r["routine_position"] == ""
             && r["created_at"] == "2025-06-01T08:00:00Z");
         rows.Should().ContainSingle(r => r["record_type"] == "day_note" && r["date"] == "2025-06-18"
             && r["text"] == "" && r["cipher_version"] == "1" && r["cipher_iv"] == "aXY=" && r["cipher_text"] == "Y3Q=");
-        rows.Should().ContainSingle(r => r["record_type"] == "mood" && r["mood_id"] == "5" && r["label"] == "Proud"
+        rows.Should().ContainSingle(r => r["record_type"] == "mood" && r["mood_id"] == TestIds.Mood(5).ToString() && r["label"] == "Proud"
             && r["emoji"] == "🦁" && r["archived"] == "true" && r["cipher_version"] == "");
-        rows.Should().ContainSingle(r => r["record_type"] == "mood" && r["mood_id"] == "6" && r["cipher_text"] == "bWN0");
+        rows.Should().ContainSingle(r => r["record_type"] == "mood" && r["mood_id"] == TestIds.Mood(6).ToString() && r["cipher_text"] == "bWN0");
         rows.Should().ContainSingle(r => r["record_type"] == "journal_key" && r["version"] == "3" && r["turning_off"] == "true"
             && r["passphrase_salt"] == "cHM=" && r["passphrase_iterations"] == "600000" && r["passphrase_iv"] == "cGl2"
             && r["passphrase_wrapped"] == "cHc=" && r["recovery_salt"] == "cnM=" && r["recovery_iv"] == "cml2" && r["recovery_wrapped"] == "cnc=");
@@ -379,14 +379,14 @@ public class ExportBuilderTests
         settings.GetProperty("offer_habit_note").GetBoolean().Should().BeTrue();
         settings.GetProperty("today_order").EnumerateArray().Select(k => k.GetString()).Should().Equal("r:7", "h:12");
         var notes = json.RootElement.GetProperty("habit_notes").EnumerateArray().ToList();
-        notes.Select(n => (n.GetProperty("habit_id").GetInt32(), n.GetProperty("date").GetString())).Should().Equal((10, "2025-06-17"), (10, "2025-06-18"));
+        notes.Select(n => (n.GetProperty("habit_id").GetGuid(), n.GetProperty("date").GetString())).Should().Equal((TestIds.Habit(10), "2025-06-17"), (TestIds.Habit(10), "2025-06-18"));
         notes[0].GetProperty("text").GetString().Should().Be("=Felt slow");
         notes[0].GetProperty("encrypted").ValueKind.Should().Be(JsonValueKind.Null);
         notes[1].GetProperty("text").ValueKind.Should().Be(JsonValueKind.Null);
         notes[1].GetProperty("encrypted").GetProperty("ct").GetString().Should().Be("+3Q=");
 
         rows.Should().ContainSingle(r => r["record_type"] == "settings" && r["offer_habit_note"] == "true" && r["today_order"] == "r:7;h:12");
-        rows.Should().ContainSingle(r => r["record_type"] == "habit_note" && r["habit_id"] == "10" && r["date"] == "2025-06-17"
+        rows.Should().ContainSingle(r => r["record_type"] == "habit_note" && r["habit_id"] == TestIds.Habit(10).ToString() && r["date"] == "2025-06-17"
             && r["text"] == "'=Felt slow" && r["cipher_version"] == "");
         rows.Should().ContainSingle(r => r["record_type"] == "habit_note" && r["date"] == "2025-06-18"
             && r["text"] == "" && r["cipher_version"] == "1" && r["cipher_iv"] == "aXY=" && r["cipher_text"] == "+3Q=");

@@ -74,9 +74,9 @@ public class ReminderDispatchTests
         dm.Text.Should().Contain("Habit 1").And.Contain("Did you follow this habit today?");
         dm.Components!.Components.OfType<ActionRowComponent>().SelectMany(row => row.Components)
             .OfType<ButtonComponent>().Select(b => b.CustomId)
-            .Should().Equal($"checkin:done:1:{Now.ToUnixTimeSeconds()}",
-                            $"checkin:skip:1:{Now.ToUnixTimeSeconds()}",
-                            $"checkin:snooze:1:{Now.ToUnixTimeSeconds()}",
+            .Should().Equal($"checkin:done:{TestIds.Habit(1)}:{Now.ToUnixTimeSeconds()}",
+                            $"checkin:skip:{TestIds.Habit(1)}:{Now.ToUnixTimeSeconds()}",
+                            $"checkin:snooze:{TestIds.Habit(1)}:{Now.ToUnixTimeSeconds()}",
                             "discordreminders:stop:10");
         dm.Components.Components.OfType<ActionRowComponent>().SelectMany(row => row.Components)
             .OfType<ButtonComponent>().Select(b => b.Label).Should().Equal("Done ✅", "Skip for today", "Snooze 1h ⏰", "Stop Discord reminders");
