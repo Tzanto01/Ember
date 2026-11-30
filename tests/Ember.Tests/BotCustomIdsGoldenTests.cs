@@ -16,7 +16,7 @@ namespace Ember.Tests;
 [Collection("Integration")]
 public class BotCustomIdsGoldenTests
 {
-    private const int Habit = 12;
+    private static readonly Guid Habit = TestIds.Habit(12);
     private const ulong Owner = 345;
     private const long SentUnix = 1_800_000_000;
     private const ulong SourceMessage = 678;

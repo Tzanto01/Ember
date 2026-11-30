@@ -12,7 +12,7 @@ namespace Ember.Tests;
 public class HistoryTests
 {
     private const ulong UserId = 4242;
-    private const int HabitId = 7;
+    private static readonly Guid HabitId = Ids.LegacyId(IdKind.Habit, 7);
 
     private static List<ActionRowComponent> Rows(MessageComponent components) =>
         components.Components.OfType<ActionRowComponent>().ToList();
@@ -152,7 +152,7 @@ public class HistoryTests
         last7.Should().Be(6);
     }
 
-    private static Task<int> AddHabitAsync(IntegrationTestHost host) => host.WithScopeAsync(async sp =>
+    private static Task<Guid> AddHabitAsync(IntegrationTestHost host) => host.WithScopeAsync(async sp =>
     {
         var service = sp.GetRequiredService<HabitService>();
         await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, UserId));

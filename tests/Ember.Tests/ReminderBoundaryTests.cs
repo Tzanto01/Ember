@@ -53,7 +53,7 @@ public class ReminderBoundaryTests
 
     private static Habit DueHabit(int id, DateTime nextUtc, TimeOnly? reminderTime = null) => new()
     {
-        Id = id,
+        Id = TestIds.Habit(id),
         UserId = TestUsers.Id(DiscordUser),
         Name = $"Habit {id}",
         ReminderTime = reminderTime ?? new TimeOnly(9, 0),
@@ -64,7 +64,7 @@ public class ReminderBoundaryTests
     private static Task RunJobAsync(IntegrationTestHost host)
         => ActivatorUtilities.CreateInstance<ReminderDispatchJob>(host.Host.Services).RunAsync();
 
-    private static Task<(DateTime? Next, DateTime? Second)> RemindersAsync(IntegrationTestHost host, int habitId)
+    private static Task<(DateTime? Next, DateTime? Second)> RemindersAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(async sp =>
         {
             var r = await sp.GetRequiredService<EmberDbContext>().Habits.Where(h => h.Id == habitId)
@@ -75,7 +75,7 @@ public class ReminderBoundaryTests
     private static Task<List<ReminderMessage>> OpenMessagesAsync(IntegrationTestHost host)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().ReminderMessages.AsNoTracking().ToListAsync());
 
-    private static Task SetSecondReminderAsync(IntegrationTestHost host, int habitId, DateTime at)
+    private static Task SetSecondReminderAsync(IntegrationTestHost host, Guid habitId, DateTime at)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Habits.Where(h => h.Id == habitId)
             .ExecuteUpdateAsync(s => s.SetProperty(h => h.SecondReminderUtc, at)));
 
@@ -89,8 +89,8 @@ public class ReminderBoundaryTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
-        (await RemindersAsync(host, 1)).Next.Should().Be(Utc(1, 16, 8));
-        (await RemindersAsync(host, 2)).Next.Should().Be(Utc(1, 16, 8));
+        (await RemindersAsync(host, TestIds.Habit(1))).Next.Should().Be(Utc(1, 16, 8));
+        (await RemindersAsync(host, TestIds.Habit(2))).Next.Should().Be(Utc(1, 16, 8));
     }
 
     [DockerFact]
@@ -99,14 +99,14 @@ public class ReminderBoundaryTests
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now), Berlin, 30,
             DueHabit(1, Utc(1, 16, 8)),
             DueHabit(2, Utc(1, 16, 8)));
-        await SetSecondReminderAsync(host, 1, Now.UtcDateTime.AddHours(-2));
-        await SetSecondReminderAsync(host, 2, Now.UtcDateTime.AddHours(-2).AddSeconds(-1));
+        await SetSecondReminderAsync(host, TestIds.Habit(1), Now.UtcDateTime.AddHours(-2));
+        await SetSecondReminderAsync(host, TestIds.Habit(2), Now.UtcDateTime.AddHours(-2).AddSeconds(-1));
 
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1").And.Contain("One more nudge");
-        (await RemindersAsync(host, 1)).Second.Should().BeNull();
-        (await RemindersAsync(host, 2)).Second.Should().BeNull();
+        (await RemindersAsync(host, TestIds.Habit(1))).Second.Should().BeNull();
+        (await RemindersAsync(host, TestIds.Habit(2))).Second.Should().BeNull();
     }
 
     [DockerFact]
@@ -130,7 +130,7 @@ public class ReminderBoundaryTests
 
         host.Discord.Messages.Select(m => m.Text).Should().HaveCount(2)
             .And.Contain(t => t!.Contains("Habit 1")).And.Contain(t => t!.Contains("Habit 3"));
-        (await RemindersAsync(host, 2)).Next.Should().Be(Utc(1, 16, 8));
+        (await RemindersAsync(host, TestIds.Habit(2))).Next.Should().Be(Utc(1, 16, 8));
     }
 
     [DockerFact]
@@ -277,7 +277,7 @@ public class ReminderBoundaryTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle();
-        var (next, secondAt) = await RemindersAsync(host, 1);
+        var (next, secondAt) = await RemindersAsync(host, TestIds.Habit(1));
         next.Should().Be(due.AddDays(1));
         secondAt.Should().Be(scheduled ? now.UtcDateTime.AddMinutes(30) : null);
     }

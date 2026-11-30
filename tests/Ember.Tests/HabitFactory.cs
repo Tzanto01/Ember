@@ -35,7 +35,7 @@ internal static class HabitFactory
         var today = Today;
         var habit = new Habit
         {
-            Id = 1,
+            Id = TestIds.Habit(1),
             Name = "Test",
             FrequencyType = frequency,
             WeeklyTarget = weeklyTarget,

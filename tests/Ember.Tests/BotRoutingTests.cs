@@ -40,7 +40,7 @@ public class BotRoutingTests
     private static bool Matches(string pattern, string id)
         => System.Text.RegularExpressions.Regex.IsMatch(id, "^" + System.Text.RegularExpressions.Regex.Escape(pattern).Replace("\\*", ".*") + "$");
 
-    private static async Task<(int BuildId, int LetGoId)> SeedAsync(IntegrationTestHost host, bool timezone = true)
+    private static async Task<(Guid BuildId, Guid LetGoId)> SeedAsync(IntegrationTestHost host, bool timezone = true)
         => await host.WithScopeAsync(async sp =>
         {
             var service = sp.GetRequiredService<HabitService>();
@@ -76,7 +76,7 @@ public class BotRoutingTests
             return replies;
         });
 
-    private static async Task<List<string>> EmittedIdsAsync(IntegrationTestHost host, int buildId, int letGoId)
+    private static async Task<List<string>> EmittedIdsAsync(IntegrationTestHost host, Guid buildId, Guid letGoId)
     {
         var ids = new List<string>();
         void Add(BotReplies replies) => ids.AddRange(replies.Sent.SelectMany(r => Ids(r.Components)));
@@ -125,7 +125,7 @@ public class BotRoutingTests
         await channel.SendAsync(new Reminder(user, Owner, buildId, "Walk", 0, false, Today));
         await channel.SendAsync(new Reminder(user, Owner, buildId, "Walk", 0, true, Today, Second: true));
         await channel.SendAsync(new Reminder(user, Owner, letGoId, "Smoking", 0, false, Today, LetGo: true));
-        await channel.SendAsync(new Reminder(user, Owner, 7, "Morning", 0, false, Today, [new RoutineHabit(1, "Water"), new RoutineHabit(2, "Stretch")]));
+        await channel.SendAsync(new Reminder(user, Owner, TestIds.Routine(7), "Morning", 0, false, Today, [new RoutineHabit(TestIds.Habit(1), "Water"), new RoutineHabit(TestIds.Habit(2), "Stretch")]));
         ids.AddRange(sender.Messages.SelectMany(m => Ids(m.Components)));
         return ids;
     }

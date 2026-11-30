@@ -41,7 +41,7 @@ public class ExportCsvGoldenTests
 
         var read = new Habit
         {
-            Id = 10,
+            Id = TestIds.Habit(10),
             Name = "Read",
             FrequencyType = FrequencyType.Weekdays,
             Days = ScheduleDays.Mon | ScheduleDays.Wed | ScheduleDays.Sun,
@@ -53,7 +53,7 @@ public class ExportCsvGoldenTests
             PictureOfferAnswered = true,
             ReminderTimes = [new TimeOnly(8, 30), new TimeOnly(20, 0)],
             ReminderExclusions = ["discord"],
-            RoutineId = 7,
+            RoutineId = TestIds.Routine(7),
             RoutinePosition = 1,
             CreatedAt = new DateTime(2027, 1, 2, 8, 0, 0, DateTimeKind.Utc),
             NextReminderUtc = new DateTime(2027, 1, 19, 7, 30, 0, DateTimeKind.Utc),
@@ -68,11 +68,11 @@ public class ExportCsvGoldenTests
 
         var weekly = new Habit
         {
-            Id = 11, Name = "Run, slowly", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3, Picture = HabitPicture.Pills,
+            Id = TestIds.Habit(11), Name = "Run, slowly", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3, Picture = HabitPicture.Pills,
             PillSlots = [new("", "Iron"), new("Früh \"one\"", "Vitamin D, magnesium")],
             CreatedAt = new DateTime(2027, 1, 3, 8, 0, 0, DateTimeKind.Utc),
         };
-        var letGo = new Habit { Id = 12, Name = "Coffee", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 4, 8, 0, 0, DateTimeKind.Utc) };
+        var letGo = new Habit { Id = TestIds.Habit(12), Name = "Coffee", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 4, 8, 0, 0, DateTimeKind.Utc) };
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 10), Count = 2, Reasons = ["stress", "habit"] });
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 12), Count = 1, Reasons = [] });
         user.Habits.Add(read);
@@ -85,7 +85,7 @@ public class ExportCsvGoldenTests
         user.ReminderPhones.Add(new ReminderPhone { InstallId = "install-1", Label = "Pixel", CreatedAt = new DateTime(2027, 1, 6, 0, 0, 0, DateTimeKind.Utc) });
         user.Routines.Add(new Routine
         {
-            Id = 7,
+            Id = TestIds.Routine(7),
             Name = "Morning",
             ReminderTime = new TimeOnly(7, 30),
             NextReminderUtc = new DateTime(2027, 1, 19, 6, 30, 0, DateTimeKind.Utc),
@@ -94,8 +94,8 @@ public class ExportCsvGoldenTests
         });
         user.DayNotes.Add(new DayNote { Date = new DateOnly(2027, 1, 13), Text = "=cmd|' /C calc'!A0", Mood = "custom:5" });
         user.DayNotes.Add(new DayNote { Date = new DateOnly(2027, 1, 14), CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
-        user.Moods.Add(new Mood { Id = 5, Label = "Proud", Emoji = "🦁", Archived = true, CreatedAt = new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc) });
-        user.Moods.Add(new Mood { Id = 6, CipherVersion = 1, CipherIv = "bWl2", CipherText = "bWN0", CreatedAt = new DateTime(2027, 1, 3, 0, 0, 0, DateTimeKind.Utc) });
+        user.Moods.Add(new Mood { Id = TestIds.Mood(5), Label = "Proud", Emoji = "🦁", Archived = true, CreatedAt = new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc) });
+        user.Moods.Add(new Mood { Id = TestIds.Mood(6), CipherVersion = 1, CipherIv = "bWl2", CipherText = "bWN0", CreatedAt = new DateTime(2027, 1, 3, 0, 0, 0, DateTimeKind.Utc) });
         user.JournalKey = new JournalKey
         {
             Version = 3,

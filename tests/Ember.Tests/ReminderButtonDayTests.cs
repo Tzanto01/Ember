@@ -103,7 +103,7 @@ public class ReminderButtonDayTests
         after.Should().Be(before);
     }
 
-    private static Task<int> AddHabitInLosAngelesAsync(IntegrationTestHost host) => host.WithScopeAsync(async sp =>
+    private static Task<Guid> AddHabitInLosAngelesAsync(IntegrationTestHost host) => host.WithScopeAsync(async sp =>
     {
         var service = sp.GetRequiredService<HabitService>();
         await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, UserId));

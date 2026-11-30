@@ -17,7 +17,7 @@ public class LocalDayTests
     private const string LosAngeles = "America/Los_Angeles"; // UTC-8 in January
     private const string Brisbane = "Australia/Brisbane";  // UTC+10, no DST
 
-    private static async Task<int> SeedHabitAsync(IntegrationTestHost host, long userId, string timezone)
+    private static async Task<Guid> SeedHabitAsync(IntegrationTestHost host, long userId, string timezone)
     {
         return await host.WithScopeAsync(async sp =>
         {
@@ -34,7 +34,7 @@ public class LocalDayTests
         });
     }
 
-    private static Task<DateOnly> CheckInAtAsync(IntegrationTestHost host, FakeTimeProvider time, DateTimeOffset utcNow, long userId, int habitId)
+    private static Task<DateOnly> CheckInAtAsync(IntegrationTestHost host, FakeTimeProvider time, DateTimeOffset utcNow, long userId, Guid habitId)
     {
         time.SetUtcNow(utcNow);
         return host.WithScopeAsync(async sp =>

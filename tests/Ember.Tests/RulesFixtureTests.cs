@@ -25,10 +25,10 @@ public partial class RulesFixtureTests
 
     private sealed record LogInput(DateOnly Date, int Count, bool Completed, bool Skipped = false);
 
-    private sealed record HabitInput(int Id, string Frequency, int? WeeklyTarget, List<string>? Days, int TimesPerDay, DateOnly StartDate,
-        DateOnly? PausedFrom, DateOnly? PausedUntil, int? RoutineId, List<LogInput> Logs);
+    private sealed record HabitInput(Guid Id, string Frequency, int? WeeklyTarget, List<string>? Days, int TimesPerDay, DateOnly StartDate,
+        DateOnly? PausedFrom, DateOnly? PausedUntil, Guid? RoutineId, List<LogInput> Logs);
 
-    private sealed record RoutineInput(int Id, List<int> HabitIds);
+    private sealed record RoutineInput(Guid Id, List<Guid> HabitIds);
 
     private sealed record CaseInput(string Name, DateOnly Today, DateOnly From, string Timezone, int GraceDaysPerWeek, List<DateOnly> LowDays,
         List<HabitInput> Habits, List<RoutineInput> Routines);
@@ -41,12 +41,12 @@ public partial class RulesFixtureTests
 
     private sealed record DayStatsOut(DateOnly Date, int Scheduled, int Done, int Partial, bool ShowedUp);
 
-    private sealed record WeeklyHabitOut(int HabitId, string Name, int Done, int Possible, int? Streak);
+    private sealed record WeeklyHabitOut(Guid HabitId, string Name, int Done, int Possible, int? Streak);
 
     private sealed record WeeklyOut(int TotalDone, int TotalPossible, string Headline, string Footer, List<WeeklyHabitOut> Habits);
 
     private sealed record ExpectedOut(Dictionary<string, List<DayOut>> Days, Dictionary<string, StatsOut> Stats, List<DayStatsOut> DayStats,
-        Dictionary<string, List<int>> RoutinePending, Dictionary<string, bool> RoutineDone, WeeklyOut Weekly);
+        Dictionary<string, List<Guid>> RoutinePending, Dictionary<string, bool> RoutineDone, WeeklyOut Weekly);
 
     private sealed record PauseOut(DateOnly? PausedFrom, DateOnly? PausedUntil);
 
@@ -60,11 +60,11 @@ public partial class RulesFixtureTests
 
     private sealed record RetargetCase(string Name, int TimesPerDay, int NewTimesPerDay, List<LogInput> Logs);
 
-    private sealed record WidgetHabitInput(int Id, string Name, string Kind, string Frequency, int? WeeklyTarget, List<string>? Days,
-        int TimesPerDay, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedUntil, int? RoutineId, List<string> ReminderTimes,
+    private sealed record WidgetHabitInput(Guid Id, string Name, string Kind, string Frequency, int? WeeklyTarget, List<string>? Days,
+        int TimesPerDay, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedUntil, Guid? RoutineId, List<string> ReminderTimes,
         List<LogInput> Logs);
 
-    private sealed record WidgetRoutineInput(int Id, string Name, string? ReminderTime, List<int> HabitIds);
+    private sealed record WidgetRoutineInput(Guid Id, string Name, string? ReminderTime, List<Guid> HabitIds);
 
     private sealed record WidgetCaseInput(string Name, DateOnly Today, string Timezone, int GraceDaysPerWeek, List<DateOnly> LowDays,
         List<string>? TodayOrder, List<WidgetHabitInput> Habits, List<WidgetRoutineInput> Routines);
@@ -239,7 +239,7 @@ public partial class RulesFixtureTests
         failures.Should().BeEmpty("rules-v1.json must match Core; after a deliberate rule change regenerate it with EMBER_WRITE_FIXTURES=1");
     }
 
-    private static async Task<int> EditHabitAsync(IntegrationTestHost host, ulong user, int timesPerDay, Action<Habit>? configure = null,
+    private static async Task<Guid> EditHabitAsync(IntegrationTestHost host, ulong user, int timesPerDay, Action<Habit>? configure = null,
         IReadOnlyList<LogInput>? logs = null)
     {
         return await host.WithScopeAsync(async sp =>
@@ -259,7 +259,7 @@ public partial class RulesFixtureTests
         });
     }
 
-    private static Task<List<LogOut>> LogsAsync(IntegrationTestHost host, int habitId)
+    private static Task<List<LogOut>> LogsAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().HabitLogs.AsNoTracking()
             .Where(l => l.HabitId == habitId).OrderBy(l => l.Date).Select(l => new LogOut(l.Date, l.Count, l.Completed, l.Skipped)).ToListAsync());
 
@@ -377,7 +377,7 @@ public partial class RulesFixtureTests
     private static StatsOut ToStats(HabitStats s)
         => new(s.Streak, s.GraceUsed, s.BestStreak, s.Last7, s.Week is { } w ? new WeekOut(w.Done, w.Target) : null);
 
-    private static string Key(int id) => id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string Key(Guid id) => id.ToString();
 
     private static IEnumerable<string> Differences(string name, JsonNode? expected, JsonNode computed)
     {

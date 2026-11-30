@@ -29,7 +29,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
 
         await AppHost.InitializeAsync(host);
 
-        int habitId;
+        Guid habitId;
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<EmberDbContext>();
@@ -170,11 +170,11 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         (await db.Routines.AsNoTracking().ToListAsync()).Should().OnlyContain(r => r.ReminderExclusions.Count == 0);
         (await db.PushSubscriptions.AsNoTracking().SingleAsync()).Should().Match<Ember.Core.Models.PushSubscription>(s => s.Enabled && s.Label == null);
 
-        await db.Habits.Where(h => h.Id == 1).ExecuteUpdateAsync(s => s.SetProperty(h => h.ReminderExclusions, new List<string> { "discord" }));
+        await db.Habits.Where(h => h.Id == TestIds.Habit(1)).ExecuteUpdateAsync(s => s.SetProperty(h => h.ReminderExclusions, new List<string> { "discord" }));
         await db.Database.ExecuteSqlRawAsync(
-            $"INSERT INTO \"Habits\" (\"Id\", \"UserId\", \"Name\", \"ReminderTimes\", \"CreatedAt\", \"FrequencyType\", \"RoutinePosition\") VALUES (4, {Id(1)}, 'Water', ARRAY[]::time[], now(), 0, 0);" +
+            $"INSERT INTO \"Habits\" (\"Id\", \"UserId\", \"Name\", \"ReminderTimes\", \"CreatedAt\", \"FrequencyType\", \"RoutinePosition\") VALUES ('{TestIds.Habit(4)}', {Id(1)}, 'Water', ARRAY[]::time[], now(), 0, 0);" +
             $"INSERT INTO \"ReminderPhones\" (\"UserId\", \"InstallId\", \"Label\", \"Enabled\", \"CreatedAt\") VALUES ({Id(1)}, 'install-0000000001', 'Pixel 8', TRUE, now());" +
-            $"INSERT INTO \"PushReminders\" (\"UserId\", \"HabitId\", \"Date\") VALUES ({Id(1)}, 4, '2027-01-15')");
+            $"INSERT INTO \"PushReminders\" (\"UserId\", \"HabitId\", \"Date\") VALUES ({Id(1)}, '{TestIds.Habit(4)}', '2027-01-15')");
 
         await migrator.MigrateAsync("20261112001345_AddFeedback");
 
@@ -471,39 +471,43 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
         DateTime At(int month, int day) => new(2026, month, day, 8, 0, 0, DateTimeKind.Utc);
         var release = DateTimeOffset.Parse(RestoreTodayOrder.TodayOrderRelease, CultureInfo.InvariantCulture).UtcDateTime;
-        db.Users.AddRange(new User { Id = Id(1) }, new User { Id = Id(2), Settings = new() { TodayOrder = ["h:30"] } }, new User { Id = Id(3) },
+        string H(int n) => $"h:{TestIds.Habit(n)}";
+        string R(int n) => $"r:{TestIds.Routine(n)}";
+        db.Users.AddRange(new User { Id = Id(1) }, new User { Id = Id(2), Settings = new() { TodayOrder = [H(30)] } }, new User { Id = Id(3) },
             new User { Id = Id(4) }, new User { Id = Id(5) }, new User { Id = Id(6) });
         db.Routines.AddRange(
-            new Routine { Id = 1, UserId = Id(1), Name = "Morning", Position = 1, CreatedAt = At(10, 1) },
-            new Routine { Id = 2, UserId = Id(1), Name = "Evening", Position = 0, CreatedAt = At(10, 3) },
-            new Routine { Id = 3, UserId = Id(1), Name = "Noon", Position = 0, CreatedAt = At(10, 2) },
-            new Routine { Id = 4, UserId = Id(1), Name = "Empty", Position = 2, CreatedAt = At(10, 4) },
-            new Routine { Id = 5, UserId = Id(1), Name = "Emptied", Position = 3, CreatedAt = At(10, 4) },
-            new Routine { Id = 6, UserId = Id(4), Name = "Later", Position = 0, CreatedAt = release.AddDays(1) },
-            new Routine { Id = 7, UserId = Id(5), Name = "Someday", Position = 0, CreatedAt = At(10, 1) },
-            new Routine { Id = 8, UserId = Id(1), Name = "Lunch", Position = 0, CreatedAt = At(10, 2) },
-            new Routine { Id = 9, UserId = Id(6), Name = "Morning", Position = 0, CreatedAt = release.AddMinutes(-1) });
+            new Routine { Id = TestIds.Routine(1), UserId = Id(1), Name = "Morning", Position = 1, CreatedAt = At(10, 1) },
+            new Routine { Id = TestIds.Routine(2), UserId = Id(1), Name = "Evening", Position = 0, CreatedAt = At(10, 3) },
+            new Routine { Id = TestIds.Routine(3), UserId = Id(1), Name = "Noon", Position = 0, CreatedAt = At(10, 2) },
+            new Routine { Id = TestIds.Routine(4), UserId = Id(1), Name = "Empty", Position = 2, CreatedAt = At(10, 4) },
+            new Routine { Id = TestIds.Routine(5), UserId = Id(1), Name = "Emptied", Position = 3, CreatedAt = At(10, 4) },
+            new Routine { Id = TestIds.Routine(6), UserId = Id(4), Name = "Later", Position = 0, CreatedAt = release.AddDays(1) },
+            new Routine { Id = TestIds.Routine(7), UserId = Id(5), Name = "Someday", Position = 0, CreatedAt = At(10, 1) },
+            new Routine { Id = TestIds.Routine(8), UserId = Id(1), Name = "Lunch", Position = 0, CreatedAt = At(10, 2) },
+            new Routine { Id = TestIds.Routine(9), UserId = Id(6), Name = "Morning", Position = 0, CreatedAt = release.AddMinutes(-1) });
         db.Habits.AddRange(
-            new Habit { Id = 10, UserId = Id(1), RoutineId = 1, Name = "Stretch", CreatedAt = At(10, 1) },
-            new Habit { Id = 11, UserId = Id(1), RoutineId = 2, Name = "Floss", CreatedAt = At(10, 3) },
-            new Habit { Id = 12, UserId = Id(1), RoutineId = 3, Name = "Water", CreatedAt = At(10, 2) },
-            new Habit { Id = 14, UserId = Id(1), RoutineId = 8, Name = "Tea", CreatedAt = At(10, 2) },
-            new Habit { Id = 20, UserId = Id(1), Name = "Read", CreatedAt = At(10, 5) },
-            new Habit { Id = 21, UserId = Id(1), Name = "Snacking", Kind = HabitKind.LetGo, CreatedAt = At(10, 4) },
-            new Habit { Id = 23, UserId = Id(1), Name = "Walk", CreatedAt = At(10, 6) },
-            new Habit { Id = 22, UserId = Id(1), Name = "Journal", Kind = HabitKind.LetGo, CreatedAt = At(10, 6) },
-            new Habit { Id = 30, UserId = Id(2), Name = "Read", CreatedAt = At(10, 1) },
-            new Habit { Id = 31, UserId = Id(2), Name = "Walk", CreatedAt = At(10, 2) },
-            new Habit { Id = 40, UserId = Id(3), Name = "Read", CreatedAt = release },
-            new Habit { Id = 50, UserId = Id(4), Name = "Read", CreatedAt = release.AddMinutes(-1) },
-            new Habit { Id = 51, UserId = Id(4), Name = "Walk", CreatedAt = release.AddDays(1) },
-            new Habit { Id = 52, UserId = Id(4), RoutineId = 6, Name = "Stretch", CreatedAt = release.AddDays(1) },
-            new Habit { Id = 60, UserId = Id(6), RoutineId = 9, Name = "Stretch", CreatedAt = release.AddDays(1) });
-        var removed = new Habit { Id = 13, UserId = Id(1), RoutineId = 5, Name = "Gone", CreatedAt = At(10, 4) };
+            new Habit { Id = TestIds.Habit(10), UserId = Id(1), RoutineId = TestIds.Routine(1), Name = "Stretch", CreatedAt = At(10, 1) },
+            new Habit { Id = TestIds.Habit(11), UserId = Id(1), RoutineId = TestIds.Routine(2), Name = "Floss", CreatedAt = At(10, 3) },
+            new Habit { Id = TestIds.Habit(12), UserId = Id(1), RoutineId = TestIds.Routine(3), Name = "Water", CreatedAt = At(10, 2) },
+            new Habit { Id = TestIds.Habit(14), UserId = Id(1), RoutineId = TestIds.Routine(8), Name = "Tea", CreatedAt = At(10, 2) },
+            new Habit { Id = TestIds.Habit(20), UserId = Id(1), Name = "Read", CreatedAt = At(10, 5) },
+            new Habit { Id = TestIds.Habit(21), UserId = Id(1), Name = "Snacking", Kind = HabitKind.LetGo, CreatedAt = At(10, 4) },
+            new Habit { Id = TestIds.Habit(23), UserId = Id(1), Name = "Walk", CreatedAt = At(10, 6) },
+            new Habit { Id = TestIds.Habit(22), UserId = Id(1), Name = "Journal", Kind = HabitKind.LetGo, CreatedAt = At(10, 6) },
+            new Habit { Id = TestIds.Habit(30), UserId = Id(2), Name = "Read", CreatedAt = At(10, 1) },
+            new Habit { Id = TestIds.Habit(31), UserId = Id(2), Name = "Walk", CreatedAt = At(10, 2) },
+            new Habit { Id = TestIds.Habit(40), UserId = Id(3), Name = "Read", CreatedAt = release },
+            new Habit { Id = TestIds.Habit(50), UserId = Id(4), Name = "Read", CreatedAt = release.AddMinutes(-1) },
+            new Habit { Id = TestIds.Habit(51), UserId = Id(4), Name = "Walk", CreatedAt = release.AddDays(1) },
+            new Habit { Id = TestIds.Habit(52), UserId = Id(4), RoutineId = TestIds.Routine(6), Name = "Stretch", CreatedAt = release.AddDays(1) },
+            new Habit { Id = TestIds.Habit(60), UserId = Id(6), RoutineId = TestIds.Routine(9), Name = "Stretch", CreatedAt = release.AddDays(1) });
+        var removed = new Habit { Id = TestIds.Habit(13), UserId = Id(1), RoutineId = TestIds.Routine(5), Name = "Gone", CreatedAt = At(10, 4) };
         db.Habits.Add(removed);
         await db.SaveChangesAsync();
         db.Habits.Remove(removed);
         await db.SaveChangesAsync();
+        await KeepLegacyIdsAsync(db, "Habits", IdKind.Habit, [10, 11, 12, 14, 20, 21, 22, 23, 30, 31, 40, 50, 51, 52, 60]);
+        await KeepLegacyIdsAsync(db, "Routines", IdKind.Routine, Enumerable.Range(1, 9));
 
         async Task<List<List<string>?>> OrdersAsync()
             => await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.Settings.TodayOrder).ToListAsync();
@@ -513,12 +517,12 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         var orders = await OrdersAsync();
         orders.Should().BeEquivalentTo(new List<string>?[]
         {
-            ["r:3", "r:8", "r:2", "r:1", "h:21", "h:20", "h:22", "h:23"],
-            ["h:30"],
+            [R(3), R(8), R(2), R(1), H(21), H(20), H(22), H(23)],
+            [H(30)],
             null,
-            ["r:6", "h:50", "h:51"],
+            [R(6), H(50), H(51)],
             null,
-            ["r:9"]
+            [R(9)]
         }, o => o.WithStrictOrdering());
 
         await migrator.MigrateAsync("20261120221811_AddMadeItDays");
@@ -644,6 +648,16 @@ public class PostgresMigrationTests(PostgresFixture postgres)
 
     private static async Task<DateOnly> CurrentDateAsync(EmberDbContext db)
         => (await db.Database.SqlQueryRaw<DateOnly>("SELECT CURRENT_DATE AS \"Value\"").ToListAsync()).Single();
+
+    /// <summary>
+    /// Marks rows seeded with <see cref="Ids.LegacyId"/> of <paramref name="numbers"/> as rows from before UUID ids, so migrating down
+    /// past <see cref="UseUuidIds"/> gives them those ints back.
+    /// </summary>
+    private static async Task KeepLegacyIdsAsync(EmberDbContext db, string table, IdKind kind, IEnumerable<int> numbers)
+    {
+        foreach (var n in numbers)
+            await db.Database.ExecuteSqlRawAsync($"UPDATE \"{table}\" SET \"LegacyId\" = {n} WHERE \"Id\" = '{Ids.LegacyId(kind, n)}'");
+    }
 
     [DockerFact]
     public async Task UpgradingAnExistingDatabase_FillsNextReminderForHabitsWithAReminder()

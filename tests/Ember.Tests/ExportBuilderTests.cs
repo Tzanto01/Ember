@@ -33,12 +33,12 @@ public class ExportBuilderTests
         };
 
         var logged = HabitFactory.Make((1, true), (2, false));
-        logged.Id = 10;
+        logged.Id = TestIds.Habit(10);
         logged.Name = "Read";
         logged.Logs.First().GuildId = 123456789012345678;
 
         var unlogged = HabitFactory.Make();
-        unlogged.Id = 11;
+        unlogged.Id = TestIds.Habit(11);
         unlogged.Name = "Stretch";
         unlogged.ReminderTime = new TimeOnly(8, 30);
         unlogged.NextReminderUtc = new DateTime(2025, 6, 19, 6, 30, 0, DateTimeKind.Utc);
@@ -59,23 +59,23 @@ public class ExportBuilderTests
         read.FrequencyType = FrequencyType.Weekdays;
         read.Days = ScheduleDays.Sun | ScheduleDays.Mon | ScheduleDays.Wed;
         read.TimesPerDay = 3;
-        read.RoutineId = 7;
+        read.RoutineId = TestIds.Routine(7);
         read.RoutinePosition = 1;
         read.Logs.First().Count = 2;
         var stretch = user.Habits.Last();
-        stretch.RoutineId = 7;
+        stretch.RoutineId = TestIds.Routine(7);
         stretch.RoutinePosition = 0;
         user.Routines.Add(new Routine
         {
-            Id = 7, Name = "Morning", ReminderTime = new TimeOnly(7, 30),
+            Id = TestIds.Routine(7), Name = "Morning", ReminderTime = new TimeOnly(7, 30),
             NextReminderUtc = new DateTime(2025, 6, 19, 5, 30, 0, DateTimeKind.Utc),
             ReminderExclusions = ["discord", "phone-4"],
             CreatedAt = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Utc),
         });
         user.DayNotes.Add(new DayNote { Date = new DateOnly(2025, 6, 17), Text = "=cmd|' /C calc'!A0", Mood = "custom:5" });
         user.DayNotes.Add(new DayNote { Date = new DateOnly(2025, 6, 18), CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
-        user.Moods.Add(new Mood { Id = 5, Label = "Proud", Emoji = "🦁", Archived = true, CreatedAt = new DateTime(2025, 6, 2, 0, 0, 0, DateTimeKind.Utc) });
-        user.Moods.Add(new Mood { Id = 6, CipherVersion = 1, CipherIv = "bWl2", CipherText = "bWN0", CreatedAt = new DateTime(2025, 6, 3, 0, 0, 0, DateTimeKind.Utc) });
+        user.Moods.Add(new Mood { Id = TestIds.Mood(5), Label = "Proud", Emoji = "🦁", Archived = true, CreatedAt = new DateTime(2025, 6, 2, 0, 0, 0, DateTimeKind.Utc) });
+        user.Moods.Add(new Mood { Id = TestIds.Mood(6), CipherVersion = 1, CipherIv = "bWl2", CipherText = "bWN0", CreatedAt = new DateTime(2025, 6, 3, 0, 0, 0, DateTimeKind.Utc) });
         user.JournalKey = new JournalKey
         {
             Version = 3, TurningOff = true,
@@ -123,7 +123,7 @@ public class ExportBuilderTests
     private static User UserWithLetGoHabit()
     {
         var user = SampleUser();
-        var letGo = new Habit { Id = 12, Name = "Coffee", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2025, 5, 1, 8, 0, 0, DateTimeKind.Utc) };
+        var letGo = new Habit { Id = TestIds.Habit(12), Name = "Coffee", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2025, 5, 1, 8, 0, 0, DateTimeKind.Utc) };
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2025, 6, 10), Count = 2, Reasons = ["stressed", "bored"] });
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2025, 6, 2), Count = 1, Reasons = [] });
         user.Habits.Add(letGo);
@@ -155,7 +155,7 @@ public class ExportBuilderTests
     public void Export_CarriesEachHabitsMadeItDaysOldestFirst_InFullAndDiscordJsonAndInCsv()
     {
         var user = UserWithLetGoHabit();
-        var letGo = user.Habits.Single(h => h.Id == 12);
+        var letGo = user.Habits.Single(h => h.Id == TestIds.Habit(12));
         letGo.MadeItDays.Add(new MadeItDay { Date = new DateOnly(2025, 6, 12) });
         letGo.MadeItDays.Add(new MadeItDay { Date = new DateOnly(2025, 6, 4) });
 
@@ -210,9 +210,9 @@ public class ExportBuilderTests
             new DateTime(2025, 6, 17, 9, 0, 0, DateTimeKind.Utc), new DateTime(2025, 6, 18, 7, 45, 0, DateTimeKind.Utc),
             new DateTime(2025, 6, 1, 12, 0, 0, DateTimeKind.Utc), "2026-10", new DateOnly(2025, 6, 1), false, 30, true, "de", true, ["streaks", "routines"],
             ConsentWithdrawnAt: new DateTime(2025, 6, 2, 8, 0, 0, DateTimeKind.Utc)));
-        doc.Habits.Should().HaveCount(2).And.Contain(h => h.Id == 11 && h.ReminderTime == new TimeOnly(8, 30)
+        doc.Habits.Should().HaveCount(2).And.Contain(h => h.Id == TestIds.Habit(11) && h.ReminderTime == new TimeOnly(8, 30)
             && h.NextReminderUtc == new DateTime(2025, 6, 19, 6, 30, 0, DateTimeKind.Utc));
-        doc.Logs.Should().HaveCount(2).And.Contain(l => l.HabitId == 10 && l.GuildId == "123456789012345678");
+        doc.Logs.Should().HaveCount(2).And.Contain(l => l.HabitId == TestIds.Habit(10) && l.GuildId == "123456789012345678");
         doc.DayMarks.Should().Equal(new ExportBuilder.DayMarkRecord(new DateOnly(2025, 6, 16), "low_day"));
     }
 
@@ -225,15 +225,15 @@ public class ExportBuilderTests
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower })!;
 
         doc.Settings.TwoFactorEnabled.Should().BeTrue();
-        var read = doc.Habits.Single(h => h.Id == 10);
+        var read = doc.Habits.Single(h => h.Id == TestIds.Habit(10));
         read.Days.Should().Equal("mon", "wed", "sun");
-        (read.TimesPerDay, read.RoutineId, read.RoutinePosition, read.Frequency).Should().Be((3, 7, 1, "weekdays"));
-        var stretch = doc.Habits.Single(h => h.Id == 11);
+        (read.TimesPerDay, read.RoutineId, read.RoutinePosition, read.Frequency).Should().Be((3, TestIds.Routine(7), 1, "weekdays"));
+        var stretch = doc.Habits.Single(h => h.Id == TestIds.Habit(11));
         (stretch.Days, stretch.RoutinePosition).Should().Be((null, 0));
-        doc.Logs.Single(l => l.HabitId == 10 && l.GuildId != null).Count.Should().Be(2);
+        doc.Logs.Single(l => l.HabitId == TestIds.Habit(10) && l.GuildId != null).Count.Should().Be(2);
 
         var routine = doc.Routines.Should().ContainSingle().Subject;
-        routine.Should().BeEquivalentTo(new ExportBuilder.RoutineRecord(7, "Morning", new TimeOnly(7, 30),
+        routine.Should().BeEquivalentTo(new ExportBuilder.RoutineRecord(TestIds.Routine(7), "Morning", new TimeOnly(7, 30),
             new DateTime(2025, 6, 19, 5, 30, 0, DateTimeKind.Utc), ["discord", "phone-4"],
             new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Utc)), o => o.WithStrictOrdering());
 
@@ -244,8 +244,8 @@ public class ExportBuilderTests
         }, o => o.WithStrictOrdering());
         doc.Moods.Should().BeEquivalentTo(new[]
         {
-            new ExportBuilder.MoodRecord(5, "Proud", "🦁", true, null, new DateTime(2025, 6, 2, 0, 0, 0, DateTimeKind.Utc)),
-            new ExportBuilder.MoodRecord(6, null, null, false, new ExportBuilder.EncryptedRecord(1, "bWl2", "bWN0"),
+            new ExportBuilder.MoodRecord(TestIds.Mood(5), "Proud", "🦁", true, null, new DateTime(2025, 6, 2, 0, 0, 0, DateTimeKind.Utc)),
+            new ExportBuilder.MoodRecord(TestIds.Mood(6), null, null, false, new ExportBuilder.EncryptedRecord(1, "bWl2", "bWN0"),
                 new DateTime(2025, 6, 3, 0, 0, 0, DateTimeKind.Utc)),
         }, o => o.WithStrictOrdering());
         doc.JournalKey.Should().BeEquivalentTo(new ExportBuilder.JournalKeyRecord(3, true,

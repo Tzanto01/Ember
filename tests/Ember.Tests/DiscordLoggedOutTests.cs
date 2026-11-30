@@ -53,7 +53,7 @@ public class DiscordLoggedOutTests
 
     private static Habit DueHabit(int id, long user) => new()
     {
-        Id = id, UserId = TestUsers.Id(user), Name = $"Habit {id}", ReminderTime = new TimeOnly(8, 0), NextReminderUtc = Now.UtcDateTime,
+        Id = TestIds.Habit(id), UserId = TestUsers.Id(user), Name = $"Habit {id}", ReminderTime = new TimeOnly(8, 0), NextReminderUtc = Now.UtcDateTime,
         CreatedAt = Now.UtcDateTime.AddDays(-30),
     };
 
@@ -87,7 +87,7 @@ public class DiscordLoggedOutTests
 
         host.Discord.Messages.Should().BeEmpty();
         push.Requests.Should().BeEmpty();
-        (await DbAsync(host, db => db.Habits.Where(h => h.Id == 1).Select(h => h.NextReminderUtc).SingleAsync())).Should().Be(Now.UtcDateTime);
+        (await DbAsync(host, db => db.Habits.Where(h => h.Id == TestIds.Habit(1)).Select(h => h.NextReminderUtc).SingleAsync())).Should().Be(Now.UtcDateTime);
         var user = await DbAsync(host, db => db.Users.AsNoTracking().SingleAsync());
         (user.DmFailureCount, user.DmRemindersPausedAt).Should().Be((0, (DateTime?)null));
 
@@ -95,7 +95,7 @@ public class DiscordLoggedOutTests
         await RunDispatchAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
-        (await DbAsync(host, db => db.Habits.Where(h => h.Id == 1).Select(h => h.NextReminderUtc).SingleAsync())).Should().BeAfter(time.GetUtcNow().UtcDateTime);
+        (await DbAsync(host, db => db.Habits.Where(h => h.Id == TestIds.Habit(1)).Select(h => h.NextReminderUtc).SingleAsync())).Should().BeAfter(time.GetUtcNow().UtcDateTime);
     }
 
     [DockerFact]
@@ -109,7 +109,7 @@ public class DiscordLoggedOutTests
 
         host.Discord.Messages.Should().BeEmpty();
         push.Requests.Should().ContainSingle();
-        (await DbAsync(host, db => db.Habits.Where(h => h.Id == 1).Select(h => h.NextReminderUtc).SingleAsync())).Should().BeAfter(Now.UtcDateTime);
+        (await DbAsync(host, db => db.Habits.Where(h => h.Id == TestIds.Habit(1)).Select(h => h.NextReminderUtc).SingleAsync())).Should().BeAfter(Now.UtcDateTime);
         (await DbAsync(host, db => db.Users.Select(u => u.DmFailureCount).SingleAsync())).Should().Be(0);
     }
 
@@ -124,7 +124,7 @@ public class DiscordLoggedOutTests
         await RunDispatchAsync(host);
 
         push.Requests.Should().ContainSingle();
-        (await DbAsync(host, db => db.Habits.Where(h => h.Id == 1).Select(h => h.NextReminderUtc).SingleAsync())).Should().Be(Now.UtcDateTime);
+        (await DbAsync(host, db => db.Habits.Where(h => h.Id == TestIds.Habit(1)).Select(h => h.NextReminderUtc).SingleAsync())).Should().Be(Now.UtcDateTime);
         (await DbAsync(host, db => db.Users.Select(u => u.DmFailureCount).SingleAsync())).Should().Be(0);
 
         host.Discord.IsLoggedIn = true;
@@ -145,10 +145,10 @@ public class DiscordLoggedOutTests
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Routines.Add(new Routine
             {
-                Id = 1, UserId = TestUsers.Id(10), Name = "Morning", ReminderTime = new TimeOnly(8, 0), NextReminderUtc = Now.UtcDateTime,
+                Id = TestIds.Routine(1), UserId = TestUsers.Id(10), Name = "Morning", ReminderTime = new TimeOnly(8, 0), NextReminderUtc = Now.UtcDateTime,
             });
             await db.SaveChangesAsync();
-            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, 1));
+            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, TestIds.Routine(1)));
         });
 
         await RunDispatchAsync(host);
@@ -187,7 +187,7 @@ public class DiscordLoggedOutTests
         host.Discord.IsLoggedIn = true;
         await RunDispatchAsync(host);
         host.Discord.Messages.Should().ContainSingle();
-        await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().CheckInAsync(TestUsers.Id(10), 1, DateOnly.FromDateTime(Now.UtcDateTime), true));
+        await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().CheckInAsync(TestUsers.Id(10), TestIds.Habit(1), DateOnly.FromDateTime(Now.UtcDateTime), true));
 
         host.Discord.IsLoggedIn = false;
         time.Advance(TimeSpan.FromMinutes(1));

@@ -55,7 +55,7 @@ public class WebPushReminderTests
                 db.Users.Add(user);
                 db.Habits.Add(new Habit
                 {
-                    Id = (int)seed.Id, UserId = user.Id, Name = $"Habit {seed.Id}", ReminderTime = new TimeOnly(9, 0),
+                    Id = TestIds.Habit((int)seed.Id), UserId = user.Id, Name = $"Habit {seed.Id}", ReminderTime = new TimeOnly(9, 0),
                     NextReminderUtc = Now.UtcDateTime, CreatedAt = Now.UtcDateTime.AddDays(-30),
                     ReminderExclusions = seed.Discord ? [] : [ReminderDestinations.Discord],
                     Kind = seed.LetGo ? HabitKind.LetGo : HabitKind.Build,
@@ -72,7 +72,7 @@ public class WebPushReminderTests
             await db.SaveChangesAsync();
             foreach (var seed in seeds.Where(s => !s.Push))
             {
-                var habit = await db.Habits.SingleAsync(h => h.Id == (int)seed.Id);
+                var habit = await db.Habits.SingleAsync(h => h.Id == TestIds.Habit((int)seed.Id));
                 habit.ReminderExclusions = [.. habit.ReminderExclusions,
                     .. db.PushSubscriptions.Where(s => s.UserId == habit.UserId).Select(s => s.Id).AsEnumerable().Select(ReminderDestinations.Browser)];
             }
@@ -87,7 +87,7 @@ public class WebPushReminderTests
     private static Task<User> UserAsync(IntegrationTestHost host, long id)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.SingleAsync(u => u.Id == TestUsers.Id(id)));
 
-    private static Task<DateTime?> NextReminderAsync(IntegrationTestHost host, int habitId)
+    private static Task<DateTime?> NextReminderAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Habits
             .Where(h => h.Id == habitId).Select(h => h.NextReminderUtc).SingleAsync());
 
@@ -124,8 +124,8 @@ public class WebPushReminderTests
 
         host.Discord.Messages.Select(m => m.UserId).Should().BeEquivalentTo([10UL, 30UL]);
         push.Endpoints.Should().BeEquivalentTo([Endpoint("u20a"), Endpoint("u20b"), Endpoint("u30"), Endpoint("u60")]);
-        (await NextReminderAsync(host, 40)).Should().Be(TomorrowNineBerlin);
-        (await NextReminderAsync(host, 50)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(40))).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(50))).Should().Be(TomorrowNineBerlin);
         (await UserAsync(host, 60)).DmFailureCount.Should().Be(0);
     }
 
@@ -139,7 +139,7 @@ public class WebPushReminderTests
 
         host.Discord.Messages.Should().BeEmpty();
         push.Requests.Should().BeEmpty();
-        (await NextReminderAsync(host, 10)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(10))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -153,7 +153,7 @@ public class WebPushReminderTests
 
         host.Discord.Messages.Should().ContainSingle();
         push.Requests.Should().ContainSingle();
-        (await NextReminderAsync(host, 30)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(30))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -226,7 +226,7 @@ public class WebPushReminderTests
                 UserId = TestUsers.Id(20), Name = "A much longer routine name than any habit", ReminderTime = new TimeOnly(9, 0),
                 NextReminderUtc = Now.UtcDateTime,
             };
-            routine.Habits.Add(await db.Habits.SingleAsync(h => h.Id == 20));
+            routine.Habits.Add(await db.Habits.SingleAsync(h => h.Id == TestIds.Habit(20)));
             db.Routines.Add(routine);
             await db.SaveChangesAsync();
             return routine.Id;
@@ -240,12 +240,12 @@ public class WebPushReminderTests
         push.Endpoints.Should().BeEquivalentTo([Endpoint("routine"), Endpoint("habit")]);
         var token = await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().ReminderActionTokens.SingleAsync());
         token.UserId.Should().Be(TestUsers.Id(30));
-        token.HabitId.Should().Be(30);
+        token.HabitId.Should().Be(TestIds.Habit(30));
         token.Day.Should().Be(new DateOnly(2027, 1, 15));
         token.ExpiresUtc.Should().Be(new DateTime(2027, 1, 16, 9, 0, 0, DateTimeKind.Utc));
         token.UsedUtc.Should().BeNull();
         token.TokenHash.Should().HaveCount(32);
-        var withToken = WebPushSender.BuildPayload("A gentle nudge from Ember", new string('x', 43), WebPushSender.HabitTag(30));
+        var withToken = WebPushSender.BuildPayload("A gentle nudge from Ember", new string('x', 43), WebPushSender.HabitTag(TestIds.Habit(30)));
         var plain = WebPushSender.BuildPayload("A gentle nudge from Ember", tag: WebPushSender.RoutineTag(routineId));
         var bodyLength = (string endpoint) => push.Requests.Single(r => r.Endpoint == Endpoint(endpoint)).BodyLength;
         (bodyLength("habit") - bodyLength("routine")).Should().Be(withToken.Length - plain.Length);
@@ -284,9 +284,9 @@ public class WebPushReminderTests
         push.Endpoints.Should().Equal(Endpoint("build"), Endpoint("letgo"));
         var length = (string endpoint) => push.Requests.Single(r => r.Endpoint == Endpoint(endpoint)).BodyLength;
         var expected = WebPushSender.BuildPayload(Ember.Bot.BotTexts.English.Get("letgo.reminder.nameless"),
-            tag: WebPushSender.HabitTag(40), url: "/history/40").Length;
+            tag: WebPushSender.HabitTag(TestIds.Habit(40)), url: "/history/40").Length;
         var build = WebPushSender.BuildPayload(Ember.Bot.BotTexts.English.Get("push.reminder.first"),
-            new string('x', 43), WebPushSender.HabitTag(30)).Length;
+            new string('x', 43), WebPushSender.HabitTag(TestIds.Habit(30))).Length;
         (length("letgo") - length("build")).Should().Be(expected - build);
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().ReminderActionTokens.CountAsync())).Should().Be(1);
         (await PushRemindersAsync(host)).Should().Be(1);
@@ -317,14 +317,14 @@ public class WebPushReminderTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            await db.Habits.Where(h => h.Id == 30).ExecuteUpdateAsync(s => s.SetProperty(h => h.Name, "Stretch for ten minutes"));
+            await db.Habits.Where(h => h.Id == TestIds.Habit(30)).ExecuteUpdateAsync(s => s.SetProperty(h => h.Name, "Stretch for ten minutes"));
             await db.PushSubscriptions.Where(s => s.Endpoint == Endpoint("named"))
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.ShowNames, true));
         });
 
         await RunJobAsync(host);
 
-        var tag = WebPushSender.HabitTag(30);
+        var tag = WebPushSender.HabitTag(TestIds.Habit(30));
         var bodyLength = (string endpoint) => push.Requests.Single(r => r.Endpoint == Endpoint(endpoint)).BodyLength;
         (bodyLength("named") - bodyLength("generic")).Should().Be(
             WebPushSender.BuildPayload("A gentle nudge for Stretch for ten minutes", tag: tag).Length
@@ -356,7 +356,7 @@ public class WebPushReminderTests
         push.Requests.Should().BeEmpty();
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().ReminderActionTokens.CountAsync())).Should().Be(0);
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().PushReminders.CountAsync())).Should().Be(0);
-        (await NextReminderAsync(host, 30)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(30))).Should().Be(TomorrowNineBerlin);
     }
 
     [Fact]
@@ -424,7 +424,7 @@ public class WebPushReminderTests
     private static Task<int> SubscriptionIdAsync(IntegrationTestHost host, string endpoint)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().PushSubscriptions.Where(s => s.Endpoint == endpoint).Select(s => s.Id).SingleAsync());
 
-    private static async Task ExcludeAsync(IntegrationTestHost host, int habitId, params string[] endpoints)
+    private static async Task ExcludeAsync(IntegrationTestHost host, Guid habitId, params string[] endpoints)
     {
         var ids = new List<string>();
         foreach (var endpoint in endpoints) ids.Add(ReminderDestinations.Browser(await SubscriptionIdAsync(host, endpoint)));
@@ -432,7 +432,7 @@ public class WebPushReminderTests
             .ExecuteUpdateAsync(s => s.SetProperty(h => h.ReminderExclusions, ids)));
     }
 
-    private static Task LogAsync(IntegrationTestHost host, int habitId, DateOnly date)
+    private static Task LogAsync(IntegrationTestHost host, Guid habitId, DateOnly date)
         => host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
@@ -450,7 +450,7 @@ public class WebPushReminderTests
     {
         var (host, push, time) = await CreateAsync(new Seed(20, [Endpoint("a"), Endpoint("b")], Discord: false));
         await using var hostScope = host;
-        await ExcludeAsync(host, 20, Endpoint("a"));
+        await ExcludeAsync(host, TestIds.Habit(20), Endpoint("a"));
         await SetSecondReminderAsync(host, 20, 15);
 
         await RunJobAsync(host);
@@ -470,7 +470,7 @@ public class WebPushReminderTests
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Habits.Add(new Habit
             {
-                Id = 21, UserId = TestUsers.Id(20), Name = "Habit 21", ReminderTime = new TimeOnly(9, 0),
+                Id = TestIds.Habit(21), UserId = TestUsers.Id(20), Name = "Habit 21", ReminderTime = new TimeOnly(9, 0),
                 NextReminderUtc = Now.UtcDateTime, CreatedAt = Now.UtcDateTime.AddDays(-30),
             });
             await db.SaveChangesAsync();
@@ -495,7 +495,7 @@ public class WebPushReminderTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Select(m => m.UserId).Should().Equal(30UL);
-        (await NextReminderAsync(host, 10)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(10))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -503,19 +503,19 @@ public class WebPushReminderTests
     {
         var (host, push, _) = await CreateAsync(new Seed(20, [Endpoint("a"), Endpoint("b")], Discord: false));
         await using var hostScope = host;
-        await ExcludeAsync(host, 20, Endpoint("b"));
+        await ExcludeAsync(host, TestIds.Habit(20), Endpoint("b"));
         await RunJobAsync(host);
         (await PushRemindersAsync(host)).Should().Be(1);
         await RunJobAsync(host);
         push.Requests.Should().ContainSingle();
 
-        await LogAsync(host, 20, Today);
+        await LogAsync(host, TestIds.Habit(20), Today);
         await RunJobAsync(host);
         await RunJobAsync(host);
 
         var requests = push.Requests;
         requests.Select(r => r.Endpoint).Should().Equal(Endpoint("a"), Endpoint("a"));
-        var tag = WebPushSender.HabitTag(20);
+        var tag = WebPushSender.HabitTag(TestIds.Habit(20));
         (requests[1].BodyLength - requests[0].BodyLength).Should()
             .Be(WebPushSender.ClearPayload(tag).Length - WebPushSender.BuildPayload("A gentle nudge from Ember", tag: tag).Length);
         (await PushRemindersAsync(host)).Should().Be(0);
@@ -563,7 +563,7 @@ public class WebPushReminderTests
             foreach (var id in new[] { 21, 22 })
                 db.Habits.Add(new Habit
                 {
-                    Id = id, UserId = TestUsers.Id(20), Name = $"Habit {id}", ReminderTime = new TimeOnly(9, 0),
+                    Id = TestIds.Habit(id), UserId = TestUsers.Id(20), Name = $"Habit {id}", ReminderTime = new TimeOnly(9, 0),
                     NextReminderUtc = Now.UtcDateTime, CreatedAt = Now.UtcDateTime.AddDays(-30),
                 });
             return await db.SaveChangesAsync();
@@ -595,10 +595,10 @@ public class WebPushReminderTests
             await db.SaveChangesAsync();
             db.Habits.Add(new Habit
             {
-                Id = 21, UserId = TestUsers.Id(20), Name = "Habit 21", RoutineId = routine.Id, RoutinePosition = 1,
+                Id = TestIds.Habit(21), UserId = TestUsers.Id(20), Name = "Habit 21", RoutineId = routine.Id, RoutinePosition = 1,
                 CreatedAt = Now.UtcDateTime.AddDays(-30), FrequencyType = FrequencyType.Weekdays, Days = ScheduleDays.Mon,
             });
-            var member = await db.Habits.SingleAsync(h => h.Id == 20);
+            var member = await db.Habits.SingleAsync(h => h.Id == TestIds.Habit(20));
             (member.RoutineId, member.ReminderTime, member.NextReminderUtc) = (routine.Id, null, null);
             await db.SaveChangesAsync();
             return routine.Id;
@@ -606,7 +606,7 @@ public class WebPushReminderTests
         await RunJobAsync(host);
         push.Requests.Should().ContainSingle();
 
-        await LogAsync(host, 20, Today);
+        await LogAsync(host, TestIds.Habit(20), Today);
         await RunJobAsync(host);
 
         var requests = push.Requests.Should().HaveCount(2).And.Subject.ToList();
@@ -633,12 +633,12 @@ public class WebPushReminderTests
             await db.SaveChangesAsync();
             var skipped = new Habit
             {
-                Id = 21, UserId = TestUsers.Id(20), Name = "Habit 21", RoutineId = routine.Id, RoutinePosition = 1,
+                Id = TestIds.Habit(21), UserId = TestUsers.Id(20), Name = "Habit 21", RoutineId = routine.Id, RoutinePosition = 1,
                 CreatedAt = Now.UtcDateTime.AddDays(-30),
             };
             skipped.Logs.Add(new HabitLog { Date = Today, Count = 0, Completed = false, Skipped = true });
             db.Habits.Add(skipped);
-            var member = await db.Habits.SingleAsync(h => h.Id == 20);
+            var member = await db.Habits.SingleAsync(h => h.Id == TestIds.Habit(20));
             (member.RoutineId, member.ReminderTime, member.NextReminderUtc) = (routine.Id, null, null);
             await db.SaveChangesAsync();
             return routine.Id;
@@ -646,7 +646,7 @@ public class WebPushReminderTests
         await RunJobAsync(host);
         push.Requests.Should().ContainSingle();
 
-        await LogAsync(host, 20, Today);
+        await LogAsync(host, TestIds.Habit(20), Today);
         await RunJobAsync(host);
 
         var requests = push.Requests.Should().HaveCount(2).And.Subject.ToList();
@@ -671,7 +671,7 @@ public class WebPushReminderTests
             };
             db.Routines.Add(routine);
             await db.SaveChangesAsync();
-            var member = await db.Habits.SingleAsync(h => h.Id == 20);
+            var member = await db.Habits.SingleAsync(h => h.Id == TestIds.Habit(20));
             (member.RoutineId, member.ReminderTime, member.NextReminderUtc) = (routine.Id, null, null);
             await db.SaveChangesAsync();
             return routine.Id;
@@ -682,7 +682,7 @@ public class WebPushReminderTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            db.HabitLogs.Add(new HabitLog { HabitId = 20, Date = Today, Count = 0, Completed = false, Skipped = true });
+            db.HabitLogs.Add(new HabitLog { HabitId = TestIds.Habit(20), Date = Today, Count = 0, Completed = false, Skipped = true });
             await db.SaveChangesAsync();
         });
         await RunJobAsync(host);
@@ -714,10 +714,10 @@ public class WebPushReminderTests
             await db.SaveChangesAsync();
             db.Habits.Add(new Habit
             {
-                Id = 21, UserId = TestUsers.Id(20), Name = "Habit 21", RoutineId = routine.Id, RoutinePosition = 1,
+                Id = TestIds.Habit(21), UserId = TestUsers.Id(20), Name = "Habit 21", RoutineId = routine.Id, RoutinePosition = 1,
                 CreatedAt = Now.UtcDateTime.AddDays(-30),
             });
-            var member = await db.Habits.SingleAsync(h => h.Id == 20);
+            var member = await db.Habits.SingleAsync(h => h.Id == TestIds.Habit(20));
             (member.RoutineId, member.ReminderTime, member.NextReminderUtc) = (routine.Id, null, null);
             await db.SaveChangesAsync();
             return routine.Id;
@@ -726,10 +726,10 @@ public class WebPushReminderTests
         push.Requests.Should().ContainSingle();
         (await PushRemindersAsync(host)).Should().Be(1);
 
-        await LogAsync(host, 20, Today);
+        await LogAsync(host, TestIds.Habit(20), Today);
         await RunJobAsync(host);
         push.Requests.Should().ContainSingle();
-        await LogAsync(host, 21, Today);
+        await LogAsync(host, TestIds.Habit(21), Today);
         await RunJobAsync(host);
         await RunJobAsync(host);
 

@@ -17,7 +17,7 @@ public class CheckInCountTests
     private const ulong UserId = 1801;
     private static readonly DateOnly Today = new(2027, 1, 13);
 
-    private static async Task<(IntegrationTestHost Host, int HabitId)> CreateAsync(int timesPerDay)
+    private static async Task<(IntegrationTestHost Host, Guid HabitId)> CreateAsync(int timesPerDay)
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 5, 12, 0, 0, TimeSpan.Zero));
         var host = await IntegrationTestHost.CreateAsync(start: false, time: time);
@@ -32,7 +32,7 @@ public class CheckInCountTests
         return (host, habitId);
     }
 
-    private static Task<List<(DateOnly Date, int Count, bool Completed)>> LogsAsync(IntegrationTestHost host, int habitId)
+    private static Task<List<(DateOnly Date, int Count, bool Completed)>> LogsAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(async sp => (await sp.GetRequiredService<EmberDbContext>().HabitLogs
                 .Where(l => l.HabitId == habitId).OrderBy(l => l.Date).ToListAsync())
             .Select(l => (l.Date, l.Count, l.Completed)).ToList());
@@ -168,7 +168,7 @@ public class CheckInCountTests
         (await LogsAsync(host, habitId)).Should().Equal((Today, 2, true));
     }
 
-    private static Task<List<(DateOnly Date, int Count, bool Completed, bool Skipped)>> SkipLogsAsync(IntegrationTestHost host, int habitId)
+    private static Task<List<(DateOnly Date, int Count, bool Completed, bool Skipped)>> SkipLogsAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(async sp => (await sp.GetRequiredService<EmberDbContext>().HabitLogs
                 .Where(l => l.HabitId == habitId).OrderBy(l => l.Date).ToListAsync())
             .Select(l => (l.Date, l.Count, l.Completed, l.Skipped)).ToList());

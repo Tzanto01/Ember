@@ -112,8 +112,8 @@ public class PostgresIdentityMigrationTests(PostgresFixture postgres)
         (await service.GetHabitsAsync(await TestUsers.UserIdAsync(sp, (ulong)Alice))).Select(h => h.Name).Should().Equal("Stretch", "Read");
         (await sp.GetRequiredService<ConsentService>().HasHealthDataConsentAsync(await TestUsers.UserIdAsync(sp, (ulong)Alice))).Should().BeTrue();
         await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, (ulong)Bob));
-        (await service.CheckInAsync(await TestUsers.UserIdAsync(sp, (ulong)Bob), 3, new DateOnly(2026, 10, 4), completed: true)).Should().Be(DayEditResult.Saved);
-        (await service.CheckInAsync(await TestUsers.UserIdAsync(sp, (ulong)Bob), 1, new DateOnly(2026, 10, 4), completed: true)).Should().Be(DayEditResult.HabitNotFound, "habit 1 is Alice's");
+        (await service.CheckInAsync(await TestUsers.UserIdAsync(sp, (ulong)Bob), TestIds.Habit(3), new DateOnly(2026, 10, 4), completed: true)).Should().Be(DayEditResult.Saved);
+        (await service.CheckInAsync(await TestUsers.UserIdAsync(sp, (ulong)Bob), TestIds.Habit(1), new DateOnly(2026, 10, 4), completed: true)).Should().Be(DayEditResult.HabitNotFound, "habit 1 is Alice's");
 
         var dave = await service.ResolveOrCreateDiscordUserAsync(1);
         dave.Should().NotBe(Guid.Empty);

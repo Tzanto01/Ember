@@ -160,7 +160,7 @@ public class BotLanguageTests
     public void German_history_grid_shows_German_day_and_date_labels()
     {
         var day = new DateOnly(2026, 11, 13);
-        var grid = HistoryModule.BuildGrid(BotTexts.For("de"), 1, 2, [new HabitDay(day, DayState.NotDone, null, 0)], new HashSet<DateOnly> { day });
+        var grid = HistoryModule.BuildGrid(BotTexts.For("de"), 1, TestIds.Habit(2), [new HabitDay(day, DayState.NotDone, null, 0)], new HashSet<DateOnly> { day });
         var components = grid.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).ToList();
 
         components.OfType<ButtonComponent>().Single().Label.Should().Be("Fr 13. ▫️");

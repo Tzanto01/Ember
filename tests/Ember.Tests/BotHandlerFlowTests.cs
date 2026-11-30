@@ -31,7 +31,7 @@ public class BotHandlerFlowTests
 
     private static Task<IntegrationTestHost> HostAsync() => IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
 
-    private static async Task<int> SeedHabitAsync(IntegrationTestHost host, string name = "Walk", HabitKind kind = HabitKind.Build, bool consent = true)
+    private static async Task<Guid> SeedHabitAsync(IntegrationTestHost host, string name = "Walk", HabitKind kind = HabitKind.Build, bool consent = true)
         => await host.WithScopeAsync(async sp =>
         {
             var service = sp.GetRequiredService<HabitService>();
@@ -75,7 +75,7 @@ public class BotHandlerFlowTests
     private static Task<BotReplies> PrivacyAsync(IntegrationTestHost host, Func<RecordingPrivacyModule, Task> call, ulong user = User, bool slash = false)
         => DriveAsync(host, (sp, r) => new RecordingPrivacyModule(sp, r), call, user, slash);
 
-    private static Task<Habit> HabitAsync(IntegrationTestHost host, int habitId)
+    private static Task<Habit> HabitAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Habits.AsNoTracking().SingleAsync(h => h.Id == habitId));
 
     private static Task<User> AccountAsync(IntegrationTestHost host)

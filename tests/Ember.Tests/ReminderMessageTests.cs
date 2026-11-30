@@ -46,7 +46,7 @@ public class ReminderMessageTests
 
     private static Habit DueHabit(int id, TimeOnly? reminderTime = null, DateTime? nextUtc = null) => new()
     {
-        Id = id,
+        Id = TestIds.Habit(id),
         UserId = TestUsers.Id(DiscordUser),
         Name = $"Habit {id}",
         ReminderTime = reminderTime ?? new TimeOnly(9, 0),
@@ -60,11 +60,11 @@ public class ReminderMessageTests
     private static Task<List<ReminderMessage>> OpenMessagesAsync(IntegrationTestHost host)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().ReminderMessages.AsNoTracking().ToListAsync());
 
-    private static Task<DateTime?> SecondReminderAsync(IntegrationTestHost host, int habitId)
+    private static Task<DateTime?> SecondReminderAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Habits
             .Where(h => h.Id == habitId).Select(h => h.SecondReminderUtc).SingleAsync());
 
-    private static Task CheckInAsync(IntegrationTestHost host, int habitId)
+    private static Task CheckInAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>()
             .CheckInAsync(TestUsers.Id(DiscordUser), habitId, Today, completed: true));
 
@@ -102,7 +102,7 @@ public class ReminderMessageTests
         await RunJobAsync(host);
         var first = host.Discord.Messages.Single();
 
-        await CheckInAsync(host, 1);
+        await CheckInAsync(host, TestIds.Habit(1));
         time.Advance(TimeSpan.FromMinutes(1));
         await RunJobAsync(host);
         await RunJobAsync(host);
@@ -125,7 +125,7 @@ public class ReminderMessageTests
         dm.Text.Should().Be("A quiet check-in for Habit 1. If anything happened today, you can note it in Ember.");
         ButtonIds(dm.Components).Should().Equal($"discordreminders:stop:{DiscordUser}");
         (await OpenMessagesAsync(host)).Should().BeEmpty();
-        (await SecondReminderAsync(host, 1)).Should().BeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(1))).Should().BeNull();
 
         time.Advance(TimeSpan.FromMinutes(31));
         await RunJobAsync(host);
@@ -139,7 +139,7 @@ public class ReminderMessageTests
         await using var host = await CreateHostAsync(new FakeTimeProvider(Now), 0, DueHabit(1));
         await RunJobAsync(host);
 
-        await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().DeleteHabitAsync(TestUsers.Id(DiscordUser), 1));
+        await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().DeleteHabitAsync(TestUsers.Id(DiscordUser), TestIds.Habit(1)));
 
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
@@ -165,7 +165,7 @@ public class ReminderMessageTests
         (await ExpiredLine(sent)).Should().Be(ReminderDm.ClosedLine(Ember.Bot.BotTexts.English));
         (await ExpiredLine("not-a-timestamp")).Should().BeNull();
 
-        await CheckInAsync(host, 1);
+        await CheckInAsync(host, TestIds.Habit(1));
         (await ExpiredLine(sent)).Should().Be(ReminderDm.LoggedLine(Ember.Bot.BotTexts.English));
     }
 
@@ -222,14 +222,14 @@ public class ReminderMessageTests
         await RunJobAsync(host);
         host.Discord.Messages.Should().HaveCount(2);
 
-        await CheckInAsync(host, 1);
-        await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().PauseHabitAsync(TestUsers.Id(DiscordUser), 2, Today));
+        await CheckInAsync(host, TestIds.Habit(1));
+        await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().PauseHabitAsync(TestUsers.Id(DiscordUser), TestIds.Habit(2), Today));
         time.Advance(TimeSpan.FromMinutes(15));
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().HaveCount(2);
-        (await SecondReminderAsync(host, 1)).Should().BeNull();
-        (await SecondReminderAsync(host, 2)).Should().BeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(1))).Should().BeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(2))).Should().BeNull();
     }
 
     [DockerFact]
@@ -243,13 +243,13 @@ public class ReminderMessageTests
         await host.WithScopeAsync(async sp =>
         {
             var habits = sp.GetRequiredService<HabitService>();
-            await habits.CheckInAsync(TestUsers.Id(DiscordUser), 1, Today, completed: false);
-            await habits.CheckInAsync(TestUsers.Id(DiscordUser), 2, Today.AddDays(-1), completed: false);
+            await habits.CheckInAsync(TestUsers.Id(DiscordUser), TestIds.Habit(1), Today, completed: false);
+            await habits.CheckInAsync(TestUsers.Id(DiscordUser), TestIds.Habit(2), Today.AddDays(-1), completed: false);
         });
         time.Advance(TimeSpan.FromMinutes(15));
         await RunJobAsync(host);
 
-        (await SecondReminderAsync(host, 1)).Should().BeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(1))).Should().BeNull();
         host.Discord.Messages.Skip(3).Select(m => m.Text).Should().BeEquivalentTo(
             "🔔 One more nudge for **Habit 2**, in case the first one got buried. Did you get to it today?",
             "🔔 One more nudge for **Habit 3**, in case the first one got buried. Did you get to it today?");
@@ -266,15 +266,15 @@ public class ReminderMessageTests
         await using var host = await CreateHostAsync(time, 15, weekly);
         await RunJobAsync(host);
         host.Discord.Messages.Should().ContainSingle();
-        (await SecondReminderAsync(host, 1)).Should().NotBeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(1))).Should().NotBeNull();
 
         await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>()
-            .CheckInAsync(TestUsers.Id(DiscordUser), 1, Today.AddDays(-1), completed: true));
+            .CheckInAsync(TestUsers.Id(DiscordUser), TestIds.Habit(1), Today.AddDays(-1), completed: true));
         time.Advance(TimeSpan.FromMinutes(15));
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle();
-        (await SecondReminderAsync(host, 1)).Should().BeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(1))).Should().BeNull();
     }
 
     [DockerFact]
@@ -284,7 +284,7 @@ public class ReminderMessageTests
 
         await RunJobAsync(host);
 
-        (await SecondReminderAsync(host, 1)).Should().BeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(1))).Should().BeNull();
     }
 
     [DockerFact]
@@ -293,9 +293,9 @@ public class ReminderMessageTests
         var time = new FakeTimeProvider(Now);
         await using var host = await CreateHostAsync(time, 30, DueHabit(1));
         await RunJobAsync(host);
-        (await SecondReminderAsync(host, 1)).Should().Be(Now.UtcDateTime.AddMinutes(30));
+        (await SecondReminderAsync(host, TestIds.Habit(1))).Should().Be(Now.UtcDateTime.AddMinutes(30));
 
-        (await host.WithScopeAsync(sp => sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(TestUsers.Id(DiscordUser), 1, Now))).Should().BeTrue();
+        (await host.WithScopeAsync(sp => sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(TestUsers.Id(DiscordUser), TestIds.Habit(1), Now))).Should().BeTrue();
         time.Advance(TimeSpan.FromMinutes(30));
         await RunJobAsync(host);
         host.Discord.Messages.Should().HaveCount(1);
@@ -321,13 +321,13 @@ public class ReminderMessageTests
 
         await RunJobAsync(host);
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
-        (await SecondReminderAsync(host, 1)).Should().BeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(1))).Should().BeNull();
 
         time.Advance(TimeSpan.FromMinutes(30));
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle();
-        (await SecondReminderAsync(host, 2)).Should().BeNull();
+        (await SecondReminderAsync(host, TestIds.Habit(2))).Should().BeNull();
     }
 
     [DockerFact]
@@ -336,7 +336,7 @@ public class ReminderMessageTests
         var time = new FakeTimeProvider(Now);
         Habit Member(int id, int position) => new()
         {
-            Id = id,
+            Id = TestIds.Habit(id),
             UserId = TestUsers.Id(DiscordUser),
             Name = $"Habit {id}",
             RoutinePosition = position,
@@ -350,14 +350,14 @@ public class ReminderMessageTests
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Routines.Add(new Routine
             {
-                Id = 1,
+                Id = TestIds.Routine(1),
                 UserId = TestUsers.Id(DiscordUser),
                 Name = "Morning",
                 ReminderTime = new TimeOnly(9, 0),
                 NextReminderUtc = Now.UtcDateTime,
             });
             await db.SaveChangesAsync();
-            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, 1));
+            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, TestIds.Routine(1)));
         });
         await RunJobAsync(host);
         var first = host.Discord.Messages.Single();
@@ -372,7 +372,7 @@ public class ReminderMessageTests
         (await OpenMessagesAsync(host)).Should().ContainSingle().Which.Should().BeEquivalentTo(
             new { HabitId = (int?)null, RoutineId = (int?)1, second.MessageId });
 
-        await CheckInAsync(host, 1);
+        await CheckInAsync(host, TestIds.Habit(1));
         time.Advance(TimeSpan.FromHours(1));
         await RunJobAsync(host);
 
@@ -387,11 +387,11 @@ public class ReminderMessageTests
         var time = new FakeTimeProvider(Now);
         var daily = new Habit
         {
-            Id = 1, UserId = TestUsers.Id(DiscordUser), Name = "Habit 1", RoutinePosition = 0, CreatedAt = Now.UtcDateTime.AddDays(-30),
+            Id = TestIds.Habit(1), UserId = TestUsers.Id(DiscordUser), Name = "Habit 1", RoutinePosition = 0, CreatedAt = Now.UtcDateTime.AddDays(-30),
         };
         var mondays = new Habit
         {
-            Id = 2, UserId = TestUsers.Id(DiscordUser), Name = "Habit 2", RoutinePosition = 1, CreatedAt = Now.UtcDateTime.AddDays(-30),
+            Id = TestIds.Habit(2), UserId = TestUsers.Id(DiscordUser), Name = "Habit 2", RoutinePosition = 1, CreatedAt = Now.UtcDateTime.AddDays(-30),
             FrequencyType = FrequencyType.Weekdays, Days = ScheduleDays.Mon,
         };
         await using var host = await CreateHostAsync(time, 0, daily, mondays);
@@ -400,20 +400,20 @@ public class ReminderMessageTests
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Routines.Add(new Routine
             {
-                Id = 1,
+                Id = TestIds.Routine(1),
                 UserId = TestUsers.Id(DiscordUser),
                 Name = "Morning",
                 ReminderTime = new TimeOnly(9, 0),
                 NextReminderUtc = Now.UtcDateTime,
             });
             await db.SaveChangesAsync();
-            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, 1));
+            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, TestIds.Routine(1)));
         });
         await RunJobAsync(host);
         var first = host.Discord.Messages.Should().ContainSingle().Subject;
         first.Text.Should().Contain("Habit 1").And.NotContain("Habit 2");
 
-        await CheckInAsync(host, 1);
+        await CheckInAsync(host, TestIds.Habit(1));
         time.Advance(TimeSpan.FromMinutes(1));
         await RunJobAsync(host);
 
@@ -427,7 +427,7 @@ public class ReminderMessageTests
         var time = new FakeTimeProvider(Now);
         Habit Member(int id, int position) => new()
         {
-            Id = id,
+            Id = TestIds.Habit(id),
             UserId = TestUsers.Id(DiscordUser),
             Name = $"Habit {id}",
             RoutinePosition = position,
@@ -441,19 +441,19 @@ public class ReminderMessageTests
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Routines.Add(new Routine
             {
-                Id = 1,
+                Id = TestIds.Routine(1),
                 UserId = TestUsers.Id(DiscordUser),
                 Name = "Morning",
                 ReminderTime = new TimeOnly(9, 0),
                 NextReminderUtc = Now.UtcDateTime,
             });
             await db.SaveChangesAsync();
-            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, 1));
+            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, TestIds.Routine(1)));
         });
         await RunJobAsync(host);
         var first = host.Discord.Messages.Single();
 
-        await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().PauseHabitAsync(TestUsers.Id(DiscordUser), 1, Today));
+        await host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>().PauseHabitAsync(TestUsers.Id(DiscordUser), TestIds.Habit(1), Today));
         time.Advance(TimeSpan.FromMinutes(1));
         await RunJobAsync(host);
 
@@ -470,7 +470,7 @@ public class ReminderMessageTests
         var time = new FakeTimeProvider(Now);
         Habit Member(int id, int position) => new()
         {
-            Id = id, UserId = TestUsers.Id(DiscordUser), Name = $"Habit {id}", RoutinePosition = position, CreatedAt = Now.UtcDateTime.AddDays(-30),
+            Id = TestIds.Habit(id), UserId = TestUsers.Id(DiscordUser), Name = $"Habit {id}", RoutinePosition = position, CreatedAt = Now.UtcDateTime.AddDays(-30),
         };
         await using var host = await CreateHostAsync(time, 0, Member(1, 0), Member(2, 1));
         await host.WithScopeAsync(async sp =>
@@ -478,10 +478,10 @@ public class ReminderMessageTests
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Routines.Add(new Routine
             {
-                Id = 1, UserId = TestUsers.Id(DiscordUser), Name = "Morning", ReminderTime = new TimeOnly(9, 0), NextReminderUtc = Now.UtcDateTime,
+                Id = TestIds.Routine(1), UserId = TestUsers.Id(DiscordUser), Name = "Morning", ReminderTime = new TimeOnly(9, 0), NextReminderUtc = Now.UtcDateTime,
             });
             await db.SaveChangesAsync();
-            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, 1));
+            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, TestIds.Routine(1)));
         });
         await RunJobAsync(host);
         var first = host.Discord.Messages.Should().ContainSingle().Subject;
@@ -495,9 +495,9 @@ public class ReminderMessageTests
                 await habits.SetLowDayAsync(user, Today);
                 return;
             }
-            await habits.SkipDayAsync(user, 1, Today);
-            if (settle == "done") await habits.CheckInAsync(user, 2, Today, completed: true);
-            else await habits.SkipDayAsync(user, 2, Today);
+            await habits.SkipDayAsync(user, TestIds.Habit(1), Today);
+            if (settle == "done") await habits.CheckInAsync(user, TestIds.Habit(2), Today, completed: true);
+            else await habits.SkipDayAsync(user, TestIds.Habit(2), Today);
         });
         time.Advance(TimeSpan.FromMinutes(1));
         await RunJobAsync(host);
@@ -517,11 +517,11 @@ public class ReminderMessageTests
         var time = new FakeTimeProvider(Now);
         var listed = new Habit
         {
-            Id = 1, UserId = TestUsers.Id(DiscordUser), Name = "Habit 1", RoutinePosition = 0, CreatedAt = Now.UtcDateTime.AddDays(-30),
+            Id = TestIds.Habit(1), UserId = TestUsers.Id(DiscordUser), Name = "Habit 1", RoutinePosition = 0, CreatedAt = Now.UtcDateTime.AddDays(-30),
         };
         var skipped = new Habit
         {
-            Id = 2, UserId = TestUsers.Id(DiscordUser), Name = "Habit 2", RoutinePosition = 1, CreatedAt = Now.UtcDateTime.AddDays(-30),
+            Id = TestIds.Habit(2), UserId = TestUsers.Id(DiscordUser), Name = "Habit 2", RoutinePosition = 1, CreatedAt = Now.UtcDateTime.AddDays(-30),
             TimesPerDay = 2,
         };
         skipped.Logs.Add(new HabitLog { Date = Today, Count = 1, Completed = false, Skipped = true });
@@ -531,20 +531,20 @@ public class ReminderMessageTests
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Routines.Add(new Routine
             {
-                Id = 1,
+                Id = TestIds.Routine(1),
                 UserId = TestUsers.Id(DiscordUser),
                 Name = "Morning",
                 ReminderTime = new TimeOnly(9, 0),
                 NextReminderUtc = Now.UtcDateTime,
             });
             await db.SaveChangesAsync();
-            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, 1));
+            await db.Habits.ExecuteUpdateAsync(s => s.SetProperty(h => h.RoutineId, TestIds.Routine(1)));
         });
         await RunJobAsync(host);
         var first = host.Discord.Messages.Should().ContainSingle().Subject;
         first.Text.Should().Contain("Habit 1").And.NotContain("Habit 2");
 
-        if (doneListed) await CheckInAsync(host, 1);
+        if (doneListed) await CheckInAsync(host, TestIds.Habit(1));
         time.Advance(TimeSpan.FromMinutes(1));
         await RunJobAsync(host);
 

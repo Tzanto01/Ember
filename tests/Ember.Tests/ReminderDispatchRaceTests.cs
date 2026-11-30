@@ -50,8 +50,8 @@ internal static class Race
         var channel = new EditDuringSendChannel();
         await using var host = await HostAsync(time, channel, postgres, db => db.Habits.Add(DueHabit(1, DiscordUser)));
         channel.OnSend = () => host.WithScopeAsync(sp => edit == HabitEdit.Snooze
-            ? sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(UserId, 1, Now)
-            : sp.GetRequiredService<HabitService>().EditHabitAsync(UserId, 1, newName: null, newReminderTime: null,
+            ? sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(UserId, TestIds.Habit(1), Now)
+            : sp.GetRequiredService<HabitService>().EditHabitAsync(UserId, TestIds.Habit(1), newName: null, newReminderTime: null,
                 clearReminder: false, newReminderTimes: [Three]));
         var edited = edit == HabitEdit.Snooze ? Now.UtcDateTime + ReminderService.SnoozeDelay : TodayThreeBerlin;
 
@@ -59,8 +59,8 @@ internal static class Race
         time.Advance(TimeSpan.FromMinutes(1));
         await RunAsync(host);
 
-        channel.Sent.Should().ContainSingle().Which.ItemId.Should().Be(1);
-        (await NextReminderAsync(host, 1)).Should().Be(edited);
+        channel.Sent.Should().ContainSingle().Which.ItemId.Should().Be(TestIds.Habit(1));
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(edited);
     }
 
     /// <summary>
@@ -73,14 +73,14 @@ internal static class Race
         var channel = new EditDuringSendChannel();
         await using var host = await HostAsync(time, channel, postgres, db => db.Habits.Add(DueHabit(1, DiscordUser)),
             secondReminderMinutes: 30);
-        channel.OnSend = () => host.WithScopeAsync(sp => sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(UserId, 1, Now));
+        channel.OnSend = () => host.WithScopeAsync(sp => sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(UserId, TestIds.Habit(1), Now));
 
         await RunAsync(host);
         time.Advance(TimeSpan.FromMinutes(31));
         await RunAsync(host);
 
         channel.Sent.Should().ContainSingle();
-        (await NextReminderAsync(host, 1)).Should().Be(Now.UtcDateTime + ReminderService.SnoozeDelay);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(Now.UtcDateTime + ReminderService.SnoozeDelay);
     }
 
     public static async Task RoutineEditedDuringSendAsync(string? postgres)
@@ -89,17 +89,17 @@ internal static class Race
         var channel = new EditDuringSendChannel();
         await using var host = await HostAsync(time, channel, postgres, db =>
         {
-            db.Routines.Add(new Routine { Id = 1, UserId = UserId, Name = "Morning", ReminderTime = Nine, NextReminderUtc = Now.UtcDateTime });
-            db.Habits.Add(new Habit { Id = 1, UserId = UserId, Name = "Habit 1", RoutineId = 1, CreatedAt = Now.UtcDateTime.AddDays(-30) });
+            db.Routines.Add(new Routine { Id = TestIds.Routine(1), UserId = UserId, Name = "Morning", ReminderTime = Nine, NextReminderUtc = Now.UtcDateTime });
+            db.Habits.Add(new Habit { Id = TestIds.Habit(1), UserId = UserId, Name = "Habit 1", RoutineId = TestIds.Routine(1), CreatedAt = Now.UtcDateTime.AddDays(-30) });
         });
         channel.OnSend = () => host.WithScopeAsync(sp => sp.GetRequiredService<HabitService>()
-            .EditRoutineAsync(UserId, 1, name: null, reminderTime: Three, clearReminder: false, reminderExclusions: null, habitIds: null));
+            .EditRoutineAsync(UserId, TestIds.Routine(1), name: null, reminderTime: Three, clearReminder: false, reminderExclusions: null, habitIds: null));
 
         await RunAsync(host);
         time.Advance(TimeSpan.FromMinutes(1));
         await RunAsync(host);
 
-        channel.Sent.Should().ContainSingle().Which.ItemId.Should().Be(1);
+        channel.Sent.Should().ContainSingle().Which.ItemId.Should().Be(TestIds.Routine(1));
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Routines.Select(r => r.NextReminderUtc).SingleAsync()))
             .Should().Be(TodayThreeBerlin);
     }

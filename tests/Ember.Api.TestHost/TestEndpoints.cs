@@ -15,7 +15,7 @@ public static class TestEndpoints
 {
     public sealed record OutboxDto(string To, string Subject, IReadOnlyList<string> Links);
     public sealed record BotOnlyRequest(string? DiscordId, string? HabitStartDate);
-    public sealed record BotOnlyDto(Guid UserId, int HabitId);
+    public sealed record BotOnlyDto(Guid UserId, Guid HabitId);
     public sealed record TotpDto(string Code);
     public sealed record TargetsDto(bool Discord, IReadOnlyList<int> PushSubscriptionIds);
     public sealed record FeedbackDto(int Id, string Title, Guid? UserId, int PictureCount);
@@ -91,7 +91,7 @@ public static class TestEndpoints
             return Results.Created((string?)null, new BotOnlyDto(userId, habit.Id));
         });
 
-        test.MapGet("/reminders/targets", async (int? habitId, int? routineId, ClaimsPrincipal principal, UserManager<User> users,
+        test.MapGet("/reminders/targets", async (Guid? habitId, Guid? routineId, ClaimsPrincipal principal, UserManager<User> users,
             ReminderService reminders, EmberDbContext db) =>
         {
             if (habitId is null == routineId is null)

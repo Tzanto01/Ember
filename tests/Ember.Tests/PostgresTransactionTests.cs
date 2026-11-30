@@ -176,7 +176,7 @@ public class PostgresTransactionTests(PostgresFixture postgres)
         var before = await SnapshotAsync(host);
         var habit = new Habit { Name = "Stretch", CreatedAt = Now.UtcDateTime.AddDays(-5), ReminderTime = new TimeOnly(8, 0) };
         habit.Logs.Add(new HabitLog { Date = new DateOnly(2027, 1, 10), Completed = true, Count = 1 });
-        var mood = new Mood { Id = 3, Label = "Calm" };
+        var mood = new Mood { Id = TestIds.Mood(3), Label = "Calm" };
         var data = new ImportData([new Routine { Name = "Morning" }], [habit], [new DayMark { Date = new DateOnly(2027, 1, 11) }], [mood],
             [(new DayNote { Date = new DateOnly(2027, 1, 12), Text = "Fine" }, mood)],
             new JournalKey { PassphraseSalt = "cw==", PassphraseIv = "aXY=", PassphraseWrapped = "d3I=", RecoverySalt = "cw==", RecoveryIv = "aXY=", RecoveryWrapped = "d3I=" },

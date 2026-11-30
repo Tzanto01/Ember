@@ -18,7 +18,7 @@ public class ReminderSkipTests
     private static readonly DateTimeOffset EveningBerlin = new(2027, 1, 15, 19, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Today = ReminderDispatchTests.Today;
 
-    private static async Task<(IntegrationTestHost Host, int HabitId)> SeedAsync(FakeTimeProvider time, int timesPerDay = 1, params TimeOnly[] reminderTimes)
+    private static async Task<(IntegrationTestHost Host, Guid HabitId)> SeedAsync(FakeTimeProvider time, int timesPerDay = 1, params TimeOnly[] reminderTimes)
     {
         var host = await ReminderDispatchTests.CreateHostAsync(time, null, null);
         var habitId = await host.WithScopeAsync(async sp =>

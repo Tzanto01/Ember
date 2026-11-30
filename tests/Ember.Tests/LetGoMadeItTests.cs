@@ -26,7 +26,7 @@ public class LetGoMadeItTests
 
     private static Task<IntegrationTestHost> HostAsync() => IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
 
-    private static Task<int> SeedHabitAsync(IntegrationTestHost host, string name, HabitKind kind = HabitKind.LetGo)
+    private static Task<Guid> SeedHabitAsync(IntegrationTestHost host, string name, HabitKind kind = HabitKind.LetGo)
         => host.WithScopeAsync(async sp =>
         {
             var service = sp.GetRequiredService<HabitService>();
@@ -48,14 +48,14 @@ public class LetGoMadeItTests
 
     private static Habit LetGoHabit(int id, Action<Habit>? configure = null)
     {
-        var habit = new Habit { Id = id, Name = $"Habit {id}", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
+        var habit = new Habit { Id = TestIds.Habit(id), Name = $"Habit {id}", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
         configure?.Invoke(habit);
         return habit;
     }
 
-    private static Habit Marked(int id) => LetGoHabit(id, h => h.MadeItDays.Add(new MadeItDay { HabitId = id, Date = Today }));
+    private static Habit Marked(int id) => LetGoHabit(id, h => h.MadeItDays.Add(new MadeItDay { HabitId = TestIds.Habit(id), Date = Today }));
 
-    private static Habit Slipped(int id) => LetGoHabit(id, h => h.Slips.Add(new HabitSlip { HabitId = id, Date = Today, Count = 1 }));
+    private static Habit Slipped(int id) => LetGoHabit(id, h => h.Slips.Add(new HabitSlip { HabitId = TestIds.Habit(id), Date = Today, Count = 1 }));
 
     private static Habit Paused(int id) => LetGoHabit(id, h => (h.PausedFrom, h.PausedUntil) = (Today, Today));
 
@@ -145,27 +145,27 @@ public class LetGoMadeItTests
     {
         string?[] Offered(Habit habit) => BotHandlers.ButtonIds(LetGoButtons.Question(English, habit, TodayOf(habit))).ToArray();
 
-        Offered(LetGoHabit(1)).Should().Equal(HabitActionIds.Slip(1), HabitActionIds.MadeIt(1));
-        Offered(Marked(2)).Should().Equal(HabitActionIds.Slip(2), LetGoIds.UndoMadeIt(2, Today));
-        Offered(Slipped(3)).Should().Equal(HabitActionIds.Slip(3));
-        Offered(Paused(4)).Should().Equal(HabitActionIds.Slip(4));
+        Offered(LetGoHabit(1)).Should().Equal(HabitActionIds.Slip(TestIds.Habit(1)), HabitActionIds.MadeIt(TestIds.Habit(1)));
+        Offered(Marked(2)).Should().Equal(HabitActionIds.Slip(TestIds.Habit(2)), LetGoIds.UndoMadeIt(TestIds.Habit(2), Today));
+        Offered(Slipped(3)).Should().Equal(HabitActionIds.Slip(TestIds.Habit(3)));
+        Offered(Paused(4)).Should().Equal(HabitActionIds.Slip(TestIds.Habit(4)));
     }
 
     [Fact]
     public void The_list_offers_made_it_only_for_let_go_habits_whose_today_is_free_and_unmarked()
     {
-        var build = new Habit { Id = 1, Name = "Walk", CreatedAt = LetGoHabit(0).CreatedAt };
+        var build = new Habit { Id = TestIds.Habit(1), Name = "Walk", CreatedAt = LetGoHabit(0).CreatedAt };
         var habits = new[] { build, LetGoHabit(2), Marked(3), Slipped(4), Paused(5) };
 
         var buttons = BotHandlers.ButtonIds(LetGoButtons.List(English, habits, Today, TimeZoneInfo.Utc));
 
-        buttons.Should().Equal(LetGoIds.Slip(2), LetGoIds.Slip(3), LetGoIds.Slip(4), LetGoIds.Slip(5), LetGoIds.MadeIt(2));
+        buttons.Should().Equal(LetGoIds.Slip(TestIds.Habit(2)), LetGoIds.Slip(TestIds.Habit(3)), LetGoIds.Slip(TestIds.Habit(4)), LetGoIds.Slip(TestIds.Habit(5)), LetGoIds.MadeIt(TestIds.Habit(2)));
     }
 
     [Fact]
     public void The_history_grid_shows_the_made_it_mark_on_a_marked_free_day_and_the_plain_free_mark_on_an_unmarked_one()
     {
-        var habit = LetGoHabit(1, h => h.MadeItDays.Add(new MadeItDay { HabitId = 1, Date = Today }));
+        var habit = LetGoHabit(1, h => h.MadeItDays.Add(new MadeItDay { HabitId = TestIds.Habit(1), Date = Today }));
         var labels = LetGoGridLabels(habit);
 
         var yesterday = labels[^2];

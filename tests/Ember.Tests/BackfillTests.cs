@@ -13,7 +13,7 @@ public class BackfillTests
 {
     private const ulong UserId = 900;
 
-    private static async Task<int> CreateHabitAsync(IntegrationTestHost host, string timezone)
+    private static async Task<Guid> CreateHabitAsync(IntegrationTestHost host, string timezone)
         => await host.WithScopeAsync(async sp =>
         {
             var service = sp.GetRequiredService<HabitService>();
@@ -29,10 +29,10 @@ public class BackfillTests
         await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Timezone, timezone));
     }
 
-    private static Task<DayEditResult> CheckInAsync(IntegrationTestHost host, int habitId, DateOnly date, bool completed = true)
+    private static Task<DayEditResult> CheckInAsync(IntegrationTestHost host, Guid habitId, DateOnly date, bool completed = true)
         => host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().CheckInAsync(await TestUsers.UserIdAsync(sp, UserId), habitId, date, completed));
 
-    private static Task<List<(DateOnly Date, bool Completed)>> LogsAsync(IntegrationTestHost host, int habitId)
+    private static Task<List<(DateOnly Date, bool Completed)>> LogsAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(async sp => (await sp.GetRequiredService<EmberDbContext>().HabitLogs
             .Where(l => l.HabitId == habitId).OrderBy(l => l.Date).ToListAsync())
             .Select(l => (l.Date, l.Completed)).ToList());

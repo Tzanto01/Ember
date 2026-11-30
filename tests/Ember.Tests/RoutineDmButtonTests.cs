@@ -44,11 +44,11 @@ public class RoutineDmButtonTests
     public async Task A_routine_dm_with_25_long_names_stays_under_discords_limit_with_24_done_buttons_and_stop()
     {
         var sender = new TestDiscordDmSender();
-        var pending = Enumerable.Range(1, 25).Select(i => new RoutineHabit(i, $"Habit {i:00} " + new string('x', 91))).ToList();
+        var pending = Enumerable.Range(1, 25).Select(i => new RoutineHabit(TestIds.Habit(i), $"Habit {i:00} " + new string('x', 91))).ToList();
 
         await new DiscordDmReminderChannel(sender, TimeProvider.System, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
                 NullLogger<DiscordDmReminderChannel>.Instance)
-            .SendAsync(new Reminder(Guid.NewGuid(), 42, 7, "Morning", 0, false, new DateOnly(2027, 1, 15), pending));
+            .SendAsync(new Reminder(Guid.NewGuid(), 42, TestIds.Routine(7), "Morning", 0, false, new DateOnly(2027, 1, 15), pending));
 
         var dm = sender.Messages.Should().ContainSingle().Subject;
         dm.Text!.Length.Should().BeLessThan(2000);
@@ -69,10 +69,10 @@ public class RoutineDmButtonTests
     private static Task<TestDiscordDmSender> SendRoutineAsync(int pendingCount)
     {
         var sender = new TestDiscordDmSender();
-        var pending = Enumerable.Range(1, pendingCount).Select(i => new RoutineHabit(i, $"Habit {i}")).ToList();
+        var pending = Enumerable.Range(1, pendingCount).Select(i => new RoutineHabit(TestIds.Habit(i), $"Habit {i}")).ToList();
         return new DiscordDmReminderChannel(sender, TimeProvider.System, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
                 NullLogger<DiscordDmReminderChannel>.Instance)
-            .SendAsync(new Reminder(Guid.NewGuid(), 42, 7, "Morning", 0, false, new DateOnly(2027, 1, 15), pending))
+            .SendAsync(new Reminder(Guid.NewGuid(), 42, TestIds.Routine(7), "Morning", 0, false, new DateOnly(2027, 1, 15), pending))
             .ContinueWith(_ => sender);
     }
 

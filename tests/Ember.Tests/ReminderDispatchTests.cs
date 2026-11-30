@@ -47,7 +47,7 @@ public class ReminderDispatchTests
 
     internal static Habit DueHabit(int id, long userId, DateTime? nextUtc = null) => new()
     {
-        Id = id,
+        Id = TestIds.Habit(id),
         UserId = TestUsers.Id(userId),
         Name = $"Habit {id}",
         ReminderTime = Nine,
@@ -58,7 +58,7 @@ public class ReminderDispatchTests
     internal static Task RunJobAsync(IntegrationTestHost host)
         => ActivatorUtilities.CreateInstance<ReminderDispatchJob>(host.Host.Services).RunAsync();
 
-    internal static Task<DateTime?> NextReminderAsync(IntegrationTestHost host, int habitId)
+    internal static Task<DateTime?> NextReminderAsync(IntegrationTestHost host, Guid habitId)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Habits
             .Where(h => h.Id == habitId).Select(h => h.NextReminderUtc).SingleAsync());
 
@@ -80,7 +80,7 @@ public class ReminderDispatchTests
                             "discordreminders:stop:10");
         dm.Components.Components.OfType<ActionRowComponent>().SelectMany(row => row.Components)
             .OfType<ButtonComponent>().Select(b => b.Label).Should().Equal("Done ✅", "Skip for today", "Snooze 1h ⏰", "Stop Discord reminders");
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
 
         await RunJobAsync(host);
         host.Discord.Messages.Should().ContainSingle();
@@ -96,8 +96,8 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(20);
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
-        (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(2))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -115,8 +115,8 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 3");
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
-        (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(2))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -133,8 +133,8 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(10);
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
-        (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(2))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -152,7 +152,7 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(20);
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
 
         time.SetUtcNow(TomorrowNineBerlin);
         await RunJobAsync(host);
@@ -180,8 +180,8 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 2");
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
-        (await NextReminderAsync(host, 3)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(3))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -203,8 +203,8 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
-        (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
-        (await NextReminderAsync(host, 3)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(2))).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(3))).Should().Be(TomorrowNineBerlin);
 
         time.Advance(TimeSpan.FromDays(1));
         await RunJobAsync(host);
@@ -224,12 +224,12 @@ public class ReminderDispatchTests
         var time = new FakeTimeProvider(Now);
         await using var host = await CreateHostAsync(time, DueHabit(1, 10, TomorrowNineBerlin));
 
-        var snoozed = await host.WithScopeAsync(sp => sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(TestUsers.Id(10), 1, Now));
-        var othersSnooze = await host.WithScopeAsync(sp => sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(TestUsers.Id(99), 1, Now));
+        var snoozed = await host.WithScopeAsync(sp => sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(TestUsers.Id(10), TestIds.Habit(1), Now));
+        var othersSnooze = await host.WithScopeAsync(sp => sp.GetRequiredService<ReminderService>().SnoozeReminderAsync(TestUsers.Id(99), TestIds.Habit(1), Now));
 
         snoozed.Should().BeTrue();
         othersSnooze.Should().BeFalse();
-        (await NextReminderAsync(host, 1)).Should().Be(Now.UtcDateTime.AddMinutes(60));
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(Now.UtcDateTime.AddMinutes(60));
 
         time.Advance(TimeSpan.FromMinutes(59));
         await RunJobAsync(host);
@@ -239,7 +239,7 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Snoozed reminder").And.Contain("Habit 1");
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -252,8 +252,8 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Select(m => m.UserId).Should().BeEquivalentTo([10UL, 20UL]);
-        (await NextReminderAsync(host, 1)).Should().Be(Now.UtcDateTime);
-        (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(Now.UtcDateTime);
+        (await NextReminderAsync(host, TestIds.Habit(2))).Should().Be(TomorrowNineBerlin);
         (await UserAsync(host, 10)).DmFailureCount.Should().Be(0);
 
         host.Discord.Deliver = _ => DeliveryOutcome.Delivered;
@@ -267,7 +267,7 @@ public class ReminderDispatchTests
 
         host.Discord.Messages.Select(m => m.UserId).Should().BeEquivalentTo([10UL, 20UL, 10UL]);
         host.Discord.Messages[^1].Text.Should().NotContain("Snoozed");
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
     }
 
     internal static Task<User> UserAsync(IntegrationTestHost host, long userId)
@@ -288,7 +288,7 @@ public class ReminderDispatchTests
 
         host.Discord.Messages.Should().HaveCount(3);
         (await UserAsync(host, 10)).DmRemindersPausedAt.Should().NotBeNull();
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin.AddDays(3));
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin.AddDays(3));
 
         var notices = new List<bool>();
         for (var i = 0; i < 2; i++)
@@ -313,14 +313,14 @@ public class ReminderDispatchTests
         {
             var db = sp.GetRequiredService<EmberDbContext>();
             db.Users.Add(new User { Id = webOnly, UserName = "web@example.com", Settings = new() { Timezone = Berlin } });
-            db.Habits.Add(new Habit { Id = 1, UserId = webOnly, Name = "Habit 1", ReminderTime = Nine, NextReminderUtc = Now.UtcDateTime, CreatedAt = Now.UtcDateTime.AddDays(-30) });
+            db.Habits.Add(new Habit { Id = TestIds.Habit(1), UserId = webOnly, Name = "Habit 1", ReminderTime = Nine, NextReminderUtc = Now.UtcDateTime, CreatedAt = Now.UtcDateTime.AddDays(-30) });
             await db.SaveChangesAsync();
         });
 
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().BeEmpty();
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
         var user = await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.SingleAsync(u => u.Id == webOnly));
         user.DmFailureCount.Should().Be(0);
         user.DmRemindersPausedAt.Should().BeNull();
@@ -362,7 +362,7 @@ public class ReminderDispatchTests
         await ActivatorUtilities.CreateInstance<ReminderDispatchJob>(host.Host.Services).RunAsync(shutdown.Token);
 
         host.Discord.Messages.Should().ContainSingle();
-        var next = new[] { await NextReminderAsync(host, 1), await NextReminderAsync(host, 2) };
+        var next = new[] { await NextReminderAsync(host, TestIds.Habit(1)), await NextReminderAsync(host, TestIds.Habit(2)) };
         next.Should().BeEquivalentTo(new DateTime?[] { TomorrowNineBerlin, Now.UtcDateTime });
     }
 
@@ -384,20 +384,20 @@ public class ReminderDispatchTests
     public async Task HabitThatFailsBeforeSending_StaysDueForThreeAttempts_ThenMovesToItsNextReminderTime_AndOthersStillGo()
     {
         var time = new FakeTimeProvider(Now.AddMinutes(5));
-        await using var host = await CreateHostAsync(time, new FailingLogQueryInterceptor(habitId: 1), DueHabit(1, 10), DueHabit(2, 20));
+        await using var host = await CreateHostAsync(time, new FailingLogQueryInterceptor(habitId: TestIds.Habit(1)), DueHabit(1, 10), DueHabit(2, 20));
 
         await RunJobAsync(host);
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(20);
-        (await NextReminderAsync(host, 2)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(2))).Should().Be(TomorrowNineBerlin);
 
         for (var attempt = 2; attempt <= ReminderRetries.MaxAttempts; attempt++)
         {
-            (await NextReminderAsync(host, 1)).Should().Be(Now.UtcDateTime, "attempt {0} is still to come", attempt);
+            (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(Now.UtcDateTime, "attempt {0} is still to come", attempt);
             time.Advance(ReminderRetries.Spacing);
             await RunJobAsync(host);
         }
 
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
         host.Discord.Messages.Should().ContainSingle();
     }
 
@@ -417,7 +417,7 @@ public class ReminderDispatchTests
         }
 
         attemptsByMinute.Should().Equal(1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3);
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
         (await UserAsync(host, 10)).DmFailureCount.Should().Be(1);
     }
 
@@ -433,7 +433,7 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Should().ContainSingle();
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
     }
 
     [DockerFact]
@@ -464,7 +464,7 @@ public class ReminderDispatchTests
 
         host.Discord.Messages.Should().HaveCount(ReminderRetries.MaxAttempts);
         (await UserAsync(host, 10)).DmFailureCount.Should().Be(1);
-        (await NextReminderAsync(host, 1)).Should().Be(TomorrowNineBerlin);
+        (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
     }
 
     private sealed class FlakyPushChannel : IReminderChannel
@@ -475,7 +475,7 @@ public class ReminderDispatchTests
             => throw new HttpRequestException("push service unavailable");
     }
 
-    private sealed class FailingLogQueryInterceptor(int habitId) : DbCommandInterceptor
+    private sealed class FailingLogQueryInterceptor(Guid habitId) : DbCommandInterceptor
     {
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)

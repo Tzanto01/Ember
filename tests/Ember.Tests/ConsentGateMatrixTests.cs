@@ -18,7 +18,7 @@ public class ConsentGateMatrixTests
 
     private static readonly ImportData EmptyImport = new([], [], [], [], [], null, new SettingsChange(SecondReminderMinutes: 0));
 
-    private static readonly Dictionary<string, Func<HabitService, int, int, Task<string>>> Operations = new()
+    private static readonly Dictionary<string, Func<HabitService, Guid, Guid, Task<string>>> Operations = new()
     {
         ["AddHabit"] = (s, _, _) => Outcome(async () => (await s.AddHabitAsync(UserId, "Take meds", null)).Result),
         ["AddLetGoHabit"] = (s, _, _) => Outcome(async () => (await s.AddHabitAsync(UserId, "Smoking", null, kind: HabitKind.LetGo)).Result),
@@ -40,18 +40,18 @@ public class ConsentGateMatrixTests
         ["AddRoutine"] = (s, _, _) => Outcome(async () => (await s.AddRoutineAsync(UserId, "Morning", null, null, null)).Result),
     };
 
-    private static readonly Dictionary<string, Func<ReminderService, int, int, Task<string>>> ReminderOperations = new()
+    private static readonly Dictionary<string, Func<ReminderService, Guid, Guid, Task<string>>> ReminderOperations = new()
     {
         ["UseReminderActionToken"] = (s, b, _) => Outcome(async () =>
             await s.UseReminderActionTokenAsync(await s.CreateReminderActionTokenAsync(UserId, b, Today))),
     };
 
-    private static readonly Dictionary<string, Func<AccountService, int, int, Task<string>>> AccountOperations = new()
+    private static readonly Dictionary<string, Func<AccountService, Guid, Guid, Task<string>>> AccountOperations = new()
     {
         ["Import"] = (a, _, _) => Outcome(() => a.ImportAsync(UserId, EmptyImport)),
     };
 
-    private static readonly Dictionary<string, Func<JournalService, int, int, Task<string>>> JournalOperations = new()
+    private static readonly Dictionary<string, Func<JournalService, Guid, Guid, Task<string>>> JournalOperations = new()
     {
         ["SetDayNote"] = (j, _, _) => Outcome(async () => (await j.SetDayNoteAsync(UserId, Today, "Changed", null, null)).Result),
         ["SetNewDayNote"] = (j, _, _) => Outcome(async () => (await j.SetDayNoteAsync(UserId, Today.AddDays(-1), null, "good", null)).Result),
@@ -68,7 +68,7 @@ public class ConsentGateMatrixTests
     private static async Task<string> Outcome<T>(Func<Task<T>> call)
         => Convert.ToString(await call(), System.Globalization.CultureInfo.InvariantCulture) ?? "null";
 
-    private static async Task<(int BuildId, int LetGoId)> SeedWithoutConsentAsync(IntegrationTestHost host)
+    private static async Task<(Guid BuildId, Guid LetGoId)> SeedWithoutConsentAsync(IntegrationTestHost host)
         => await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
@@ -118,7 +118,7 @@ public class ConsentGateMatrixTests
     }
 
     /// <summary>A day note and a habit note for today, an own mood and a "What helps me" list for the user without consent.</summary>
-    private static async Task<int> SeedJournalAsync(IntegrationTestHost host, int buildId)
+    private static async Task<Guid> SeedJournalAsync(IntegrationTestHost host, Guid buildId)
         => await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();

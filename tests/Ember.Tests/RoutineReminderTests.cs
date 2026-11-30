@@ -22,10 +22,10 @@ public class RoutineReminderTests
 
     private static Habit Member(int id, int position) => new()
     {
-        Id = id,
+        Id = TestIds.Habit(id),
         UserId = TestUsers.Id(DiscordUser),
         Name = $"Habit {id}",
-        RoutineId = 1,
+        RoutineId = TestIds.Routine(1),
         RoutinePosition = position,
         CreatedAt = Now.UtcDateTime.AddDays(-30),
     };
@@ -39,7 +39,7 @@ public class RoutineReminderTests
             db.Users.Add(new User { Id = TestUsers.Id(DiscordUser), DiscordReminders = true, Logins = TestUsers.Discord(DiscordUser), Settings = new() { Timezone = "Europe/Berlin" } });
             db.Routines.Add(new Routine
             {
-                Id = 1,
+                Id = TestIds.Routine(1),
                 UserId = TestUsers.Id(DiscordUser),
                 Name = "Morning",
                 ReminderTime = Nine,

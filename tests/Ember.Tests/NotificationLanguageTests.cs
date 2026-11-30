@@ -31,7 +31,7 @@ public class NotificationLanguageTests
 
     private static Habit DueHabit(int id, long userId, string name) => new()
     {
-        Id = id,
+        Id = TestIds.Habit(id),
         UserId = TestUsers.Id(userId),
         Name = name,
         ReminderTime = new TimeOnly(9, 0),

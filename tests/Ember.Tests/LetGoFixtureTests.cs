@@ -54,7 +54,7 @@ public class LetGoFixtureTests
         var tz = TimeZones.Find(input.Timezone) ?? throw new InvalidOperationException($"Unknown timezone {input.Timezone}.");
         var habit = new Habit
         {
-            Id = 1,
+            Id = TestIds.Habit(1),
             Name = "Let go",
             Kind = HabitKind.LetGo,
             CreatedAt = input.Habit.StartDate.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc),

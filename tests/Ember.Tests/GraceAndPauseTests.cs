@@ -72,7 +72,7 @@ public class PauseServiceTests
         resumed.PausedUntil.Should().BeNull();
     }
 
-    private static async Task<(IntegrationTestHost Host, FakeTimeProvider Time, int HabitId)> HostWithHabitAsync(DateTimeOffset now)
+    private static async Task<(IntegrationTestHost Host, FakeTimeProvider Time, Guid HabitId)> HostWithHabitAsync(DateTimeOffset now)
     {
         var time = new FakeTimeProvider(now);
         var host = await IntegrationTestHost.CreateAsync(start: false, time: time);
@@ -85,7 +85,7 @@ public class PauseServiceTests
         return (host, time, habitId);
     }
 
-    private static Task<Habit?> PauseAsync(IntegrationTestHost host, int habitId, DateOnly? until)
+    private static Task<Habit?> PauseAsync(IntegrationTestHost host, Guid habitId, DateOnly? until)
         => host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().PauseHabitAsync(await TestUsers.UserIdAsync(sp, UserId), habitId, until));
 
     [DockerFact]
