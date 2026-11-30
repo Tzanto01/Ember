@@ -11,7 +11,7 @@ namespace Ember.Api.Habits;
 /// <summary>The weekly summary the bot sends as a DM, as plain data, and the per-day stats for the year view.</summary>
 internal static partial class StatsEndpoints
 {
-    public sealed record WeeklyHabitDto(int HabitId, string Name, int Done, int Possible, int? Streak);
+    public sealed record WeeklyHabitDto(Guid HabitId, string Name, int Done, int Possible, int? Streak);
     public sealed record WeeklyDto(int TotalDone, int TotalPossible, string Headline, string Footer, List<WeeklyHabitDto> Habits);
 
     /// <summary>One local day across all habits; <see cref="ShowedUp"/> is any check-in that day, offdays included.</summary>

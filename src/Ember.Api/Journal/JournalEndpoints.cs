@@ -37,15 +37,15 @@ internal static class JournalEndpoints
     [JsonDerivedType(typeof(HabitNoteDto))]
     [JsonDerivedType(typeof(EncryptedHabitNoteDto))]
     public abstract record StoredHabitNoteDto;
-    public sealed record HabitNoteDto(int HabitId, DateOnly Date, string? Text) : StoredHabitNoteDto;
-    public sealed record EncryptedHabitNoteDto(int HabitId, DateOnly Date, EncryptedBlobDto Encrypted) : StoredHabitNoteDto;
+    public sealed record HabitNoteDto(Guid HabitId, DateOnly Date, string? Text) : StoredHabitNoteDto;
+    public sealed record EncryptedHabitNoteDto(Guid HabitId, DateOnly Date, EncryptedBlobDto Encrypted) : StoredHabitNoteDto;
 
     /// <summary>An own mood: <see cref="MoodDto"/> in plaintext, <see cref="EncryptedMoodDto"/> in the private journal.</summary>
     [JsonDerivedType(typeof(MoodDto))]
     [JsonDerivedType(typeof(EncryptedMoodDto))]
     public abstract record StoredMoodDto;
-    public sealed record MoodDto(int Id, string? Label, string? Emoji, bool Archived) : StoredMoodDto;
-    public sealed record EncryptedMoodDto(int Id, EncryptedBlobDto Encrypted, bool Archived) : StoredMoodDto;
+    public sealed record MoodDto(Guid Id, string? Label, string? Emoji, bool Archived) : StoredMoodDto;
+    public sealed record EncryptedMoodDto(Guid Id, EncryptedBlobDto Encrypted, bool Archived) : StoredMoodDto;
 
     public sealed record PassphraseDto(string Salt, int Iterations, string Iv, string Wrapped);
     public sealed record RecoveryDto(string Salt, string Iv, string Wrapped);
@@ -106,7 +106,7 @@ internal static class JournalEndpoints
             return Results.NoContent();
         });
 
-        api.MapGet("/habit-notes", async (string? from, string? to, int? habitId, ClaimsPrincipal principal, UserSettingsService settings,
+        api.MapGet("/habit-notes", async (string? from, string? to, Guid? habitId, ClaimsPrincipal principal, UserSettingsService settings,
             JournalService journal) =>
         {
             var userId = principal.UserId();
@@ -118,7 +118,7 @@ internal static class JournalEndpoints
             return Results.Ok((await journal.GetHabitNotesAsync(userId, start, end, habitId)).Select(ToDto).ToList());
         }).Produces<List<StoredHabitNoteDto>>();
 
-        api.MapPut("/habits/{id:int}/notes/{date}", async (int id, string date, HabitNoteRequest request, ClaimsPrincipal principal,
+        api.MapPut("/habits/{id:int}/notes/{date}", async (Guid id, string date, HabitNoteRequest request, ClaimsPrincipal principal,
             HabitService habits, UserSettingsService settings, ConsentService consent, JournalService journal) =>
         {
             if (!Formats.TryParseDate(date, out var day)) return Problems.Validation("date", Formats.DateMessage);
@@ -152,7 +152,7 @@ internal static class JournalEndpoints
             };
         }).Produces<StoredHabitNoteDto>();
 
-        api.MapDelete("/habits/{id:int}/notes/{date}", async (int id, string date, ClaimsPrincipal principal, JournalService journal) =>
+        api.MapDelete("/habits/{id:int}/notes/{date}", async (Guid id, string date, ClaimsPrincipal principal, JournalService journal) =>
         {
             if (!Formats.TryParseDate(date, out var day)) return Problems.Validation("date", Formats.DateMessage);
 
@@ -187,7 +187,7 @@ internal static class JournalEndpoints
             };
         }).Produces<StoredMoodDto>(StatusCodes.Status201Created);
 
-        api.MapPatch("/moods/{id:int}", async (int id, JsonElement body, ClaimsPrincipal principal, ConsentService consent,
+        api.MapPatch("/moods/{id:int}", async (Guid id, JsonElement body, ClaimsPrincipal principal, ConsentService consent,
             JournalService journal) =>
         {
             MoodRequest? request;

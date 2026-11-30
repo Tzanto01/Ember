@@ -40,11 +40,11 @@ internal static class JournalValidation
     }
 
     /// <summary>The id of a <c>custom:&lt;id&gt;</c> mood key in its canonical form.</summary>
-    internal static bool TryParseCustomMood(string mood, out int id)
+    internal static bool TryParseCustomMood(string mood, out Guid id)
     {
-        id = 0;
+        id = Guid.Empty;
         return mood.StartsWith("custom:", StringComparison.Ordinal)
-            && int.TryParse(mood.AsSpan(7), NumberStyles.None, CultureInfo.InvariantCulture, out id)
+            && Guid.TryParseExact(mood.AsSpan(7), "D", out id)
             && mood == $"custom:{id}";
     }
 

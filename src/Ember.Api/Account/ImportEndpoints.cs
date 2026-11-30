@@ -1,6 +1,6 @@
-using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Ember.Api.Auth;
 using Ember.Api.Habits;
 using Ember.Api.Hosting;
@@ -25,18 +25,18 @@ internal static class ImportEndpoints
     public sealed record ImportSettings(int? GraceDaysPerWeek, string? Theme, int? SecondReminderMinutes, bool? ShowStreaks,
         string? Language, bool? CalmMode, List<string?>? TipsSeen, bool? OfferHabitNote, List<string?>? TodayOrder, bool? SuggestPictures,
         string? Units, bool? DiscordWeeklySummary);
-    public sealed record ImportHabit(int? Id, string? Name, string? Frequency, int? WeeklyTarget, TimeOnly? ReminderTime,
+    public sealed record ImportHabit(FileId? Id, string? Name, string? Frequency, int? WeeklyTarget, TimeOnly? ReminderTime,
         DateOnly? PausedUntil, DateOnly? PausedFrom, DateTimeOffset? CreatedAt, string?[]? Days,
-        int? TimesPerDay, int? RoutineId, int? RoutinePosition, TimeOnly[]? ReminderTimes, string? Kind, int? TimerMinutes,
+        int? TimesPerDay, FileId? RoutineId, int? RoutinePosition, TimeOnly[]? ReminderTimes, string? Kind, int? TimerMinutes,
         string? Picture, int? PortionAmount, string? PortionUnit, bool? PictureOfferAnswered, HabitEndpoints.PillSlotRequest?[]? PillSlots);
-    public sealed record ImportLog(int? HabitId, DateOnly? Date, bool? Completed, int? Count, bool? Skipped);
-    public sealed record ImportSlip(int? HabitId, DateOnly? Date, int? Count, List<string?>? Reasons);
-    public sealed record ImportMadeItDay(int? HabitId, DateOnly? Date);
+    public sealed record ImportLog(FileId? HabitId, DateOnly? Date, bool? Completed, int? Count, bool? Skipped);
+    public sealed record ImportSlip(FileId? HabitId, DateOnly? Date, int? Count, List<string?>? Reasons);
+    public sealed record ImportMadeItDay(FileId? HabitId, DateOnly? Date);
     public sealed record ImportDayMark(DateOnly? Date, string? Kind);
-    public sealed record ImportRoutine(int? Id, string? Name, TimeOnly? ReminderTime);
-    public sealed record ImportMood(int? Id, string? Label, string? Emoji, bool? Archived, JournalEndpoints.EncryptedDto? Encrypted);
+    public sealed record ImportRoutine(FileId? Id, string? Name, TimeOnly? ReminderTime);
+    public sealed record ImportMood(FileId? Id, string? Label, string? Emoji, bool? Archived, JournalEndpoints.EncryptedDto? Encrypted);
     public sealed record ImportDayNote(DateOnly? Date, string? Text, string? Mood, JournalEndpoints.EncryptedDto? Encrypted);
-    public sealed record ImportHabitNote(int? HabitId, DateOnly? Date, string? Text, JournalEndpoints.EncryptedDto? Encrypted);
+    public sealed record ImportHabitNote(FileId? HabitId, DateOnly? Date, string? Text, JournalEndpoints.EncryptedDto? Encrypted);
 
     public static RouteGroupBuilder MapImport(this RouteGroupBuilder api)
     {
@@ -98,7 +98,7 @@ internal static class ImportEndpoints
         Nest(errors, "settings", local);
 
         var routines = new List<Routine>();
-        var routineById = new Dictionary<int, Routine>();
+        var routineById = new Dictionary<Guid, Routine>();
         foreach (var (r, path) in Items(doc.Routines, "routines", errors))
         {
             var name = HabitValidation.ValidName(r.Name, local, Limits.RoutineNameLength);
@@ -109,13 +109,13 @@ internal static class ImportEndpoints
                 Position = routines.Count,
                 CreatedAt = now,
             };
-            if (r.Id is { } id && !routineById.TryAdd(id, routine)) local["id"] = [UniqueId];
+            if (r.Id is { } id && !routineById.TryAdd(id.Of(IdKind.Routine), routine)) local["id"] = [UniqueId];
             routines.Add(routine);
             Nest(errors, path, local);
         }
 
         var habits = new List<Habit>();
-        var habitById = new Dictionary<int, Habit>();
+        var habitById = new Dictionary<Guid, Habit>();
         foreach (var (h, path) in Items(doc.Habits, "habits", errors))
         {
             var reminderTimes = h.ReminderTimes ?? (h.ReminderTime is { } single ? [single] : []);
@@ -128,7 +128,7 @@ internal static class ImportEndpoints
             var createdAt = h.CreatedAt?.UtcDateTime ?? now;
             if (createdAt > now) local["created_at"] = ["Can't be in the future."];
             Routine? routine = null;
-            if (h.RoutineId is { } routineId && !routineById.TryGetValue(routineId, out routine))
+            if (h.RoutineId is { } routineId && !routineById.TryGetValue(routineId.Of(IdKind.Routine), out routine))
                 local["routine_id"] = ["Must be the id of a routine in this file."];
             if (h.RoutineId is not null && ExportBuilder.ParseKind(h.Kind) == HabitKind.LetGo)
                 local["routine_id"] = ["Let-go habits can't be in a routine."];
@@ -141,7 +141,7 @@ internal static class ImportEndpoints
             habit.Routine = routine;
             habit.RoutinePosition = routine is null ? 0 : h.RoutinePosition ?? 0;
             habit.CreatedAt = createdAt;
-            if (h.Id is { } id && !habitById.TryAdd(id, habit)) local["id"] = [UniqueId];
+            if (h.Id is { } id && !habitById.TryAdd(id.Of(IdKind.Habit), habit)) local["id"] = [UniqueId];
             habits.Add(habit);
             Nest(errors, path, local);
         }
@@ -151,7 +151,7 @@ internal static class ImportEndpoints
         foreach (var (l, path) in Items(doc.Logs, "logs", errors))
         {
             Habit? habit = null;
-            if (l.HabitId is not { } habitId || !habitById.TryGetValue(habitId, out habit))
+            if (l.HabitId is not { } habitId || !habitById.TryGetValue(habitId.Of(IdKind.Habit), out habit))
                 local["habit_id"] = ["Must be the id of a habit in this file."];
             else if (habit.Kind == HabitKind.LetGo)
                 local["habit_id"] = ["Let-go habits have slips, not logs."];
@@ -174,7 +174,7 @@ internal static class ImportEndpoints
         foreach (var (sl, path) in Items(doc.Slips, "slips", errors))
         {
             Habit? habit = null;
-            if (sl.HabitId is not { } habitId || !habitById.TryGetValue(habitId, out habit))
+            if (sl.HabitId is not { } habitId || !habitById.TryGetValue(habitId.Of(IdKind.Habit), out habit))
                 local["habit_id"] = ["Must be the id of a habit in this file."];
             else if (habit.Kind != HabitKind.LetGo)
                 local["habit_id"] = ["Only let-go habits have slips."];
@@ -199,7 +199,7 @@ internal static class ImportEndpoints
         foreach (var (m, path) in Items(doc.MadeItDays, "made_it_days", errors))
         {
             Habit? habit = null;
-            if (m.HabitId is not { } habitId || !habitById.TryGetValue(habitId, out habit))
+            if (m.HabitId is not { } habitId || !habitById.TryGetValue(habitId.Of(IdKind.Habit), out habit))
                 local["habit_id"] = ["Must be the id of a habit in this file."];
             else if (habit.Kind != HabitKind.LetGo)
                 local["habit_id"] = ["Only let-go habits have made-it days."];
@@ -224,7 +224,7 @@ internal static class ImportEndpoints
 
         var key = accountKey ?? (doc.JournalKey is null ? null : new JournalKey());
         var moods = new List<Mood>();
-        var moodById = new Dictionary<int, Mood>();
+        var moodById = new Dictionary<Guid, Mood>();
         foreach (var (m, path) in Items(doc.Moods, "moods", errors))
         {
             var cipher = JournalValidation.WriteForm(m.Encrypted, m.Label is not null || m.Emoji is not null, true, key, local);
@@ -244,7 +244,7 @@ internal static class ImportEndpoints
                 CipherIv = cipher?.Iv,
                 CipherText = cipher?.Text,
             };
-            if (m.Id is { } id && !moodById.TryAdd(id, mood)) local["id"] = [UniqueId];
+            if (m.Id is { } id && !moodById.TryAdd(id.Of(IdKind.Mood), mood)) local["id"] = [UniqueId];
             moods.Add(mood);
             Nest(errors, path, local);
         }
@@ -265,7 +265,9 @@ internal static class ImportEndpoints
                     if (text is null) local["text"] = ["Set text, mood or encrypted."];
                 }
                 else if (JournalValidation.BuiltInMoods.Contains(n.Mood)) builtIn = n.Mood;
-                else if (!JournalValidation.TryParseCustomMood(n.Mood, out var moodId) || !moodById.TryGetValue(moodId, out custom))
+                else if (!n.Mood.StartsWith(CustomMoodPrefix, StringComparison.Ordinal)
+                    || !Ids.TryParse(IdKind.Mood, n.Mood.AsSpan(CustomMoodPrefix.Length), out var moodId)
+                    || !moodById.TryGetValue(moodId, out custom))
                     local["mood"] = ["Must be low, meh, okay, good, great or custom:<id> of a mood in this file."];
             }
             notes.Add((new DayNote
@@ -284,7 +286,7 @@ internal static class ImportEndpoints
         foreach (var (n, path) in Items(doc.HabitNotes, "habit_notes", errors))
         {
             Habit? habit = null;
-            if (n.HabitId is not { } habitId || !habitById.TryGetValue(habitId, out habit))
+            if (n.HabitId is not { } habitId || !habitById.TryGetValue(habitId.Of(IdKind.Habit), out habit))
                 local["habit_id"] = ["Must be the id of a habit in this file."];
             if (n.Date is not { } date) local["date"] = [Formats.DateMessage];
             else if (date > today) local["date"] = ["Can't be after today."];
@@ -320,20 +322,51 @@ internal static class ImportEndpoints
             sent?.TodayOrder?.Select(k => TodayOrderEntry(k, habitById, routineById)).OfType<ImportTodayOrderEntry>().ToList());
     }
 
-    /// <summary>The habit or routine of this file a canonical <c>h:&lt;id&gt;</c> or <c>r:&lt;id&gt;</c> key names; null for any other key.</summary>
-    private static ImportTodayOrderEntry? TodayOrderEntry(string? key, Dictionary<int, Habit> habitById, Dictionary<int, Routine> routineById)
+    /// <summary>
+    /// The habit or routine of this file an <c>h:&lt;id&gt;</c> or <c>r:&lt;id&gt;</c> key names, the id read as <see cref="Ids.TryParse"/>
+    /// does; null for any other key.
+    /// </summary>
+    private static ImportTodayOrderEntry? TodayOrderEntry(string? key, Dictionary<Guid, Habit> habitById, Dictionary<Guid, Routine> routineById)
     {
-        if (key is not { Length: > 2 } || key[1] != ':'
-            || !int.TryParse(key.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
-            || key[2..] != id.ToString(CultureInfo.InvariantCulture))
-            return null;
+        if (key is not { Length: > 2 } || key[1] != ':') return null;
         return key[0] switch
         {
-            'h' when habitById.TryGetValue(id, out var habit) => ImportTodayOrderEntry.Of(habit),
-            'r' when routineById.TryGetValue(id, out var routine) => ImportTodayOrderEntry.Of(routine),
+            'h' when Ids.TryParse(IdKind.Habit, key.AsSpan(2), out var id) && habitById.TryGetValue(id, out var habit)
+                => ImportTodayOrderEntry.Of(habit),
+            'r' when Ids.TryParse(IdKind.Routine, key.AsSpan(2), out var id) && routineById.TryGetValue(id, out var routine)
+                => ImportTodayOrderEntry.Of(routine),
             _ => null,
         };
     }
+
+    /// <summary>
+    /// An id inside an import file, only a reference to another record of the same file: a JSON number (an id from before UUID ids,
+    /// read as its <see cref="Ids.LegacyId"/>) or a UUID string. Anything else makes the file unreadable.
+    /// </summary>
+    [JsonConverter(typeof(FileIdConverter))]
+    public readonly record struct FileId(int? Number, Guid? Uuid)
+    {
+        /// <summary>The UUID this id names for a record of <paramref name="kind"/>.</summary>
+        public Guid Of(IdKind kind) => Uuid ?? Ids.LegacyId(kind, Number!.Value);
+    }
+
+    private sealed class FileIdConverter : JsonConverter<FileId>
+    {
+        public override FileId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
+        {
+            JsonTokenType.Number when reader.TryGetInt32(out var number) => new FileId(number, null),
+            JsonTokenType.String when Guid.TryParseExact(reader.GetString(), "D", out var uuid) => new FileId(null, uuid),
+            _ => throw new JsonException("Must be a whole number or a UUID."),
+        };
+
+        public override void Write(Utf8JsonWriter writer, FileId value, JsonSerializerOptions options)
+        {
+            if (value.Uuid is { } uuid) writer.WriteStringValue(uuid);
+            else writer.WriteNumberValue(value.Number!.Value);
+        }
+    }
+
+    private const string CustomMoodPrefix = "custom:";
 
     private const string NotEmptyMessage = "Import only works into an account without habits, routines, moods or journal entries.";
 

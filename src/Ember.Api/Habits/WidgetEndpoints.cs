@@ -19,7 +19,7 @@ internal static class WidgetEndpoints
     /// <summary>Longer than any key the API issues (43 characters); longer input is unknown without hashing it.</summary>
     private const int MaxKeyLength = 128;
 
-    public sealed record CheckInRequest(int? HabitId, string? Date);
+    public sealed record CheckInRequest(Guid? HabitId, string? Date);
 
     /// <summary>The habit's day after the check-in: <c>done</c>, <c>rest</c> (a low day), <c>partial</c> or <c>open</c>.</summary>
     public sealed record CheckInDto(string State, int Count, int TimesPerDay);

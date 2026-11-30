@@ -9,14 +9,14 @@ namespace Ember.Api.Habits;
 /// <summary>Routines: named, ordered groups of habits with an optional shared reminder.</summary>
 internal static class RoutineEndpoints
 {
-    public sealed record RoutineDto(int Id, string Name, string? ReminderTime, List<string> ReminderChannels, List<int> HabitIds,
+    public sealed record RoutineDto(Guid Id, string Name, string? ReminderTime, List<string> ReminderChannels, List<Guid> HabitIds,
         List<string> ReminderExclusions, bool ServerReminders);
 
     public sealed record CreateRoutineRequest(string? Name, string? ReminderTime = null, string?[]? ReminderExclusions = null,
-        int[]? HabitIds = null);
+        Guid[]? HabitIds = null);
     public sealed record UpdateRoutineRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
-        string?[]? ReminderExclusions = null, int[]? HabitIds = null);
-    public sealed record RoutineOrderRequest(int[]? Ids);
+        string?[]? ReminderExclusions = null, Guid[]? HabitIds = null);
+    public sealed record RoutineOrderRequest(Guid[]? Ids);
 
     public static RouteGroupBuilder MapRoutines(this RouteGroupBuilder api)
     {
@@ -47,7 +47,7 @@ internal static class RoutineEndpoints
             };
         }).Produces<RoutineDto>(StatusCodes.Status201Created);
 
-        api.MapPatch("/routines/{id:int}", async (int id, UpdateRoutineRequest request, ClaimsPrincipal principal, HabitService habits,
+        api.MapPatch("/routines/{id:int}", async (Guid id, UpdateRoutineRequest request, ClaimsPrincipal principal, HabitService habits,
             ReminderService reminders) =>
         {
             var errors = new Dictionary<string, string[]>();
@@ -79,13 +79,13 @@ internal static class RoutineEndpoints
                 : Problems.Conflict("Your routines changed in the meantime. Reload and try again.");
         });
 
-        api.MapDelete("/routines/{id:int}", async (int id, ClaimsPrincipal principal, HabitService habits) =>
+        api.MapDelete("/routines/{id:int}", async (Guid id, ClaimsPrincipal principal, HabitService habits) =>
             await habits.DeleteRoutineAsync(principal.UserId(), id) ? Results.NoContent() : Problems.NotFound());
 
         return api;
     }
 
-    private static async Task ValidateHabitIdsAsync(int[]? habitIds, HabitService habits, Guid userId, Dictionary<string, string[]> errors)
+    private static async Task ValidateHabitIdsAsync(Guid[]? habitIds, HabitService habits, Guid userId, Dictionary<string, string[]> errors)
     {
         if (habitIds is not { Length: > 0 }) return;
         if (habitIds.Distinct().Count() != habitIds.Length)
