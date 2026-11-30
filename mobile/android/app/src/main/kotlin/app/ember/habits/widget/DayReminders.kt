@@ -26,11 +26,10 @@ internal object DayReminders {
      * Clears the reminders of [userId] on [date] for [habitId] and for every habit today's snapshot
      * ([WidgetStore.current]) of that user and day shows as done or resting ([clear]).
      */
-    fun clearSettled(context: Context, userId: String, date: String, habitId: Long? = null) {
+    fun clearSettled(context: Context, userId: String, date: String, habitId: String? = null) {
         val settled = rows(context, userId, date)
             .filter { it.optString("state") == "done" || it.optString("state") == "rest" }
-            .map { it.optLong("id") }
-            .filter { it > 0 }
+            .mapNotNull { RecordId.of(it.opt("id")) }
             .toSet()
         clear(context, userId, date, if (habitId != null) settled + habitId else settled)
     }
@@ -50,8 +49,8 @@ internal object DayReminders {
             if (!extra.has("habitId") || extra.optBoolean("timer") || extra.optBoolean("letGo")) return
             val userId = extra.optString("userId")
             val date = extra.optString("date")
-            val habitId = extra.optLong("habitId")
-            val row = rows(context, userId, date).firstOrNull { it.optLong("id") == habitId } ?: return
+            val habitId = RecordId.of(extra.opt("habitId")) ?: return
+            val row = rows(context, userId, date).firstOrNull { RecordId.of(it.opt("id")) == habitId } ?: return
             if (row.optString("state") != "done" && row.optInt("count") + 1 < row.optInt("timesPerDay", 1)) return
             clear(context, userId, date, setOf(habitId))
         } catch (e: RuntimeException) {
@@ -72,7 +71,7 @@ internal object DayReminders {
      * plugin does when the user dismisses one. A pending one, also one whose time has passed but whose inexact alarm hasn't
      * fired yet, loses its alarm and its record the way the plugin's `cancel` does, except the habit timer's. A failure leaves the rest in place.
      */
-    fun clear(context: Context, userId: String, date: String, settled: Set<Long>) {
+    fun clear(context: Context, userId: String, date: String, settled: Set<String>) {
         if (settled.isEmpty()) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val storage = NotificationStorage(context)
@@ -97,11 +96,11 @@ internal object DayReminders {
         }
     }
 
-    private fun remindsOnlyOf(extra: JSONObject, settled: Set<Long>): Boolean {
-        if (extra.has("habitId")) return extra.optLong("habitId") in settled
+    private fun remindsOnlyOf(extra: JSONObject, settled: Set<String>): Boolean {
+        if (extra.has("habitId")) return RecordId.of(extra.opt("habitId")) in settled
         val habitIds = extra.optJSONArray("habitIds")
         if (!extra.has("routineId") || habitIds == null || habitIds.length() == 0) return false
-        return (0 until habitIds.length()).all { habitIds.optLong(it) in settled }
+        return (0 until habitIds.length()).all { RecordId.of(habitIds.opt(it)) in settled }
     }
 
     /** Cancels the plugin's alarm for notification [id], as its `cancel` does. */

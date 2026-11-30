@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import app.ember.habits.widget.CheckInClient
+import app.ember.habits.widget.RecordId
 import app.ember.habits.widget.TodayWidgetViews
 import app.ember.habits.widget.WidgetIntents
 import app.ember.habits.widget.WidgetKey
@@ -59,7 +60,8 @@ class TodayWidget : AppWidgetProvider() {
      * Checks in a validated open or partial row: the stored row moves to `min(count + 1, timesPerDay)` and a pending
      * entry for that count is saved before the POST ([CheckInClient.send]), so a failed or killed request is replayed
      * by JS. The request must finish within [CheckInClient.BUDGET_MS] of the tap, or it is dropped and stays
-     * pending. Any other tap only redraws.
+     * pending. Any other tap, a row with an old id ([RecordId.isLegacy]) included, only redraws, which asks for the
+     * day while the snapshot holds old ids.
      */
     private fun checkIn(context: Context, intent: Intent) {
         val deadline = SystemClock.elapsedRealtime() + CheckInClient.BUDGET_MS
@@ -67,14 +69,14 @@ class TodayWidget : AppWidgetProvider() {
         val key = WidgetKey.get(context)
         val apiBase = WidgetKey.apiBase(context)
         val habit = if (ours(context, intent, TodayWidget::class.java)) listed(snapshot, intent) else null
-        if (snapshot == null || habit == null || key == null || apiBase == null) {
+        val habitId = habit?.let { RecordId.of(it.opt("id")) }
+        if (snapshot == null || habitId == null || !RecordId.isUuid(habitId) || key == null || apiBase == null) {
             refresh(context)
             return
         }
         val token = snapshot.optString("token")
         val userId = snapshot.optString("userId")
         val date = snapshot.optString("date")
-        val habitId = habit.optLong("id")
         var target = 0
         val tapped = synchronized(WidgetStore.LOCK) {
             val edited = WidgetStore.editRow(context, token, date, habitId) { row ->
@@ -141,7 +143,8 @@ class TodayWidget : AppWidgetProvider() {
         /**
          * The JS payload for a widget intent, or null to ignore it. "Open Today" yields an empty object. A check-in
          * or an open-habit tap needs our component and a row [listed] in the current snapshot, so a stale row or an
-         * intent from another app does nothing. An open-habit tap carries `open: true`.
+         * intent from another app does nothing. Its `habitId` is a string: the row's UUID, or the digits of an old id
+         * an earlier app version stored, for JS to convert. An open-habit tap carries `open: true`.
          */
         internal fun validTap(context: Context, intent: Intent): JSObject? {
             if (!ours(context, intent, MainActivity::class.java)) return null
@@ -150,7 +153,7 @@ class TodayWidget : AppWidgetProvider() {
             if (!open && intent.action != ACTION_CHECK_IN) return null
             val habit = listed(WidgetStore.current(context), intent) ?: return null
             val tap = JSObject()
-            tap.put("habitId", habit.optLong("id"))
+            tap.put("habitId", RecordId.of(habit.opt("id")))
             tap.put("date", intent.getStringExtra("date"))
             tap.put("userId", intent.getStringExtra("userId"))
             if (open) tap.put("open", true)
@@ -163,24 +166,32 @@ class TodayWidget : AppWidgetProvider() {
         }
 
         /**
-         * The snapshot row a tap names, or null: a habit id above 0 that is in [snapshot], the snapshot's date (ISO
-         * form) and user, and the snapshot's tap token.
+         * The snapshot row a tap names, or null: a habit id ([RecordId.of]; an intent an earlier app version made
+         * carries it as a number) that is in [snapshot], the snapshot's date (ISO form) and user, and the snapshot's
+         * tap token.
          */
         private fun listed(snapshot: JSONObject?, intent: Intent): JSONObject? {
             if (snapshot == null) return null
-            val habitId = intent.getLongExtra("habitId", 0)
+            @Suppress("DEPRECATION")
+            val habitId = RecordId.of(intent.extras?.get("habitId")) ?: return null
             val date = intent.getStringExtra("date")
             val userId = intent.getStringExtra("userId")
             val token = intent.getStringExtra("token")
-            if (habitId <= 0 || date == null || !WidgetStore.ISO_DATE.matcher(date).matches()) return null
+            if (date == null || !WidgetStore.ISO_DATE.matcher(date).matches()) return null
             if (snapshot.optString("date") != date || snapshot.optString("userId") != userId) return null
             if (token == null || snapshot.optString("token") != token) return null
             val habits = snapshot.optJSONArray("habits") ?: return null
             for (i in 0 until habits.length()) {
                 val habit = habits.optJSONObject(i)
-                if (habit != null && habit.optLong("id") == habitId) return habit
+                if (habit != null && RecordId.of(habit.opt("id")) == habitId) return habit
             }
             return null
+        }
+
+        /** Whether [snapshot] lists a row with an old id, left by an earlier app version. */
+        private fun legacy(snapshot: JSONObject?): Boolean {
+            val habits = snapshot?.optJSONArray("habits") ?: return false
+            return (0 until habits.length()).any { !RecordId.isUuid(habits.optJSONObject(it)?.opt("id") as? String) }
         }
 
         /** Redraws every Today widget from the stored snapshot. */
@@ -191,13 +202,14 @@ class TodayWidget : AppWidgetProvider() {
 
         /**
          * Draws [ids] and sets the midnight alarm from the current snapshot's zone, or with a key stored from the
-         * stale snapshot's. With a key, an [update] or a stale snapshot also asks for the day.
+         * stale snapshot's. With a key, an [update], a stale snapshot or one with old ids ([legacy]) also asks for the
+         * day.
          */
         private fun render(context: Context, manager: AppWidgetManager, ids: IntArray?, update: Boolean = false) {
             if (ids == null || ids.isEmpty()) return
             val snapshot = WidgetStore.current(context)
             val stale = snapshot == null && WidgetStore.hasSnapshot(context)
-            val ask = (update || stale) && WidgetKey.get(context) != null
+            val ask = (update || stale || legacy(snapshot)) && WidgetKey.get(context) != null
             val stored = if (snapshot == null && ask) WidgetStore.stored(context) else snapshot
             if (stored != null) scheduleMidnight(context, stored.optString("timeZone"))
             if (ask) requestDay(context, REQUEST_GAP_MS)

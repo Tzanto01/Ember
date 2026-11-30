@@ -65,7 +65,7 @@ internal object WidgetStore {
     /**
      * Validates and stores a snapshot with a fresh tap token; on invalid input it throws IllegalArgumentException or
      * JSONException and keeps the stored one. [done] and [total] (counted from the rows when missing) are the day's
-     * "x of y". [held] (optional, at most [MAX_HABITS] ids above 0) names the rows the app holds check-ins for that
+     * "x of y". Every row id is a current id ([RecordId.isUuid]). [held] (optional, at most [MAX_HABITS] such ids) names the rows the app holds check-ins for that
      * it has not saved yet. [next] (optional, `date`, `habits`, `more`, `done`, `total`, `held`) is the following day,
      * shown once the zone reaches its date.
      */
@@ -141,8 +141,9 @@ internal object WidgetStore {
             val held = kept.optJSONArray("held") ?: continue
             day.put("held", held)
             for (i in 0 until held.length()) {
-                val was = kept.row(held.getLong(i)) ?: continue
-                val row = day.row(held.getLong(i)) ?: continue
+                val id = RecordId.of(held.opt(i)) ?: continue
+                val was = kept.row(id) ?: continue
+                val row = day.row(id) ?: continue
                 val before = row.getString("state")
                 row.put("state", was.getString("state"))
                 row.put("count", min(was.getInt("count"), row.getInt("timesPerDay")))
@@ -153,9 +154,9 @@ internal object WidgetStore {
     }
 
     @Throws(JSONException::class)
-    private fun JSONObject.row(id: Long): JSONObject? {
+    private fun JSONObject.row(id: String): JSONObject? {
         val habits = getJSONArray("habits")
-        return (0 until habits.length()).map { habits.getJSONObject(it) }.firstOrNull { it.getLong("id") == id }
+        return (0 until habits.length()).map { habits.getJSONObject(it) }.firstOrNull { RecordId.of(it.opt("id")) == id }
     }
 
     @Throws(JSONException::class)
@@ -165,10 +166,11 @@ internal object WidgetStore {
             val entry = entries.optJSONObject(i) ?: continue
             if (entry.optString("userId") != userId) continue
             val day = days.firstOrNull { it.getString("date") == entry.optString("date") } ?: continue
+            val habitId = RecordId.of(entry.opt("habitId")) ?: continue
             val habits = day.getJSONArray("habits")
             for (j in 0 until habits.length()) {
                 val row = habits.getJSONObject(j)
-                if (row.getLong("id") != entry.optLong("habitId")) continue
+                if (RecordId.of(row.opt("id")) != habitId) continue
                 val timesPerDay = row.getInt("timesPerDay")
                 val count = min(entry.optInt("count"), timesPerDay)
                 if (count <= row.getInt("count")) break
@@ -236,12 +238,12 @@ internal object WidgetStore {
         var doneRows = 0
         for (i in 0 until habits.length()) {
             val habit = habits.getJSONObject(i)
-            val id = habit.getLong("id")
+            val id = habit.opt("id") as? String
             val name = habit.getString("name").trim { it <= ' ' }
             val state = habit.getString("state")
             val count = habit.getInt("count")
             val timesPerDay = habit.getInt("timesPerDay")
-            if (id <= 0 || name.isEmpty() || state !in STATES || timesPerDay < 1 || count < 0) {
+            if (!RecordId.isUuid(id) || name.isEmpty() || state !in STATES || timesPerDay < 1 || count < 0) {
                 throw IllegalArgumentException("habit")
             }
             if (state == "done") doneRows++
@@ -267,8 +269,8 @@ internal object WidgetStore {
             if (held.length() > MAX_HABITS) throw IllegalArgumentException("held")
             val ids = JSONArray()
             for (i in 0 until held.length()) {
-                val id = held.getLong(i)
-                if (id <= 0) throw IllegalArgumentException("held")
+                val id = held.opt(i) as? String
+                if (!RecordId.isUuid(id)) throw IllegalArgumentException("held")
                 ids.put(id)
             }
             day.put("held", ids)
@@ -352,7 +354,7 @@ internal object WidgetStore {
      * still [token], keeping that day's `done` in step; true when [edit] changed it. Callers that pair it with other
      * store calls hold [LOCK] around them.
      */
-    fun editRow(context: Context, token: String, date: String, habitId: Long, edit: RowEdit): Boolean {
+    fun editRow(context: Context, token: String, date: String, habitId: String, edit: RowEdit): Boolean {
         synchronized(LOCK) {
             val stored = prefs(context).getString(SNAPSHOT, null) ?: return false
             try {
@@ -367,7 +369,7 @@ internal object WidgetStore {
                 val habits = day.optJSONArray("habits") ?: return false
                 for (i in 0 until habits.length()) {
                     val row = habits.optJSONObject(i)
-                    if (row == null || row.optLong("id") != habitId) continue
+                    if (row == null || RecordId.of(row.opt("id")) != habitId) continue
                     val before = row.optString("state")
                     if (!edit.apply(row)) return false
                     if (day.has("done")) {
@@ -391,13 +393,13 @@ internal object WidgetStore {
             JSONArray()
         }
 
-    private fun JSONObject.isFor(userId: String, habitId: Long, date: String) =
-        userId == optString("userId") && optLong("habitId") == habitId && date == optString("date")
+    private fun JSONObject.isFor(userId: String, habitId: String, date: String) =
+        userId == optString("userId") && RecordId.of(opt("habitId")) == habitId && date == optString("date")
 
-    private fun JSONObject.pendingKey() = pendingKey(optString("userId"), optLong("habitId"), optString("date"))
+    private fun JSONObject.pendingKey() = pendingKey(optString("userId"), RecordId.of(opt("habitId")).orEmpty(), optString("date"))
 
     /** Records a pending check-in, one per user, habit and date, keeping the highest count. */
-    fun addPending(context: Context, userId: String, habitId: Long, date: String, count: Int) {
+    fun addPending(context: Context, userId: String, habitId: String, date: String, count: Int) {
         synchronized(LOCK) {
             val entries = pending(context)
             try {
@@ -417,7 +419,7 @@ internal object WidgetStore {
     }
 
     /** Drops the pending entry once the server's [count] reached its target. */
-    fun settlePending(context: Context, userId: String, habitId: Long, date: String, count: Int) {
+    fun settlePending(context: Context, userId: String, habitId: String, date: String, count: Int) {
         synchronized(LOCK) {
             val entries = pending(context)
             val kept = JSONArray()
@@ -432,8 +434,9 @@ internal object WidgetStore {
 
     /**
      * Returns and removes the pending check-ins (`userId`, `habitId`, `date` and the absolute `count` the tap aimed
-     * for). Entries with a request still in flight or queued stay stored, so the widget's own POST cannot land on top
-     * of the count JS sets.
+     * for). `habitId` is always a string ([RecordId]): a UUID, or the digits of an old id an earlier app version
+     * stored as a number, which JS converts. Entries without a usable id are dropped. Entries with a request still in
+     * flight or queued stay stored, so the widget's own POST cannot land on top of the count JS sets.
      */
     fun takePending(context: Context): JSArray {
         val result = JSArray()
@@ -442,7 +445,8 @@ internal object WidgetStore {
             val kept = JSONArray()
             for (i in 0 until entries.length()) {
                 val entry = entries.optJSONObject(i) ?: continue
-                if (requests.containsKey(entry.pendingKey())) kept.put(entry) else result.put(entry)
+                val habitId = RecordId.of(entry.opt("habitId")) ?: continue
+                if (requests.containsKey(entry.pendingKey())) kept.put(entry) else result.put(entry.put("habitId", habitId))
             }
             prefs(context).edit().putString(PENDING, kept.toString()).commit()
         }
@@ -463,17 +467,17 @@ internal object WidgetStore {
     }
 
     /** Identifies one user's check-in on a habit and date. */
-    fun pendingKey(userId: String, habitId: Long, date: String) = "$userId\n$habitId\n$date"
+    fun pendingKey(userId: String, habitId: String, date: String) = "$userId\n$habitId\n$date"
 
     /** Adds [change] to the check-in requests in flight or queued for one check-in; the entry goes at 0. */
-    fun inFlight(userId: String, habitId: Long, date: String, change: Int) {
+    fun inFlight(userId: String, habitId: String, date: String, change: Int) {
         synchronized(LOCK) {
             requests.merge(pendingKey(userId, habitId, date), change) { a, b -> if (a + b > 0) a + b else null }
         }
     }
 
     /** The check-in requests in flight or queued for one check-in. */
-    fun inFlightCount(userId: String, habitId: Long, date: String): Int =
+    fun inFlightCount(userId: String, habitId: String, date: String): Int =
         synchronized(LOCK) { requests.getOrDefault(pendingKey(userId, habitId, date), 0) }
 
     /** Forgets the snapshot, widget key, API origin and pending check-ins, keeping the style. */
