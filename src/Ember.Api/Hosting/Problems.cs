@@ -1,3 +1,4 @@
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using Microsoft.AspNetCore.Identity;
 
@@ -12,7 +13,7 @@ internal static class Problems
         "validation", "unauthenticated", "forbidden", "consent_required", "antiforgery", "not_found",
         "habit_limit", "conflict", "before_habit_start", "in_future", "rate_limited", "internal",
         "invalid_code", "password_required", "fireside_consent_required", "expired", "too_large", "busy",
-        "update_required",
+        "update_required", "invalid_id",
     ];
 
     /// <summary>
@@ -98,6 +99,12 @@ internal static class Problems
 
     /// <summary>An Android app below the minimum version (<see cref="ClientVersionGate"/>); the app shows its update screen.</summary>
     public static IResult UpdateRequired() => Problem(StatusCodes.Status426UpgradeRequired, "update_required");
+
+    /// <summary>A create whose chosen <c>id</c> isn't a UUIDv7 (<see cref="Ids.IsNew"/>).</summary>
+    public static IResult InvalidId() => Problem(StatusCodes.Status422UnprocessableEntity, "invalid_id", "Must be a UUIDv7.");
+
+    /// <summary>A create whose chosen <c>id</c> another account holds; the same answer whoever it is, so it reveals nothing more.</summary>
+    public static IResult IdTaken() => Conflict("This id can't be used. Make a new one.");
 
     /// <summary>The problem for a day edit that wasn't saved; null for <see cref="DayEditResult.Saved"/>.</summary>
     public static IResult? DayEdit(DayEditResult result) => result switch

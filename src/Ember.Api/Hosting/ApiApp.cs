@@ -48,7 +48,10 @@ public static class ApiApp
         services.AddEmberCore(config);
 
         services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(new LegacyIds.GuidConverter());
+        });
         services.AddEmberOpenApi();
         services.AddProblemDetails(options => options.CustomizeProblemDetails = Problems.Customize);
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
@@ -174,6 +177,7 @@ public static class ApiApp
         app.UseRouting();
         app.UseCors();
         app.UseMiddleware<ClientVersionGate>();
+        app.UseMiddleware<LegacyIds>();
         app.UseRateLimiter();
         app.UseAuthentication();
         app.Use(AuthSessions.RejectEndedBearer);
@@ -212,7 +216,8 @@ public static class ApiApp
 
         mapExtra?.Invoke(app);
 
-        app.MapFallback("/api/{**rest}", () => Problems.NotFound()).WithMetadata(ApiNotFound.Instance);
+        app.MapFallback("/api/{**rest}", (HttpContext http) => LegacyIds.IsLegacyRoute(http.Request.Path) ? Problems.UpdateRequired() : Problems.NotFound())
+            .WithMetadata(ApiNotFound.Instance);
         if (webRoot is not null) app.MapFallbackToFile("index.html", webRoot);
 
         return app;
