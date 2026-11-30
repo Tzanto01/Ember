@@ -30,6 +30,23 @@ public static class Ids
         return new Guid(bytes, bigEndian: true);
     }
 
+    /// <summary>
+    /// Reads an id of <paramref name="kind"/> as something that may still hold an old one writes it: a UUID with dashes (any case), or
+    /// a positive int from before UUID ids in canonical form (digits only, no leading zero), which becomes its <see cref="LegacyId"/>. False for
+    /// anything else.
+    /// </summary>
+    public static bool TryParse(IdKind kind, ReadOnlySpan<char> text, out Guid id)
+    {
+        if (Guid.TryParseExact(text, "D", out id)) return true;
+        if (text is ['0', ..] || !int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
+        {
+            id = Guid.Empty;
+            return false;
+        }
+        id = LegacyId(kind, n);
+        return true;
+    }
+
     /// <summary>The kind's name inside the hashed text: <c>habit</c>, <c>routine</c> or <c>mood</c>.</summary>
     public static string Name(IdKind kind) => kind switch
     {
