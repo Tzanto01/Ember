@@ -11,7 +11,8 @@ namespace Ember.Tests;
 /// <summary>
 /// Discord stores the custom ids of messages already sent, so the bot must keep producing the same ids and keep routing them. The golden
 /// lists one id per family, built by the same builders the bot uses, with the handler pattern Discord.Net routes it to. The fake context
-/// is not a socket context, so a routed handler fails before its body runs.
+/// is not a socket context, so a routed handler fails before its body runs. Its legacy section repeats every id that carries a habit
+/// with the int that habit had before UUID ids: it reaches the same handler and reads as the habit's derived id.
 /// </summary>
 [Collection("Integration")]
 public class BotCustomIdsGoldenTests
@@ -40,19 +41,22 @@ public class BotCustomIdsGoldenTests
         HabitActionIds.Pause(Habit, "resume"), HabitActionIds.Daily(Habit),
         HistoryIds.Day(Owner, Habit, Day), HistoryIds.Low(Owner, Habit),
         LetGoIds.Slip(Habit), LetGoIds.MadeIt(Habit), LetGoIds.UndoMadeIt(Habit, Day),
-        OnboardingIds.Timezone(Habit), OnboardingIds.Region("12"), OnboardingIds.TimezoneSelect("12"),
+        OnboardingIds.Timezone(Habit), OnboardingIds.Region(Habit.ToString()), OnboardingIds.TimezoneSelect(Habit.ToString()),
         PrivacyIds.DeleteStart(Owner), PrivacyIds.DeleteConfirm(Owner), PrivacyIds.DeleteCancel(Owner),
         PrivacyIds.WithdrawConfirm(Owner), PrivacyIds.WithdrawCancel(Owner),
         ReflectIds.Dismiss(Owner), ReflectIds.Log(Owner, "20270115"), ReflectIds.Pick(Owner, "20270115"), ReflectIds.Low(Owner, "20270115"),
-        ReminderIds.Set(Habit), ReminderIds.Time("12"), ReminderIds.Preset(Habit, new TimeOnly(7, 30)), ReminderIds.Skip(Habit),
+        ReminderIds.Set(Habit), ReminderIds.Time(Habit.ToString()), ReminderIds.Preset(Habit, new TimeOnly(7, 30)), ReminderIds.Skip(Habit),
         ReminderIds.Clear(Habit), ReminderIds.Cancel(Habit),
         TipIds.Streaks(show: true), TipIds.Streaks(show: false),
     ];
 
     private static readonly string[] Modals =
     [
-        FeedbackIds.Modal, HabitIds.AddModal, HabitIds.RenameModal("12", SourceMessage), ReminderIds.Modal("12", SourceMessage),
+        FeedbackIds.Modal, HabitIds.AddModal, HabitIds.RenameModal(Habit.ToString(), SourceMessage), ReminderIds.Modal(Habit.ToString(), SourceMessage),
     ];
+
+    /// <summary>The int <see cref="Habit"/> had before UUID ids, as messages sent back then still carry it.</summary>
+    private const string OldHabit = "12";
 
     /// <summary>Produced on buttons that are always disabled, so no handler serves it.</summary>
     private static readonly string[] Unserved = [HistoryIds.LetGo(Habit, Day)];
@@ -79,15 +83,34 @@ public class BotCustomIdsGoldenTests
             return result.Error == InteractionCommandError.UnknownCommand ? null : routedTo;
         }
 
+        Task<string?> Route(string kind, string id) => RouteAsync(kind == "modal" ? FakeInteraction.Modal(Owner, id) : FakeInteraction.Component(Owner, id));
+
         var lines = new List<string>();
-        foreach (var id in Components)
-            lines.Add($"component {id} -> {await RouteAsync(FakeInteraction.Component(Owner, id)) ?? "NO HANDLER"}");
-        foreach (var id in Modals)
-            lines.Add($"modal {id} -> {await RouteAsync(FakeInteraction.Modal(Owner, id)) ?? "NO HANDLER"}");
+        var served = Components.Select(id => (Kind: "component", Id: id)).Concat(Modals.Select(id => (Kind: "modal", Id: id))).ToList();
+        foreach (var (kind, id) in served)
+            lines.Add($"{kind} {id} -> {await Route(kind, id) ?? "NO HANDLER"}");
         foreach (var id in Unserved)
             lines.Add($"component {id} -> {await RouteAsync(FakeInteraction.Component(Owner, id)) ?? "(disabled, no handler)"}");
 
-        lines.Should().NotContain(line => line.EndsWith("NO HANDLER"), "every produced id needs a handler");
+        foreach (var (kind, id) in served)
+        {
+            var segments = id.Split(':');
+            var at = Array.IndexOf(segments, Habit.ToString());
+            if (at < 0) continue;
+            segments[at] = OldHabit;
+            var legacy = string.Join(':', segments);
+            var route = await Route(kind, legacy);
+            route.Should().Be(await Route(kind, id), $"{legacy} must reach the handler of {id}");
+            HabitRef.TryParse(segments[at], out var parsed).Should().BeTrue();
+            parsed.Should().Be(Habit);
+            lines.Add($"legacy {kind} {legacy} -> {route ?? "NO HANDLER"} habit {parsed}");
+        }
+        HabitRef.TryParse(OldHabit, out var fromValue).Should().BeTrue();
+        fromValue.Should().Be(Habit);
+        lines.Add($"legacy select value {OldHabit} -> habit {fromValue}");
+
+        lines.Should().NotContain(line => line.Contains("NO HANDLER"), "every produced id needs a handler");
+        served.Select(s => s.Id).Concat(Unserved).Should().OnlyContain(id => id.Length <= 100, "Discord rejects longer custom ids");
         GoldenFile.AssertMatches("bot-custom-ids.txt", string.Join('\n', lines) + "\n");
     }
 }

@@ -48,8 +48,8 @@ component letgo:slip:24faaf7c-70cc-880c-9d80-7647849df79a -> letgo:slip:*
 component letgo:madeit:24faaf7c-70cc-880c-9d80-7647849df79a -> letgo:madeit:*
 component letgo:madeit-undo:24faaf7c-70cc-880c-9d80-7647849df79a:20270115 -> letgo:madeit-undo:*:*
 component onboard:timezone:24faaf7c-70cc-880c-9d80-7647849df79a -> onboard:timezone:*
-component onboard:region:12 -> onboard:region:*
-component onboard:tz:12 -> onboard:tz:*
+component onboard:region:24faaf7c-70cc-880c-9d80-7647849df79a -> onboard:region:*
+component onboard:tz:24faaf7c-70cc-880c-9d80-7647849df79a -> onboard:tz:*
 component privacy:delete:start:345 -> privacy:delete:start:*
 component privacy:delete:confirm:345 -> privacy:delete:confirm:*
 component privacy:delete:cancel:345 -> privacy:delete:cancel:*
@@ -60,7 +60,7 @@ component reflect:log:345:20270115 -> reflect:log:*:*
 component reflect:pick:345:20270115 -> reflect:pick:*:*
 component reflect:low:345:20270115 -> reflect:low:*:*
 component reminder:set:24faaf7c-70cc-880c-9d80-7647849df79a -> reminder:set:*
-component reminder:time:12 -> reminder:time:*
+component reminder:time:24faaf7c-70cc-880c-9d80-7647849df79a -> reminder:time:*
 component reminder:preset:24faaf7c-70cc-880c-9d80-7647849df79a:07:30 -> reminder:preset:*:*:*
 component reminder:skip:24faaf7c-70cc-880c-9d80-7647849df79a -> reminder:skip:*
 component reminder:clear:24faaf7c-70cc-880c-9d80-7647849df79a -> reminder:clear:*
@@ -69,6 +69,43 @@ component tip:streaks:on -> tip:streaks:*
 component tip:streaks:off -> tip:streaks:*
 modal feedback:modal -> feedback:modal
 modal habit:add:modal -> habit:add:modal
-modal habit:rename:modal:12:678 -> habit:rename:modal:*:*
-modal reminder:modal:12:678 -> reminder:modal:*:*
+modal habit:rename:modal:24faaf7c-70cc-880c-9d80-7647849df79a:678 -> habit:rename:modal:*:*
+modal reminder:modal:24faaf7c-70cc-880c-9d80-7647849df79a:678 -> reminder:modal:*:*
 component history:letgo:24faaf7c-70cc-880c-9d80-7647849df79a:20270115 -> (disabled, no handler)
+legacy component checkin:done:12:1800000000 -> checkin:done:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component checkin:skip:12:1800000000 -> checkin:skip:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component checkin:snooze:12:1800000000 -> checkin:snooze:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component freq:weekly:12:3 -> freq:weekly:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component freq:menu:12 -> freq:menu:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component freq:weekdays:12 -> freq:weekdays:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component freq:days:12 -> freq:days:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component freq:times:12 -> freq:times:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component freq:tpd:12 -> freq:tpd:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:checkin:done:12 -> habitaction:checkin:done:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:checkin:skip:12 -> habitaction:checkin:skip:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:slip:12 -> habitaction:slip:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:madeit:12 -> habitaction:madeit:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:delete:confirm:12 -> habitaction:delete:confirm:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:edit:rename:12 -> habitaction:edit:rename:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:pause:12:today -> habitaction:pause:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:pause:12:3days -> habitaction:pause:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:pause:12:1week -> habitaction:pause:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:pause:12:resume -> habitaction:pause:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component habitaction:freq:12:daily -> habitaction:freq:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component history:day:345:12:20270115 -> history:day:*:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component history:low:345:12 -> history:low:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component letgo:slip:12 -> letgo:slip:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component letgo:madeit:12 -> letgo:madeit:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component letgo:madeit-undo:12:20270115 -> letgo:madeit-undo:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component onboard:timezone:12 -> onboard:timezone:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component onboard:region:12 -> onboard:region:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component onboard:tz:12 -> onboard:tz:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component reminder:set:12 -> reminder:set:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component reminder:time:12 -> reminder:time:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component reminder:preset:12:07:30 -> reminder:preset:*:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component reminder:skip:12 -> reminder:skip:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component reminder:clear:12 -> reminder:clear:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component reminder:cancel:12 -> reminder:cancel:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy modal habit:rename:modal:12:678 -> habit:rename:modal:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy modal reminder:modal:12:678 -> reminder:modal:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy select value 12 -> habit 24faaf7c-70cc-880c-9d80-7647849df79a
