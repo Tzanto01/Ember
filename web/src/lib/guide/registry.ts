@@ -331,6 +331,17 @@ export const guides: Record<GuideScreen, Guide> = {
         target: 'second-reminder',
         covers: [policy, dispatch, plan],
       },
+      {
+        id: 'reminders-weekly',
+        questionKey: 'guide.reminders.weekly.q',
+        answerKey: 'guide.reminders.weekly.a',
+        values: { days: 7 },
+        covers: [
+          'src/Ember.Bot/Jobs/WeeklySummaryJob.cs',
+          'web/src/lib/native/weekly-cheer.ts',
+          'mobile/android/app/src/main/kotlin/app/ember/habits/WeeklyCheer.kt',
+        ],
+      },
     ],
   },
   habitsDays: {

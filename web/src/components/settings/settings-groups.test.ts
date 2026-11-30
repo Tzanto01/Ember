@@ -11,7 +11,7 @@ describe('settingsGroups', () => {
       {
         slug: 'reminders',
         block: 'ember',
-        cards: ['push', 'phone-reminders', 'second-reminder', 'timer'],
+        cards: ['push', 'phone-reminders', 'second-reminder', 'timer', 'weekly-summary', 'weekly-cheer'],
       },
       { slug: 'habits', block: 'ember', cards: ['streaks', 'grace', 'habit-notes', 'habit-pictures', 'routines'] },
       { slug: 'journal', block: 'ember', cards: ['journal', 'moods', 'helps', 'moments'] },

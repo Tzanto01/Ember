@@ -1,6 +1,8 @@
-# Ember API contract v1.32
+# Ember API contract v1.33
 
-v1.32 (2026-11-29, Nico on the minimum app version: "Yes, update screen"): an Android app below `Ember:Android:MinVersion` gets 426 `update_required` on every `/api` route and shows a full-screen update view. Unset, nothing changes. See "Minimum app version v1.32".
+v1.33 (2026-11-29, Nico on the minimum app version: "Yes, update screen"): an Android app below `Ember:Android:MinVersion` gets 426 `update_required` on every `/api` route and shows a full-screen update view. Unset, nothing changes. See "Minimum app version v1.33".
+
+v1.32 (2026-11-29, Nico on the weekly summary: "Build both (Recommended)"): the account gains `discordWeeklySummary` (the Sunday DM can be turned off on its own), in the API, export and import, and the widget key can read the week's cheer for the phone (`GET /api/widget/weekly`). See "Weekly summary switch and weekly cheer v1.32".
 
 v1.31 (Nico on the pill box: "you'd need a way to customize each part of the widget (aka the 1st, 2nd, 3rd)"): a habit with the pills picture can give each slot a name and a note (`pillSlots`), in the API, export and import. See "Pill slots (v1.1)" in `habit-visuals-v1.md`.
 
@@ -89,7 +91,7 @@ Shared interface between `src/Ember.Api` (producer, team `api`) and `web/` (cons
 | 401 | `invalid_code` | An emailed sign-up code that didn't work, for any reason (v1.11) |
 | 410 | `expired` | A reminder action token that can no longer be used (v1.10) |
 | 422 | `before_habit_start` / `in_future` | Day outside the editable range |
-| 426 | `update_required` | The Android app is below the minimum version; the client shows its update screen (v1.32) |
+| 426 | `update_required` | The Android app is below the minimum version; the client shows its update screen (v1.33) |
 | 413 | `too_large` | A diagnostics upload whose stored report would be over 64 000 bytes (v1.26) |
 | 429 | `rate_limited` | Too many attempts; `Retry-After` header set |
 | 500 | `internal` | No detail leaks |
@@ -253,13 +255,13 @@ Endpoints:
 
 - `GET /health` → 200 when the API and database are reachable.
 
-## Minimum app version v1.32
+## Minimum app version v1.33
 
 - Config: `Ember:Android:MinVersion` (`Ember__Android__MinVersion`), an Android `versionName` such as `0.11.0` or `0.11.0-beta.2`. Unset or blank gates nothing. A value that isn't a version stops the API from starting.
 - Versions are 1 to 4 dot-separated numbers, then an optional `-` pre-release and an ignored `+` build suffix, ordered like SemVer: missing numbers count as 0 (`1.4` = `1.4.0`), and a pre-release comes before its release (`0.11.0-beta.2` < `0.11.0`).
 - Gate: a request to any `/api` route whose `X-Ember-Client` is `android/<v>` with `<v>` below the minimum gets 426 `update_required` (problem details, `Cache-Control: no-store`, the usual CORS headers), before rate limits and authentication. Nothing outside `/api` is gated: `/health`, the web app, `/download/latest.json` and `/release-notes.json` stay open. The update screen needs no API call.
 - Never gated: `web/*` and `discord/*` clients (the server serves the web build, so it is always current), a missing, repeated or unreadable header, and a version that doesn't parse. The Android widget's own fetches send no `X-Ember-Client`, so they are not gated either.
-- 426 sits outside every client branch that acts on an error: it ends no session (401), drops no offline edit (400, 404, 422), and isn't read as offline (status 0, the maintenance 503). Apps from before v1.32 show their generic error and keep their queue and session.
+- 426 sits outside every client branch that acts on an error: it ends no session (401), drops no offline edit (400, 404, 422), and isn't read as offline (status 0, the maintenance 503). Apps from before v1.33 show their generic error and keep their queue and session.
 - Client: any `update_required` answer replaces every screen with "Please update Ember", heading focused. The Play build links its Play listing (`app.ember.habits`). The sideloaded beta offers the newer build through its updater once `latest.json` names one, and links `/download` until then. Nothing on the device is cleared: the session, cached data and queued edits stay, and the updated app carries on. No-account mode answers `/api` on the device, so it is never gated; only its server-bound calls (feedback) can be.
 
 ## Test host (team `api` produces, team `web` and the department lead consume)
@@ -907,3 +909,19 @@ The Discord bot (it shows no tick; its slips still clear the mark through Core) 
 - `PATCH /api/habits/{id}` accepts `timerMinutes` and `clearTimer`: `timerMinutes` missing or null keeps the length, a number sets it, `clearTimer: true` removes it. Both together → 400 `validation` on `timerMinutes` ("Can't be combined with clearTimer."). No consent is needed, as for the schedule. Old clients never send either field, so their edits keep the length.
 - Outside 1 to 240, or any value for a let-go habit ("Never set for let-go habits.") → 400 `validation` on `timerMinutes`; nothing is written. A value that isn't a whole number is an unreadable body → 400, like any other field of the wrong type. `clearTimer` on a let-go habit changes nothing.
 - Export: JSON `habits[].timer_minutes` (null without one), CSV `habit` rows' `timer_minutes` column, right after `times_per_day`. Import reads optional `timer_minutes` (missing or null: none) with the same checks → 400 `validation` on `habits[i].timer_minutes`. Account merge moves habits with their length. No-account mode stores the same field, its backups carry it, older backups restore without one, and moving device data into an account sends it.
+
+## Weekly summary switch and weekly cheer v1.32
+
+### Discord weekly summary switch
+
+- `User.DiscordWeeklySummary` (`bool`, not null, default true; existing accounts keep getting the DM). Off: the Sunday weekly summary DM is skipped for that account; nothing else changes (reminders, pauses, the Today card).
+- `GET /api/me` gains `discordWeeklySummary: boolean`. `PATCH /api/me` accepts `discordWeeklySummary?` (missing: unchanged; not a boolean → 400 like any field of the wrong type).
+- Export: JSON `settings.discord_weekly_summary`, CSV settings row column `discord_weekly_summary` right after `units`. Import reads it optionally (missing: unchanged). Account merge keeps the target's value, like every setting.
+- Settings shows the switch under Reminders & sounds only while Discord is linked. No-account mode has no Discord and no field.
+- Migration `AddDiscordWeeklySummary`: `AspNetUsers.DiscordWeeklySummary boolean NOT NULL DEFAULT true`.
+
+### `GET /api/widget/weekly` (weekly cheer on the phone)
+
+- Authorized by the widget key alone (`Authorization: Widget <key>`, as `/api/widget/today`), same rate limit; 401 `unauthenticated` without a live key, 403 `consent_required` without the health-data consent.
+- 200 `{ date, show, totalDone, totalPossible, headline, footer }`: `date` is the user's local today; the numbers and lines are those of `GET /api/stats/weekly` (the 7 days ending yesterday, Discord markdown stripped), never habit names. `show` is true when Today shows the "Last 7 days" card: `totalPossible > 0` and a build habit started at least 7 days before `date`.
+- The Android app's opt-in "Weekly cheer" (a device setting, off by default) posts one local notification on Sunday at 9:00 in the account's zone (the DM's send hour), with the card's text: the headline and footer for a quiet or a full week, otherwise the card's "N check-ins in the last 7 days" line. With an account the phone fetches this endpoint at send time (a job that waits for a network), and posts only when the answer is for that Sunday and `show` is true; any failure posts nothing. Without an account the app makes the text from the device data for the coming Sunday (and for today on a Sunday) and hands it to the phone with every reminder rebuild and whenever it leaves the foreground, the last moment device data can change; the phone posts a text only on the Sunday it was made for. Tapping opens Today.

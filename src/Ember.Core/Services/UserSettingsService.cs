@@ -24,7 +24,7 @@ public class UserSettingsService
     /// <summary>The settings <see cref="UpdateAsync"/> changes; a null one stays as it is. The caller validates the values.</summary>
     public sealed record SettingsUpdate(int? GraceDaysPerWeek = null, string? Theme = null, bool? ShowStreaks = null,
         string? Language = null, bool? CalmMode = null, bool? OfferHabitNote = null, string? Timezone = null, bool? SuggestPictures = null,
-        UnitSystem? Units = null);
+        UnitSystem? Units = null, bool? DiscordWeeklySummary = null);
 
     /// <summary>
     /// Stores the non-null settings of <paramref name="update"/> with the setters below (a time zone without rescheduling reminders),
@@ -42,6 +42,7 @@ public class UserSettingsService
         if (update.Timezone is { } timezone) await SetTimezoneAsync(userId, timezone);
         if (update.SuggestPictures is { } suggest) await SetSuggestPicturesAsync(userId, suggest);
         if (update.Units is { } units) await SetUnitsAsync(userId, units);
+        if (update.DiscordWeeklySummary is { } weekly) await SetDiscordWeeklySummaryAsync(userId, weekly);
         _db.ChangeTracker.Clear();
     }
 
@@ -84,6 +85,14 @@ public class UserSettingsService
         await _db.Users
             .Where(u => u.Id == userId)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.SuggestPictures, suggest));
+    }
+
+    /// <summary>Sets <see cref="User.DiscordWeeklySummary"/>.</summary>
+    public async Task SetDiscordWeeklySummaryAsync(Guid userId, bool on)
+    {
+        await _db.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.DiscordWeeklySummary, on));
     }
 
     /// <summary>Sets <see cref="User.Units"/>.</summary>

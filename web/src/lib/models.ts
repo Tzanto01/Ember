@@ -71,6 +71,8 @@ export interface MePatch {
   suggestPictures?: boolean;
   /** v1.30. */
   units?: UnitSystem;
+  /** v1.32. */
+  discordWeeklySummary?: boolean;
 }
 
 /** v1.30 display unit systems; canonical units are always stored. */

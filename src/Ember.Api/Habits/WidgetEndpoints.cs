@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Identity;
 namespace Ember.Api.Habits;
 
 /// <summary>
-/// The home screen widget's check-in and its rows for today and tomorrow, authorized by the <c>Widget</c> key of a live session
+/// The home screen widget's check-in, its rows for today and tomorrow and the phone's weekly cheer, authorized by the <c>Widget</c> key of a live session
 /// alone (issued by <c>POST /api/me/widget-key</c>). Nothing else accepts the key, and using it doesn't extend the session.
 /// </summary>
 internal static class WidgetEndpoints
@@ -31,8 +31,30 @@ internal static class WidgetEndpoints
     public sealed record TodayDto(Guid UserId, string TimeZone, DateOnly Date, IReadOnlyList<WidgetRow> Habits, int More, int Done,
         int Total, WidgetDay Next);
 
+    /// <summary>
+    /// The weekly cheer for the key's user on their local <c>Date</c>: the "Last 7 days" numbers and lines of <c>GET /api/stats/weekly</c>
+    /// without habit names. <c>Show</c> is true when Today shows that card: something to summarise and a build habit started at least
+    /// 7 days before <c>Date</c>.
+    /// </summary>
+    public sealed record WeeklyCheerDto(DateOnly Date, bool Show, int TotalDone, int TotalPossible, string Headline, string Footer);
+
     public static RouteGroupBuilder MapWidget(this RouteGroupBuilder api)
     {
+        api.MapGet("/widget/weekly", async (HttpContext http, AuthSessions sessions, ConsentService consent, HabitService habits,
+            TimeProvider time) =>
+        {
+            if (await WidgetUserAsync(http, sessions) is not { } userId) return Problems.Unauthenticated();
+            if (!await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
+            if ((await habits.GetUsersWithHabitsAsync([userId])).SingleOrDefault() is not { } user) return Problems.Unauthenticated();
+
+            var tz = TimeZones.Find(user.Timezone) ?? TimeZoneInfo.Utc;
+            var today = TimeZones.LocalToday(user.Timezone, time.GetUtcNow());
+            var weekly = StatsEndpoints.Weekly(user, today);
+            var show = weekly.TotalPossible > 0
+                && user.Habits.Any(h => h.Kind == HabitKind.Build && HabitRules.StartDate(h, tz) <= today.AddDays(-7));
+            return Results.Ok(new WeeklyCheerDto(today, show, weekly.TotalDone, weekly.TotalPossible, weekly.Headline, weekly.Footer));
+        }).Produces<WeeklyCheerDto>().RequireRateLimiting(RateLimits.WidgetPolicy);
+
         api.MapGet("/widget/today", async (HttpContext http, AuthSessions sessions, ConsentService consent, UserManager<User> users,
             HabitService habits, TimeProvider time) =>
         {

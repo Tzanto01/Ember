@@ -32,7 +32,7 @@ public static class ExportBuilder
     /// <c>helps_encrypted</c> (helps); <c>tips_seen</c> (settings, the seen tip ids joined with <c>;</c>);
     /// <c>fireside_enabled</c>, <c>fireside_name</c>, <c>fireside_notify</c> (settings; Fireside friends, warmth and codes are never exported); <c>reasons</c> (slip, its reason ids joined
     /// with <c>;</c>); <c>offer_habit_note</c>, <c>today_order</c> (settings, the order keys joined with <c>;</c>),
-    /// <c>suggest_pictures</c>, <c>units</c> (settings). A habit_note uses <c>habit_id</c>,
+    /// <c>suggest_pictures</c>, <c>units</c>, <c>discord_weekly_summary</c> (settings). A habit_note uses <c>habit_id</c>,
     /// <c>date</c>, <c>text</c> and the cipher columns. <c>reminder_exclusions</c> joins a habit's or routine's excluded reminder destination ids with <c>;</c>. <c>kind</c> is
     /// <c>build</c> or <c>let_go</c> for a habit, the mark's kind for a day_mark; a slip uses <c>habit_id</c>, <c>date</c> and <c>count</c>;
     /// a made_it uses <c>habit_id</c> and <c>date</c>. A feedback row uses <c>feedback_id</c>, <c>platform</c>, <c>app_version</c>, <c>title</c>,
@@ -50,7 +50,7 @@ public static class ExportBuilder
         "cipher_version,cipher_iv,cipher_text,version,turning_off," +
         "passphrase_salt,passphrase_iterations,passphrase_iv,passphrase_wrapped,recovery_salt,recovery_iv,recovery_wrapped," +
         "second_reminder_minutes,enabled,show_streaks,language,calm_mode,helps_encrypted,tips_seen," +
-        "fireside_enabled,fireside_name,fireside_notify,reasons,offer_habit_note,today_order,suggest_pictures,units," +
+        "fireside_enabled,fireside_name,fireside_notify,reasons,offer_habit_note,today_order,suggest_pictures,units,discord_weekly_summary," +
         "feedback_id,platform,app_version,title,expires_at,last_seen_at,widget_key_set," +
         "skipped";
 
@@ -93,7 +93,8 @@ public static class ExportBuilder
         DateTime? HealthDataConsentAt, string? ConsentPolicyVersion, DateOnly? ConsentPromptedOn, bool TwoFactorEnabled,
         int SecondReminderMinutes, bool ShowStreaks, string Language, bool CalmMode, IReadOnlyList<string> TipsSeen,
         bool FiresideEnabled = false, string? FiresideName = null, bool FiresideNotify = false, DateTime? ConsentWithdrawnAt = null,
-        bool OfferHabitNote = false, IReadOnlyList<string>? TodayOrder = null, bool SuggestPictures = true, string Units = "metric");
+        bool OfferHabitNote = false, IReadOnlyList<string>? TodayOrder = null, bool SuggestPictures = true, string Units = "metric",
+        bool DiscordWeeklySummary = true);
 
     /// <summary>
     /// One habit. Dates are ISO 8601; <c>CreatedAt</c> and <c>NextReminderUtc</c> are UTC. <c>ReminderExclusions</c> lists the reminder destination ids (<c>discord</c>, <c>browser-…</c>, <c>phone-…</c>) the habit does not remind on.
@@ -220,7 +221,8 @@ public static class ExportBuilder
                 AsUtc(user.HealthDataConsentAt), user.ConsentPolicyVersion, user.ConsentPromptedOn, user.TwoFactorEnabled,
                 user.SecondReminderMinutes, user.ShowStreaks, user.Language, user.CalmMode, user.TipsSeen,
                 user.FiresideEnabled, user.FiresideName, user.FiresideNotify, AsUtc(user.ConsentWithdrawnAt),
-                user.OfferHabitNote, full ? user.TodayOrder : null, user.SuggestPictures, user.Units.ToString().ToLowerInvariant()),
+                user.OfferHabitNote, full ? user.TodayOrder : null, user.SuggestPictures, user.Units.ToString().ToLowerInvariant(),
+                user.DiscordWeeklySummary),
             habits.Select(h => new HabitRecord(
                 h.Id, h.Name, h.FrequencyType.ToString().ToLowerInvariant(), h.WeeklyTarget,
                 h.ReminderTime, h.PausedUntil, h.PausedFrom, DateTime.SpecifyKind(h.CreatedAt, DateTimeKind.Utc),
@@ -309,7 +311,8 @@ public static class ExportBuilder
             ("tips_seen", string.Join(';', s.TipsSeen)), ("fireside_enabled", Bool(s.FiresideEnabled)),
             ("fireside_name", s.FiresideName ?? ""), ("fireside_notify", Bool(s.FiresideNotify)),
             ("offer_habit_note", Bool(s.OfferHabitNote)), ("today_order", string.Join(';', s.TodayOrder ?? [])),
-            ("suggest_pictures", Bool(s.SuggestPictures)), ("units", s.Units));
+            ("suggest_pictures", Bool(s.SuggestPictures)), ("units", s.Units),
+            ("discord_weekly_summary", Bool(s.DiscordWeeklySummary)));
 
         foreach (var h in doc.Habits)
             AppendRow(csv, "habit", ("habit_id", Num(h.Id)), ("name", h.Name), ("frequency", h.Frequency),

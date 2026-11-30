@@ -99,7 +99,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await (await source.Patch("/api/me", new
         {
             graceDaysPerWeek = 2, theme = "tidepool", secondReminderMinutes = 30, showStreaks = true, language = "de", calmMode = true,
-            suggestPictures = false, units = "imperial"
+            suggestPictures = false, units = "imperial", discordWeeklySummary = false
         })).Expect(HttpStatusCode.OK);
         int Id(JsonElement e) => e.GetProperty("id").GetInt32();
         var water = Id(await (await source.Post("/api/habits", new
@@ -154,7 +154,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
             .And.Contain("\"language\":\"de\"").And.Contain("\"calm_mode\":true").And.Contain("\"count\":0,\"skipped\":true")
             .And.Contain("\"timer_minutes\":25").And.Contain("\"timer_minutes\":null")
             .And.Contain("\"timer_minutes\":25,\"picture\":\"bottle\",\"portion_amount\":500,\"portion_unit\":\"ml\",\"picture_offer_answered\":true")
-            .And.Contain("\"suggest_pictures\":false,\"units\":\"imperial\"")
+            .And.Contain("\"suggest_pictures\":false,\"units\":\"imperial\",\"discord_weekly_summary\":false")
             .And.Contain("\"picture\":\"pills\",\"portion_amount\":null,\"portion_unit\":null,\"picture_offer_answered\":false,"
                 + "\"pill_slots\":[{\"name\":\"\",\"note\":\"Creatine\"},{\"name\":\"After, cool down\",\"note\":\"Magnesium\"}]");
         Comparable(reexported).Should().Be(expected);

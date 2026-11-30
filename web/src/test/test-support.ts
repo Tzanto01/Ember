@@ -124,6 +124,7 @@ export const me: Me = {
   offerHabitNote: false,
   suggestPictures: true,
   units: 'metric',
+  discordWeeklySummary: true,
 };
 
 /** Synthetic habit, pending today (2026-11-01). */

@@ -24,6 +24,8 @@ export type SettingsSection =
   | 'gentle'
   | 'timer'
   | 'phoneReminders'
+  | 'weeklySummary'
+  | 'weeklyCheer'
   | 'language'
   | 'export'
   | 'consent'

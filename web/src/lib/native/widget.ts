@@ -47,6 +47,13 @@ export interface WidgetStyle {
   colorScheme: ColorScheme;
 }
 
+/** The weekly cheer's notification for the Sunday `date`, made without an account. */
+export interface WeeklyCheerText {
+  date: LocalDateString;
+  title: string;
+  body: string;
+}
+
 /** The custom native plugin (`EmberWidget`, Android only). */
 export interface EmberWidgetPlugin {
   update(snapshot: WidgetSnapshot): Promise<void>;
@@ -66,6 +73,12 @@ export interface EmberWidgetPlugin {
   setStyle?(options: WidgetStyle): Promise<void>;
   /** Stores this session's widget key and the API origin (absolute `https://`) for check-ins from the widget; missing on older native builds. */
   setKey?(options: { key: string; apiBase: string }): Promise<void>;
+  /**
+   * The weekly cheer, a notification on Sunday at 9:00 in `timeZone`: off, or on with an account (`account`, the phone
+   * fetches the week with the widget key at send time) or with the `texts` made for the coming Sundays (at most two);
+   * missing on older native builds.
+   */
+  setWeeklyCheer?(options: { on: boolean; timeZone?: string; account?: boolean; texts?: WeeklyCheerText[] }): Promise<void>;
   /** True when a widget key is stored; missing on older native builds. */
   hasKey?(): Promise<{ value: boolean }>;
   /** Returns and removes the widget check-ins not yet saved, each with the absolute count its tap aimed for; missing on older native builds. */

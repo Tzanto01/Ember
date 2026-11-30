@@ -5,6 +5,7 @@ import android.content.Intent
 import app.ember.habits.AppLanguage
 import app.ember.habits.MomentWidget
 import app.ember.habits.TodayWidget
+import app.ember.habits.WeeklyCheer
 import app.ember.habits.widget.WidgetKey
 import app.ember.habits.widget.WidgetStore
 import com.getcapacitor.JSObject
@@ -22,7 +23,7 @@ import org.json.JSONObject
  * theme, colour scheme and motion. `setKey` and `hasKey` manage the key the widget checks in with on its own, and
  * `takePending` hands its unconfirmed check-ins to JS. The "I need a moment" door is a pending launch action on a
  * cold start (`takeLaunchAction`) and an `openMoment` event on a warm one. `canOpenScreenTime` and `openScreenTime`
- * point to the system's screen-time screen.
+ * point to the system's screen-time screen. `setWeeklyCheer` hands over the Sunday weekly cheer ([WeeklyCheer]).
  */
 @CapacitorPlugin(name = "EmberWidget")
 class EmberWidgetPlugin : Plugin() {
@@ -63,12 +64,13 @@ class EmberWidgetPlugin : Plugin() {
     }
 
     /**
-     * Forgets the snapshot, widget key, API origin and pending check-ins (sign-out, session end, account deletion),
-     * keeping the style, and redraws the signed-out state.
+     * Forgets the snapshot, widget key, API origin, pending check-ins and the weekly cheer (sign-out, session end,
+     * account deletion), keeping the style, and redraws the signed-out state.
      */
     @PluginMethod
     fun clear(call: PluginCall) {
         WidgetStore.clear(context)
+        WeeklyCheer.stop(context)
         TodayWidget.refresh(context)
         call.resolve()
     }
@@ -86,6 +88,36 @@ class EmberWidgetPlugin : Plugin() {
             return
         }
         TodayWidget.refresh(context)
+        call.resolve()
+    }
+
+    /**
+     * Turns the weekly cheer on or off ([WeeklyCheer.set]): `on`, the account's `timeZone`, `account` (fetch the week
+     * with the widget key) and, without an account, the `texts` (`date`, `title`, `body`) the app made for the coming
+     * Sundays. Rejects invalid texts and keeps the stored setting.
+     */
+    @PluginMethod
+    fun setWeeklyCheer(call: PluginCall) {
+        try {
+            val array = call.getArray("texts")
+            val texts = (0 until (array?.length() ?: 0)).map { i ->
+                val text = array!!.getJSONObject(i)
+                WeeklyCheer.Text(text.getString("date"), text.getString("title"), text.getString("body"))
+            }
+            WeeklyCheer.set(
+                context,
+                call.getBoolean("on", false) == true,
+                call.getString("timeZone"),
+                call.getBoolean("account", false) == true,
+                texts,
+            )
+        } catch (e: JSONException) {
+            call.reject("Invalid weekly cheer")
+            return
+        } catch (e: IllegalArgumentException) {
+            call.reject("Invalid weekly cheer")
+            return
+        }
         call.resolve()
     }
 

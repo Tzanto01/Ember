@@ -3539,6 +3539,35 @@
         }
       }
     },
+    "/api/widget/weekly": {
+      "get": {
+        "tags": [
+          "Ember.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyCheerDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/widget/today": {
       "get": {
         "tags": [
@@ -5210,7 +5239,8 @@
           "todayOrder",
           "offerHabitNote",
           "suggestPictures",
-          "units"
+          "units",
+          "discordWeeklySummary"
         ],
         "type": "object",
         "properties": {
@@ -5298,6 +5328,9 @@
           },
           "units": {
             "type": "string"
+          },
+          "discordWeeklySummary": {
+            "type": "boolean"
           }
         }
       },
@@ -6340,6 +6373,40 @@
           "target": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "WeeklyCheerDto": {
+        "required": [
+          "date",
+          "show",
+          "totalDone",
+          "totalPossible",
+          "headline",
+          "footer"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "show": {
+            "type": "boolean"
+          },
+          "totalDone": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPossible": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "footer": {
+            "type": "string"
           }
         }
       },

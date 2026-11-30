@@ -405,6 +405,30 @@ public class JobIntegrationTests
     }
 
     [DockerFact]
+    public async Task WeeklySummaryJob_SkipsUsersWhoTurnedTheDiscordSummaryOff_AndStillSendsToOthers()
+    {
+        await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc));
+        await host.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<EmberDbContext>();
+            var created = SundayMorningUtc.UtcDateTime.AddDays(-10);
+
+            var off = new User { Id = TestUsers.Id(83), Logins = TestUsers.Discord(83), Timezone = "UTC", DiscordWeeklySummary = false };
+            off.Habits.Add(new Habit { Name = "Journal", CreatedAt = created });
+
+            var on = new User { Id = TestUsers.Id(84), Logins = TestUsers.Discord(84), Timezone = "UTC" };
+            on.Habits.Add(new Habit { Name = "Journal", CreatedAt = created });
+
+            db.Users.AddRange(off, on);
+            await db.SaveChangesAsync();
+        });
+
+        await host.RunJobAsync(WeeklySummaryJob.Key);
+
+        host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(84);
+    }
+
+    [DockerFact]
     public async Task WeeklySummaryJob_RendersTheWholeRecap_TitleHeadlineLinkLetGoLinesHabitLinesAndFooter()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc),

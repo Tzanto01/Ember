@@ -24,7 +24,7 @@ internal static class ImportEndpoints
         List<ImportMadeItDay?>? MadeItDays);
     public sealed record ImportSettings(int? GraceDaysPerWeek, string? Theme, int? SecondReminderMinutes, bool? ShowStreaks,
         string? Language, bool? CalmMode, List<string?>? TipsSeen, bool? OfferHabitNote, List<string?>? TodayOrder, bool? SuggestPictures,
-        string? Units);
+        string? Units, bool? DiscordWeeklySummary);
     public sealed record ImportHabit(int? Id, string? Name, string? Frequency, int? WeeklyTarget, TimeOnly? ReminderTime,
         DateOnly? PausedUntil, DateOnly? PausedFrom, DateTimeOffset? CreatedAt, string?[]? Days,
         int? TimesPerDay, int? RoutineId, int? RoutinePosition, TimeOnly[]? ReminderTimes, string? Kind, int? TimerMinutes,
@@ -322,7 +322,7 @@ internal static class ImportEndpoints
             doc.Settings?.TipsSeen?.Where(t => t is not null && User.TipIds.Contains(t)).Select(t => t!).ToList(),
             doc.Settings?.OfferHabitNote,
             doc.Settings?.TodayOrder?.Select(k => TodayOrderEntry(k, habitById, routineById)).OfType<ImportTodayOrderEntry>().ToList(),
-            doc.Settings?.SuggestPictures, units);
+            doc.Settings?.SuggestPictures, units, doc.Settings?.DiscordWeeklySummary);
     }
 
     /// <summary>The habit or routine of this file a canonical <c>h:&lt;id&gt;</c> or <c>r:&lt;id&gt;</c> key names; null for any other key.</summary>

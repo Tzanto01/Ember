@@ -27,6 +27,8 @@ import { HelpsSettings } from '@/components/settings/helps-settings';
 import { JournalSettings } from '@/components/settings/journal-settings';
 import { LanguageCard } from '@/components/settings/language-card';
 import { PhoneRemindersRow } from '@/components/settings/phone-reminders-row';
+import { WeeklyCheerRow } from '@/components/settings/weekly-cheer-row';
+import { WeeklySummaryRow } from '@/components/settings/weekly-summary-row';
 import { PushCard } from '@/components/settings/push-card';
 import { SecondReminderRow } from '@/components/settings/second-reminder-row';
 import { SettingsCard } from '@/components/settings/settings-card';
@@ -106,6 +108,8 @@ const rowCards = new Set<string>([
   'phone-reminders',
   'second-reminder',
   'timer',
+  'weekly-summary',
+  'weekly-cheer',
   'streaks',
   'habit-notes',
   'habit-pictures',
@@ -288,6 +292,10 @@ export default function SettingsPage() {
     (value: boolean) => patch('suggestPictures', { suggestPictures: value }),
     { onError: (error) => fail('suggestPictures', error) },
   );
+  const [weeklySummary, changeWeeklySummary] = useMePatchField(
+    (value: boolean) => patch('weeklySummary', { discordWeeklySummary: value }),
+    { onError: (error) => fail('weeklySummary', error) },
+  );
   const [units, changeUnits] = useMePatchField((value: UnitSystem) => patch('units', { units: value }), {
     onError: (error) => fail('units', error),
   });
@@ -326,6 +334,8 @@ export default function SettingsPage() {
     ...(env.native ? [{ id: 'phone-reminders', title: t('settings.card.phoneReminders') }] : []),
     ...(showSecond ? [{ id: 'second-reminder', title: t('settings.card.secondReminder') }] : []),
     { id: 'timer', title: t('settings.card.timer') },
+    ...(!local && me?.discord.linked ? [{ id: 'weekly-summary', title: t('settings.weeklySummary.label') }] : []),
+    ...(env.native ? [{ id: 'weekly-cheer', title: t('settings.weeklyCheer.label') }] : []),
     { id: 'streaks', title: t('settings.card.streaks') },
     ...(streaksShown ? [{ id: 'grace', title: t('settings.card.grace') }] : []),
     { id: 'habit-notes', title: t('settings.card.habitNotes') },
@@ -434,6 +444,15 @@ export default function SettingsPage() {
         return <SecondReminderRow value={second ?? me.secondReminderMinutes} onChange={changeSecond} />;
       case 'timer':
         return <TimerRow />;
+      case 'weekly-summary':
+        return (
+          <WeeklySummaryRow
+            checked={weeklySummary ?? me.discordWeeklySummary !== false}
+            onCheckedChange={changeWeeklySummary}
+          />
+        );
+      case 'weekly-cheer':
+        return <WeeklyCheerRow />;
       case 'streaks':
         return (
           <StreaksRow

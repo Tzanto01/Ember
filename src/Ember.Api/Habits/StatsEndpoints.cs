@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Ember.Api.Hosting;
+using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
@@ -23,11 +24,7 @@ internal static partial class StatsEndpoints
             var user = await accounts.GetUserForExportAsync(principal.UserId());
             if (user is null) return Problems.NotFound();
 
-            var summary = WeeklySummary.Build(user, TimeZones.LocalToday(user.Timezone, time.GetUtcNow()).AddDays(-1));
-            var (headline, footer) = summary.HasSummarableWeek ? WeeklySummary.ToneLines(summary.TotalDone, summary.TotalPossible, new Ember.Core.Localization.Texts(user.Language, Ember.Core.Localization.Texts.CoreResources)) : ("", "");
-            return Results.Ok(new WeeklyDto(summary.TotalDone, summary.TotalPossible, PlainText(headline), PlainText(footer),
-                summary.Habits.Select(h => new WeeklyHabitDto(h.Habit.Id, h.Habit.Name, h.Done, h.Possible,
-                    h.Habit.FrequencyType != FrequencyType.Weekly ? (int?)h.CurrentStreak : null)).ToList()));
+            return Results.Ok(Weekly(user, TimeZones.LocalToday(user.Timezone, time.GetUtcNow())));
         }).Produces<WeeklyDto>();
 
         api.MapGet("/stats/days", async (string? from, string? to, ClaimsPrincipal principal, HabitService habits, UserSettingsService settings) =>
@@ -42,6 +39,18 @@ internal static partial class StatsEndpoints
         }).Produces<List<DayStatDto>>();
 
         return api;
+    }
+
+    /// <summary>The weekly summary of the 7 days ending the day before <paramref name="today"/>, in the user's language, Discord markdown stripped.</summary>
+    internal static WeeklyDto Weekly(User user, DateOnly today)
+    {
+        var summary = WeeklySummary.Build(user, today.AddDays(-1));
+        var (headline, footer) = summary.HasSummarableWeek
+            ? WeeklySummary.ToneLines(summary.TotalDone, summary.TotalPossible, new Texts(user.Language, Texts.CoreResources))
+            : ("", "");
+        return new WeeklyDto(summary.TotalDone, summary.TotalPossible, PlainText(headline), PlainText(footer),
+            summary.Habits.Select(h => new WeeklyHabitDto(h.Habit.Id, h.Habit.Name, h.Done, h.Possible,
+                h.Habit.FrequencyType != FrequencyType.Weekly ? (int?)h.CurrentStreak : null)).ToList());
     }
 
     private static string PlainText(string discordMarkdown) => DiscordMarkdown().Replace(discordMarkdown, "");

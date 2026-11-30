@@ -4223,6 +4223,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/widget/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WeeklyCheerDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/widget/today": {
         parameters: {
             query?: never;
@@ -4773,6 +4817,7 @@ export interface components {
             offerHabitNote: boolean;
             suggestPictures: boolean;
             units: string;
+            discordWeeklySummary: boolean;
         };
         MergePreviewDto: {
             /** Format: int32 */
@@ -4994,6 +5039,17 @@ export interface components {
             done: number;
             /** Format: int32 */
             target: number;
+        };
+        WeeklyCheerDto: {
+            /** Format: date */
+            date: string;
+            show: boolean;
+            /** Format: int32 */
+            totalDone: number;
+            /** Format: int32 */
+            totalPossible: number;
+            headline: string;
+            footer: string;
         };
         WeeklyDto: {
             /** Format: int32 */
