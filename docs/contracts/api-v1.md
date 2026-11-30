@@ -1,4 +1,6 @@
-# Ember API contract v1.34
+# Ember API contract v1.35
+
+v1.35 (2026-11-30, architecture review R5/R7, step 4): export and import use one data document, format v3 (camelCase, UUID ids, records as stored), in JSON and CSV. `POST /api/me/import` reads only v3 and answers a v2 file with 426 `update_required`; a retried import is harmless; a file naming another account's records gets a generic 409. The merge preview gains `keptNoteDates`. Ships in one release with step 3. See "Data document v3 v1.35".
 
 v1.34 (2026-11-30, architecture review R3, step 3): habits, routines and moods get UUID ids, written lowercase with dashes. New records get a UUIDv7 from whoever creates them, existing records a UUIDv8 derived from their old int id, and create endpoints take an optional `id`. An int id where a UUID belongs gets 426 `update_required`. Ships in one release with step 4. See "Record ids v1.34".
 
@@ -380,7 +382,7 @@ Client only (team `local`), except the import endpoint below.
 - The app warns clearly, once and in settings: the data exists only on this device; browsers may delete site data (Safari after 7 days without a visit; installing the PWA helps); uninstalling the app deletes it. It offers "Export backup" and "Import backup" (the server's JSON export format, v1.7) and a gentle backup reminder every 30 days.
 - "Create an account and keep my data": after sign-up, the client uploads the device data with `POST /api/me/import` (body: the JSON export format; only into an account with no habits, else 409 `conflict`; 25-habit limit applies; needs consent; validated like the individual endpoints; all or nothing). The local copy is removed after a successful import. With the private journal chosen at sign-up, the journal is encrypted before upload.
 
-### Export format v2 (JSON export, backup files and `POST /api/me/import`)
+### Export format v2 (JSON export, backup files and `POST /api/me/import`; superseded in v1.35, see "Data document v3 v1.35")
 
 snake_case like today, plus `"format_version": 2` at the top level (an export without it is the old format; import accepts only 2). Existing sections (`settings`, `habits`, `logs`, `day_marks`, `account`, push data) keep their names. Additions:
 
@@ -943,7 +945,36 @@ The Discord bot (it shows no tick; its slips still clear the mark through Core) 
   - Routes: a path `/api/habits/<digits>`, `/api/routines/<digits>` or `/api/moods/<digits>`, with or without anything after it, any method. Id routes match only a UUID (`{id:guid}`), so an unknown UUID or another account's stays 404 and any other malformed id stays the generic 404.
   - Bodies: a JSON number or an all-digit string where a habit, routine or mood id belongs (`id`, `habitId`, `habitIds`, `ids`), a Today order key `h:<digits>` or `r:<digits>` (`PUT /api/me/today-order`), and a day note mood `custom:<digits>` (`PUT /api/day-notes/{date}`). Any other `id`, `habitId`, `habitIds` or `ids` that isn't a UUID with dashes stays 400 `validation`; other Today order keys and moods keep their rules.
   - Query strings keep their type check: `GET /api/habit-notes?habitId=<digits>` answers 400 `validation`; nothing is queued for a read.
-  - Exempt: `POST /api/me/import`, whose files carry int ids on purpose (see "Export and import" below), and the Fireside routes, whose ids stay ints.
+  - Exempt: `POST /api/me/import`, which reads its file with its own rules (see "Data document v3 v1.35": a v2 file gets 426, an int id in a v3 file 400 `validation`), and the Fireside routes, whose ids stay ints.
 - **Mood key:** `custom:<uuid>`, 43 characters. A day note's stored mood allows 64.
-- **Export and import (until step 4):** the v2 export writes these ids as UUID strings; `format_version` stays 2. Import reads a file id as either an int (taken as `LegacyId` of its kind) or a UUID string, uses it only to resolve the file's own references (`routine_id`, log `habit_id`, `custom:<id>` in plaintext notes, `settings.today_order`), and still gives every imported habit, routine and mood a new UUIDv7.
+- **Export and import (until v1.35):** the v2 export writes these ids as UUID strings; `format_version` stays 2. Import reads a file id as either an int (taken as `LegacyId` of its kind) or a UUID string, uses it only to resolve the file's own references (`routine_id`, log `habit_id`, `custom:<id>` in plaintext notes, `settings.today_order`), and still gives every imported habit, routine and mood a new UUIDv7. Superseded by "Data document v3 v1.35": the server no longer reads v2 files.
 - **Migration `UuidIds`:** one transaction. Each Habits, Routines and Moods row gets `LegacyId` of its int id as its key; the int stays in a nullable `LegacyId` column until step 5. Every foreign key follows its parent, and the stored Today order keys and plaintext `custom:<n>` moods are rewritten in place, keeping their order. `Down` restores the int keys from `LegacyId` and numbers rows created after the migration after the largest one.
+
+## Data document v3 v1.35
+
+Plan: `docs/architecture/step-4-data-document-v3.md`. Replaces "Export format v2" for the server's export and import. Device backups and the no-account upgrade switch to v3 in the web slice that follows (W1); until then the app turns a v2 file into v3 itself.
+
+- **Shape:** `{ formatVersion: 3, settings, habits, routines, logs, slips, madeItDays, habitNotes, dayMarks, dayNotes, moods, journalKey, helps, account }`. camelCase keys, enums as camelCase strings (`letGo`, `lowDay`), ISO dates, UTC timestamps, times of day `HH:mm`, ids as lowercase dashed UUIDs, ciphertexts as `{ v, iv, ct }`. Records mirror the stored rows and keep their ids. `account` (email, Discord id, consent, DM and 2FA state, Fireside switches, push subscriptions, phones, feedback, sessions) is a report only: import never reads it. The goldens pin every member: `tests/Ember.Tests/Golden/document-v3.json` (web) and `document-v3-discord.json` (bot), `document-v3.csv`.
+- **Export:** `GET /api/me/export?format=json|csv` sends the web document; the bot's `/export` sends the Discord document, which leaves out `habitNotes`, `dayNotes`, `moods`, `journalKey`, `helps` and the account's email, Discord id, creation time, push subscriptions, phones, feedback and sessions (null). File names (`ember-export-<yyyy-MM-dd>.json|csv`), content types, the rate limit and the 404 for an unknown user are unchanged.
+- **CSV:** one row per record, `record_type` first (`settings`, `habit`, `routine`, `log`, `slip`, `made_it`, `habit_note`, `day_mark`, `day_note`, `mood`, `journal_key`, `helps`, `account`, `push_subscription`, `phone`, `feedback`, `session`), then the snake_case property paths of the records in record order. The formula guard and the base64 exemption stay. Changes from the v2 CSV:
+  - each record's own id column is `id`, and ids are UUIDs;
+  - `cipher_version`, `cipher_iv`, `cipher_text` are `encrypted_v`, `encrypted_iv`, `encrypted_ct`;
+  - `reminder_time` is `reminder_times`;
+  - the account columns move to one `account` row;
+  - the kinds `let_go` and `low_day` are written `letGo` and `lowDay`;
+  - the column order follows the records;
+  - `account_created_at` is `created_at`, `helps_encrypted` is `encrypted`, and feedback's `feedback_id` is `id` (still an int).
+- **`POST /api/me/import`** takes a v3 JSON document (signed in, body up to 5 MiB, the credential rate limit and the antiforgery rule as before) and applies it in one transaction, all or nothing. The document's settings (not the timezone) and Today order apply, and the habit, routine and active-mood limits and the date rules hold. Records keep the file's ids. The account may already hold records the file holds, so a retried upload (a lost response) answers 204 again and stores nothing twice. A journal key, the "What helps me" list and the `account` section are never taken from a file: encrypted entries import only into an account that already has a journal key.
+
+  | Status | When |
+  | --- | --- |
+  | 204 | Applied, or already applied |
+  | 400 `validation` | A file that isn't v3 or can't be read (unknown or missing member, wrong type, an int id): one error at the first wrong document path (`formatVersion`, `habits[0].name`, `body` for the whole file) |
+  | 400 `validation` | A readable file that breaks a rule: every error, keyed by document path (`habits[1].name`, `settings.theme`, `dayMarks[0].date`) |
+  | 403 `consent_required` | No health-data consent |
+  | 409 `conflict` | The account holds a record the file doesn't (the existing "Import only works into an account without ..." detail) |
+  | 409 `conflict` | A habit, routine or mood id of the file belongs to another account; the fixed detail "This file can't be imported into this account." says nothing about whose it is. Nothing is written |
+  | 426 `update_required` | A v2 file (`format_version: 2`, or `formatVersion: 2`): only an updated app can turn it into v3. Nothing is written |
+
+- **v2 sunset:** the server reads no v2 file from v1.35 on. Apps keep reading v2 backup files (and turn them into v3) until the sunset, proposed for 12 months after the public release (open for Nico).
+- **Merge:** `GET /api/account/merge` gains `keptNoteDates: string[]` (ISO dates, in order): the days on which the Discord account's day or habit note would not be joined into the signed-in account's note, because one of them is encrypted or the joined text would be too long, so the signed-in account's note stays. Shown before confirming. Plain notes on the same day are joined, the signed-in account's first. `POST /api/account/merge` stays 204, and a document the merge can't apply keeps the existing 409 `conflict` ("This Discord account can no longer be merged into yours.").

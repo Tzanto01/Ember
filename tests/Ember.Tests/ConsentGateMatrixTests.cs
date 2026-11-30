@@ -1,4 +1,5 @@
 using Ember.Core.Data;
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
@@ -16,7 +17,7 @@ public class ConsentGateMatrixTests
     private static readonly DateOnly Today = new(2027, 1, 15);
     private static readonly Guid UserId = TestUsers.Id(1);
 
-    private static readonly ImportData EmptyImport = new([], [], [], [], [], null, new SettingsChange(SecondReminderMinutes: 0));
+    private static readonly DataDocument EmptyDocument = DataDocumentBuilder.Build(new User { Settings = new() { Timezone = "UTC" } }, forDiscord: false, [], []);
 
     private static readonly Dictionary<string, Func<HabitService, Guid, Guid, Task<string>>> Operations = new()
     {
@@ -48,7 +49,7 @@ public class ConsentGateMatrixTests
 
     private static readonly Dictionary<string, Func<AccountService, Guid, Guid, Task<string>>> AccountOperations = new()
     {
-        ["Import"] = (a, _, _) => Outcome(() => a.ImportAsync(UserId, EmptyImport)),
+        ["Import"] = (a, _, _) => Outcome(async () => (await a.ImportAsync(UserId, EmptyDocument)).Outcome),
     };
 
     private static readonly Dictionary<string, Func<JournalService, Guid, Guid, Task<string>>> JournalOperations = new()

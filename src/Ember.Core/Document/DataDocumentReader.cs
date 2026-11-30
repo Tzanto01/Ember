@@ -5,8 +5,8 @@ namespace Ember.Core.Document;
 
 /// <summary>
 /// What reading a file as a <see cref="DataDocument"/> gave: the document, or the first problem at its document path (<c>""</c> for the
-/// whole file). <c>FormatVersion</c> is the file's <c>formatVersion</c> when it is a whole number, so a caller can tell an older format
-/// from a broken file.
+/// whole file). <c>FormatVersion</c> is the file's <c>formatVersion</c> (or, in files before v3, <c>format_version</c>) when it is a
+/// whole number, so a caller can tell an older format from a broken file.
 /// </summary>
 public sealed record DataDocumentRead(DataDocument? Document, int? FormatVersion, string? Path = null, string? Error = null);
 
@@ -26,10 +26,7 @@ public static class DataDocumentReader
     /// <summary>Reads <paramref name="json"/> as a data document.</summary>
     public static DataDocumentRead Read(JsonElement json)
     {
-        int? version = json.ValueKind == JsonValueKind.Object && json.TryGetProperty("formatVersion", out var member)
-            && member.ValueKind == JsonValueKind.Number && member.TryGetInt32(out var number)
-                ? number
-                : null;
+        var version = Version(json, "formatVersion") ?? Version(json, "format_version");
         if (version != DataDocument.CurrentFormatVersion)
             return new DataDocumentRead(null, version, "formatVersion", $"Must be {DataDocument.CurrentFormatVersion}.");
 
@@ -45,4 +42,10 @@ public static class DataDocumentReader
                 "Is missing, has the wrong type or format, or isn't part of this format.");
         }
     }
+
+    private static int? Version(JsonElement json, string member)
+        => json.ValueKind == JsonValueKind.Object && json.TryGetProperty(member, out var value)
+            && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
+                ? number
+                : null;
 }

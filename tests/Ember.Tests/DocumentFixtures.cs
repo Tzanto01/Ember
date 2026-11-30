@@ -1,11 +1,10 @@
 using Ember.Core.Models;
-using Ember.Core.Services;
 using FluentAssertions;
 
 namespace Ember.Tests;
 
-/// <summary>The CSV export is a file format users keep and re-import elsewhere: header, column order and row layout are the contract.</summary>
-public class ExportCsvGoldenTests
+/// <summary>The synthetic user behind the data document goldens, and the CSV row-ending check.</summary>
+internal static class DocumentFixtures
 {
     /// <summary>A synthetic user with a row in every exported table, plaintext and encrypted notes and formula-like text.</summary>
     internal static User FullUser()
@@ -119,14 +118,4 @@ public class ExportCsvGoldenTests
         csv.Replace("\r\n", "").Should().NotContain("\n", "every CSV row ends in CRLF");
         return csv;
     }
-
-    [Fact]
-    public void FullCsv_KeepsEveryColumnInOrderAndEveryRowValue_ButMayGrow()
-        => GoldenFile.AssertCsvKeeps("export-full.csv",
-            WithCrlfRows(ExportBuilder.BuildCsv(FullUser(), feedbackAndSessions: ExportBuilderTests.SampleFeedbackAndSessions())));
-
-    [Fact]
-    public void DiscordCsv_KeepsEveryColumnInOrderAndEveryRowValue_ButMayGrow()
-        => GoldenFile.AssertCsvKeeps("export-discord.csv",
-            WithCrlfRows(ExportBuilder.BuildCsv(FullUser(), forDiscord: true, ExportBuilderTests.SampleFeedbackAndSessions())));
 }

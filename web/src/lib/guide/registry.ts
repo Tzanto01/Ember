@@ -480,7 +480,7 @@ export const guides: Record<GuideScreen, Guide> = {
         questionKey: 'guide.privacy.export.q',
         answerKey: 'guide.privacy.export.a',
         target: 'export',
-        covers: ['web/src/components/settings/export-card.tsx', deviceData, 'src/Ember.Core/Services/ExportBuilder.cs'],
+        covers: ['web/src/components/settings/export-card.tsx', deviceData, 'src/Ember.Core/Document/DataDocumentBuilder.cs'],
       },
       {
         id: 'privacy-delete',

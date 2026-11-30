@@ -4834,6 +4834,7 @@ export interface components {
             kept: components["schemas"]["KeptDto"];
             /** Format: int32 */
             firesideDropped: number;
+            keptNoteDates: string[];
         };
         MoodDto: {
             /** Format: uuid */

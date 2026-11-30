@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Ember.Api.Auth;
 using Ember.Api.Hosting;
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
@@ -127,17 +128,12 @@ internal static class MeEndpoints
             var userId = http.User.UserId();
             if (RateLimits.AcquireExport(limiter, http, userId) is { } rejected) return rejected;
 
-            var user = await accounts.GetUserForExportAsync(userId, withHabitNotes: true);
-            if (user is null) return Problems.NotFound();
+            if (await accounts.GetDocumentAsync(userId, forDiscord: false, cancellationToken) is not { } document) return Problems.NotFound();
 
-            var feedbackAndSessions = await accounts.GetFeedbackAndSessionsForExportAsync(userId, cancellationToken);
             var fileName = $"ember-export-{time.GetUtcNow():yyyy-MM-dd}";
-            if (format == "csv")
-                return Results.File(Encoding.UTF8.GetBytes(ExportBuilder.BuildCsv(user, feedbackAndSessions: feedbackAndSessions)), "text/csv",
-                    $"{fileName}.csv");
-
-            return Results.File(Encoding.UTF8.GetBytes(ExportBuilder.BuildJson(user, feedbackAndSessions: feedbackAndSessions)), "application/json",
-                $"{fileName}.json");
+            return format == "csv"
+                ? Results.File(Encoding.UTF8.GetBytes(DocumentCsv.Build(document)), "text/csv", $"{fileName}.csv")
+                : Results.File(Encoding.UTF8.GetBytes(document.ToJson()), "application/json", $"{fileName}.json");
         });
 
         api.MapPost("/me/widget-key", async (HttpContext http, AuthSessions sessions) =>

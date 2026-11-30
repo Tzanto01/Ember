@@ -170,10 +170,10 @@ public class HelpsApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         using var json = JsonDocument.Parse(await (await user.Get("/api/me/export?format=json")).Expect(HttpStatusCode.OK));
         var csv = await (await user.Get("/api/me/export?format=csv")).Expect(HttpStatusCode.OK);
 
-        empty.RootElement.GetProperty("helps_encrypted").ValueKind.Should().Be(JsonValueKind.Null);
-        json.RootElement.GetProperty("helps_encrypted").GetString().Should().Be("aGVscHM=");
+        empty.RootElement.GetProperty("helps").ValueKind.Should().Be(JsonValueKind.Null);
+        json.RootElement.GetProperty("helps").GetProperty("encrypted").GetString().Should().Be("aGVscHM=");
         var lines = csv.Split("\r\n");
-        var column = Array.IndexOf(lines[0].Split(','), "helps_encrypted");
+        var column = Array.IndexOf(lines[0].Split(','), "encrypted");
         lines.Should().ContainSingle(l => l.StartsWith("helps,") && l.Split(',')[column] == "aGVscHM=");
     }
 }

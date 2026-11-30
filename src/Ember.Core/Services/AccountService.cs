@@ -131,34 +131,17 @@ public partial class AccountService
 
     /// <summary>
     /// The user with their logins, push subscriptions, phones, every habit, log, slip, day mark, routine, journal entry and own mood, and the
-    /// journal key and "What helps me" list (untracked), or null when Ember stores nothing about them. Habit notes only with
-    /// <paramref name="withHabitNotes"/> (the full export).
+    /// journal key and "What helps me" list (untracked), without habit notes, or null when Ember stores nothing about them.
     /// </summary>
-    public Task<User?> GetUserForExportAsync(Guid userId, bool withHabitNotes = false)
-        => DataDocumentBuilder.LoadUserAsync(_db, userId, withHabitNotes);
+    public Task<User?> GetUserForExportAsync(Guid userId)
+        => DataDocumentBuilder.LoadUserAsync(_db, userId, withHabitNotes: false);
 
     /// <summary>
-    /// The web export's feedback reports linked to the user (oldest first), without their pictures, and the user's sign-in sessions (oldest first).
+    /// The user's data document, the export (<see cref="DataDocumentBuilder.BuildAsync"/>), or null when Ember stores nothing about them;
+    /// <paramref name="forDiscord"/> gives the bot's export, without what never goes to Discord.
     /// </summary>
-    public async Task<ExportBuilder.FeedbackAndSessions> GetFeedbackAndSessionsForExportAsync(Guid userId, CancellationToken cancellationToken = default)
-    {
-        var feedback = await _db.Feedback.AsNoTracking()
-            .Where(f => f.UserId == userId)
-            .OrderBy(f => f.CreatedAt).ThenBy(f => f.Id)
-            .Select(f => new { f.Id, f.Platform, f.Version, f.Title, f.Text, f.CreatedAt })
-            .ToListAsync(cancellationToken);
-        var sessions = await _db.AuthSessions.AsNoTracking()
-            .Where(s => s.UserId == userId)
-            .OrderBy(s => s.CreatedUtc).ThenBy(s => s.ExpiresUtc)
-            .Select(s => new { s.CreatedUtc, s.ExpiresUtc, s.LastSeenUtc, s.Platform, s.AppVersion, WidgetKeySet = s.WidgetKeyHash != null })
-            .ToListAsync(cancellationToken);
-
-        return new(
-            feedback.Select(f => new ExportBuilder.FeedbackRecord(f.Id, f.Platform, f.Version, f.Title, f.Text,
-                DateTime.SpecifyKind(f.CreatedAt, DateTimeKind.Utc))).ToList(),
-            sessions.Select(s => new ExportBuilder.SessionRecord(s.CreatedUtc.UtcDateTime, s.ExpiresUtc.UtcDateTime, s.LastSeenUtc?.UtcDateTime,
-                s.Platform, s.AppVersion, s.WidgetKeySet)).ToList());
-    }
+    public Task<DataDocument?> GetDocumentAsync(Guid userId, bool forDiscord, CancellationToken cancellationToken = default)
+        => DataDocumentBuilder.BuildAsync(_db, userId, forDiscord, cancellationToken);
 
     public Task<bool> UserExistsAsync(Guid userId, CancellationToken cancellationToken = default)
         => _db.Users.AnyAsync(u => u.Id == userId, cancellationToken);

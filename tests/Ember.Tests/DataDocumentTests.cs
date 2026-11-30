@@ -14,7 +14,7 @@ public class DataDocumentTests
 {
     private static User FixtureUser()
     {
-        var user = ExportCsvGoldenTests.FullUser();
+        var user = DocumentFixtures.FullUser();
         user.Settings = user.Settings with { TodayOrder = [$"r:{TestIds.Routine(7)}", $"h:{TestIds.Habit(10)}"] };
         user.ConsentWithdrawnAt = new DateTime(2027, 1, 18, 10, 0, 0, DateTimeKind.Utc);
         user.Habits.Single(h => h.Kind == HabitKind.LetGo).MadeItDays.Add(new MadeItDay { Date = new DateOnly(2027, 1, 11) });
@@ -63,7 +63,7 @@ public class DataDocumentTests
 
     [Fact]
     public void Csv_MatchesTheGolden()
-        => GoldenFile.AssertMatches("document-v3.csv", ExportCsvGoldenTests.WithCrlfRows(DocumentCsv.Build(Web(FixtureUser()))));
+        => GoldenFile.AssertMatches("document-v3.csv", DocumentFixtures.WithCrlfRows(DocumentCsv.Build(Web(FixtureUser()))));
 
     [Fact]
     public void TheGoldenUser_FillsEverySectionTheRegistryNames()

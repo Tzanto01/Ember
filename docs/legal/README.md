@@ -113,8 +113,8 @@ The inline `[PRÜFEN]` markers are gone. Each open point is a question below. Fi
 
 | Promise in the text | Status |
 |---|---|
-| Export (JSON or CSV) on the web covers everything listed in section 9 | Done on `v2/features-1` (`ExportBuilder.BuildDocument`, `GET /api/me/export`). Gaps: sign-in sessions, attempt count, lockout end, Discord reminder entries (question 16) |
-| Discord `/export` shows only settings, habits, check-ins, day marks and routines | Done on `v2/fix-bot` (`ExportBuilder.BuildDocument(forDiscord)`) |
+| Export (JSON or CSV) on the web covers everything listed in section 9 | Done on `v2/features-1` (`DataDocumentBuilder`, `GET /api/me/export`, format v3 since API v1.35). Gaps: sign-in sessions, attempt count, lockout end, Discord reminder entries (question 16) |
+| Discord `/export` shows only settings, habits, check-ins, day marks and routines | Done on `v2/fix-bot` (`DataDocumentBuilder.BuildAsync(forDiscord)`) |
 | Account deletion and `/privacy delete` delete everything at once | Done on the server (cascade for every table, including `AuthSessions`; `DeleteUserDataAsync`). Other devices keep local copies until they reach the server (section 9) |
 | Consent gates new habits, low days, day notes, moods, import and merge | Done (`HabitService`; journal, low-day, import and merge endpoints). Not gated: check-ins on existing habits, routines, habit renames, push subscriptions (question 12) |
 | Consent prompt names habits, check-ins, low days, day notes and moods; policy version `2026-11` | Done on `v2/fix-bot` (bot prompt) and `v2/fix-account` (web page). The prompt texts are English (question 1) |

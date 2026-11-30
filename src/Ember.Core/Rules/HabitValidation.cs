@@ -29,20 +29,6 @@ public sealed record HabitChangeValues(
     HabitPicture? Picture, PortionUnit? PortionUnit, HabitPicture? NextPicture, List<PillSlot>? PillSlots);
 
 /// <summary>
-/// How a habit's kind is spelled where the habit comes from, and the name messages use for its times-per-day field. <see cref="Api"/> is
-/// the API's; the export file's is <c>ExportBuilder.FileSpelling</c>.
-/// </summary>
-/// <param name="ParseKind">The kind a sent name means (a missing one too), or null for an unknown name.</param>
-public sealed record HabitSpelling(Func<string?, HabitKind?> ParseKind, string KindMessage, string TimesPerDayField)
-{
-    /// <summary><c>build</c> (also when missing) or <c>letGo</c>, and <c>timesPerDay</c>.</summary>
-    public static readonly HabitSpelling Api = new(
-        name => name is null ? HabitKind.Build : Parse<HabitKind>(name), "Must be build or letGo.", "timesPerDay");
-
-    private static T? Parse<T>(string name) where T : struct, Enum => WireFormat.TryParse<T>(name, out var value) ? value : null;
-}
-
-/// <summary>
 /// The habit rules every write path checks: the API's create and PATCH and the import parse and check what they were sent here, and
 /// <see cref="Services.HabitService"/> checks what it is about to store. Errors are keyed by the API's field names (camelCase) in the
 /// order found, each with the API's message; an empty result means the write may happen.
@@ -55,9 +41,8 @@ public static class HabitValidation
     /// Parses and checks a new habit. The definition comes back either way: a field that fails falls back to its default (build,
     /// daily, no days, reminder times or picture) so an import can still check what refers to the habit; only store it without errors.
     /// </summary>
-    public static (HabitDefinition Definition, Dictionary<string, string[]> Errors) ValidateNew(HabitDraft draft, HabitSpelling? spelling = null)
+    public static (HabitDefinition Definition, Dictionary<string, string[]> Errors) ValidateNew(HabitDraft draft)
     {
-        spelling ??= HabitSpelling.Api;
         var errors = new Dictionary<string, string[]>();
         var name = ValidName(draft.Name, errors);
         var reminder = draft.ReminderTimes is null ? ParseReminder(draft.ReminderTime, errors) : null;
@@ -66,9 +51,9 @@ public static class HabitValidation
         ValidateWeeklyTarget(draft.WeeklyTarget, frequency, errors);
         var days = ValidateDays(draft.Days, frequency, null, errors);
         var timesPerDay = ValidateTimesPerDay(draft.TimesPerDay ?? 1, frequency, errors);
-        var reminderTimes = ParseReminderTimes(draft.ReminderTimes, timesPerDay, frequency, errors, spelling.TimesPerDayField);
-        var kind = spelling.ParseKind(draft.Kind);
-        if (kind is null) errors["kind"] = [spelling.KindMessage];
+        var reminderTimes = ParseReminderTimes(draft.ReminderTimes, timesPerDay, frequency, errors);
+        var kind = draft.Kind is null ? HabitKind.Build : Parse<HabitKind>(draft.Kind);
+        if (kind is null) errors["kind"] = ["Must be build or letGo."];
         else if (kind == HabitKind.LetGo)
             ValidateLetGo(frequency, draft.TimesPerDay, draft.WeeklyTarget, draft.Days is not null, draft.ReminderTimes?.Length, errors);
         ValidateTimer(draft.TimerMinutes, kind, errors);
@@ -188,7 +173,7 @@ public static class HabitValidation
     /// the reminder.
     /// </summary>
     private static List<TimeOnly>? ParseReminderTimes(string?[]? values, int timesPerDay, FrequencyType? frequency,
-        Dictionary<string, string[]> errors, string timesPerDayField = "timesPerDay")
+        Dictionary<string, string[]> errors)
     {
         if (values is null) return null;
         var times = new List<TimeOnly>();
@@ -204,7 +189,7 @@ public static class HabitValidation
 
         var max = frequency == FrequencyType.Weekly ? 1 : Math.Min(timesPerDay, Limits.TimesPerDay);
         if (times.Distinct().Count() != times.Count) errors["reminderTimes"] = ["Each time can appear only once."];
-        else if (times.Count > max) errors["reminderTimes"] = [$"At most {max}, the habit's {timesPerDayField}."];
+        else if (times.Count > max) errors["reminderTimes"] = [$"At most {max}, the habit's timesPerDay."];
         else return times.Order().ToList();
         return null;
     }

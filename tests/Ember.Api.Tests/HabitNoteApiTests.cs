@@ -197,8 +197,8 @@ public class HabitNoteApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var json = await (await user.Get("/api/me/export?format=json")).ExpectJson();
         var csv = await (await user.Get("/api/me/export?format=csv")).Expect(HttpStatusCode.OK);
 
-        var note = json.GetProperty("habit_notes").EnumerateArray().Single();
-        note.GetProperty("habit_id").GetGuid().Should().Be(habit);
+        var note = json.GetProperty("habitNotes").EnumerateArray().Single();
+        note.GetProperty("habitId").GetGuid().Should().Be(habit);
         note.GetProperty("date").GetString().Should().Be(today);
         note.GetProperty("text").GetString().Should().Be("Felt good");
         csv.Split("\r\n").Should().ContainSingle(l => l.StartsWith("habit_note,") && l.Contains($",{today},") && l.Contains(",Felt good,"));

@@ -10,8 +10,8 @@ namespace Ember.Api.Hosting;
 /// the <c>/api</c> fallback (<see cref="IsLegacyRoute"/>), since <c>{id:guid}</c> routes don't match digits. A body is caught while
 /// it is read: <see cref="GuidConverter"/> (every <see cref="Guid"/> in a request body) and <see cref="KeyConverter"/> or
 /// <see cref="KeyListConverter"/> (string fields holding <c>h:</c>, <c>r:</c> or <c>custom:</c> keys) mark the request and fail the
-/// read, and the middleware turns the 400 that follows into 426. The import reads its file's ids with its own types, so files with
-/// int ids still import.
+/// read, and the middleware turns the 400 that follows into 426. The import reads its file with its own reader and answers a v2 file
+/// with 426 itself.
 /// </summary>
 internal sealed partial class LegacyIds(RequestDelegate next)
 {
