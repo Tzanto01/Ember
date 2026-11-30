@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Ember.Core.Data;
 using Ember.Core.Document;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -85,6 +86,9 @@ public class DataApplyTests(PostgresFixture postgres)
 
     private static Task<DataDocument> DocumentAsync(IntegrationTestHost host, Guid userId)
         => Db(host, async db => (await DataDocumentBuilder.BuildAsync(db, userId))!);
+
+    /// <summary>The document of <paramref name="user"/> as written, without storing the user, so its ids are free.</summary>
+    private static DataDocument Document(User user) => DataDocumentBuilder.Build(user, forDiscord: false, [], []);
 
     private static async Task<string> ExportAsync(IntegrationTestHost host, Guid userId) => (await DocumentAsync(host, userId)).ToJson();
 
@@ -176,6 +180,173 @@ public class DataApplyTests(PostgresFixture postgres)
         result.Outcome.Should().Be(ApplyOutcome.Invalid);
         result.Errors.Keys.Should().Equal("habits[1].name");
         (await ExportAsync(host, TargetId)).Should().Be(targetBefore);
+    }
+
+    [DockerFact]
+    public async Task An_import_lists_every_broken_record_rule_at_its_document_path_and_writes_nothing()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(FilledSource());
+        var walk = document.Habits.Single(h => h.Name == "Walk").Id;
+        var smoking = document.Habits.Single(h => h.Kind == HabitKind.LetGo).Id;
+        var unknown = TestIds.Habit(99);
+        var beforeStart = DateOnly.FromDateTime(Created).AddDays(-1);
+        var extraHabits = Enumerable.Range(0, Limits.HabitsPerUser + 1 - document.Habits.Count)
+            .Select(i => document.Habits.Single(h => h.Id == walk) with { Id = TestIds.Habit(100 + i), RoutineId = null, RoutinePosition = null });
+        var broken = document with
+        {
+            Settings = document.Settings with { TodayOrder = [.. Enumerable.Repeat($"h:{walk}", UserSettings.MaxTodayOrderEntries + 1)] },
+            Habits = [.. document.Habits, .. extraHabits],
+            Logs =
+            [
+                new LogRecord(walk, Today.AddDays(-1), 2, true, true, null),
+                new LogRecord(walk, Today.AddDays(-2), 3, false, false, null),
+                new LogRecord(smoking, Today.AddDays(-1), 1, true, false, null),
+                new LogRecord(walk, Today.AddDays(-3), 1, false, true, null),
+            ],
+            Slips =
+            [
+                new SlipRecord(walk, Today.AddDays(-3), 1, []),
+                new SlipRecord(smoking, Today.AddDays(-3), 0, []),
+                new SlipRecord(smoking, Today.AddDays(-4), 1, ["hungry"]),
+            ],
+            MadeItDays =
+            [
+                new MadeItDayRecord(walk, Today.AddDays(-5)),
+                new MadeItDayRecord(smoking, Today.AddDays(-5)),
+                new MadeItDayRecord(smoking, Today.AddDays(-5)),
+                new MadeItDayRecord(smoking, beforeStart),
+                new MadeItDayRecord(smoking, Today.AddDays(1)),
+                new MadeItDayRecord(unknown, Today.AddDays(-6)),
+            ],
+            HabitNotes =
+            [
+                new HabitNoteRecord(walk, Today.AddDays(-1), "Fine", null),
+                new HabitNoteRecord(walk, Today.AddDays(-1), "Same day", null),
+                new HabitNoteRecord(walk, Today.AddDays(-2), new string('a', JournalLimits.HabitNoteLength + 1), null),
+                new HabitNoteRecord(walk, Today.AddDays(-3), null, null),
+            ],
+            DayNotes =
+            [
+                new DayNoteRecord(Today.AddDays(-1), null, null, new EncryptedValue(1, Iv, Ct)),
+                new DayNoteRecord(Today.AddDays(-2), null, $"custom:{TestIds.Mood(99)}", null),
+            ],
+        };
+
+        var result = await ImportAsync(host, broken);
+
+        result.Outcome.Should().Be(ApplyOutcome.Invalid);
+        result.Errors.Keys.Should().BeEquivalentTo(
+            "settings.todayOrder", "habits",
+            "logs[0].skipped", "logs[1].count", "logs[2].habitId",
+            "slips[0].habitId", "slips[1].count", "slips[2].reasons",
+            "madeItDays[0].habitId", "madeItDays[2].date", "madeItDays[3].date", "madeItDays[4].date", "madeItDays[5].habitId",
+            "habitNotes[1].date", "habitNotes[2].text", "habitNotes[3].text",
+            "dayNotes[0].encrypted", "dayNotes[1].mood");
+        (await Db(host, db => db.Habits.CountAsync(h => h.UserId == TargetId))).Should().Be(0);
+    }
+
+    [DockerFact]
+    public async Task Into_an_account_with_a_journal_key_encrypted_entries_import_verbatim_plain_ones_are_refused_and_the_files_key_and_helps_are_not_taken()
+    {
+        var target = Target();
+        target.JournalKey = new JournalKey
+        {
+            Version = 1, PassphraseSalt = "c2FsdA==", PassphraseIterations = 600000, PassphraseIv = "aXY=", PassphraseWrapped = "d3JhcA==",
+            RecoverySalt = "cnNhbHQ=", RecoveryIv = "cml2", RecoveryWrapped = "cndyYXA=",
+        };
+        await using var host = await HostAsync(target);
+        var document = Document(FilledSource());
+        var cipher = new EncryptedValue(1, Iv, Ct);
+        var encrypted = document with
+        {
+            Moods = [document.Moods!.Single() with { Label = null, Emoji = null, Encrypted = cipher }],
+            DayNotes = [document.DayNotes!.Single() with { Text = null, Mood = null, Encrypted = cipher }],
+            HabitNotes = [document.HabitNotes!.Single() with { Text = null, Encrypted = cipher }],
+            JournalKey = new JournalKeyRecord(7, true, new PassphraseWrap("c2FsdA==", 600000, "aXY=", "d3JhcA=="), new RecoveryWrap("cnNhbHQ=", "cml2", "cndyYXA=")),
+            Helps = new HelpsRecord(Ct),
+        };
+        var tooLong = Convert.ToBase64String(new byte[JournalLimits.HabitNoteCipherTextLength]);
+        var mixed = encrypted with
+        {
+            DayNotes = [.. encrypted.DayNotes, new DayNoteRecord(Today.AddDays(-2), "Plain", null, null)],
+            HabitNotes = [encrypted.HabitNotes[0] with { Encrypted = cipher with { Ct = tooLong } }],
+        };
+
+        var refused = await ImportAsync(host, mixed);
+        var applied = await ImportAsync(host, encrypted);
+
+        refused.Errors.Keys.Should().BeEquivalentTo("dayNotes[1].encrypted", "habitNotes[0].encrypted.ct");
+        applied.Outcome.Should().Be(ApplyOutcome.Applied);
+        var imported = await DocumentAsync(host, TargetId);
+        (imported.Moods, imported.DayNotes, imported.HabitNotes).Should().BeEquivalentTo((encrypted.Moods, encrypted.DayNotes, encrypted.HabitNotes));
+        (imported.JournalKey!.Version, imported.JournalKey.TurningOff, imported.Helps).Should().Be((1, false, (HelpsRecord?)null));
+    }
+
+    [DockerFact]
+    public async Task An_import_stores_each_reminder_time_once_and_pill_slots_normalized_as_the_habit_endpoints_do()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(FilledSource());
+        var walk = document.Habits.Single(h => h.Name == "Walk");
+        var file = document with
+        {
+            Habits = document.Habits.Select(h => h != walk ? h : walk with
+            {
+                ReminderTimes = [new TimeOnly(8, 0), new TimeOnly(8, 0), new TimeOnly(18, 0)],
+                Picture = HabitPicture.Pills,
+                PillSlots = [new("", "Iron "), new(" Bedtime", ""), new("", "")],
+            }).ToList(),
+        };
+
+        (await ImportAsync(host, file)).Outcome.Should().Be(ApplyOutcome.Applied);
+
+        var stored = (await DocumentAsync(host, TargetId)).Habits.Single(h => h.Id == walk.Id);
+        stored.ReminderTimes.Should().Equal(new TimeOnly(8, 0), new TimeOnly(18, 0));
+        stored.PillSlots.Should().Equal(new PillSlot("", "Iron"), new PillSlot("Bedtime", ""));
+    }
+
+    [DockerFact]
+    public async Task A_made_it_day_on_a_day_the_file_has_a_slip_for_is_left_out_and_the_rest_imports()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(FilledSource());
+        var smoking = document.Habits.Single(h => h.Kind == HabitKind.LetGo).Id;
+        var slipDay = document.Slips.Single().Date;
+        var file = document with { MadeItDays = [new MadeItDayRecord(smoking, slipDay), new MadeItDayRecord(smoking, slipDay.AddDays(1))] };
+
+        (await ImportAsync(host, file)).Outcome.Should().Be(ApplyOutcome.Applied);
+
+        var imported = await DocumentAsync(host, TargetId);
+        imported.Slips.Select(s => s.Date).Should().Equal(slipDay);
+        imported.MadeItDays.Select(m => m.Date).Should().Equal(slipDay.AddDays(1));
+    }
+
+    [DockerFact]
+    public async Task An_imports_today_order_keeps_its_own_top_level_entries_once_in_order_and_its_known_tips_join_the_accounts()
+    {
+        var target = Target();
+        target.Settings = target.Settings with { TipsSeen = ["routines"] };
+        await using var host = await HostAsync(target);
+        var document = Document(FilledSource());
+        var walk = document.Habits.Single(h => h.Name == "Walk").Id;
+        var smoking = document.Habits.Single(h => h.Kind == HabitKind.LetGo).Id;
+        var routine = document.Routines.Single().Id;
+        var file = document with
+        {
+            Settings = document.Settings with
+            {
+                TodayOrder = [$"h:{smoking}", $"h:{walk}", $"h:{TestIds.Habit(99)}", "x:1", $"r:{routine}", $"h:{smoking}"],
+                TipsSeen = ["android", "leaderboard"],
+            },
+            Habits = document.Habits.Select(h => h.Id == walk ? h with { RoutineId = routine, RoutinePosition = 0 } : h).ToList(),
+        };
+
+        (await ImportAsync(host, file)).Outcome.Should().Be(ApplyOutcome.Applied);
+
+        var settings = (await DocumentAsync(host, TargetId)).Settings;
+        settings.TodayOrder.Should().Equal($"h:{smoking}", $"r:{routine}");
+        settings.TipsSeen.Should().Equal("routines", "android");
     }
 
     [DockerFact]
