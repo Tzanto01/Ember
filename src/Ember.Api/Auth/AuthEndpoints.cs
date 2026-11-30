@@ -157,8 +157,7 @@ internal static class AuthEndpoints
 
     /// <summary>
     /// Middleware: every POST, PUT, PATCH and DELETE authenticated by the Identity cookie needs a valid <c>X-XSRF-TOKEN</c>,
-    /// except the anonymous JSON auth endpoints and endpoints marked <see cref="IAntiforgeryMetadata.RequiresValidation"/> false
-    /// (the API's 404 fallback, which changes nothing). Bearer-authenticated and anonymous requests are exempt.
+    /// except the anonymous JSON auth endpoints and the API's 404 fallback (marked <see cref="ApiNotFound"/>), which changes nothing. Bearer-authenticated and anonymous requests are exempt.
     /// </summary>
     public static async Task EnforceAntiforgery(HttpContext http, RequestDelegate next)
     {
@@ -166,7 +165,7 @@ internal static class AuthEndpoints
         if ((HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method))
             && http.User.Identity?.IsAuthenticated == true
             && !AntiforgeryExempt.Any(path => http.Request.Path.Equals(path, StringComparison.OrdinalIgnoreCase))
-            && http.GetEndpoint()?.Metadata.GetMetadata<IAntiforgeryMetadata>() is not { RequiresValidation: false }
+            && http.GetEndpoint()?.Metadata.GetMetadata<ApiNotFound>() is null
             && !(await http.AuthenticateAsync(IdentityConstants.BearerScheme)).Succeeded
             && !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
         {
@@ -359,4 +358,15 @@ internal static class AuthEndpoints
     }
 
     private static bool IsDuplicate(IdentityError error) => error.Code is "DuplicateUserName" or "DuplicateEmail";
+}
+
+/// <summary>
+/// Marks the API's 404 fallback, the one endpoint <see cref="AuthEndpoints.EnforceAntiforgery"/> lets through without a token. An
+/// Ember type rather than the framework's antiforgery metadata, so <c>DisableAntiforgery()</c> on a future endpoint never skips the check.
+/// </summary>
+internal sealed class ApiNotFound
+{
+    public static readonly ApiNotFound Instance = new();
+
+    private ApiNotFound() { }
 }

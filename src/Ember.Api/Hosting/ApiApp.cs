@@ -210,7 +210,7 @@ public static class ApiApp
 
         mapExtra?.Invoke(app);
 
-        app.MapFallback("/api/{**rest}", () => Problems.NotFound()).DisableAntiforgery();
+        app.MapFallback("/api/{**rest}", () => Problems.NotFound()).WithMetadata(ApiNotFound.Instance);
         if (webRoot is not null) app.MapFallbackToFile("index.html", webRoot);
 
         return app;
