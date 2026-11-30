@@ -12,13 +12,16 @@ public class ExportBuilderTests
         var user = new User
         {
             Id = TestUsers.Id(1), Logins = TestUsers.Discord(1),
-            Timezone = "Europe/Berlin",
-            GraceDaysPerWeek = 2,
-            SecondReminderMinutes = 30,
-            ShowStreaks = true,
-            Language = "de",
-            CalmMode = true,
-            TipsSeen = ["streaks", "routines"],
+            Settings = new()
+            {
+                Timezone = "Europe/Berlin",
+                GraceDaysPerWeek = 2,
+                SecondReminderMinutes = 30,
+                ShowStreaks = true,
+                Language = "de",
+                CalmMode = true,
+                TipsSeen = ["streaks", "routines"],
+            },
             DmFailureCount = 3,
             DmRemindersPausedAt = new DateTime(2025, 6, 17, 9, 0, 0, DateTimeKind.Utc),
             DmPauseNoticeSentAt = new DateTime(2025, 6, 18, 7, 45, 0, DateTimeKind.Utc),
@@ -357,8 +360,7 @@ public class ExportBuilderTests
     private static User UserWithHabitNotes()
     {
         var user = UserWithV17Data();
-        user.OfferHabitNote = true;
-        user.TodayOrder = ["r:7", "h:12"];
+        user.Settings = user.Settings with { OfferHabitNote = true, TodayOrder = ["r:7", "h:12"] };
         var read = user.Habits.First();
         read.Notes.Add(new HabitNote { Date = new DateOnly(2025, 6, 18), CipherVersion = 1, CipherIv = "aXY=", CipherText = "+3Q=" });
         read.Notes.Add(new HabitNote { Date = new DateOnly(2025, 6, 17), Text = "=Felt slow" });

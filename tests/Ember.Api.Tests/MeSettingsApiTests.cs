@@ -35,7 +35,7 @@ public class MeSettingsApiTests(PostgresFixture postgres) : ApiTestBase(postgres
     {
         var user = await Host.SignedInAsync();
         var userId = await user.IdAsync();
-        await Host.Db(db => db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Timezone, "Mars/Olympus")));
+        await Host.Db(db => db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Timezone, "Mars/Olympus")));
         Host.Time.SetUtcNow(new DateTimeOffset(2026, 11, 1, 23, 30, 0, TimeSpan.Zero));
 
         (await LocalTodayAsync(user)).Should().Be("2026-11-01");

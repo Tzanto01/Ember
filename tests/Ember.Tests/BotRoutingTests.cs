@@ -45,7 +45,7 @@ public class BotRoutingTests
         {
             var service = sp.GetRequiredService<HabitService>();
             await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, Owner));
-            if (timezone) await sp.GetRequiredService<UserSettingsService>().SetTimezoneAsync(await TestUsers.ResolveOrCreateAsync(sp, Owner), "Europe/Berlin");
+            if (timezone) await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, Owner), new SettingsChange(Timezone: "Europe/Berlin"));
             var userId = await service.FindDiscordUserAsync(Owner);
             var build = (await service.AddHabitAsync(userId, "Walk", new TimeOnly(9, 0))).Habit!;
             var letGo = (await service.AddHabitAsync(userId, "Smoking", null, kind: HabitKind.LetGo)).Habit!;
@@ -157,7 +157,7 @@ public class BotRoutingTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(1001), Logins = TestUsers.Discord(1001), Timezone = "UTC" };
+            var user = new User { Id = TestUsers.Id(1001), Logins = TestUsers.Discord(1001), Settings = new() { Timezone = "UTC" } };
             user.Habits.Add(new Habit { Name = "Stretch", CreatedAt = hour.UtcDateTime.AddDays(-5) });
             db.Users.Add(user);
             await db.SaveChangesAsync();
@@ -182,7 +182,7 @@ public class BotRoutingTests
             var habits = await db.Habits.AsNoTracking().OrderBy(h => h.Id).ToListAsync();
             return string.Join(";", habits.Select(h => $"{h.Id}:{h.Name}:{h.FrequencyType}:{h.WeeklyTarget}:{h.Days}:{h.TimesPerDay}:{h.PausedFrom}:{h.PausedUntil}:{h.ReminderTime}"))
                    + $"|logs={await db.HabitLogs.CountAsync()}|slips={await db.HabitSlips.CountAsync()}|marks={await db.DayMarks.CountAsync()}"
-                   + $"|user={string.Join(",", (await db.Users.AsNoTracking().ToListAsync()).Select(u => $"{u.ConsentWithdrawnAt}:{u.DiscordReminders}:{u.GraceDaysPerWeek}"))}";
+                   + $"|user={string.Join(",", (await db.Users.AsNoTracking().ToListAsync()).Select(u => $"{u.ConsentWithdrawnAt}:{u.DiscordReminders}:{u.Settings.GraceDaysPerWeek}"))}";
         });
 
     [DockerFact]

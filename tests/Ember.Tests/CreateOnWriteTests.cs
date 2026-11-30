@@ -36,7 +36,7 @@ public class CreateOnWriteTests
         var user = await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.Include(u => u.Logins).AsNoTracking().SingleAsync());
         user.Logins.Should().ContainSingle().Which.Should().Match<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>(
             l => l.LoginProvider == DiscordLogin.Provider && l.ProviderKey == DiscordLogin.Key(Stranger));
-        user.Language.Should().Be(Languages.German);
+        user.Settings.Language.Should().Be(Languages.German);
         return user;
     }
 
@@ -49,7 +49,7 @@ public class CreateOnWriteTests
 
         await RunAsync(host, (sp, r) => new RecordingHabitActionModule(sp, r), m => m.OnGraceAsync("3"), NothingAsync);
 
-        (await OnlyUserAsync(host)).GraceDaysPerWeek.Should().Be(3);
+        (await OnlyUserAsync(host)).Settings.GraceDaysPerWeek.Should().Be(3);
     }
 
     [DockerFact]
@@ -59,7 +59,7 @@ public class CreateOnWriteTests
 
         await RunAsync(host, (sp, r) => new RecordingHabitActionModule(sp, r), m => m.OnStreaksAsync("on"), NothingAsync);
 
-        (await OnlyUserAsync(host)).ShowStreaks.Should().BeTrue();
+        (await OnlyUserAsync(host)).Settings.ShowStreaks.Should().BeTrue();
     }
 
     [DockerFact]
@@ -69,7 +69,7 @@ public class CreateOnWriteTests
 
         await RunAsync(host, (sp, r) => new RecordingHabitActionModule(sp, r), m => m.OnStreaksTipAsync("on"), NothingAsync);
 
-        (await OnlyUserAsync(host)).ShowStreaks.Should().BeTrue();
+        (await OnlyUserAsync(host)).Settings.ShowStreaks.Should().BeTrue();
     }
 
     [DockerFact]
@@ -80,7 +80,7 @@ public class CreateOnWriteTests
         await RunAsync(host, (sp, r) => new RecordingTimezoneModule(sp, r),
             m => m.SetAsync("Europe/Berlin"), NothingAsync, slash: true);
 
-        (await OnlyUserAsync(host)).Timezone.Should().Be("Europe/Berlin");
+        (await OnlyUserAsync(host)).Settings.Timezone.Should().Be("Europe/Berlin");
     }
 
     [DockerFact]
@@ -91,7 +91,7 @@ public class CreateOnWriteTests
         await RunAsync(host, (sp, r) => new RecordingOnboardingModule(sp, r),
             m => m.OnTimezoneSelectAsync("1", ["Pacific/Auckland"]), NothingAsync);
 
-        (await OnlyUserAsync(host)).Timezone.Should().Be("Pacific/Auckland");
+        (await OnlyUserAsync(host)).Settings.Timezone.Should().Be("Pacific/Auckland");
     }
 
     [DockerFact]
@@ -114,6 +114,6 @@ public class CreateOnWriteTests
         await RunAsync(host, (sp, r) => new RecordingHabitModule(sp, r),
             m => m.SecondReminderAsync(SecondReminderDelay.OneHour), NothingAsync, slash: true);
 
-        (await OnlyUserAsync(host)).SecondReminderMinutes.Should().Be(60);
+        (await OnlyUserAsync(host)).Settings.SecondReminderMinutes.Should().Be(60);
     }
 }

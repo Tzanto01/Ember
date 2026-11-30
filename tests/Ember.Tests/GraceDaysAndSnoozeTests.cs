@@ -1,5 +1,6 @@
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public class GraceDaysAndSnoozeTests
         => await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = UserId, Logins = TestUsers.Discord(1), Timezone = "UTC" };
+            var user = new User { Id = UserId, Logins = TestUsers.Discord(1), Settings = new() { Timezone = "UTC" } };
             foreach (var habit in habits) user.Habits.Add(habit);
             db.Users.Add(user);
             await db.SaveChangesAsync();
@@ -32,7 +33,7 @@ public class GraceDaysAndSnoozeTests
         await host.WithScopeAsync(async sp =>
         {
             var service = sp.GetRequiredService<UserSettingsService>();
-            await service.SetGraceDaysAsync(UserId, 2);
+            await service.UpdateAsync(UserId, new SettingsChange(GraceDaysPerWeek: 2));
             (await service.GetGraceDaysAsync(UserId)).Should().Be(1);
         });
 
@@ -40,18 +41,20 @@ public class GraceDaysAndSnoozeTests
     }
 
     [DockerTheory]
-    [InlineData(0)]
-    [InlineData(2)]
-    [InlineData(-3)]
-    [InlineData(99)]
-    public async Task SetGraceDays_StoresTheValueAsGiven_WithoutRangeChecks_CurrentBehavior(int graceDays)
+    [InlineData(0, 0)]
+    [InlineData(3, 3)]
+    [InlineData(-1, 1)]
+    [InlineData(4, 1)]
+    public async Task Grace_days_outside_0_to_3_are_refused_and_the_stored_value_stays(int graceDays, int stored)
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
         await SeedUserAsync(host);
 
-        await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().SetGraceDaysAsync(UserId, graceDays));
+        var errors = await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().UpdateAsync(UserId, new SettingsChange(GraceDaysPerWeek: graceDays)));
 
-        (await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().GetGraceDaysAsync(UserId))).Should().Be(graceDays);
+        string[] expected = graceDays == stored ? [] : ["graceDaysPerWeek"];
+        errors.Keys.Should().Equal(expected);
+        (await host.WithScopeAsync(sp => sp.GetRequiredService<UserSettingsService>().GetGraceDaysAsync(UserId))).Should().Be(stored);
     }
 
     [DockerFact]

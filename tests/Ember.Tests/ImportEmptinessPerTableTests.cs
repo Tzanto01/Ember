@@ -1,6 +1,7 @@
 using Ember.Core.Data;
 using Ember.Core.Models;
 using Ember.Core.Privacy;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
@@ -17,7 +18,7 @@ namespace Ember.Tests;
 public class ImportEmptinessPerTableTests(PostgresFixture postgres)
 {
     private static readonly DateTimeOffset Now = new(2027, 1, 15, 9, 0, 0, TimeSpan.Zero);
-    private static readonly ImportData EmptyImport = new([], [], [], [], [], null, null, null, 0);
+    private static readonly ImportData EmptyImport = new([], [], [], [], [], null, new SettingsChange(SecondReminderMinutes: 0));
 
     /// <summary>The user's own row plus the single row of the entity, built for the user and a second user that may be needed as the friend.</summary>
     internal static readonly Dictionary<Type, Func<Guid, Guid, object[]>> Seeds = new()

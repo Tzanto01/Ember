@@ -87,7 +87,7 @@ public class ExportContentsPerTableTests(PostgresFixture postgres)
                 PasswordHash = "zz-marker-password-hash",
                 EmailCodeHash = "zz-marker-email-code-hash",
                 Logins = TestUsers.Discord(1),
-                Timezone = "Europe/Berlin",
+                Settings = new() { Timezone = "Europe/Berlin" },
                 FiresideEnabled = true,
                 FiresideName = "Sam",
                 HealthDataConsentAt = Now.UtcDateTime.AddDays(-60),

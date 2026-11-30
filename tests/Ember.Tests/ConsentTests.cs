@@ -2,6 +2,7 @@ using Ember.Bot.Discord.Messages;
 using Ember.Bot.Modules;
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,7 @@ public class ConsentTests
             var user = new User
             {
                 Id = TestUsers.Id(userId), Logins = TestUsers.Discord(userId),
-                Timezone = "Pacific/Auckland",
+                Settings = new() { Timezone = "Pacific/Auckland" },
                 HealthDataConsentAt = policyVersion is null ? null : new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 ConsentPolicyVersion = policyVersion,
             };
@@ -123,7 +124,7 @@ public class ConsentTests
     public async Task UserWithoutHabits_IsNotPromptedAfterInteractions()
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
-        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().SetGraceDaysAsync(await TestUsers.ResolveOrCreateAsync(sp, 1), 2));
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, 1), new SettingsChange(GraceDaysPerWeek: 2)));
 
         (await ClaimAsync(host, 1)).Should().BeFalse();
     }
@@ -279,7 +280,7 @@ public class ConsentTests
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now));
         await SeedExistingUserAsync(host, 1);
-        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().SetGraceDaysAsync(await TestUsers.ResolveOrCreateAsync(sp, 2), 2));
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, 2), new SettingsChange(GraceDaysPerWeek: 2)));
 
         await host.WithScopeAsync(sp => ConsentModule.TryAnswerAsync(sp.GetRequiredService<HabitService>(), sp.GetRequiredService<ConsentService>(), "1", clickerId: 1, agreed: false));
         await host.WithScopeAsync(sp => ConsentModule.TryAnswerAsync(sp.GetRequiredService<HabitService>(), sp.GetRequiredService<ConsentService>(), "2", clickerId: 2, agreed: false));

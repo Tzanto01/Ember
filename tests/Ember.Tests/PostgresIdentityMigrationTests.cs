@@ -70,8 +70,8 @@ public class PostgresIdentityMigrationTests(PostgresFixture postgres)
             && u.Email == null && u.PasswordHash == null);
 
         var alice = users.Single(u => u.DiscordId() == Alice);
-        alice.Timezone.Should().Be("Europe/Berlin");
-        alice.GraceDaysPerWeek.Should().Be(2);
+        alice.Settings.Timezone.Should().Be("Europe/Berlin");
+        alice.Settings.GraceDaysPerWeek.Should().Be(2);
         alice.ConsentPolicyVersion.Should().Be(ConsentService.CurrentConsentPolicyVersion);
         alice.Habits.Select(h => h.Name).Should().BeEquivalentTo("Stretch", "Read");
         alice.Habits.Single(h => h.Name == "Stretch").Logs.Should().HaveCount(2).And.Contain(l => l.GuildId == 99 && l.Completed);
@@ -80,7 +80,7 @@ public class PostgresIdentityMigrationTests(PostgresFixture postgres)
         alice.DayMarks.Should().ContainSingle(m => m.Date == new DateOnly(2026, 10, 5));
 
         var bob = users.Single(u => u.DiscordId() == Bob);
-        bob.Timezone.Should().Be("Asia/Tokyo");
+        bob.Settings.Timezone.Should().Be("Asia/Tokyo");
         bob.DmFailureCount.Should().Be(3);
         bob.Habits.Should().ContainSingle(h => h.Name == "Walk").Which.Logs.Should().ContainSingle();
         bob.DayMarks.Should().ContainSingle();

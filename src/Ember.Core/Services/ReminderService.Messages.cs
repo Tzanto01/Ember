@@ -33,9 +33,9 @@ public partial class ReminderService
             .Join(_db.Users, m => m.UserId, u => u.Id, (m, u) => new
             {
                 Message = m,
-                u.Timezone,
+                u.Settings.Timezone,
                 HabitDone = m.HabitId != null && _db.HabitLogs.Any(l => l.HabitId == m.HabitId && l.Date == m.Date && l.Completed),
-                u.Language,
+                u.Settings.Language,
             })
             .ToListAsync(cancellationToken);
         return rows.Select(r => (r.Message, r.Timezone, r.HabitDone, r.Language)).ToList();
@@ -71,7 +71,7 @@ public partial class ReminderService
             .Join(_db.Users, r => r.UserId, u => u.Id, (r, u) => new
             {
                 Reminder = r,
-                u.Timezone,
+                u.Settings.Timezone,
                 HabitDone = r.HabitId != null && _db.HabitLogs.Any(l => l.HabitId == r.HabitId && l.Date == r.Date && l.Completed),
             })
             .ToListAsync(cancellationToken);

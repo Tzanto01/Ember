@@ -55,7 +55,7 @@ public partial class ReminderService
     public async Task DeferReminderAsync(int habitId, DateTime nowUtc, CancellationToken cancellationToken = default)
     {
         var row = await _db.Habits.Where(h => h.Id == habitId)
-            .Select(h => new { h.ReminderTimes, h.User.Timezone })
+            .Select(h => new { h.ReminderTimes, h.User.Settings.Timezone })
             .FirstOrDefaultAsync(cancellationToken);
         if (row is null) return;
 
@@ -113,7 +113,7 @@ public partial class ReminderService
     public async Task DeferRoutineReminderAsync(int routineId, DateTime nowUtc, CancellationToken cancellationToken = default)
     {
         var row = await _db.Routines.Where(r => r.Id == routineId)
-            .Select(r => new { r.ReminderTime, r.User.Timezone })
+            .Select(r => new { r.ReminderTime, r.User.Settings.Timezone })
             .FirstOrDefaultAsync(cancellationToken);
         if (row is null) return;
 

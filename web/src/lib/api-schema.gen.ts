@@ -4565,8 +4565,8 @@ export interface components {
             discardEncrypted: null | boolean;
         };
         DeleteRequest: {
-            password: null | string;
-            confirm: null | string;
+            password?: null | string;
+            confirm?: null | string;
         };
         DiagnosticsExit: {
             at: null | string;

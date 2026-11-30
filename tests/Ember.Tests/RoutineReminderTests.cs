@@ -36,7 +36,7 @@ public class RoutineReminderTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            db.Users.Add(new User { Id = TestUsers.Id(DiscordUser), DiscordReminders = true, Logins = TestUsers.Discord(DiscordUser), Timezone = "Europe/Berlin" });
+            db.Users.Add(new User { Id = TestUsers.Id(DiscordUser), DiscordReminders = true, Logins = TestUsers.Discord(DiscordUser), Settings = new() { Timezone = "Europe/Berlin" } });
             db.Routines.Add(new Routine
             {
                 Id = 1,
@@ -172,7 +172,7 @@ public class RoutineReminderTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            await db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.SecondReminderMinutes, 30));
+            await db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.SecondReminderMinutes, 30));
             await db.Routines.ExecuteUpdateAsync(s => s.SetProperty(r => r.SecondReminderUtc, Now.UtcDateTime));
         });
 

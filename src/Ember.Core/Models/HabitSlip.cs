@@ -9,7 +9,7 @@ public class HabitSlip
     public int Id { get; set; }
     public int HabitId { get; set; }
 
-    /// <summary>The user's local calendar date (in <see cref="User.Timezone"/>) of the slips.</summary>
+    /// <summary>The user's local calendar date (in <see cref="UserSettings.Timezone"/>) of the slips.</summary>
     public DateOnly Date { get; set; }
 
     /// <summary>Number of slips that day, at least 1.</summary>

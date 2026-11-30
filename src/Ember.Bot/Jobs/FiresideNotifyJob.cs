@@ -72,7 +72,7 @@ public class FiresideNotifyJob : IJob
         {
             if (await reminders.GetUserWithDestinationsAsync(notice.ReceiverId, cancellationToken) is not { } user) return;
             var targets = ReminderDestinations.Resolve(user, []);
-            var t = BotTexts.For(user.Language);
+            var t = BotTexts.For(user.Settings.Language);
             var warmth = notice.Message is not null;
             var kind = warmth ? "fireside.notify.warmth" : "fireside.notify.joined";
 

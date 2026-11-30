@@ -29,12 +29,18 @@ internal static class MeEndpoints
         bool ShowStreaks, string Language, bool CalmMode, ConsentDto Consent, DmRemindersDto DmReminders, JournalState Journal,
         string[] TipsSeen, string[]? TodayOrder, bool OfferHabitNote, bool SuggestPictures, string Units, bool DiscordWeeklySummary);
 
+    /// <summary>The <c>PATCH /me</c> body; a missing or null field keeps the setting.</summary>
     public sealed record MePatch(string? Timezone, int? GraceDaysPerWeek, string? Theme, int? SecondReminderMinutes, bool? ShowStreaks,
-        string? Language, bool? CalmMode, bool? OfferHabitNote, bool? SuggestPictures, string? Units, bool? DiscordWeeklySummary);
+        string? Language, bool? CalmMode, bool? OfferHabitNote, bool? SuggestPictures, string? Units, bool? DiscordWeeklySummary)
+    {
+        public SettingsChange ToChange() => new(Timezone: Timezone, GraceDaysPerWeek: GraceDaysPerWeek, Theme: Theme,
+            SecondReminderMinutes: SecondReminderMinutes, ShowStreaks: ShowStreaks, Language: Language, CalmMode: CalmMode,
+            OfferHabitNote: OfferHabitNote, SuggestPictures: SuggestPictures, Units: Units, DiscordWeeklySummary: DiscordWeeklySummary);
+    }
     public sealed record TodayOrderRequest(List<string?>? Order);
     public sealed record TodayOrderDto(List<string>? Order);
     public sealed record ConsentRequest(string? PolicyVersion, bool? AgeConfirmed);
-    public sealed record DeleteRequest(string? Password, string? Confirm);
+    public sealed record DeleteRequest(string? Password = null, string? Confirm = null);
     public sealed record WidgetKeyDto(string Key);
 
     public static RouteGroupBuilder MapMe(this RouteGroupBuilder api)
@@ -58,30 +64,18 @@ internal static class MeEndpoints
             }
             if (patch is null) return Problems.Validation("body", "Must be a JSON object.");
 
-            var errors = new Dictionary<string, string[]>();
-            TimeZoneInfo? zone = null;
-            if (patch.Timezone is not null && (!TimeZoneInfo.TryFindSystemTimeZoneById(patch.Timezone, out zone) || !zone.HasIanaId))
-                errors["timezone"] = ["Unknown IANA timezone."];
-            SettingsValidation.ValidateGraceAndTheme(patch.GraceDaysPerWeek, patch.Theme, errors);
-            SettingsValidation.ValidateSecondReminder(patch.SecondReminderMinutes, errors);
-            SettingsValidation.ValidateLanguage(patch.Language, errors);
-            var units = SettingsValidation.ParseUnits(patch.Units, errors);
-            if (errors.Count > 0) return Problems.Validation(errors);
-
             var userId = principal.UserId();
-            if (patch.SecondReminderMinutes is { } second) await reminders.SetSecondReminderMinutesAsync(userId, second);
-            await settings.UpdateAsync(userId, new UserSettingsService.SettingsUpdate(patch.GraceDaysPerWeek, patch.Theme,
-                patch.ShowStreaks, patch.Language, patch.CalmMode, patch.OfferHabitNote, zone?.Id, patch.SuggestPictures, units,
-                patch.DiscordWeeklySummary));
-            if (zone is not null) await reminders.RescheduleRemindersAsync(userId);
+            var errors = await settings.UpdateAsync(userId, patch.ToChange());
+            if (errors.Count > 0) return Problems.Validation(errors);
+            if (patch.Timezone is not null) await reminders.RescheduleRemindersAsync(userId);
 
             return await LoadMe(principal, users, settings, consent, journal, time) is { } me ? Results.Ok(me) : Problems.Unauthenticated();
         }).Produces<MeDto>();
 
         api.MapPut("/me/today-order", async (TodayOrderRequest request, ClaimsPrincipal principal, UserSettingsService settings) =>
         {
-            if (request.Order?.Count > User.MaxTodayOrderEntries)
-                return Problems.Validation("order", $"At most {User.MaxTodayOrderEntries} entries.");
+            if (request.Order?.Count > UserSettings.MaxTodayOrderEntries)
+                return Problems.Validation("order", $"At most {UserSettings.MaxTodayOrderEntries} entries.");
 
             return Results.Ok(new TodayOrderDto(await settings.SetTodayOrderAsync(principal.UserId(), request.Order)));
         });
@@ -111,7 +105,7 @@ internal static class MeEndpoints
 
         api.MapPut("/me/tips/{id}", async (string id, ClaimsPrincipal principal, UserSettingsService settings) =>
         {
-            if (!User.TipIds.Contains(id)) return Problems.Validation("id", "Unknown tip.");
+            if (!UserSettings.TipIds.Contains(id)) return Problems.Validation("id", "Unknown tip.");
 
             await settings.MarkTipSeenAsync(principal.UserId(), id);
             return Results.NoContent();
@@ -185,17 +179,18 @@ internal static class MeEndpoints
         if (user is null) return null;
 
         var discordId = (await users.GetLoginsAsync(user)).FirstOrDefault(l => l.LoginProvider == DiscordLogin.Provider)?.ProviderKey;
+        var s = user.Settings;
         return new MeDto(
             user.Id, user.Email, user.EmailConfirmed, await users.HasPasswordAsync(user),
             new DiscordDto(discordId is not null, discordId),
-            user.Timezone, await settings.HasTimezoneSetAsync(user.Id), TimeZones.LocalToday(user.Timezone, time.GetUtcNow()),
-            user.GraceDaysPerWeek, user.Theme, user.SecondReminderMinutes, user.ShowStreaks, user.Language, user.CalmMode,
+            s.Timezone, await settings.HasTimezoneSetAsync(user.Id), TimeZones.LocalToday(s.Timezone, time.GetUtcNow()),
+            s.GraceDaysPerWeek, s.Theme, s.SecondReminderMinutes, s.ShowStreaks, s.Language, s.CalmMode,
             new ConsentDto(await consent.HasHealthDataConsentAsync(user.Id), user.ConsentPolicyVersion, ConsentService.CurrentConsentPolicyVersion,
                 user.ConsentWithdrawnAt,
                 user.ConsentWithdrawnAt is { } withdrawn && await consent.HasHealthDataAsync(user.Id) ? ConsentService.DeletionDueUtc(withdrawn, user.DeletionReminderSentAt) : null),
             new DmRemindersDto(user.DmRemindersPausedAt is not null),
             await journal.GetJournalStateAsync(user.Id),
-            [.. user.TipsSeen], user.TodayOrder?.ToArray(), user.OfferHabitNote, user.SuggestPictures,
-            user.Units.ToString().ToLowerInvariant(), user.DiscordWeeklySummary);
+            [.. s.TipsSeen], s.TodayOrder?.ToArray(), s.OfferHabitNote, s.SuggestPictures, s.Units.ToString().ToLowerInvariant(),
+            s.DiscordWeeklySummary);
     }
 }

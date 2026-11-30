@@ -39,8 +39,7 @@ public class HealthDataDeletionTests
             {
                 Id = TestUsers.Id(id),
                 Logins = discord ? TestUsers.Discord(id) : [],
-                Timezone = "UTC",
-                GraceDaysPerWeek = 2,
+                Settings = new() { Timezone = "UTC", GraceDaysPerWeek = 2 },
                 HealthDataConsentAt = Now.UtcDateTime.AddDays(-60),
                 ConsentPolicyVersion = ConsentService.CurrentConsentPolicyVersion,
             };
@@ -82,7 +81,7 @@ public class HealthDataDeletionTests
                 await db.Moods.CountAsync(m => m.UserId == userId),
                 await db.UserHelps.CountAsync(h => h.UserId == userId),
                 await db.Routines.CountAsync(r => r.UserId == userId),
-                await db.Users.Where(u => u.Id == userId).Select(u => u.GraceDaysPerWeek).SingleAsync());
+                await db.Users.Where(u => u.Id == userId).Select(u => u.Settings.GraceDaysPerWeek).SingleAsync());
         });
 
     private static IEnumerable<string?> ButtonIds(MessageComponent? components)

@@ -348,9 +348,9 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var user = await Host.SignedInAsync();
         var userId = await user.IdAsync();
 
-        await Task.WhenAll(Ember.Core.Models.User.TipIds.Select(id => Host.Run<UserSettingsService>(s => s.MarkTipSeenAsync(userId, id))));
+        await Task.WhenAll(Ember.Core.Models.UserSettings.TipIds.Select(id => Host.Run<UserSettingsService>(s => s.MarkTipSeenAsync(userId, id))));
 
-        (await TipsSeenAsync(user)).Should().BeEquivalentTo(Ember.Core.Models.User.TipIds);
+        (await TipsSeenAsync(user)).Should().BeEquivalentTo(Ember.Core.Models.UserSettings.TipIds);
     }
 
     [DockerFact]
@@ -373,7 +373,7 @@ public class ApiBehaviorTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var freshId = await fresh.IdAsync();
         var streaksOn = await Host.SignedInAsync();
         var streaksOnId = await streaksOn.IdAsync();
-        await Host.Db(db => db.Users.Where(u => u.Id == streaksOnId).ExecuteUpdateAsync(s => s.SetProperty(u => u.ShowStreaks, true)));
+        await Host.Db(db => db.Users.Where(u => u.Id == streaksOnId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.ShowStreaks, true)));
 
         (await Host.Service<UserSettingsService, bool>(s => s.NeedsStreaksQuestionAsync(freshId))).Should().BeTrue();
         (await Host.Service<UserSettingsService, bool>(s => s.NeedsStreaksQuestionAsync(streaksOnId))).Should().BeFalse();

@@ -153,7 +153,7 @@ public class HabitServiceIntegrationTests
             var habit = new Habit { Name = "Smoking", Kind = HabitKind.LetGo, CreatedAt = now.UtcDateTime.AddDays(-30) };
             habit.Slips.Add(new HabitSlip { Date = day, Count = 1, UpdatedAt = now.UtcDateTime });
             habit.MadeItDays.Add(new MadeItDay { Date = day, CreatedAt = now.UtcDateTime });
-            var user = new User { Id = userId, Logins = TestUsers.Discord(321), Timezone = "UTC" };
+            var user = new User { Id = userId, Logins = TestUsers.Discord(321), Settings = new() { Timezone = "UTC" } };
             user.Habits.Add(habit);
             db.Users.Add(user);
             await db.SaveChangesAsync();

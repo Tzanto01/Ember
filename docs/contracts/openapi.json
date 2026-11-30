@@ -4223,10 +4223,6 @@
         }
       },
       "DeleteRequest": {
-        "required": [
-          "password",
-          "confirm"
-        ],
         "type": "object",
         "properties": {
           "password": {

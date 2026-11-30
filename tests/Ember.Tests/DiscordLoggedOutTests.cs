@@ -44,7 +44,7 @@ public class DiscordLoggedOutTests
     {
         var user = new User
         {
-            Id = TestUsers.Id(id), Logins = TestUsers.Discord(id), DiscordReminders = discordReminders, Timezone = "UTC",
+            Id = TestUsers.Id(id), Logins = TestUsers.Discord(id), DiscordReminders = discordReminders, Settings = new() { Timezone = "UTC" },
             HealthDataConsentAt = Now.UtcDateTime, ConsentPolicyVersion = ConsentService.CurrentConsentPolicyVersion,
         };
         if (push) user.PushSubscriptions.Add(Subscription(id));
@@ -231,7 +231,7 @@ public class DiscordLoggedOutTests
         (sender.FiresideEnabled, sender.FiresideName) = (true, "Sam");
         var webOnly = new User
         {
-            Id = TestUsers.Id(30), UserName = "web30@example.com", Timezone = "UTC", FiresideEnabled = true, FiresideName = "Kim", FiresideNotify = true,
+            Id = TestUsers.Id(30), UserName = "web30@example.com", Settings = new() { Timezone = "UTC" }, FiresideEnabled = true, FiresideName = "Kim", FiresideNotify = true,
         };
         webOnly.PushSubscriptions.Add(Subscription(30));
         await SeedAsync(host, [receiver, sender, webOnly]);

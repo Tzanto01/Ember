@@ -110,7 +110,7 @@ public class ReminderButtonDayTests
         var userId = await TestUsers.UserIdAsync(sp, UserId);
         await sp.GetRequiredService<EmberDbContext>().Users
             .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Timezone, "America/Los_Angeles"));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Timezone, "America/Los_Angeles"));
         return (await service.AddHabitAsync(await TestUsers.UserIdAsync(sp, UserId), "Stretch", null)).Habit!.Id;
     });
 

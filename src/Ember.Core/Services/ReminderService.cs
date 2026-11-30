@@ -94,7 +94,7 @@ public partial class ReminderService
             .ToListAsync(cancellationToken);
 
         foreach (var habit in habits)
-            habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, TimeZones.Find(habit.User.Timezone) ?? TimeZoneInfo.Utc, now);
+            habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, TimeZones.Find(habit.User.Settings.Timezone) ?? TimeZoneInfo.Utc, now);
 
         await _db.SaveChangesAsync(cancellationToken);
     }
@@ -128,13 +128,5 @@ public partial class ReminderService
                 .SetProperty(u => u.DmFailureCount, 0)
                 .SetProperty(u => u.DmRemindersPausedAt, (DateTime?)null)
                 .SetProperty(u => u.DmPauseNoticeSentAt, (DateTime?)null));
-    }
-
-    /// <summary>Sets the account's <see cref="User.SecondReminderMinutes"/> (one of <see cref="User.SecondReminderChoices"/>).</summary>
-    public async Task SetSecondReminderMinutesAsync(Guid userId, int minutes)
-    {
-        await _db.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.SecondReminderMinutes, minutes));
     }
 }

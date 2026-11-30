@@ -14,9 +14,9 @@ namespace Ember.Bot.Jobs;
 
 /// <summary>
 /// Runs every 15 minutes and sends to every user with at least one habit whose local time is in the first quarter hour of
-/// Sunday <see cref="LocalSendHour"/>:00, unless their DMs are paused or they turned the summary off (<see cref="User.DiscordWeeklySummary"/>).
+/// Sunday <see cref="LocalSendHour"/>:00, unless their DMs are paused or they turned the summary off (<see cref="UserSettings.DiscordWeeklySummary"/>).
 /// Sends a DM recapping the 7-day window ending the user's local yesterday (the last complete day):
-/// per-habit check-in counts, current streaks (only with <see cref="User.ShowStreaks"/>), a tone-appropriate line and, with <c>Ember:WebOrigin</c> set, a link to the web app.
+/// per-habit check-in counts, current streaks (only with <see cref="UserSettings.ShowStreaks"/>), a tone-appropriate line and, with <c>Ember:WebOrigin</c> set, a link to the web app.
 /// Let-go habits add one "{name}: {n} days free" line each (<see cref="WeeklySummary.LetGoLine"/>), never slip counts.
 ///
 /// Users with zero check-ins in the window still get a DM (only the soft headline and footer, no per-habit numbers) — a gentle nudge, not
@@ -75,12 +75,12 @@ public class WeeklySummaryJob : IJob
             {
                 // Only Discord users get the summary DM; a web-only user has nowhere to receive it yet.
                 if (user.DiscordId() is not { } discordId
-                    || !user.DiscordWeeklySummary
+                    || !user.Settings.DiscordWeeklySummary
                     || user.DmRemindersPausedAt is not null
                     || !await accounts.UserExistsAsync(user.Id, context.CancellationToken))
                     continue;
 
-                var weekEnd = TimeZones.LocalToday(user.Timezone, _time.GetUtcNow()).AddDays(-1);
+                var weekEnd = TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow()).AddDays(-1);
                 await SendSummaryAsync(user, discordId, weekEnd);
             }
             catch (Exception ex)
@@ -99,7 +99,7 @@ public class WeeklySummaryJob : IJob
             return;
         }
 
-        var t = BotTexts.For(user.Language);
+        var t = BotTexts.For(user.Settings.Language);
         var (headline, footer) = WeeklySummary.ToneLines(summary.TotalDone, summary.TotalPossible, t);
 
         if (WebLinks.Origin(_config) is { } origin)
@@ -122,7 +122,7 @@ public class WeeklySummaryJob : IJob
             : 0;
 
         foreach (var h in habits.Take(overflow > 0 ? EmbedBuilder.MaxFieldCount - 1 : habits.Count))
-            embed.AddField(h.Habit.Name, FormatHabitLine(t, h, user.ShowStreaks), inline: false);
+            embed.AddField(h.Habit.Name, FormatHabitLine(t, h, user.Settings.ShowStreaks), inline: false);
 
         if (overflow > 0)
             embed.AddField(t.Get("weekly.overflow.title"), t.Format("weekly.overflow", overflow), inline: false);

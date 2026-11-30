@@ -12,7 +12,7 @@ namespace Ember.Api.Email;
 
 /// <summary>
 /// The account emails (sign-up code, password reset, already registered), with links into the web app at <c>Ember:WebOrigin</c>
-/// (never the request host), in the account's <see cref="User.Language"/>.
+/// (never the request host), in the account's <see cref="UserSettings.Language"/>.
 /// </summary>
 internal sealed class EmberEmailSender(
     IEmailTransport transport, IConfiguration configuration, TimeProvider time, IServiceScopeFactory scopes,
@@ -62,7 +62,7 @@ internal sealed class EmberEmailSender(
         var expires = (time.GetUtcNow() + CodeLifetime).UtcDateTime;
         var userId = user.Id;
         var link = $"{Origin}/confirm-email?user={userId}&code={code}";
-        var t = TextsFor(user.Language);
+        var t = TextsFor(user.Settings.Language);
         return Send(user.Email ?? email, t.Get("email.confirm.subject"), $"{t.Format("email.confirm.body", code, link)}\n\n{Footer(t)}",
             async () =>
             {
@@ -78,13 +78,13 @@ internal sealed class EmberEmailSender(
     {
         var to = user.Email ?? email;
         var link = $"{Origin}/reset-password?email={Uri.EscapeDataString(to)}&code={Uri.EscapeDataString(resetCode)}";
-        var t = TextsFor(user.Language);
+        var t = TextsFor(user.Settings.Language);
         return Send(to, t.Get("email.reset.subject"), t.Format("email.reset.body", link));
     }
 
     /// <summary>Sent instead of a confirmation when someone registers with an address that already has an account.</summary>
     /// <param name="email">The account's address.</param>
-    /// <param name="language">The account's <see cref="User.Language"/>.</param>
+    /// <param name="language">The account's <see cref="UserSettings.Language"/>.</param>
     public Task SendAlreadyRegisteredAsync(string email, string language)
     {
         var t = TextsFor(language);

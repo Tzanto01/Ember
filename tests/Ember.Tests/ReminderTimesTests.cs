@@ -60,8 +60,7 @@ public class ReminderTimesTests
                 Id = TestUsers.Id(DiscordUser),
                 Logins = TestUsers.Discord(DiscordUser),
                 DiscordReminders = true,
-                Timezone = "Europe/Berlin",
-                SecondReminderMinutes = secondReminderMinutes,
+                Settings = new() { Timezone = "Europe/Berlin", SecondReminderMinutes = secondReminderMinutes },
                 HealthDataConsentAt = Now.UtcDateTime,
                 ConsentPolicyVersion = ConsentService.CurrentConsentPolicyVersion,
             });
@@ -165,7 +164,7 @@ public class ReminderTimesTests
     [Fact]
     public void Export_lists_all_reminder_times()
     {
-        var user = new User { Id = TestUsers.Id(DiscordUser), Timezone = "Europe/Berlin" };
+        var user = new User { Id = TestUsers.Id(DiscordUser), Settings = new() { Timezone = "Europe/Berlin" } };
         var habit = HabitFactory.Make();
         habit.Id = 3;
         habit.Name = "Water";

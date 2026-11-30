@@ -213,7 +213,7 @@ internal static class AuthEndpoints
 
             if (result.Errors.Any(IsDuplicate))
             {
-                await mail.SendAlreadyRegisteredAsync(existing?.Email ?? email, existing?.Language ?? language);
+                await mail.SendAlreadyRegisteredAsync(existing?.Email ?? email, existing?.Settings.Language ?? language);
                 return TypedResults.Ok();
             }
         }
@@ -223,7 +223,7 @@ internal static class AuthEndpoints
         await mail.SendSignUpCodeAsync(user, email, signingUp: true);
         return TypedResults.Ok();
 
-        User NewUser() => new() { UserName = email, Email = email, Language = language, CreatedUtc = time.GetUtcNow().UtcDateTime };
+        User NewUser() => new() { UserName = email, Email = email, Settings = new() { Language = language }, CreatedUtc = time.GetUtcNow().UtcDateTime };
     }
 
     /// <summary>

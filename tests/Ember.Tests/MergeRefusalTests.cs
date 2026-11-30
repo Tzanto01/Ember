@@ -28,7 +28,7 @@ public class MergeRefusalTests(PostgresFixture postgres)
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(Now),
             postgresConnectionString: await postgres.CreateDatabaseAsync());
-        var source = Consented(new User { Id = SourceId, Logins = TestUsers.Discord(5), Timezone = "UTC" });
+        var source = Consented(new User { Id = SourceId, Logins = TestUsers.Discord(5), Settings = new() { Timezone = "UTC" } });
         source.Habits.Add(new Habit { Name = "Walk", CreatedAt = Now.UtcDateTime.AddDays(-20) });
         var target = Consented(new User
         {

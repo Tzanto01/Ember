@@ -172,7 +172,7 @@ internal sealed class RecordingExportModule(HabitService habits, AccountService 
 }
 
 internal sealed class RecordingHabitModule(IServiceProvider services, BotReplies replies)
-    : HabitModule(services.GetRequiredService<HabitService>(), services.GetRequiredService<ConsentService>(), services.GetRequiredService<UserSettingsService>(), services.GetRequiredService<ReminderService>(), BotHandlers.NoConfig)
+    : HabitModule(services.GetRequiredService<HabitService>(), services.GetRequiredService<ConsentService>(), services.GetRequiredService<UserSettingsService>(), BotHandlers.NoConfig)
 {
     protected override Task RespondAsync(string? text = null, Embed[]? embeds = null, bool isTTS = false, bool ephemeral = false,
         AllowedMentions? allowedMentions = null, RequestOptions? options = null, MessageComponent? components = null, Embed? embed = null,

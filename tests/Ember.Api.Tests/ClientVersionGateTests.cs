@@ -1,6 +1,7 @@
 using System.Net;
 using Ember.Api.Hosting;
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 
 namespace Ember.Api.Tests;
 
@@ -59,13 +60,18 @@ public class ClientVersionGateConfigTests
     [InlineData("latest")]
     [InlineData("1.2.3.4.5")]
     [InlineData("1.2-")]
-    public void Starting_the_api_fails_for_a_minimum_that_is_not_a_version(string value)
+    public async Task Starting_the_api_fails_for_a_minimum_that_is_not_a_version(string value)
     {
-        using var host = new ApiHost("Host=localhost;Database=unused", new() { ["Ember:Android:MinVersion"] = value });
+        await using var app = ApiApp.Build(ApiApp.CreateBuilder([
+            "--environment", "Development", "--urls", "http://127.0.0.1:0",
+            "--ConnectionStrings:DefaultConnection", "Host=localhost;Database=unused",
+            "--Ember:WebOrigin", ApiHost.WebOrigin,
+            "--Ember:Android:MinVersion", value,
+        ]));
 
-        var start = () => host.CreateClient();
+        var start = () => app.StartAsync();
 
-        start.Should().Throw<Exception>().Which.ToString().Should().Contain("Ember:Android:MinVersion");
+        (await start.Should().ThrowAsync<OptionsValidationException>()).Which.Message.Should().Contain("Ember:Android:MinVersion");
     }
 }
 

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Ember.Core.Models;
 
-/// <summary>How an account shows portions and totals (<see cref="User.Units"/>); stored as its integer value.</summary>
+/// <summary>How an account shows portions and totals (<see cref="UserSettings.Units"/>); stored as its integer value.</summary>
 public enum UnitSystem { Metric, Imperial }
 
 /// <summary>
@@ -11,61 +11,14 @@ public enum UnitSystem { Metric, Imperial }
 /// </summary>
 public class User : IdentityUser<Guid>
 {
-    public string Timezone { get; set; } = "UTC";
+    /// <summary>The account's own choices; see <see cref="UserSettings"/>.</summary>
+    public UserSettings Settings { get; set; } = new();
 
     /// <summary>
     /// When (UTC) the account was created; set by the server at sign-up and at Discord account creation. The migration that added it
     /// filled in the earliest of the first habit's and the first sign-in session's creation, null when neither exists.
     /// </summary>
     public DateTime? CreatedUtc { get; set; }
-
-    /// <summary>
-    /// Number of missed days per week that are forgiven before breaking a streak.
-    /// Default 1. Users can adjust with /streak grace.
-    /// </summary>
-    public int GraceDaysPerWeek { get; set; } = 1;
-
-    /// <summary>The account's app theme id (one of <see cref="Themes"/>); null until the user picks one. The bot ignores it.</summary>
-    public string? Theme { get; set; }
-
-    /// <summary>
-    /// Minutes after a sent habit or routine reminder that one second reminder follows while the day is still open; 0 turns it off.
-    /// One of <see cref="SecondReminderChoices"/>.
-    /// </summary>
-    public int SecondReminderMinutes { get; set; }
-
-    /// <summary>
-    /// Whether streak counts are shown to the user (app and bot). False for new accounts; the migration that added it set it true
-    /// for every account that existed then.
-    /// </summary>
-    public bool ShowStreaks { get; set; }
-
-    /// <summary>
-    /// The account's language (one of <see cref="Localization.Languages.All"/>) for the app, emails, notifications and the bot.
-    /// A new account takes it from the sign-up request or the Discord interaction's locale.
-    /// </summary>
-    public string Language { get; set; } = Localization.Languages.English;
-
-    /// <summary>Whether the app shows its calm mode. False for new accounts and for every account that existed when it was added.</summary>
-    public bool CalmMode { get; set; }
-
-    /// <summary>
-    /// The ids (from <see cref="TipIds"/>) of the one-time tips this account has answered or dismissed. Empty for new accounts; the
-    /// migration that added it set <see cref="StreaksTip"/> for every account that existed then.
-    /// </summary>
-    public List<string> TipsSeen { get; set; } = [];
-
-    /// <summary>The tip that asks whether to show streaks.</summary>
-    public const string StreaksTip = "streaks";
-
-    /// <summary>The tip ids <see cref="TipsSeen"/> may hold.</summary>
-    public static readonly IReadOnlySet<string> TipIds = new HashSet<string> { StreaksTip, "private-journal", "routines", "android", "discord" };
-
-    /// <summary>The values <see cref="SecondReminderMinutes"/> may hold.</summary>
-    public static readonly IReadOnlySet<int> SecondReminderChoices = new HashSet<int> { 0, 15, 30, 60, 120 };
-
-    /// <summary>The theme ids <see cref="Theme"/> may hold.</summary>
-    public static readonly IReadOnlySet<string> Themes = new HashSet<string> { "hearthlight", "fieldnotes", "tidepool", "marigold" };
 
     /// <summary>Consecutive reminder DMs that Discord refused to deliver. Reset by any delivered reminder.</summary>
     public int DmFailureCount { get; set; }
@@ -139,27 +92,6 @@ public class User : IdentityUser<Guid>
 
     /// <summary>Start (UTC) of the current one-hour window of <see cref="FiresideJoinFailures"/>; null before the first failure.</summary>
     public DateTime? FiresideJoinWindowUtc { get; set; }
-
-    /// <summary>
-    /// The account's own order of the Today list: <c>h:&lt;habitId&gt;</c> for a habit outside a routine and <c>r:&lt;routineId&gt;</c>
-    /// for a routine, at most <see cref="MaxTodayOrderEntries"/>. Null means automatic (by reminder time, then name).
-    /// </summary>
-    public List<string>? TodayOrder { get; set; }
-
-    /// <summary>Most entries <see cref="TodayOrder"/> may hold.</summary>
-    public const int MaxTodayOrderEntries = 500;
-
-    /// <summary>Whether the app offers a habit note after a check-in. Off by default.</summary>
-    public bool OfferHabitNote { get; set; }
-
-    /// <summary>Whether the app suggests pictures for habits (the new-habit offer and the Today tip). On by default, also for accounts that existed when it was added.</summary>
-    public bool SuggestPictures { get; set; } = true;
-
-    /// <summary>How portions and totals are shown. Display only: portions are always stored in canonical units.</summary>
-    public UnitSystem Units { get; set; } = UnitSystem.Metric;
-
-    /// <summary>Whether a linked Discord account gets the Sunday weekly summary DM. On by default, also for accounts that existed when it was added.</summary>
-    public bool DiscordWeeklySummary { get; set; } = true;
 
     public ICollection<IdentityUserLogin<Guid>> Logins { get; set; } = new List<IdentityUserLogin<Guid>>();
     public ICollection<Habit> Habits { get; set; } = new List<Habit>();

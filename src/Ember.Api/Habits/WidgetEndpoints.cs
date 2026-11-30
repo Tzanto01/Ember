@@ -47,8 +47,8 @@ internal static class WidgetEndpoints
             if (!await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
             if ((await habits.GetUsersWithHabitsAsync([userId])).SingleOrDefault() is not { } user) return Problems.Unauthenticated();
 
-            var tz = TimeZones.Find(user.Timezone) ?? TimeZoneInfo.Utc;
-            var today = TimeZones.LocalToday(user.Timezone, time.GetUtcNow());
+            var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
+            var today = TimeZones.LocalToday(user.Settings.Timezone, time.GetUtcNow());
             var weekly = StatsEndpoints.Weekly(user, today);
             var show = weekly.TotalPossible > 0
                 && user.Habits.Any(h => h.Kind == HabitKind.Build && HabitRules.StartDate(h, tz) <= today.AddDays(-7));
@@ -63,14 +63,14 @@ internal static class WidgetEndpoints
                 return Problems.Unauthenticated();
             if (!await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
 
-            var tz = TimeZones.Find(user.Timezone) ?? TimeZoneInfo.Utc;
-            var today = TimeZones.LocalToday(user.Timezone, time.GetUtcNow());
+            var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
+            var today = TimeZones.LocalToday(user.Settings.Timezone, time.GetUtcNow());
             var list = await habits.GetHabitsWithLogsFromAsync(userId, HabitRules.WeekStart(today));
             var routines = await habits.GetRoutinesAsync(userId);
             var lowDays = await habits.GetLowDaysAsync(userId);
-            WidgetDay On(DateOnly date) => WidgetDays.On(list, routines, user.TodayOrder, date, today, tz, lowDays);
+            WidgetDay On(DateOnly date) => WidgetDays.On(list, routines, user.Settings.TodayOrder, date, today, tz, lowDays);
             var day = On(today);
-            return Results.Ok(new TodayDto(user.Id, user.Timezone, day.Date, day.Habits, day.More, day.Done, day.Total, On(today.AddDays(1))));
+            return Results.Ok(new TodayDto(user.Id, user.Settings.Timezone, day.Date, day.Habits, day.More, day.Done, day.Total, On(today.AddDays(1))));
         }).RequireRateLimiting(RateLimits.WidgetPolicy);
 
         api.MapPost("/widget/check-in", async (CheckInRequest request, HttpContext http, AuthSessions sessions, HabitService habits,

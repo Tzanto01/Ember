@@ -45,7 +45,7 @@ public partial class AccountService
     /// own moods, journal key, push subscriptions and phones (one without a session joins <paramref name="sessionId"/>; each kept at
     /// most at its per-user limit), feedback, Lookout refs and Discord login to the target, gives the target the source's Discord reminder answer
     /// (<see cref="User.DiscordReminders"/>, <see cref="User.DiscordRemindersAskedAt"/>) when the target has none and the union of both
-    /// accounts' <see cref="User.TipsSeen"/>, merges Fireside (<see cref="FiresideService.MergeFiresideAsync"/>), deletes the source and gives
+    /// accounts' <see cref="UserSettings.TipsSeen"/>, merges Fireside (<see cref="FiresideService.MergeFiresideAsync"/>), deletes the source and gives
     /// the target a new security stamp. A plaintext source mood whose trimmed label matches a plaintext target mood
     /// (ignoring case) is combined into it: the source's entries pointing at it point at the target's mood and the source mood
     /// is dropped (skipped when the source has encrypted entries, which may reference it inside the ciphertext).
@@ -113,7 +113,7 @@ public partial class AccountService
             await _reminders.TrimReminderPhonesAsync(targetUserId, cancellationToken);
 
             var source = await _db.Users.Where(u => u.Id == sourceUserId)
-                .Select(u => new { u.DiscordReminders, u.DiscordRemindersAskedAt, u.TipsSeen })
+                .Select(u => new { u.DiscordReminders, u.DiscordRemindersAskedAt, u.Settings.TipsSeen })
                 .FirstAsync(cancellationToken);
             await _db.Users
                 .Where(u => u.Id == targetUserId && u.DiscordReminders == null)

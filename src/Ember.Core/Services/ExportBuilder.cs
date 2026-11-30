@@ -83,9 +83,9 @@ public static class ExportBuilder
     public static readonly HabitSpelling FileSpelling = new(ParseKind, "Must be build or let_go.", "times_per_day");
 
     /// <summary>
-    /// Settings, reminder delivery state and health-data consent of the exported user. Timestamps are UTC.
+    /// The exported user's <see cref="UserSettings"/>, reminder delivery state, health-data consent and Fireside switches. Timestamps are UTC.
     /// <c>TwoFactorEnabled</c> only says whether two-factor sign-in is on; authenticator keys and recovery codes are never exported.
-    /// <c>TodayOrder</c> is the account's Today order (<see cref="User.TodayOrder"/>), only in the full export; import remaps its keys to the new ids.
+    /// <c>TodayOrder</c> is the account's Today order (<see cref="UserSettings.TodayOrder"/>), only in the full export; import remaps its keys to the new ids.
     /// </summary>
     public sealed record SettingsRecord(
         string Timezone, int GraceDaysPerWeek, string? Theme,
@@ -215,14 +215,15 @@ public static class ExportBuilder
     {
         var habits = user.Habits.OrderBy(h => h.CreatedAt).ThenBy(h => h.Id).ToList();
         var full = !forDiscord;
+        var settings = user.Settings;
         return new ExportDocument(
-            new SettingsRecord(user.Timezone, user.GraceDaysPerWeek, user.Theme,
+            new SettingsRecord(settings.Timezone, settings.GraceDaysPerWeek, settings.Theme,
                 user.DmFailureCount, AsUtc(user.DmRemindersPausedAt), AsUtc(user.DmPauseNoticeSentAt),
                 AsUtc(user.HealthDataConsentAt), user.ConsentPolicyVersion, user.ConsentPromptedOn, user.TwoFactorEnabled,
-                user.SecondReminderMinutes, user.ShowStreaks, user.Language, user.CalmMode, user.TipsSeen,
+                settings.SecondReminderMinutes, settings.ShowStreaks, settings.Language, settings.CalmMode, settings.TipsSeen,
                 user.FiresideEnabled, user.FiresideName, user.FiresideNotify, AsUtc(user.ConsentWithdrawnAt),
-                user.OfferHabitNote, full ? user.TodayOrder : null, user.SuggestPictures, user.Units.ToString().ToLowerInvariant(),
-                user.DiscordWeeklySummary),
+                settings.OfferHabitNote, full ? settings.TodayOrder : null, settings.SuggestPictures, settings.Units.ToString().ToLowerInvariant(),
+                settings.DiscordWeeklySummary),
             habits.Select(h => new HabitRecord(
                 h.Id, h.Name, h.FrequencyType.ToString().ToLowerInvariant(), h.WeeklyTarget,
                 h.ReminderTime, h.PausedUntil, h.PausedFrom, DateTime.SpecifyKind(h.CreatedAt, DateTimeKind.Utc),

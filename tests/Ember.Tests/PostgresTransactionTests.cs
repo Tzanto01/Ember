@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Globalization;
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -124,7 +125,7 @@ public class PostgresTransactionTests(PostgresFixture postgres)
     {
         var (host, failure) = await HostAsync();
         await using var _ = host;
-        var source = Consented(new User { Id = TestUsers.Id(5), Logins = TestUsers.Discord(5), Timezone = "UTC" });
+        var source = Consented(new User { Id = TestUsers.Id(5), Logins = TestUsers.Discord(5), Settings = new() { Timezone = "UTC" } });
         var sourceHabit = new Habit { Name = "Walk", CreatedAt = Now.UtcDateTime.AddDays(-20) };
         sourceHabit.Logs.Add(new HabitLog { Date = new DateOnly(2027, 1, 10), Completed = true, Count = 1 });
         source.Habits.Add(sourceHabit);
@@ -147,10 +148,10 @@ public class PostgresTransactionTests(PostgresFixture postgres)
     {
         var (host, failure) = await HostAsync();
         await using var _ = host;
-        var source = Consented(new User { Id = TestUsers.Id(5), Logins = TestUsers.Discord(5), Timezone = "UTC", FiresideEnabled = true, FiresideName = "Bo" });
+        var source = Consented(new User { Id = TestUsers.Id(5), Logins = TestUsers.Discord(5), Settings = new() { Timezone = "UTC" }, FiresideEnabled = true, FiresideName = "Bo" });
         source.Habits.Add(new Habit { Name = "Walk", CreatedAt = Now.UtcDateTime.AddDays(-20) });
         var target = Consented(new User { Id = TestUsers.Id(6), UserName = "web@example.test", NormalizedUserName = "WEB@EXAMPLE.TEST", Email = "web@example.test" });
-        var friend = new User { Id = TestUsers.Id(30), Logins = TestUsers.Discord(30), Timezone = "UTC", FiresideEnabled = true, FiresideName = "Kit" };
+        var friend = new User { Id = TestUsers.Id(30), Logins = TestUsers.Discord(30), Settings = new() { Timezone = "UTC" }, FiresideEnabled = true, FiresideName = "Kit" };
         await SeedAsync(host, db =>
         {
             db.Users.AddRange(source, target, friend);
@@ -171,7 +172,7 @@ public class PostgresTransactionTests(PostgresFixture postgres)
     {
         var (host, failure) = await HostAsync();
         await using var _ = host;
-        await SeedAsync(host, db => db.Users.Add(Consented(new User { Id = TestUsers.Id(7), Logins = TestUsers.Discord(7), Timezone = "UTC" })));
+        await SeedAsync(host, db => db.Users.Add(Consented(new User { Id = TestUsers.Id(7), Logins = TestUsers.Discord(7), Settings = new() { Timezone = "UTC" } })));
         var before = await SnapshotAsync(host);
         var habit = new Habit { Name = "Stretch", CreatedAt = Now.UtcDateTime.AddDays(-5), ReminderTime = new TimeOnly(8, 0) };
         habit.Logs.Add(new HabitLog { Date = new DateOnly(2027, 1, 10), Completed = true, Count = 1 });
@@ -179,7 +180,7 @@ public class PostgresTransactionTests(PostgresFixture postgres)
         var data = new ImportData([new Routine { Name = "Morning" }], [habit], [new DayMark { Date = new DateOnly(2027, 1, 11) }], [mood],
             [(new DayNote { Date = new DateOnly(2027, 1, 12), Text = "Fine" }, mood)],
             new JournalKey { PassphraseSalt = "cw==", PassphraseIv = "aXY=", PassphraseWrapped = "d3I=", RecoverySalt = "cw==", RecoveryIv = "aXY=", RecoveryWrapped = "d3I=" },
-            2, "tidepool", 30);
+            new SettingsChange(GraceDaysPerWeek: 2, Theme: "tidepool", SecondReminderMinutes: 30));
         failure.Arm("UPDATE", "AspNetUsers");
 
         await AssertRolledBackAsync(host, failure, before, () => host.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().ImportAsync(TestUsers.Id(7), data)));
@@ -190,7 +191,7 @@ public class PostgresTransactionTests(PostgresFixture postgres)
     {
         var (host, failure) = await HostAsync();
         await using var _ = host;
-        var user = Consented(new User { Id = TestUsers.Id(8), Logins = TestUsers.Discord(8), Timezone = "UTC" });
+        var user = Consented(new User { Id = TestUsers.Id(8), Logins = TestUsers.Discord(8), Settings = new() { Timezone = "UTC" } });
         var habit = new Habit { Name = "Walk", CreatedAt = Now.UtcDateTime.AddDays(-5) };
         habit.Notes.Add(new HabitNote { Date = new DateOnly(2027, 1, 10), CipherVersion = 1, CipherIv = "aXY=", CipherText = "Y3Q=" });
         user.Habits.Add(habit);
@@ -212,8 +213,8 @@ public class PostgresTransactionTests(PostgresFixture postgres)
         var (host, failure) = await HostAsync();
         await using var _ = host;
         await SeedAsync(host, db => db.Users.AddRange(
-            new User { Id = TestUsers.Id(10), Logins = TestUsers.Discord(10), Timezone = "UTC", FiresideEnabled = true, FiresideName = "Rae" },
-            new User { Id = TestUsers.Id(20), Logins = TestUsers.Discord(20), Timezone = "UTC", FiresideEnabled = true, FiresideName = "Sam" }));
+            new User { Id = TestUsers.Id(10), Logins = TestUsers.Discord(10), Settings = new() { Timezone = "UTC" }, FiresideEnabled = true, FiresideName = "Rae" },
+            new User { Id = TestUsers.Id(20), Logins = TestUsers.Discord(20), Settings = new() { Timezone = "UTC" }, FiresideEnabled = true, FiresideName = "Sam" }));
         var code = await host.WithScopeAsync(sp => sp.GetRequiredService<FiresideService>().CreateCodeAsync(TestUsers.Id(10)));
         var before = await SnapshotAsync(host);
         failure.Arm("INSERT", "FiresideLinks");

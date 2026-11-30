@@ -126,7 +126,7 @@ public class ReminderDoneApiTests(PostgresFixture postgres) : ApiTestBase(postgr
     public async Task A_rejected_write_leaves_the_token_unused_instead_of_replaying_as_logged()
     {
         var (_, userId, habitId) = await HabitAsync();
-        await Host.Db(db => db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Timezone, "Pacific/Honolulu")));
+        await Host.Db(db => db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.Timezone, "Pacific/Honolulu")));
         var token = await Host.Service<ReminderService, string>(r => r.CreateReminderActionTokenAsync(userId, habitId, Host.Today.AddDays(-1)));
 
         await (await Host.NewClient().Post(Done, new { token })).ExpectProblem(HttpStatusCode.Gone, "expired");

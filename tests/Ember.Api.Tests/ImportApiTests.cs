@@ -723,7 +723,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
     }
 
     [DockerFact]
-    public async Task Imported_tips_seen_join_the_accounts_own_known_ids_only_and_a_missing_list_keeps_them()
+    public async Task Imported_tips_seen_join_the_accounts_own_known_ids_only_and_a_missing_list_keeps_them_even_with_show_streaks()
     {
         var user = await Host.SignedInAsync();
         var keeps = await Host.SignedInAsync();
@@ -731,7 +731,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
             await (await account.Put("/api/me/tips/routines")).Expect(HttpStatusCode.NoContent);
 
         await (await Import(user, Doc(settings: new { tips_seen = new[] { "android", "leaderboard", "routines" } }))).Expect(HttpStatusCode.NoContent);
-        await (await Import(keeps, Doc())).Expect(HttpStatusCode.NoContent);
+        await (await Import(keeps, Doc(settings: new { show_streaks = true }))).Expect(HttpStatusCode.NoContent);
 
         (await (await user.Get("/api/me")).ExpectJson()).GetProperty("tipsSeen").EnumerateArray().Select(e => e.GetString())
             .Should().Equal("routines", "android");

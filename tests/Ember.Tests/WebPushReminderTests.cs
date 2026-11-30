@@ -49,7 +49,7 @@ public class WebPushReminderTests
             var db = sp.GetRequiredService<EmberDbContext>();
             foreach (var seed in seeds)
             {
-                var user = new User { Id = TestUsers.Id(seed.Id), Timezone = Berlin, DiscordReminders = seed.DiscordAnswer };
+                var user = new User { Id = TestUsers.Id(seed.Id), Settings = new() { Timezone = Berlin }, DiscordReminders = seed.DiscordAnswer };
                 if (seed.HasDiscordLogin) user.Logins = TestUsers.Discord(seed.Id);
                 else user.UserName = $"web{seed.Id}@example.com";
                 db.Users.Add(user);
@@ -386,7 +386,7 @@ public class WebPushReminderTests
 
     private static Task SetSecondReminderAsync(IntegrationTestHost host, long id, int minutes)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.Where(u => u.Id == TestUsers.Id(id))
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.SecondReminderMinutes, minutes)));
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.SecondReminderMinutes, minutes)));
 
     [DockerFact]
     public async Task A_second_reminder_goes_out_over_web_push_with_the_second_payload()
