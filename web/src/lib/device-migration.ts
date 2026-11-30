@@ -1,4 +1,4 @@
-import type { CachedHabits, DeviceStore, QueuedEdit } from './device-store';
+import type { CachedHabits, DeviceStore, QueuedEdit, Rewrite } from './device-store';
 import { currentId, type IdKind, isLegacyId, legacyId, uuidv7 } from './ids';
 import { localModeOn } from './local/mode';
 import type { LocalStore } from './local/store';
@@ -169,7 +169,7 @@ async function migrateDeviceStore(
   resolverFor: (userId: unknown) => Resolve,
 ): Promise<void> {
   const { edits, habits } = await device.everything();
-  const changedEdits: QueuedEdit[] = [];
+  const changedEdits: Rewrite<QueuedEdit>[] = [];
   for (const stored of edits as Row[]) {
     const resolve = resolverFor(stored['userId']);
     const next: Row = { ...stored };
@@ -183,9 +183,9 @@ async function migrateDeviceStore(
       next['habitId'] = await resolve('habit', next['habitId']);
     }
     if (JSON.stringify(next) !== JSON.stringify(stored))
-      changedEdits.push(next as unknown as QueuedEdit);
+      changedEdits.push({ before: stored, after: next as unknown as QueuedEdit });
   }
-  const changedHabits: CachedHabits[] = [];
+  const changedHabits: Rewrite<CachedHabits>[] = [];
   for (const stored of habits as Row[]) {
     const resolve = resolverFor(stored['userId']);
     const list = (key: string) => (Array.isArray(stored[key]) ? (stored[key] as Row[]) : []);
@@ -215,7 +215,7 @@ async function migrateDeviceStore(
       );
     }
     if (JSON.stringify(next) !== JSON.stringify(stored))
-      changedHabits.push(next as unknown as CachedHabits);
+      changedHabits.push({ before: stored, after: next as unknown as CachedHabits });
   }
   await device.rewrite(changedEdits, changedHabits);
 }

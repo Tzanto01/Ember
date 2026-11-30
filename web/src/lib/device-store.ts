@@ -89,6 +89,12 @@ function withTodayEdit(habit: Habit, edit: QueueEdit, lowDay: boolean): Habit {
   };
 }
 
+/** A stored record as it was read (`before`) and what replaces it (`after`, under the same key). */
+export interface Rewrite<T> {
+  before: unknown;
+  after: T;
+}
+
 const dbName = 'ember-device';
 const edits = 'edits';
 const cache = 'cache';
@@ -173,12 +179,27 @@ export class DeviceStore {
     return { edits: queued, habits: cached };
   }
 
-  /** Writes back queued edits (by `seq`) and cached habit lists (by `userId`) in one transaction. */
-  async rewrite(queued: QueuedEdit[], cached: CachedHabits[]): Promise<void> {
+  /**
+   * Replaces queued edits (by `seq`) and cached habit lists (by `userId`) read through {@link everything}, in one
+   * transaction that writes each `after` only while the store still holds exactly its `before`: a record that another
+   * tab deleted (a replayed edit) or rewrote since is left as it is now.
+   */
+  async rewrite(
+    queued: Rewrite<QueuedEdit>[],
+    cached: Rewrite<CachedHabits>[],
+  ): Promise<void> {
     if (!queued.length && !cached.length) return;
     const transaction = (await this.open()).transaction([edits, cache], 'readwrite');
-    for (const edit of queued) transaction.objectStore(edits).put(edit);
-    for (const entry of cached) transaction.objectStore(cache).put(entry);
+    const replace = <T>(name: string, key: IDBValidKey, { before, after }: Rewrite<T>) => {
+      const objects = transaction.objectStore(name);
+      const current = objects.get(key);
+      current.onsuccess = () => {
+        if (current.result !== undefined && JSON.stringify(current.result) === JSON.stringify(before))
+          objects.put(after);
+      };
+    };
+    for (const change of queued) replace(edits, change.after.seq, change);
+    for (const change of cached) replace(cache, change.after.userId, change);
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
       transaction.onerror = transaction.onabort = () => reject(transaction.error);

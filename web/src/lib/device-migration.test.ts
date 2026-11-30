@@ -255,6 +255,39 @@ describe('migrateDevice', () => {
     });
   });
 
+  it('keeps what another tab changed while its run overlapped: a replayed edit stays gone, a newer habit list stays', async () => {
+    await deviceStore.addEdit(account, {
+      habitId: 3,
+      date: '2026-02-04',
+      completed: true,
+    } as unknown as QueueEdit);
+    await deviceStore.saveHabits({
+      userId: account,
+      timeZone: 'Europe/Berlin',
+      habits: [{ id: 3, routineId: null, name: 'Read' }],
+    } as unknown as CachedHabits);
+    const newer = { id: await legacyId('habit', 3), routineId: null, name: 'Read more' };
+    const read = deviceStore.everything.bind(deviceStore);
+    vi.spyOn(deviceStore, 'everything').mockImplementationOnce(async () => {
+      const seen = await read();
+      const otherTab = new DeviceStore();
+      await migrateDevice(otherTab, local);
+      const [replayed] = await otherTab.edits(account);
+      await otherTab.deleteEdit(replayed!.seq);
+      await otherTab.saveHabits({
+        userId: account,
+        timeZone: 'Europe/Berlin',
+        habits: [newer],
+      } as unknown as CachedHabits);
+      return seen;
+    });
+
+    await migrateDevice(deviceStore, local);
+
+    expect(await deviceStore.edits(account)).toEqual([]);
+    expect((await deviceStore.habits(account))!.habits).toEqual([newer]);
+  });
+
   it('leaves a fresh install as it is', async () => {
     await migrateDevice(deviceStore, local);
 
