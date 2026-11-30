@@ -83,7 +83,10 @@ public class DataDocumentTests
     {
         var user = FixtureUser();
         user.Routines.Single().Name = " -2+3";
+        user.Habits.Single(h => h.Id == TestIds.Habit(11)).Name = "@SUM(1,2)";
+        user.Habits.Single(h => h.Id == TestIds.Habit(12)).Name = "\t+SUM(1)";
         user.DayNotes.Single(n => n.CipherVersion is not null).CipherIv = "+aXY=";
+        user.JournalKey!.RecoveryWrapped = "+nc=";
 
         var rows = GoldenFile.ParseCsv(DocumentCsv.Build(Web(user)));
         var header = rows[0];
@@ -91,9 +94,12 @@ public class DataDocumentTests
             => rows.Skip(1).Single(r => r[0] == recordType && (where?.Invoke(r) ?? true))[Array.IndexOf(header, column)];
 
         Cell("routine", "name").Should().Be("' -2+3");
+        Cell("habit", "name", r => r[Array.IndexOf(header, "id")] == TestIds.Habit(11).ToString()).Should().Be("'@SUM(1,2)");
+        Cell("habit", "name", r => r[Array.IndexOf(header, "id")] == TestIds.Habit(12).ToString()).Should().Be("'\t+SUM(1)");
         Cell("day_note", "text", r => r[Array.IndexOf(header, "date")] == "2027-01-13").Should().Be("'=cmd|' /C calc'!A0");
         Cell("feedback", "title", r => r[Array.IndexOf(header, "id")] == "3").Should().Be("'=1+1");
         Cell("day_note", "encrypted_iv", r => r[Array.IndexOf(header, "date")] == "2027-01-14").Should().Be("+aXY=");
         Cell("helps", "encrypted").Should().Be("+aGVscHM=");
+        Cell("journal_key", "recovery_wrapped").Should().Be("+nc=");
     }
 }
