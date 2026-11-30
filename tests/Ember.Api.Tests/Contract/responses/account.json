@@ -441,7 +441,62 @@
     "method": "POST",
     "route": "/api/me/import",
     "request": {
-      "format_version": "integer"
+      "account": {
+        "consentPolicyVersion": "string",
+        "consentPromptedOn": "null",
+        "consentWithdrawnAt": "null",
+        "createdAt": "datetime",
+        "discordId": "null",
+        "dmFailureCount": "integer",
+        "dmPauseNoticeSentAt": "null",
+        "dmRemindersPausedAt": "null",
+        "email": "string",
+        "feedback": [],
+        "firesideEnabled": "boolean",
+        "firesideName": "null",
+        "firesideNotify": "boolean",
+        "healthDataConsentAt": "datetime",
+        "phones": [],
+        "pushSubscriptions": [],
+        "sessions": [
+          {
+            "appVersion": "null",
+            "createdAt": "datetime",
+            "expiresAt": "datetime",
+            "lastSeenAt": "datetime",
+            "platform": "null",
+            "widgetKeySet": "boolean"
+          }
+        ],
+        "twoFactorEnabled": "boolean"
+      },
+      "dayMarks": [],
+      "dayNotes": [],
+      "formatVersion": "integer",
+      "habitNotes": [],
+      "habits": [],
+      "helps": "null",
+      "journalKey": "null",
+      "logs": [],
+      "madeItDays": [],
+      "moods": [],
+      "routines": [],
+      "settings": {
+        "calmMode": "boolean",
+        "discordWeeklySummary": "boolean",
+        "graceDaysPerWeek": "integer",
+        "language": "enum(en)",
+        "offerHabitNote": "boolean",
+        "secondReminderMinutes": "integer",
+        "showStreaks": "boolean",
+        "suggestPictures": "boolean",
+        "theme": "null",
+        "timezone": "string",
+        "tipsSeen": [],
+        "todayOrder": "null",
+        "units": "enum(metric)"
+      },
+      "slips": []
     },
     "status": 403,
     "contentType": "application/problem+json",
@@ -452,16 +507,145 @@
       "type": "consent_required"
     }
   },
-  "import.habit-limit": {
+  "import.foreign-id": {
     "method": "POST",
     "route": "/api/me/import",
     "request": {
-      "format_version": "integer",
+      "account": {
+        "consentPolicyVersion": "string",
+        "consentPromptedOn": "null",
+        "consentWithdrawnAt": "null",
+        "createdAt": "datetime",
+        "discordId": "null",
+        "dmFailureCount": "integer",
+        "dmPauseNoticeSentAt": "null",
+        "dmRemindersPausedAt": "null",
+        "email": "string",
+        "feedback": [],
+        "firesideEnabled": "boolean",
+        "firesideName": "null",
+        "firesideNotify": "boolean",
+        "healthDataConsentAt": "datetime",
+        "phones": [],
+        "pushSubscriptions": [],
+        "sessions": [
+          {
+            "appVersion": "null",
+            "createdAt": "datetime",
+            "expiresAt": "datetime",
+            "lastSeenAt": "datetime",
+            "platform": "null",
+            "widgetKeySet": "boolean"
+          }
+        ],
+        "twoFactorEnabled": "boolean"
+      },
+      "dayMarks": [
+        {
+          "date": "date",
+          "kind": "enum(lowDay)"
+        }
+      ],
+      "dayNotes": [
+        {
+          "date": "date",
+          "encrypted": "null",
+          "mood": "string",
+          "text": "string"
+        }
+      ],
+      "formatVersion": "integer",
+      "habitNotes": [
+        {
+          "date": "date",
+          "encrypted": "null",
+          "habitId": "guid",
+          "text": "string"
+        }
+      ],
       "habits": [
         {
+          "createdAt": "datetime",
+          "days": "null",
           "frequency": "enum(daily)",
-          "id": "integer",
-          "name": "string"
+          "id": "guid",
+          "kind": "enum(build,letGo)",
+          "name": "string",
+          "nextReminderUtc": "datetime|null",
+          "pausedFrom": "null",
+          "pausedUntil": "null",
+          "picture": "null",
+          "pictureOfferAnswered": "boolean",
+          "pillSlots": [],
+          "portionAmount": "null",
+          "portionUnit": "null",
+          "reminderExclusions": [],
+          "reminderTimes": [
+            "time"
+          ],
+          "routineId": "guid|null",
+          "routinePosition": "integer|null",
+          "timerMinutes": "null",
+          "timesPerDay": "integer",
+          "weeklyTarget": "null"
+        }
+      ],
+      "helps": "null",
+      "journalKey": "null",
+      "logs": [
+        {
+          "completed": "boolean",
+          "count": "integer",
+          "date": "date",
+          "guildId": "null",
+          "habitId": "guid",
+          "skipped": "boolean"
+        }
+      ],
+      "madeItDays": [],
+      "moods": [
+        {
+          "archived": "boolean",
+          "createdAt": "datetime",
+          "emoji": "string",
+          "encrypted": "null",
+          "id": "guid",
+          "label": "string"
+        }
+      ],
+      "routines": [
+        {
+          "createdAt": "datetime",
+          "id": "guid",
+          "name": "string",
+          "nextReminderUtc": "datetime",
+          "reminderExclusions": [],
+          "reminderTime": "time"
+        }
+      ],
+      "settings": {
+        "calmMode": "boolean",
+        "discordWeeklySummary": "boolean",
+        "graceDaysPerWeek": "integer",
+        "language": "enum(de)",
+        "offerHabitNote": "boolean",
+        "secondReminderMinutes": "integer",
+        "showStreaks": "boolean",
+        "suggestPictures": "boolean",
+        "theme": "enum(tidepool)",
+        "timezone": "string",
+        "tipsSeen": [],
+        "todayOrder": "null",
+        "units": "enum(metric)"
+      },
+      "slips": [
+        {
+          "count": "integer",
+          "date": "date",
+          "habitId": "guid",
+          "reasons": [
+            "enum(tired)"
+          ]
         }
       ]
     },
@@ -469,59 +653,164 @@
     "contentType": "application/problem+json",
     "headers": {},
     "body": {
+      "detail": "This file can't be imported into this account.",
       "status": 409,
       "title": "Conflict",
-      "type": "habit_limit"
+      "type": "conflict"
     }
   },
   "import.invalid": {
     "method": "POST",
     "route": "/api/me/import",
     "request": {
-      "day_marks": [
+      "account": {
+        "consentPolicyVersion": "string",
+        "consentPromptedOn": "null",
+        "consentWithdrawnAt": "null",
+        "createdAt": "datetime",
+        "discordId": "null",
+        "dmFailureCount": "integer",
+        "dmPauseNoticeSentAt": "null",
+        "dmRemindersPausedAt": "null",
+        "email": "string",
+        "feedback": [],
+        "firesideEnabled": "boolean",
+        "firesideName": "null",
+        "firesideNotify": "boolean",
+        "healthDataConsentAt": "datetime",
+        "phones": [],
+        "pushSubscriptions": [],
+        "sessions": [
+          {
+            "appVersion": "null",
+            "createdAt": "datetime",
+            "expiresAt": "datetime",
+            "lastSeenAt": "datetime",
+            "platform": "null",
+            "widgetKeySet": "boolean"
+          }
+        ],
+        "twoFactorEnabled": "boolean"
+      },
+      "dayMarks": [
         {
           "date": "date",
-          "kind": "enum(party)"
+          "kind": "enum(lowDay)"
         }
       ],
-      "format_version": "integer",
+      "dayNotes": [
+        {
+          "date": "date",
+          "encrypted": "null",
+          "mood": "string",
+          "text": "string"
+        }
+      ],
+      "formatVersion": "integer",
+      "habitNotes": [
+        {
+          "date": "date",
+          "encrypted": "null",
+          "habitId": "guid",
+          "text": "string"
+        }
+      ],
       "habits": [
         {
-          "frequency": "enum(hourly)",
-          "id": "integer",
-          "name": "string"
+          "createdAt": "datetime",
+          "days": "null",
+          "frequency": "enum(daily)",
+          "id": "guid",
+          "kind": "enum(build,letGo)",
+          "name": "string",
+          "nextReminderUtc": "datetime|null",
+          "pausedFrom": "null",
+          "pausedUntil": "null",
+          "picture": "null",
+          "pictureOfferAnswered": "boolean",
+          "pillSlots": [],
+          "portionAmount": "null",
+          "portionUnit": "null",
+          "reminderExclusions": [],
+          "reminderTimes": [
+            "time"
+          ],
+          "routineId": "guid|null",
+          "routinePosition": "integer|null",
+          "timerMinutes": "null",
+          "timesPerDay": "integer",
+          "weeklyTarget": "null"
         }
       ],
+      "helps": "null",
+      "journalKey": "null",
       "logs": [
         {
+          "completed": "boolean",
           "count": "integer",
           "date": "date",
-          "habit_id": "integer"
+          "guildId": "null",
+          "habitId": "guid",
+          "skipped": "boolean"
+        }
+      ],
+      "madeItDays": [],
+      "moods": [
+        {
+          "archived": "boolean",
+          "createdAt": "datetime",
+          "emoji": "string",
+          "encrypted": "null",
+          "id": "guid",
+          "label": "string"
+        }
+      ],
+      "routines": [
+        {
+          "createdAt": "datetime",
+          "id": "guid",
+          "name": "string",
+          "nextReminderUtc": "datetime",
+          "reminderExclusions": [],
+          "reminderTime": "time"
         }
       ],
       "settings": {
-        "theme": "enum(neon)"
-      }
+        "calmMode": "boolean",
+        "discordWeeklySummary": "boolean",
+        "graceDaysPerWeek": "integer",
+        "language": "enum(de)",
+        "offerHabitNote": "boolean",
+        "secondReminderMinutes": "integer",
+        "showStreaks": "boolean",
+        "suggestPictures": "boolean",
+        "theme": "enum(neon)",
+        "timezone": "string",
+        "tipsSeen": [],
+        "todayOrder": "null",
+        "units": "enum(metric)"
+      },
+      "slips": [
+        {
+          "count": "integer",
+          "date": "date",
+          "habitId": "guid",
+          "reasons": [
+            "enum(tired)"
+          ]
+        }
+      ]
     },
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
     "body": {
       "errors": {
-        "day_marks[0].date": [
-          "Can't be before your earliest habit's start."
-        ],
-        "day_marks[0].kind": [
-          "Must be low_day."
-        ],
-        "habits[0].frequency": [
-          "Must be daily, weekly or weekdays."
+        "dayMarks[0].date": [
+          "Can't be after today."
         ],
         "habits[0].name": [
           "Must be 1 to 100 characters."
-        ],
-        "logs[0].habit_id": [
-          "Must be the id of a habit in this file."
         ],
         "settings.theme": [
           "Unknown theme."
@@ -536,93 +825,62 @@
     "method": "POST",
     "route": "/api/me/import",
     "request": {
-      "day_marks": [
-        {
-          "date": "date",
-          "kind": "enum(low_day)"
-        }
-      ],
-      "day_notes": [
-        {
-          "date": "date",
-          "mood": "enum(custom:{n},good)",
-          "text?": "string"
-        }
-      ],
-      "format_version": "integer",
-      "habit_notes": [
-        {
-          "date": "date",
-          "habit_id": "integer",
-          "text": "string"
-        }
-      ],
-      "habits": [
-        {
-          "created_at": "datetime",
-          "days?": [
-            "enum(mon,wed)"
-          ],
-          "frequency": "enum(daily,weekdays,weekly)",
-          "id": "integer",
-          "kind?": "enum(let_go)",
-          "name": "string",
-          "paused_from?": "date",
-          "paused_until?": "date",
-          "reminder_times?": [
-            "time"
-          ],
-          "routine_id?": "integer",
-          "routine_position?": "integer",
-          "times_per_day?": "integer",
-          "weekly_target?": "integer"
-        }
-      ],
-      "logs": [
-        {
-          "completed": "boolean",
-          "count": "integer",
-          "date": "date",
-          "habit_id": "integer"
-        }
-      ],
-      "moods": [
-        {
-          "archived?": "boolean",
-          "emoji?": "string",
-          "id": "integer",
-          "label": "string"
-        }
-      ],
-      "routines": [
-        {
-          "id": "integer",
-          "name": "string",
-          "reminder_time": "time"
-        }
-      ],
-      "settings": {
-        "calm_mode": "boolean",
-        "grace_days_per_week": "integer",
-        "language": "enum(de)",
-        "offer_habit_note": "boolean",
-        "second_reminder_minutes": "integer",
-        "show_streaks": "boolean",
-        "theme": "enum(tidepool)",
-        "tips_seen": [
-          "enum(routines)"
-        ]
+      "account": {
+        "consentPolicyVersion": "string",
+        "consentPromptedOn": "null",
+        "consentWithdrawnAt": "null",
+        "createdAt": "datetime",
+        "discordId": "null",
+        "dmFailureCount": "integer",
+        "dmPauseNoticeSentAt": "null",
+        "dmRemindersPausedAt": "null",
+        "email": "string",
+        "feedback": [],
+        "firesideEnabled": "boolean",
+        "firesideName": "null",
+        "firesideNotify": "boolean",
+        "healthDataConsentAt": "datetime",
+        "phones": [],
+        "pushSubscriptions": [],
+        "sessions": [
+          {
+            "appVersion": "null",
+            "createdAt": "datetime",
+            "expiresAt": "datetime",
+            "lastSeenAt": "datetime",
+            "platform": "null",
+            "widgetKeySet": "boolean"
+          }
+        ],
+        "twoFactorEnabled": "boolean"
       },
-      "slips": [
-        {
-          "count": "integer",
-          "date": "date",
-          "habit_id": "integer",
-          "reasons": [
-            "enum(other,tired)"
-          ]
-        }
-      ]
+      "dayMarks": [],
+      "dayNotes": [],
+      "formatVersion": "integer",
+      "habitNotes": [],
+      "habits": [],
+      "helps": "null",
+      "journalKey": "null",
+      "logs": [],
+      "madeItDays": [],
+      "moods": [],
+      "routines": [],
+      "settings": {
+        "calmMode": "boolean",
+        "discordWeeklySummary": "boolean",
+        "graceDaysPerWeek": "integer",
+        "language": "enum(en)",
+        "offerHabitNote": "boolean",
+        "secondReminderMinutes": "integer",
+        "showStreaks": "boolean",
+        "suggestPictures": "boolean",
+        "theme": "null",
+        "timezone": "string",
+        "tipsSeen": [],
+        "todayOrder": "null",
+        "units": "enum(metric)"
+      },
+      "slips": []
     },
     "status": 409,
     "contentType": "application/problem+json",
@@ -638,90 +896,140 @@
     "method": "POST",
     "route": "/api/me/import",
     "request": {
-      "day_marks": [
+      "account": {
+        "consentPolicyVersion": "string",
+        "consentPromptedOn": "null",
+        "consentWithdrawnAt": "null",
+        "createdAt": "datetime",
+        "discordId": "null",
+        "dmFailureCount": "integer",
+        "dmPauseNoticeSentAt": "null",
+        "dmRemindersPausedAt": "null",
+        "email": "string",
+        "feedback": [],
+        "firesideEnabled": "boolean",
+        "firesideName": "null",
+        "firesideNotify": "boolean",
+        "healthDataConsentAt": "datetime",
+        "phones": [],
+        "pushSubscriptions": [],
+        "sessions": [
+          {
+            "appVersion": "null",
+            "createdAt": "datetime",
+            "expiresAt": "datetime",
+            "lastSeenAt": "datetime",
+            "platform": "null",
+            "widgetKeySet": "boolean"
+          }
+        ],
+        "twoFactorEnabled": "boolean"
+      },
+      "dayMarks": [
         {
           "date": "date",
-          "kind": "enum(low_day)"
+          "kind": "enum(lowDay)"
         }
       ],
-      "day_notes": [
+      "dayNotes": [
         {
           "date": "date",
-          "mood": "enum(custom:{n},good)",
-          "text?": "string"
+          "encrypted": "null",
+          "mood": "string",
+          "text": "string"
         }
       ],
-      "format_version": "integer",
-      "habit_notes": [
+      "formatVersion": "integer",
+      "habitNotes": [
         {
           "date": "date",
-          "habit_id": "integer",
+          "encrypted": "null",
+          "habitId": "guid",
           "text": "string"
         }
       ],
       "habits": [
         {
-          "created_at": "datetime",
-          "days?": [
-            "enum(mon,wed)"
-          ],
-          "frequency": "enum(daily,weekdays,weekly)",
-          "id": "integer",
-          "kind?": "enum(let_go)",
+          "createdAt": "datetime",
+          "days": "null",
+          "frequency": "enum(daily)",
+          "id": "guid",
+          "kind": "enum(build,letGo)",
           "name": "string",
-          "paused_from?": "date",
-          "paused_until?": "date",
-          "reminder_times?": [
+          "nextReminderUtc": "datetime|null",
+          "pausedFrom": "null",
+          "pausedUntil": "null",
+          "picture": "null",
+          "pictureOfferAnswered": "boolean",
+          "pillSlots": [],
+          "portionAmount": "null",
+          "portionUnit": "null",
+          "reminderExclusions": [],
+          "reminderTimes": [
             "time"
           ],
-          "routine_id?": "integer",
-          "routine_position?": "integer",
-          "times_per_day?": "integer",
-          "weekly_target?": "integer"
+          "routineId": "guid|null",
+          "routinePosition": "integer|null",
+          "timerMinutes": "null",
+          "timesPerDay": "integer",
+          "weeklyTarget": "null"
         }
       ],
+      "helps": "null",
+      "journalKey": "null",
       "logs": [
         {
           "completed": "boolean",
           "count": "integer",
           "date": "date",
-          "habit_id": "integer"
+          "guildId": "null",
+          "habitId": "guid",
+          "skipped": "boolean"
         }
       ],
+      "madeItDays": [],
       "moods": [
         {
-          "archived?": "boolean",
-          "emoji?": "string",
-          "id": "integer",
+          "archived": "boolean",
+          "createdAt": "datetime",
+          "emoji": "string",
+          "encrypted": "null",
+          "id": "guid",
           "label": "string"
         }
       ],
       "routines": [
         {
-          "id": "integer",
+          "createdAt": "datetime",
+          "id": "guid",
           "name": "string",
-          "reminder_time": "time"
+          "nextReminderUtc": "datetime",
+          "reminderExclusions": [],
+          "reminderTime": "time"
         }
       ],
       "settings": {
-        "calm_mode": "boolean",
-        "grace_days_per_week": "integer",
+        "calmMode": "boolean",
+        "discordWeeklySummary": "boolean",
+        "graceDaysPerWeek": "integer",
         "language": "enum(de)",
-        "offer_habit_note": "boolean",
-        "second_reminder_minutes": "integer",
-        "show_streaks": "boolean",
+        "offerHabitNote": "boolean",
+        "secondReminderMinutes": "integer",
+        "showStreaks": "boolean",
+        "suggestPictures": "boolean",
         "theme": "enum(tidepool)",
-        "tips_seen": [
-          "enum(routines)"
-        ]
+        "timezone": "string",
+        "tipsSeen": [],
+        "todayOrder": "null",
+        "units": "enum(metric)"
       },
       "slips": [
         {
           "count": "integer",
           "date": "date",
-          "habit_id": "integer",
+          "habitId": "guid",
           "reasons": [
-            "enum(other,tired)"
+            "enum(tired)"
           ]
         }
       ]
@@ -730,24 +1038,193 @@
     "contentType": null,
     "headers": {}
   },
-  "import.wrong-field-type": {
+  "import.retry": {
     "method": "POST",
     "route": "/api/me/import",
     "request": {
-      "format_version": "enum(two)"
+      "account": {
+        "consentPolicyVersion": "string",
+        "consentPromptedOn": "null",
+        "consentWithdrawnAt": "null",
+        "createdAt": "datetime",
+        "discordId": "null",
+        "dmFailureCount": "integer",
+        "dmPauseNoticeSentAt": "null",
+        "dmRemindersPausedAt": "null",
+        "email": "string",
+        "feedback": [],
+        "firesideEnabled": "boolean",
+        "firesideName": "null",
+        "firesideNotify": "boolean",
+        "healthDataConsentAt": "datetime",
+        "phones": [],
+        "pushSubscriptions": [],
+        "sessions": [
+          {
+            "appVersion": "null",
+            "createdAt": "datetime",
+            "expiresAt": "datetime",
+            "lastSeenAt": "datetime",
+            "platform": "null",
+            "widgetKeySet": "boolean"
+          }
+        ],
+        "twoFactorEnabled": "boolean"
+      },
+      "dayMarks": [
+        {
+          "date": "date",
+          "kind": "enum(lowDay)"
+        }
+      ],
+      "dayNotes": [
+        {
+          "date": "date",
+          "encrypted": "null",
+          "mood": "string",
+          "text": "string"
+        }
+      ],
+      "formatVersion": "integer",
+      "habitNotes": [
+        {
+          "date": "date",
+          "encrypted": "null",
+          "habitId": "guid",
+          "text": "string"
+        }
+      ],
+      "habits": [
+        {
+          "createdAt": "datetime",
+          "days": "null",
+          "frequency": "enum(daily)",
+          "id": "guid",
+          "kind": "enum(build,letGo)",
+          "name": "string",
+          "nextReminderUtc": "datetime|null",
+          "pausedFrom": "null",
+          "pausedUntil": "null",
+          "picture": "null",
+          "pictureOfferAnswered": "boolean",
+          "pillSlots": [],
+          "portionAmount": "null",
+          "portionUnit": "null",
+          "reminderExclusions": [],
+          "reminderTimes": [
+            "time"
+          ],
+          "routineId": "guid|null",
+          "routinePosition": "integer|null",
+          "timerMinutes": "null",
+          "timesPerDay": "integer",
+          "weeklyTarget": "null"
+        }
+      ],
+      "helps": "null",
+      "journalKey": "null",
+      "logs": [
+        {
+          "completed": "boolean",
+          "count": "integer",
+          "date": "date",
+          "guildId": "null",
+          "habitId": "guid",
+          "skipped": "boolean"
+        }
+      ],
+      "madeItDays": [],
+      "moods": [
+        {
+          "archived": "boolean",
+          "createdAt": "datetime",
+          "emoji": "string",
+          "encrypted": "null",
+          "id": "guid",
+          "label": "string"
+        }
+      ],
+      "routines": [
+        {
+          "createdAt": "datetime",
+          "id": "guid",
+          "name": "string",
+          "nextReminderUtc": "datetime",
+          "reminderExclusions": [],
+          "reminderTime": "time"
+        }
+      ],
+      "settings": {
+        "calmMode": "boolean",
+        "discordWeeklySummary": "boolean",
+        "graceDaysPerWeek": "integer",
+        "language": "enum(de)",
+        "offerHabitNote": "boolean",
+        "secondReminderMinutes": "integer",
+        "showStreaks": "boolean",
+        "suggestPictures": "boolean",
+        "theme": "enum(tidepool)",
+        "timezone": "string",
+        "tipsSeen": [],
+        "todayOrder": "null",
+        "units": "enum(metric)"
+      },
+      "slips": [
+        {
+          "count": "integer",
+          "date": "date",
+          "habitId": "guid",
+          "reasons": [
+            "enum(tired)"
+          ]
+        }
+      ]
+    },
+    "status": 204,
+    "contentType": null,
+    "headers": {}
+  },
+  "import.unreadable": {
+    "method": "POST",
+    "route": "/api/me/import",
+    "request": {
+      "formatVersion": "integer",
+      "habits": "enum(none)"
     },
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
     "body": {
       "errors": {
-        "format_version": [
-          "Has the wrong type or format."
+        "habits": [
+          "Is missing, has the wrong type or format, or isn't part of this format."
         ]
       },
       "status": 400,
       "title": "One or more validation errors occurred.",
       "type": "validation"
+    }
+  },
+  "import.v2": {
+    "method": "POST",
+    "route": "/api/me/import",
+    "request": {
+      "format_version": "integer",
+      "habits": [
+        {
+          "frequency": "enum(daily)",
+          "id": "integer",
+          "name": "string"
+        }
+      ]
+    },
+    "status": 426,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 426,
+      "title": "Upgrade Required",
+      "type": "update_required"
     }
   },
   "import.wrong-type": {
@@ -761,8 +1238,8 @@
     "headers": {},
     "body": {
       "errors": {
-        "body": [
-          "Has the wrong type or format."
+        "formatVersion": [
+          "Must be 3."
         ]
       },
       "status": 400,
@@ -774,15 +1251,15 @@
     "method": "POST",
     "route": "/api/me/import",
     "request": {
-      "format_version": "integer"
+      "formatVersion": "integer"
     },
     "status": 400,
     "contentType": "application/problem+json",
     "headers": {},
     "body": {
       "errors": {
-        "format_version": [
-          "Must be 2."
+        "formatVersion": [
+          "Must be 3."
         ]
       },
       "status": 400,
@@ -1403,6 +1880,7 @@
         "graceDaysPerWeek": "integer",
         "timezone": "string"
       },
+      "keptNoteDates": [],
       "logs": "integer"
     }
   },

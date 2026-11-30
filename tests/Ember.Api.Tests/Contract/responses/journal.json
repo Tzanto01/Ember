@@ -893,18 +893,37 @@
     "method": "POST",
     "route": "/api/me/import",
     "request": {
-      "day_notes": [
-        {
-          "date": "date",
-          "encrypted": {
-            "ct": "string",
-            "iv": "string",
-            "v": "integer"
+      "account": {
+        "consentPolicyVersion": "string",
+        "consentPromptedOn": "null",
+        "consentWithdrawnAt": "null",
+        "createdAt": "datetime",
+        "discordId": "null",
+        "dmFailureCount": "integer",
+        "dmPauseNoticeSentAt": "null",
+        "dmRemindersPausedAt": "null",
+        "email": "string",
+        "feedback": [],
+        "firesideEnabled": "boolean",
+        "firesideName": "null",
+        "firesideNotify": "boolean",
+        "healthDataConsentAt": "datetime",
+        "phones": [],
+        "pushSubscriptions": [],
+        "sessions": [
+          {
+            "appVersion": "null",
+            "createdAt": "datetime",
+            "expiresAt": "datetime",
+            "lastSeenAt": "datetime",
+            "platform": "null",
+            "widgetKeySet": "boolean"
           }
-        }
-      ],
-      "format_version": "integer",
-      "habit_notes": [
+        ],
+        "twoFactorEnabled": "boolean"
+      },
+      "dayMarks": [],
+      "dayNotes": [
         {
           "date": "date",
           "encrypted": {
@@ -912,42 +931,97 @@
             "iv": "string",
             "v": "integer"
           },
-          "habit_id": "integer"
+          "mood": "null",
+          "text": "null"
+        }
+      ],
+      "formatVersion": "integer",
+      "habitNotes": [
+        {
+          "date": "date",
+          "encrypted": {
+            "ct": "string",
+            "iv": "string",
+            "v": "integer"
+          },
+          "habitId": "guid",
+          "text": "null"
         }
       ],
       "habits": [
         {
-          "created_at": "datetime",
+          "createdAt": "datetime",
+          "days": "null",
           "frequency": "enum(daily)",
-          "id": "integer",
-          "name": "string"
+          "id": "guid",
+          "kind": "enum(build)",
+          "name": "string",
+          "nextReminderUtc": "null",
+          "pausedFrom": "null",
+          "pausedUntil": "null",
+          "picture": "null",
+          "pictureOfferAnswered": "boolean",
+          "pillSlots": [],
+          "portionAmount": "null",
+          "portionUnit": "null",
+          "reminderExclusions": [],
+          "reminderTimes": [],
+          "routineId": "null",
+          "routinePosition": "null",
+          "timerMinutes": "null",
+          "timesPerDay": "integer",
+          "weeklyTarget": "null"
         }
       ],
-      "journal_key": {
-        "ifVersion": "null",
+      "helps": "null",
+      "journalKey": {
         "passphrase": {
           "iterations": "integer",
           "iv": "string",
           "salt": "string",
           "wrapped": "string"
         },
-        "password": "string",
         "recovery": {
           "iv": "string",
           "salt": "string",
           "wrapped": "string"
-        }
+        },
+        "turningOff": "boolean",
+        "version": "integer"
       },
+      "logs": [],
+      "madeItDays": [],
       "moods": [
         {
+          "archived": "boolean",
+          "createdAt": "datetime",
+          "emoji": "null",
           "encrypted": {
             "ct": "string",
             "iv": "string",
             "v": "integer"
           },
-          "id": "integer"
+          "id": "guid",
+          "label": "null"
         }
-      ]
+      ],
+      "routines": [],
+      "settings": {
+        "calmMode": "boolean",
+        "discordWeeklySummary": "boolean",
+        "graceDaysPerWeek": "integer",
+        "language": "enum(en)",
+        "offerHabitNote": "boolean",
+        "secondReminderMinutes": "integer",
+        "showStreaks": "boolean",
+        "suggestPictures": "boolean",
+        "theme": "null",
+        "timezone": "string",
+        "tipsSeen": [],
+        "todayOrder": "null",
+        "units": "enum(metric)"
+      },
+      "slips": []
     },
     "status": 204,
     "contentType": null,

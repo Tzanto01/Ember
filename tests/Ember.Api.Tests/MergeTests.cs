@@ -444,6 +444,25 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
     }
 
     [DockerFact]
+    public async Task The_preview_lists_the_dates_whose_note_stays_the_signed_in_accounts_because_one_side_is_encrypted()
+    {
+        var user = await Host.SignedInAsync();
+        var userId = await user.IdAsync();
+        var encrypted = Host.Today.AddDays(-1);
+        await Seed(new DayNote { UserId = userId, Date = encrypted, CipherVersion = 1, CipherIv = "aXZpdml2aXZpdml2", CipherText = "Y3RjdGN0Y3RjdGN0Y3RjdA==" });
+        await Seed(new DayNote { UserId = userId, Date = Host.Today.AddDays(-2), Text = "Mine" });
+        var bot = await BotOnlyAsync([]);
+        await Seed(new DayNote { UserId = bot.UserId, Date = encrypted, Text = "Theirs" });
+        await Seed(new DayNote { UserId = bot.UserId, Date = Host.Today.AddDays(-2), Text = "Joined" });
+        await Seed(new DayNote { UserId = bot.UserId, Date = Host.Today.AddDays(-3), Text = "Moved" });
+        await StartMergeAsync(user, bot.DiscordId);
+
+        var preview = await (await user.Get(MergeUrl)).ExpectJson();
+
+        preview.GetProperty("keptNoteDates").EnumerateArray().Select(d => d.GetString()).Should().Equal(encrypted.Iso());
+    }
+
+    [DockerFact]
     public async Task On_a_date_both_accounts_journaled_the_entries_are_joined_with_the_signed_in_accounts_first()
     {
         var user = await Host.SignedInAsync();

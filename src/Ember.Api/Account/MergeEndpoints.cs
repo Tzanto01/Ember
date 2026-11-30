@@ -10,8 +10,12 @@ namespace Ember.Api.Account;
 internal static class MergeEndpoints
 {
     public sealed record KeptDto(string Timezone, int GraceDaysPerWeek);
+    /// <param name="KeptNoteDates">
+    /// The days on which a note of the Discord account would not be joined into this account's note (one of them is encrypted, or the
+    /// joined text would be too long), so this account's note stays; in date order.
+    /// </param>
     public sealed record MergePreviewDto(int Habits, int Logs, int DayMarks, IReadOnlyList<string> HabitNames, KeptDto Kept,
-        int FiresideDropped);
+        int FiresideDropped, IReadOnlyList<DateOnly> KeptNoteDates);
 
     public static RouteGroupBuilder MapMerge(this RouteGroupBuilder api)
     {
@@ -25,7 +29,7 @@ internal static class MergeEndpoints
                 return Problems.NotFound();
 
             return Results.Ok(new MergePreviewDto(preview.Habits, preview.Logs, preview.DayMarks, preview.HabitNames,
-                new KeptDto(user.Settings.Timezone, user.Settings.GraceDaysPerWeek), preview.FiresideDropped));
+                new KeptDto(user.Settings.Timezone, user.Settings.GraceDaysPerWeek), preview.FiresideDropped, preview.KeptNoteDates ?? []));
         }).Produces<MergePreviewDto>();
 
         api.MapPost("/account/merge", async (HttpContext http, UserManager<User> users, SignInManager<User> signIn,

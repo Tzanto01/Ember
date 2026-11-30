@@ -5333,7 +5333,8 @@
           "dayMarks",
           "habitNames",
           "kept",
-          "firesideDropped"
+          "firesideDropped",
+          "keptNoteDates"
         ],
         "type": "object",
         "properties": {
@@ -5361,6 +5362,13 @@
           "firesideDropped": {
             "type": "integer",
             "format": "int32"
+          },
+          "keptNoteDates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
           }
         }
       },
