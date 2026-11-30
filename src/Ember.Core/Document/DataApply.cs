@@ -67,6 +67,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
 
     private const string UniqueId = "Each id can be used once in this section.";
     private const string HabitReference = "Must be the id of a habit in this document.";
+    private static readonly string BeforeEarliestDate = $"Can't be before {Limits.EarliestDate:yyyy-MM-dd}.";
 
     private static readonly Type[] HandledImportBlockers = [typeof(Habit), typeof(Routine), typeof(Mood), typeof(DayNote), typeof(DayMark)];
     private static readonly Type[] OtherImportBlockers = UserRows.Matching(e => e.BlocksImport).Except(HandledImportBlockers).ToArray();
@@ -197,14 +198,17 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             db.Habits.Add(habit);
         }
 
+        var logs = ByDay(habits.Values, h => h.Logs, x => x.Date);
         foreach (var l in document.Logs)
         {
             var habit = habits[l.HabitId];
             var completed = l.Completed || l.Count >= habit.TimesPerDay;
             var guildId = l.GuildId is { } g ? long.Parse(g, NumberStyles.None, CultureInfo.InvariantCulture) : (long?)null;
-            if (habit.Logs.FirstOrDefault(x => x.Date == l.Date) is not { } log)
+            if (!logs.TryGetValue((l.HabitId, l.Date), out var log))
             {
-                habit.Logs.Add(new HabitLog { Date = l.Date, Count = l.Count, Completed = completed, Skipped = l.Skipped && !completed, GuildId = guildId });
+                log = new HabitLog { Date = l.Date, Count = l.Count, Completed = completed, Skipped = l.Skipped && !completed, GuildId = guildId };
+                habit.Logs.Add(log);
+                logs[(l.HabitId, l.Date)] = log;
                 continue;
             }
             log.Count = Math.Max(log.Count, l.Count);
@@ -213,12 +217,15 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             log.GuildId ??= guildId;
         }
 
+        var slips = ByDay(habits.Values, h => h.Slips, x => x.Date);
         foreach (var s in document.Slips)
         {
             var habit = habits[s.HabitId];
-            if (habit.Slips.FirstOrDefault(x => x.Date == s.Date) is not { } slip)
+            if (!slips.TryGetValue((s.HabitId, s.Date), out var slip))
             {
-                habit.Slips.Add(new HabitSlip { Date = s.Date, Count = s.Count, Reasons = s.Reasons.Distinct().ToList(), UpdatedAt = now });
+                slip = new HabitSlip { Date = s.Date, Count = s.Count, Reasons = s.Reasons.Distinct().ToList(), UpdatedAt = now };
+                habit.Slips.Add(slip);
+                slips[(s.HabitId, s.Date)] = slip;
                 continue;
             }
             var reasons = slip.Reasons.Union(s.Reasons).ToList();
@@ -226,24 +233,28 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             (slip.Count, slip.Reasons, slip.UpdatedAt) = (Math.Max(slip.Count, s.Count), reasons, now);
         }
 
+        var madeIt = ByDay(habits.Values, h => h.MadeItDays, x => x.Date);
         foreach (var m in document.MadeItDays)
         {
-            var habit = habits[m.HabitId];
-            if (habit.MadeItDays.Any(x => x.Date == m.Date) || habit.Slips.Any(x => x.Date == m.Date)) continue;
-            habit.MadeItDays.Add(new MadeItDay { Date = m.Date, CreatedAt = now });
+            if (madeIt.ContainsKey((m.HabitId, m.Date)) || slips.ContainsKey((m.HabitId, m.Date))) continue;
+            var day = new MadeItDay { Date = m.Date, CreatedAt = now };
+            habits[m.HabitId].MadeItDays.Add(day);
+            madeIt[(m.HabitId, m.Date)] = day;
         }
 
+        var habitNotes = ByDay(habits.Values, h => h.Notes, x => x.Date);
         foreach (var n in document.HabitNotes ?? [])
         {
-            var habit = habits[n.HabitId];
             var text = n.Text?.Trim();
-            if (habit.Notes.FirstOrDefault(x => x.Date == n.Date) is not { } note)
+            if (!habitNotes.TryGetValue((n.HabitId, n.Date), out var note))
             {
-                habit.Notes.Add(new HabitNote
+                note = new HabitNote
                 {
                     Date = n.Date, Text = n.Encrypted is null ? text : null,
                     CipherVersion = n.Encrypted?.V, CipherIv = n.Encrypted?.Iv, CipherText = n.Encrypted?.Ct,
-                });
+                };
+                habits[n.HabitId].Notes.Add(note);
+                habitNotes[(n.HabitId, n.Date)] = note;
                 continue;
             }
             if (KeepsTargetNote(note.Text, Cipher(note.CipherVersion, note.CipherIv, note.CipherText), text, n.Encrypted, JournalLimits.HabitNoteLength))
@@ -251,20 +262,24 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             else if (n.Encrypted is null) note.Text = JoinedText(note.Text, text);
         }
 
-        var marks = await db.DayMarks.Where(m => m.UserId == userId).Select(m => new { m.Date, m.Kind }).ToListAsync(cancellationToken);
-        foreach (var m in document.DayMarks.Where(m => !marks.Contains(new { m.Date, m.Kind })))
+        var marks = (await db.DayMarks.Where(m => m.UserId == userId).Select(m => new { m.Date, m.Kind }).ToListAsync(cancellationToken))
+            .Select(m => (m.Date, m.Kind)).ToHashSet();
+        foreach (var m in document.DayMarks.Where(m => marks.Add((m.Date, m.Kind))))
             db.DayMarks.Add(new DayMark { UserId = userId, Date = m.Date, Kind = m.Kind });
 
         var moods = await db.Moods.Where(m => m.UserId == userId).ToListAsync(cancellationToken);
+        var moodIds = moods.Select(m => m.Id).ToHashSet();
+        var plainMoods = moods
+            .Where(x => x.CipherVersion is null && x.Label is not null)
+            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .GroupBy(x => x.Label!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var moodKeys = new Dictionary<string, string>();
         var combineMoods = merge && (document.DayNotes ?? []).All(n => n.Encrypted is null);
-        foreach (var m in (document.Moods ?? []).Where(m => moods.All(x => x.Id != m.Id)))
+        foreach (var m in (document.Moods ?? []).Where(m => !moodIds.Contains(m.Id)))
         {
             var label = m.Label?.Trim();
-            if (combineMoods && m.Encrypted is null && moods
-                    .Where(x => x.CipherVersion is null && x.Label is not null)
-                    .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
-                    .FirstOrDefault(x => string.Equals(x.Label!.Trim(), label, StringComparison.OrdinalIgnoreCase)) is { } same)
+            if (combineMoods && m.Encrypted is null && label is not null && plainMoods.TryGetValue(label, out var same))
             {
                 moodKeys[$"custom:{m.Id}"] = $"custom:{same.Id}";
                 continue;
@@ -323,6 +338,11 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
 
     internal static EncryptedValue? Cipher(int? version, string? iv, string? ct) => version is { } v ? new EncryptedValue(v, iv ?? "", ct ?? "") : null;
 
+    /// <summary>The per-habit day rows of <paramref name="habits"/>, keyed by habit id and date.</summary>
+    private static Dictionary<(Guid HabitId, DateOnly Date), T> ByDay<T>(IEnumerable<Habit> habits, Func<Habit, IEnumerable<T>> rows,
+        Func<T, DateOnly> date)
+        => habits.SelectMany(h => rows(h).Select(row => (h.Id, Row: row))).ToDictionary(x => (x.Id, date(x.Row)), x => x.Row);
+
     private static DateTime Utc(DateTime value)
         => value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
@@ -368,6 +388,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             errors["routines"] = [$"At most {Limits.RoutinesPerUser} routines."];
         if (import && document.Moods?.Count(m => m is { Archived: false }) > JournalService.MaxActiveMoodsPerUser)
             errors["moods"] = [$"At most {JournalService.MaxActiveMoodsPerUser} active moods."];
+        if (import && OverDayRecordCaps(document, today, errors)) return errors;
 
         var routineIds = new HashSet<Guid>();
         foreach (var (r, path) in Items(document.Routines, "routines", errors))
@@ -388,6 +409,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             if (import && h.PausedFrom is not null && h.PausedUntil is null) local["pausedFrom"] = ["Needs pausedUntil."];
             else if (import && h.PausedFrom > h.PausedUntil) local["pausedFrom"] = ["Can't be after pausedUntil."];
             if (import && Utc(h.CreatedAt) > now) local["createdAt"] = ["Can't be in the future."];
+            else if (import && Utc(h.CreatedAt) < Limits.EarliestDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)) local["createdAt"] = [BeforeEarliestDate];
             if (h.RoutineId is { } routineId && !routineIds.Contains(routineId)) local["routineId"] = ["Must be the id of a routine in this document."];
             else if (h.RoutineId is not null && h.Kind == HabitKind.LetGo) local["routineId"] = ["Let-go habits can't be in a routine."];
             if (h.RoutinePosition < 0) local["routinePosition"] = ["Can't be negative."];
@@ -489,6 +511,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
     {
         if (!habits.TryGetValue(habitId, out var habit)) errors["habitId"] = [HabitReference];
         if (import && date > today) errors["date"] = ["Can't be after today."];
+        else if (import && date < Limits.EarliestDate) errors["date"] = [BeforeEarliestDate];
         else if (import && habit is not null && date < HabitRules.StartDate(habit, tz)) errors["date"] = ["Can't be before the habit's start."];
         else if (!seen.Add((habitId, date))) errors["date"] = [once];
         return habit;
@@ -498,7 +521,32 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
     private static void Day(DateOnly date, DateOnly today, DateOnly? earliestStart, Dictionary<string, string[]> errors)
     {
         if (date > today) errors["date"] = ["Can't be after today."];
+        else if (date < Limits.EarliestDate) errors["date"] = [BeforeEarliestDate];
         else if (earliestStart is not { } start || date < start) errors["date"] = ["Can't be before your earliest habit's start."];
+    }
+
+    /// <summary>
+    /// Whether a day-record section of an imported document holds more entries than one per habit (or kind) and day from
+    /// <see cref="Limits.EarliestDate"/> to <paramref name="today"/> allows, adding an error at each such section. No valid document reaches
+    /// these caps; checking them first keeps an oversized file from being read record by record.
+    /// </summary>
+    private static bool OverDayRecordCaps(DataDocument document, DateOnly today, Dictionary<string, string[]> errors)
+    {
+        var days = Math.Max(1, today.DayNumber - Limits.EarliestDate.DayNumber + 1);
+        var perHabit = Limits.HabitsPerUser * days;
+        var over = false;
+        foreach (var (section, count, cap) in new[]
+                 {
+                     ("logs", document.Logs.Count, perHabit), ("slips", document.Slips.Count, perHabit),
+                     ("madeItDays", document.MadeItDays.Count, perHabit), ("habitNotes", document.HabitNotes?.Count ?? 0, perHabit),
+                     ("dayMarks", document.DayMarks.Count, Enum.GetValues<DayMarkKind>().Length * days), ("dayNotes", document.DayNotes?.Count ?? 0, days),
+                 })
+        {
+            if (count <= cap) continue;
+            errors[section] = [$"At most {cap} entries."];
+            over = true;
+        }
+        return over;
     }
 
     /// <summary>The non-null items of a section with their path; a null item adds an error.</summary>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Ember.Core.Data;
@@ -413,6 +414,60 @@ public class DataApplyTests(PostgresFixture postgres)
                 .Select(n => new { n.Text, n.CipherText }).ToListAsync()))
             .Should().Equal(new { Text = (string?)longNote, CipherText = (string?)null }, new { Text = (string?)"Plain", CipherText = (string?)null },
                 new { Text = (string?)"Mine\n\nA walk", CipherText = (string?)null });
+    }
+
+    /// <summary>
+    /// An account with a habit since <see cref="Limits.EarliestDate"/> done and low on every day since, and <paramref name="moods"/>
+    /// archived moods.
+    /// </summary>
+    private static User LargeSource(int moods)
+    {
+        var source = Consented(new User { Id = SourceId, Settings = new() { Timezone = "UTC" } });
+        var start = Limits.EarliestDate;
+        var habit = new Habit { Name = "Walk", CreatedAt = start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) };
+        for (var day = start; day <= Today; day = day.AddDays(1))
+        {
+            habit.Logs.Add(new HabitLog { Date = day, Count = 1, Completed = true });
+            source.DayMarks.Add(new DayMark { Date = day });
+        }
+        source.Habits.Add(habit);
+        for (var i = 0; i < moods; i++) source.Moods.Add(new Mood { Label = $"M{i}", Archived = true, CreatedAt = Created });
+        return source;
+    }
+
+    [DockerFact]
+    public async Task An_import_with_more_day_records_than_days_since_the_earliest_date_is_refused_by_section_without_reading_each_record()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(FilledSource());
+        var days = Today.DayNumber - Limits.EarliestDate.DayNumber + 1;
+        var oversized = document with
+        {
+            Habits = [document.Habits[0] with { Name = " " }, document.Habits[1]],
+            DayMarks = [.. Enumerable.Repeat(new DayMarkRecord(Today.AddDays(1), DayMarkKind.LowDay), days + 1)],
+        };
+
+        var result = await ImportAsync(host, oversized);
+
+        result.Outcome.Should().Be(ApplyOutcome.Invalid);
+        result.Errors.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new KeyValuePair<string, string[]>("dayMarks", [$"At most {days} entries."]));
+    }
+
+    [DockerFact]
+    public async Task A_retried_import_of_a_file_filling_the_upload_limit_is_applied_again_in_linear_time()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(LargeSource(moods: 33000));
+        JsonSerializer.SerializeToUtf8Bytes(document, new JsonSerializerOptions(DataDocument.JsonOptions) { WriteIndented = false }).Length
+            .Should().BeLessThan(5 * 1024 * 1024);
+        (await ImportAsync(host, document)).Outcome.Should().Be(ApplyOutcome.Applied);
+
+        var watch = Stopwatch.StartNew();
+        var retry = await ImportAsync(host, document);
+
+        retry.Outcome.Should().Be(ApplyOutcome.Applied);
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(8), "a scan of the stored moods per mood of the file takes over 12 s here");
     }
 }
 

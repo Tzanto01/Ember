@@ -32,4 +32,10 @@ public static class Limits
 
     /// <summary>Most characters in a routine name, after trimming.</summary>
     public const int RoutineNameLength = 50;
+
+    /// <summary>
+    /// The earliest day an imported data document may hold: no habit created and no day record before it. Ember is younger, so no real
+    /// account reaches it; it bounds how many day records a valid document can hold.
+    /// </summary>
+    public static readonly DateOnly EarliestDate = new(2020, 1, 1);
 }

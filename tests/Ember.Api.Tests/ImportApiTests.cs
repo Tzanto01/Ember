@@ -4,8 +4,11 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.RateLimiting;
+using Ember.Api.Hosting;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Ember.Api.Tests;
 
@@ -132,6 +135,43 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 
         errors.EnumerateObject().Select(e => e.Name).Should().Contain("habits[1].name").And.NotContain("habits[0].name");
         (await HabitCountAsync(await target.IdAsync())).Should().Be(0);
+    }
+
+    [DockerFact]
+    public async Task A_habit_created_or_a_day_before_2020_is_a_400_at_its_path_and_writes_nothing()
+    {
+        var source = await FilledUserAsync();
+        var document = JsonNode.Parse(await ExportAsync(source))!;
+        await (await source.Post("/api/me/delete", new { password = ApiClient.Passphrase })).Expect(HttpStatusCode.NoContent);
+        document["habits"]![0]!["createdAt"] = "2019-12-30T00:00:00Z";
+        document["dayMarks"]![0]!["date"] = "2019-12-31";
+        var target = await Host.SignedInAsync();
+
+        var errors = (await (await Import(target, document.ToJsonString())).ExpectProblem(HttpStatusCode.BadRequest, "validation"))
+            .GetProperty("errors");
+
+        errors.EnumerateObject().Select(e => (e.Name, e.Value[0].GetString())).Should().BeEquivalentTo(
+            [("habits[0].createdAt", "Can't be before 2020-01-01."), ("dayMarks[0].date", "Can't be before 2020-01-01.")]);
+        (await HabitCountAsync(await target.IdAsync())).Should().Be(0);
+    }
+
+    [DockerFact]
+    public async Task An_import_while_another_one_of_the_account_runs_is_a_429_and_writes_nothing()
+    {
+        var source = await FilledUserAsync();
+        var exported = await ExportAsync(source);
+        await (await source.Post("/api/me/delete", new { password = ApiClient.Passphrase })).Expect(HttpStatusCode.NoContent);
+        var target = await Host.SignedInAsync();
+        var running = Host.Services.GetRequiredService<PartitionedRateLimiter<string>>().AttemptAcquire(RateLimits.ImportKey(await target.IdAsync()));
+        running.IsAcquired.Should().BeTrue();
+
+        var concurrent = await Import(target, exported);
+
+        await concurrent.ExpectProblem((HttpStatusCode)429, "rate_limited");
+        concurrent.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromMinutes(1));
+        (await HabitCountAsync(await target.IdAsync())).Should().Be(0);
+        running.Dispose();
+        await (await Import(target, exported)).Expect(HttpStatusCode.NoContent);
     }
 
     [DockerFact]
