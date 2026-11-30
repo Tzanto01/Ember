@@ -131,6 +131,6 @@ public class UserSettingsService
         if (_db.Users.Local.FindEntry(userId) is not { } tracked) return await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
         await tracked.ReloadAsync();
-        return tracked.Entity;
+        return tracked.State == EntityState.Detached ? null : tracked.Entity;
     }
 }
