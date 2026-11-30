@@ -6,6 +6,7 @@ using Ember.Bot;
 using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Modules;
 using Ember.Core.Data;
+using Ember.Core.Document;
 using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Rules;
@@ -447,10 +448,13 @@ public class BotHandlerFlowTests
 
         var csvFile = csv.Files.Should().ContainSingle().Subject;
         csvFile.FileName.Should().MatchRegex(@"^ember-export-\d{4}-\d{2}-\d{2}\.csv$");
-        csvFile.Content.Should().StartWith(ExportBuilder.CsvHeader).And.Contain("habit,").And.Contain("Walk").And.NotContain("private words");
+        csvFile.Content.Should().StartWith(string.Join(',', DocumentCsv.Header)).And.Contain("habit,").And.Contain("Walk").And.NotContain("private words");
         var jsonFile = json.Files.Should().ContainSingle().Subject;
         jsonFile.FileName.Should().MatchRegex(@"^ember-export-\d{4}-\d{2}-\d{2}\.json$");
-        JsonElement.Parse(jsonFile.Content).GetProperty("habits").GetArrayLength().Should().Be(1);
+        var document = JsonElement.Parse(jsonFile.Content);
+        document.GetProperty("habits").GetArrayLength().Should().Be(1);
+        (document.GetProperty("dayNotes").ValueKind, document.GetProperty("account").GetProperty("createdAt").ValueKind)
+            .Should().Be((JsonValueKind.Null, JsonValueKind.Null), "the bot sends the Discord export");
         jsonFile.Content.Should().NotContain("private words");
     }
 

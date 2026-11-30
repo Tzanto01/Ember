@@ -585,9 +585,9 @@ public partial class FiresideApiTests(PostgresFixture postgres) : ApiTestBase(po
 
         var json = await (await user.Client.Get("/api/me/export?format=json")).Expect(HttpStatusCode.OK);
 
-        var settings = JsonElement.Parse(json).GetProperty("settings");
-        (settings.GetProperty("fireside_enabled").GetBoolean(), settings.GetProperty("fireside_name").GetString(),
-            settings.GetProperty("fireside_notify").GetBoolean()).Should().Be((true, user.Name, true));
+        var account = JsonElement.Parse(json).GetProperty("account");
+        (account.GetProperty("firesideEnabled").GetBoolean(), account.GetProperty("firesideName").GetString(),
+            account.GetProperty("firesideNotify").GetBoolean()).Should().Be((true, user.Name, true));
         json.Should().NotContain(friend.Name).And.NotContainEquivalentOf("warmth").And.NotContainEquivalentOf("friends");
     }
 

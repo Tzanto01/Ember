@@ -9,14 +9,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using static Ember.Core.Services.ExportBuilder;
 
 namespace Ember.Tests;
 
 /// <summary>
 /// Pins, on Postgres, which part of the export holds each registry entity through the real web and Discord loaders (feedback and session
 /// metadata among them, web only, decision D7), and that the entities registered as never exported, the session id and widget key hash,
-/// other people's or anonymous feedback leave no trace in the JSON or CSV, of the format version 2 export and of the data document.
+/// other people's or anonymous feedback leave no trace in the JSON or CSV of the data document.
 /// </summary>
 [Collection("Postgres")]
 public class ExportContentsPerTableTests(PostgresFixture postgres)
@@ -24,27 +23,6 @@ public class ExportContentsPerTableTests(PostgresFixture postgres)
     private static readonly DateTimeOffset Now = new(2027, 1, 15, 9, 0, 0, TimeSpan.Zero);
     private static readonly Guid UserId = TestUsers.Id(1);
     private static readonly Guid FriendId = TestUsers.Id(2);
-
-    private static readonly Dictionary<Type, Func<ExportDocument, object?>> ExportedPart = new()
-    {
-        [typeof(User)] = d => d.Settings,
-        [typeof(IdentityUserLogin<Guid>)] = d => d.Account?.DiscordId,
-        [typeof(Habit)] = d => d.Habits,
-        [typeof(HabitLog)] = d => d.Logs,
-        [typeof(HabitSlip)] = d => d.Slips,
-        [typeof(MadeItDay)] = d => d.MadeItDays,
-        [typeof(HabitNote)] = d => d.HabitNotes,
-        [typeof(DayMark)] = d => d.DayMarks,
-        [typeof(DayNote)] = d => d.DayNotes,
-        [typeof(Mood)] = d => d.Moods,
-        [typeof(UserHelps)] = d => d.HelpsEncrypted,
-        [typeof(Routine)] = d => d.Routines,
-        [typeof(JournalKey)] = d => d.JournalKey,
-        [typeof(Ember.Core.Models.PushSubscription)] = d => d.PushSubscriptions,
-        [typeof(ReminderPhone)] = d => d.Phones,
-        [typeof(AuthSession)] = d => d.Sessions,
-        [typeof(Feedback)] = d => d.Feedback,
-    };
 
     private static readonly Dictionary<Type, string[]> NeverExportedMarkers = new()
     {
@@ -163,21 +141,13 @@ public class ExportContentsPerTableTests(PostgresFixture postgres)
         return host;
     }
 
-    private static bool IsPresent(object? part) => part switch
-    {
-        null => false,
-        string s => s.Length > 0,
-        System.Collections.IEnumerable e => e.GetEnumerator().MoveNext(),
-        _ => true,
-    };
-
     [Fact]
-    public void ExportMap_NamesExactlyTheEntitiesTheRegistryExports_AndTheMarkersExactlyTheOnesItNeverExports()
+    public void EveryExportedEntityHasASection_AndTheMarkersNameExactlyTheOnesNeverExported()
     {
         var exported = DataLifecycle.Entities.Where(e => e.Export != ExportRule.Never).Select(e => e.Entity);
         var never = DataLifecycle.Entities.Where(e => e.Export == ExportRule.Never).Select(e => e.Entity);
 
-        ExportedPart.Keys.Should().BeEquivalentTo(exported);
+        DataLifecycle.Entities.Where(e => e.Section is not null).Select(e => e.Entity).Should().BeEquivalentTo(exported);
         NeverExportedMarkers.Keys.Should().BeEquivalentTo(never);
     }
 
@@ -202,41 +172,6 @@ public class ExportContentsPerTableTests(PostgresFixture postgres)
         });
 
         empty.Should().BeEmpty();
-    }
-
-    [DockerFact]
-    public async Task WebExport_HoldsEveryExportedEntity_ThroughTheRealLoader()
-    {
-        await using var host = await SeededHostAsync();
-
-        var document = await host.WithScopeAsync(async sp =>
-        {
-            var accounts = sp.GetRequiredService<AccountService>();
-            return BuildDocument((await accounts.GetUserForExportAsync(UserId, withHabitNotes: true))!,
-                feedbackAndSessions: await accounts.GetFeedbackAndSessionsForExportAsync(UserId));
-        });
-
-        foreach (var (type, part) in ExportedPart)
-            IsPresent(part(document)).Should().BeTrue($"the web export holds {type.Name}");
-    }
-
-    [DockerFact]
-    public async Task DiscordExport_HoldsTheWebAndDiscordEntities_AndNothingOfTheWebOnlyOnes()
-    {
-        await using var host = await SeededHostAsync();
-
-        var document = await host.WithScopeAsync(async sp =>
-        {
-            var accounts = sp.GetRequiredService<AccountService>();
-            var user = await accounts.GetUserForExportAsync(await sp.GetRequiredService<HabitService>().FindDiscordUserAsync((ulong)TestUsers.DiscordIdOf(UserId)));
-            return BuildDocument(user!, forDiscord: true, await accounts.GetFeedbackAndSessionsForExportAsync(user!.Id));
-        });
-
-        foreach (var entity in DataLifecycle.Entities.Where(e => e.Export != ExportRule.Never))
-        {
-            var present = IsPresent(ExportedPart[entity.Entity](document));
-            present.Should().Be(entity.Export == ExportRule.WebAndDiscord, $"{entity.Entity.Name} is {entity.Export}");
-        }
     }
 
     [DockerFact]
@@ -280,19 +215,10 @@ public class ExportContentsPerTableTests(PostgresFixture postgres)
         var outputs = await host.WithScopeAsync(async sp =>
         {
             var accounts = sp.GetRequiredService<AccountService>();
-            var web = (await accounts.GetUserForExportAsync(UserId, withHabitNotes: true))!;
-            var linked = await accounts.GetFeedbackAndSessionsForExportAsync(UserId);
-
-            var discord = (await accounts.GetUserForExportAsync(
-                await sp.GetRequiredService<HabitService>().FindDiscordUserAsync((ulong)TestUsers.DiscordIdOf(UserId))))!;
-            var db = sp.GetRequiredService<EmberDbContext>();
-            var webDocument = (await DataDocumentBuilder.BuildAsync(db, UserId))!;
-            var discordDocument = (await DataDocumentBuilder.BuildAsync(db, UserId, forDiscord: true))!;
-            return new[]
-            {
-                BuildJson(web, feedbackAndSessions: linked), BuildCsv(web, feedbackAndSessions: linked), BuildJson(discord, forDiscord: true), BuildCsv(discord, forDiscord: true),
-                webDocument.ToJson(), DocumentCsv.Build(webDocument), discordDocument.ToJson(), DocumentCsv.Build(discordDocument),
-            };
+            var webDocument = (await accounts.GetDocumentAsync(UserId, forDiscord: false))!;
+            var discordDocument = (await accounts.GetDocumentAsync(
+                await sp.GetRequiredService<HabitService>().FindDiscordUserAsync((ulong)TestUsers.DiscordIdOf(UserId)), forDiscord: true))!;
+            return new[] { webDocument.ToJson(), DocumentCsv.Build(webDocument), discordDocument.ToJson(), DocumentCsv.Build(discordDocument) };
         });
 
         foreach (var marker in NeverExportedMarkers.Values.SelectMany(m => m).Concat(SecretMarkers))

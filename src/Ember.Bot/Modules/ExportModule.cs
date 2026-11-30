@@ -2,6 +2,7 @@ using System.Text;
 using Discord;
 using Discord.Interactions;
 using Ember.Bot.Discord.Formatting;
+using Ember.Core.Document;
 using Ember.Core.Localization;
 using Ember.Core.Services;
 using Microsoft.Extensions.Configuration;
@@ -30,9 +31,9 @@ public class ExportModule : InteractionModuleBase<SocketInteractionContext>
     /// <summary>
     /// <c>/export [format]</c>: sends what the bot shows (settings, every habit including those without logs, every log with its
     /// guild id, day marks and routines) to the user's DMs, or as an ephemeral file if DMs fail. Day notes, moods, the journal key,
-    /// the email, push subscriptions and logins never go to Discord (<see cref="ExportBuilder.BuildDocument"/> with <c>forDiscord</c>);
+    /// the email, push subscriptions and logins never go to Discord (<see cref="DataDocumentBuilder.BuildAsync"/> with <c>forDiscord</c>);
     /// the message points to the web app for the full export.
-    /// CSV (default) is a single file: one row per record with a <c>record_type</c> column; see <see cref="ExportBuilder.BuildCsv"/>.
+    /// CSV (default) is a single file: one row per record with a <c>record_type</c> column; see <see cref="DocumentCsv.Build"/>.
     /// </summary>
     [SlashCommand("export", "Export your habits, check-ins and settings to your DMs")]
     public async Task ExportAsync(
@@ -40,23 +41,20 @@ public class ExportModule : InteractionModuleBase<SocketInteractionContext>
     {
         await DeferAsync(ephemeral: true);
 
-        var user = await _accounts.GetUserForExportAsync(await _habits.FindDiscordUserAsync(Context.User.Id));
+        var document = await _accounts.GetDocumentAsync(await _habits.FindDiscordUserAsync(Context.User.Id), forDiscord: true);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
 
-        if (user is null)
+        if (document is null)
         {
             await FollowupAsync(t.Get("export.nothing"), ephemeral: true);
             return;
         }
 
-        var (content, extension) = format == ExportFormat.Json
-            ? (ExportBuilder.BuildJson(user, forDiscord: true), "json")
-            : (ExportBuilder.BuildCsv(user, forDiscord: true), "csv");
+        var (content, extension) = format == ExportFormat.Json ? (document.ToJson(), "json") : (DocumentCsv.Build(document), "csv");
 
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
         var filename = $"ember-export-{DateTime.UtcNow:yyyy-MM-dd}.{extension}";
         var attachment = new FileAttachment(stream, filename, t.Get("export.attachment"));
-        var habitCount = user.Habits.Count;
 
         try
         {
@@ -67,7 +65,7 @@ public class ExportModule : InteractionModuleBase<SocketInteractionContext>
                 .WithTitle(t.Get("export.dm.title"))
                 .WithDescription(
                     t.Format("export.dm.intro", extension.ToUpperInvariant()) + "\n\n" +
-                    t.Plural("export.dm.counts", habitCount, user.Habits.Sum(h => h.Logs.Count)) + "\n\n" +
+                    t.Plural("export.dm.counts", document.Habits.Count, document.Logs.Count) + "\n\n" +
                     FullExportLine(t, _config))
                 .WithFooter(t.Get("export.dm.footer"))
                 .WithTimestamp(DateTimeOffset.UtcNow)

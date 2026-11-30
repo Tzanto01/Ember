@@ -240,10 +240,10 @@ public class ReminderDestinationsApiTests(PostgresFixture postgres) : ApiTestBas
 
         var export = await (await user.Get("/api/me/export?format=json")).ExpectJson();
 
-        Strings(export.GetProperty("habits")[0], "reminder_exclusions").Should().Equal(browser);
-        var subscription = export.GetProperty("push_subscriptions")[0];
+        Strings(export.GetProperty("habits")[0], "reminderExclusions").Should().Equal(browser);
+        var subscription = export.GetProperty("account").GetProperty("pushSubscriptions")[0];
         (subscription.GetProperty("label").GetString(), subscription.GetProperty("enabled").GetBoolean()).Should().Be(("Firefox on Linux", true));
-        var phone = export.GetProperty("phones").EnumerateArray().Should().ContainSingle().Subject;
+        var phone = export.GetProperty("account").GetProperty("phones").EnumerateArray().Should().ContainSingle().Subject;
         (phone.GetProperty("label").GetString(), phone.GetProperty("enabled").GetBoolean()).Should().Be(("Pixel 8", true));
         export.ToString().Should().NotContain(install);
     }
