@@ -19,7 +19,10 @@ internal static class CheckInIds
 
     public static string Snooze(Guid habitId, long sentUnixSeconds) => $"checkin:snooze:{habitId}:{sentUnixSeconds}";
 
-    /// <summary>The habit id of a Done id (<see cref="Guid.Empty"/> when it is not a UUID), or null when <paramref name="customId"/> is no Done id.</summary>
+    /// <summary>
+    /// The habit id of a Done id (<see cref="Guid.Empty"/> when it is not a habit id, see <see cref="HabitRef"/>), or null when
+    /// <paramref name="customId"/> is no Done id.
+    /// </summary>
     public static Guid? DoneHabitId(string? customId)
-        => customId?.Split(':') is ["checkin", "done", var habitId, _] ? Guid.TryParse(habitId, out var id) ? id : Guid.Empty : null;
+        => customId?.Split(':') is ["checkin", "done", var habitId, _] ? HabitRef.TryParse(habitId, out var id) ? id : Guid.Empty : null;
 }

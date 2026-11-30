@@ -37,7 +37,7 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (Guid.TryParse(habitIdStr, out var habitId)
+        if (HabitRef.TryParse(habitIdStr, out var habitId)
             && (await _habits.GetHabitAsync(userId, habitId))?.Kind == HabitKind.LetGo)
         {
             await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
@@ -105,7 +105,7 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var replaced = Guid.TryParse(habitIdStr, out var id) ? (await _habits.GetHabitAsync(userId, id))?.ReminderTimes.ToList() ?? [] : [];
+        var replaced = HabitRef.TryParse(habitIdStr, out var id) ? (await _habits.GetHabitAsync(userId, id))?.ReminderTimes.ToList() ?? [] : [];
         var habit = await SetPresetReminderAsync(_habits, userId, habitIdStr, $"{hour}:{minute}");
         if (habit is null)
         {
@@ -160,7 +160,7 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
     /// <summary>Sets a preset reminder time on one of the clicking user's own habits; null if the habit isn't theirs or the input is malformed.</summary>
     internal static async Task<Ember.Core.Models.Habit?> SetPresetReminderAsync(HabitService habits, Guid userId, string habitIdStr, string time)
     {
-        if (!Guid.TryParse(habitIdStr, out var habitId) || !TimeOnly.TryParseExact(time, "HH:mm", out var reminderTime))
+        if (!HabitRef.TryParse(habitIdStr, out var habitId) || !TimeOnly.TryParseExact(time, "HH:mm", out var reminderTime))
             return null;
 
         return (await habits.EditHabitAsync(userId, habitId, newName: null, reminderTime, clearReminder: false)).Habit;
@@ -188,7 +188,7 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!Guid.TryParse(habitIdStr, out var habitId))
+        if (!HabitRef.TryParse(habitIdStr, out var habitId))
         {
             await RespondAsync(t.Get("common.retry.period"), ephemeral: true);
             return;
@@ -231,7 +231,7 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
     {
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!Guid.TryParse(habitIdStr, out var habitId))
+        if (!HabitRef.TryParse(habitIdStr, out var habitId))
         {
             await RespondAsync(t.Get("common.retry.period"), ephemeral: true);
             return;

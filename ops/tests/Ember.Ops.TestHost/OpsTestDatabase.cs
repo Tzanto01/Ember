@@ -58,9 +58,7 @@ public sealed class OpsTestDatabase : IAsyncDisposable
         var database = new OpsTestDatabase(container, secrets);
         try
         {
-            var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(database.SuperuserConnection("emberdb")).Options;
-            await using (var db = new EmberDbContext(options))
-                await db.GetService<IMigrator>().MigrateAsync(productionSchema ? ProductionMigration : null, ct);
+            await database.MigrateAsync(productionSchema ? ProductionMigration : null, ct);
 
             var dashPassword = Password();
             var opsPassword = Password();
@@ -76,6 +74,14 @@ public sealed class OpsTestDatabase : IAsyncDisposable
             await database.DisposeAsync();
             throw;
         }
+    }
+
+    /// <summary>Migrates emberdb up to <paramref name="target"/>, or through every migration when null, as an Ember release does.</summary>
+    public async Task MigrateAsync(string? target = null, CancellationToken ct = default)
+    {
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(SuperuserConnection("emberdb")).Options;
+        await using var db = new EmberDbContext(options);
+        await db.GetService<IMigrator>().MigrateAsync(target, ct);
     }
 
     /// <summary>Runs one of the <c>ops/sql</c> scripts with psql inside the container, as the deploy does, with <paramref name="variable"/> in its environment when given.</summary>

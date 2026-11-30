@@ -48,6 +48,7 @@ BEGIN
         ('AspNetUsers', 'DmRemindersPausedAt'), ('AspNetUsers', 'DiscordReminders'), ('AspNetUsers', 'Theme'),
         ('Habits', 'Id'), ('Habits', 'RoutineId'), ('Habits', 'PausedFrom'), ('Habits', 'PausedUntil'), ('Habits', 'SecondReminderUtc'),
         ('Habits', 'FrequencyType'), ('Habits', 'TimesPerDay'), ('Habits', 'ReminderTimes'),
+        ('Habits', 'LegacyId'), ('Routines', 'LegacyId'),
         ('Routines', 'Id'), ('Routines', 'UserId'), ('Routines', 'SecondReminderUtc'), ('Routines', 'ReminderTime'), ('Routines', 'CreatedAt'),
         ('PushSubscriptions', 'Id'), ('ReminderPhones', 'UserId'), ('ReminderPhones', 'Enabled')
     LOOP

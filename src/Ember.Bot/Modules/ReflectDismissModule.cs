@@ -119,7 +119,7 @@ public class ReflectDismissModule : InteractionModuleBase<SocketInteractionConte
         var logged = 0;
         foreach (var value in values)
         {
-            if (!Guid.TryParse(value, out var habitId)) continue;
+            if (!HabitRef.TryParse(value, out var habitId)) continue;
             var result = await _habits.AddCheckInAsync(userId, habitId, date);
             if (result == DayEditResult.ConsentRequired)
             {
