@@ -288,6 +288,23 @@ describe('migrateDevice', () => {
     expect((await deviceStore.habits(account))!.habits).toEqual([newer]);
   });
 
+  it('still converts the queue when the browser blocks localStorage', async () => {
+    await deviceStore.addEdit(account, {
+      habitId: 3,
+      date: '2026-02-04',
+      completed: true,
+    } as unknown as QueueEdit);
+    vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+
+    await migrateDevice(deviceStore, local);
+
+    expect(await deviceStore.edits(account)).toMatchObject([
+      { habitId: await legacyId('habit', 3) },
+    ]);
+  });
+
   it('leaves a fresh install as it is', async () => {
     await migrateDevice(deviceStore, local);
 

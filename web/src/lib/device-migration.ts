@@ -35,7 +35,7 @@ const isNumbered = (records: Row[]) => records.some((r) => typeof r['id'] === 'n
 export async function migrateDevice(
   device: DeviceStore,
   local: LocalStore,
-  storage: Storage = localStorage,
+  storage: () => Storage = () => localStorage,
 ): Promise<void> {
   const loaded = await local.load().then(
     (data) => ({ data }),
@@ -236,10 +236,11 @@ const offlineMeKey = 'ember.offlineMe';
  * on, else the account's), the habit timer and the kept `me`'s Today order. Unreadable items are left for their readers.
  */
 async function migrateStorage(
-  storage: Storage,
+  storageOf: () => Storage,
   resolverFor: (userId: unknown) => Resolve,
   localIds: LocalIds | null,
 ): Promise<void> {
+  const storage = storageOf();
   const open = storage.getItem(openRoutinesKey);
   if (open) {
     const resolve = resolverFor(localModeOn() ? localIds?.userId : null);
