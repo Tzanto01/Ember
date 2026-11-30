@@ -19,7 +19,7 @@ public class ConsentService
     /// Version of the privacy policy the health-data consent refers to. Consent given for an
     /// older version no longer counts, so changing this asks every user again.
     /// </summary>
-    public const string CurrentConsentPolicyVersion = "2026-11-v2";
+    public const string CurrentConsentPolicyVersion = "2026-11-v3";
 
     /// <summary>Days after a "No thanks" before Ember asks for consent again on its own.</summary>
     public const int ConsentDeclineBackoffDays = 30;
