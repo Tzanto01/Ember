@@ -10,7 +10,7 @@
 
 ## Status
 
-Checked against the code on 2026-11-11. The texts describe the state after the current fix round. That round is on these branches and is not merged yet:
+Checked against the code on 2026-11-30 (the commit that adds this line; the policy changes of the same day are in the worktree until the Stand date is settled). The texts describe the state after the current fix round. That round is on these branches and is not merged yet:
 
 - `v2/fix-bot` (e566a28)
 - `v2/fix-api` (2fa0bb5)
@@ -187,7 +187,7 @@ The inline `[PRÜFEN]` markers are gone. Each open point is a question below. Fi
     - (b) Resolved (Hosting, 2026-11-21): both emberdb dump paths, the nightly backup and the pre-deploy dump, leave out the rows of `LookoutDiagnostics` and keep its schema. No other backup path exists: no WAL archive, no replicas, no volume snapshots.
     - (c) Our side logs no client IPs for `POST /api/diagnostics`: the Worker has no logs or Logpush, cloudflared logs only errors with Cloudflare's edge IP, and the API logs no request lines and never logs the body. Still to check: how long Cloudflare itself keeps client IPs as the CDN (questions 6 and 8).
     - (d) Decided 2026-11-21: the policy offers contact@nicowoellnitz.de next to Discord for early deletion, and the app text stays Discord only.
-40. **Habit pictures and pill box names (Art. 9).** The API takes a habit's picture, portion, unit and the picture offer answer without health-data consent, as it does for the timer and the schedule. Pill box slot names and notes need consent, like a habit name. Decide: is a picture such as the pill box (or the bottle and trail) a hint about health that needs consent too, or is the policy as written (section 3.2) enough? Decide also whether the picture fields belong in the consent list of section 4.
+40. **Habit pictures and pill box names (Art. 9).** Resolved 2026-11-30: habit pictures, portions, units and the picture offer answer stay outside the Art. 9 list. They belong to the habit record that the consent covers, and Ember deletes them with that habit. Pill box slot names and notes need consent, like a habit name. Optional later hardening: ask for consent when a habit switches to the pills picture.
 
 ## What changed on 2026-11-13
 

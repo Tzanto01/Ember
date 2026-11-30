@@ -318,7 +318,7 @@ public class ConsentTests
         var embed = ConsentPrompt.PromptEmbed(Ember.Bot.BotTexts.English, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
 
         embed.Description.Should().ContainEquivalentOf(
-            "your habit names, check-ins, low days, day notes, habit notes, moods, slips with the reasons you give, and your \"What helps me\" list");
+            "your habit names, check-ins, low days, day notes, habit notes, moods, slips with the reasons you give, pill box slot names and notes, and your \"What helps me\" list");
     }
 
     [DockerFact]
