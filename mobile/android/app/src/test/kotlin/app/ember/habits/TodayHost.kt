@@ -66,7 +66,7 @@ class TodayHost {
     }
 
     fun habit(id: Long, name: String, state: String = "open", count: Int = 0, timesPerDay: Int = 1): JSONObject =
-        JSONObject().put("id", id).put("name", name).put("state", state).put("count", count).put("timesPerDay", timesPerDay)
+        JSONObject().put("id", uuid(id)).put("name", name).put("state", state).put("count", count).put("timesPerDay", timesPerDay)
 
     /** Stores today's snapshot for "user-1" the way the app pushes it. */
     fun today(vararg habits: JSONObject, more: Int = 0, date: String = today, zone: String = this.zone) {

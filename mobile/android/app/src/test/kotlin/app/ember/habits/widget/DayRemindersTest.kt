@@ -2,6 +2,7 @@ package app.ember.habits.widget
 
 import android.content.Intent
 import app.ember.habits.TodayHost
+import app.ember.habits.uuid
 import com.capacitorjs.plugins.localnotifications.LocalNotificationManager
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -40,7 +41,7 @@ class DayRemindersTest {
         PluginReminders.schedule(context, 15, PluginReminders.habitExtra(5, host.today, userId = "user-2"))
         PluginReminders.schedule(context, 16, PluginReminders.habitExtra(5, host.today).put("timer", true))
 
-        DayReminders.clear(context, "user-1", host.today, setOf(5))
+        DayReminders.clear(context, "user-1", host.today, setOf(uuid(5)))
 
         assertEquals(setOf(13, 14, 15, 16), pending(11, 12, 13, 14, 15, 16))
     }
@@ -49,7 +50,7 @@ class DayRemindersTest {
     fun aReminderWhoseTimeHasPassedButWhoseInexactAlarmHasNotFiredYetStopsToo() {
         PluginReminders.schedule(context, 17, PluginReminders.habitExtra(5, host.today), at = "2000-01-01T07:00:00.000Z")
 
-        DayReminders.clear(context, "user-1", host.today, setOf(5))
+        DayReminders.clear(context, "user-1", host.today, setOf(uuid(5)))
 
         assertEquals(emptySet<Int>(), pending(17))
     }
@@ -58,10 +59,10 @@ class DayRemindersTest {
     fun aRoutineReminderStopsOnlyOnceEveryHabitItRemindsOfIsSettled() {
         PluginReminders.schedule(context, 21, PluginReminders.routineExtra(7, host.today, 5, 6))
 
-        DayReminders.clear(context, "user-1", host.today, setOf(5))
+        DayReminders.clear(context, "user-1", host.today, setOf(uuid(5)))
         assertEquals(setOf(21), pending(21))
 
-        DayReminders.clear(context, "user-1", host.today, setOf(5, 6))
+        DayReminders.clear(context, "user-1", host.today, setOf(uuid(5), uuid(6)))
         assertEquals(emptySet<Int>(), pending(21))
     }
 
@@ -72,7 +73,7 @@ class DayRemindersTest {
         PluginReminders.schedule(context, 32, PluginReminders.habitExtra(6, host.today))
         PluginReminders.schedule(context, 33, PluginReminders.habitExtra(8, host.today))
 
-        DayReminders.clearSettled(context, "user-1", host.today, 8)
+        DayReminders.clearSettled(context, "user-1", host.today, uuid(8))
 
         assertEquals(setOf(32), pending(31, 32, 33))
     }

@@ -13,6 +13,7 @@ import app.ember.habits.all
 import app.ember.habits.names
 import app.ember.habits.shows
 import app.ember.habits.text
+import app.ember.habits.uuid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -139,7 +140,7 @@ class TodayWidgetViewsTest {
             host.habit(4, "Read"),
             host.habit(5, "Stretch"),
         )
-        WidgetStore.addPending(host.context, "user-1", 4, host.today, 1)
+        WidgetStore.addPending(host.context, "user-1", uuid(4), host.today, 1)
 
         val rows = host.view(250f, 344f).rows()
 
@@ -156,15 +157,15 @@ class TodayWidgetViewsTest {
         val checkIn = rows[1].let { it.performClick(); shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity }
         assertEquals(TodayWidget.ACTION_CHECK_IN, checkIn.action)
         assertEquals(MainActivity::class.java.name, checkIn.component!!.className)
-        assertEquals("ember://widget/check-in/2/${host.today}", checkIn.dataString)
-        assertEquals(2L, checkIn.getLongExtra("habitId", 0))
+        assertEquals("ember://widget/check-in/${uuid(2)}/${host.today}", checkIn.dataString)
+        assertEquals(uuid(2), checkIn.getStringExtra("habitId"))
         assertEquals(host.today, checkIn.getStringExtra("date"))
         assertEquals("user-1", checkIn.getStringExtra("userId"))
         assertEquals(host.token, checkIn.getStringExtra("token"))
 
         val open = rows[0].let { it.performClick(); shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity }
         assertEquals(TodayWidget.ACTION_OPEN_HABIT, open.action)
-        assertEquals(1L, open.getLongExtra("habitId", 0))
+        assertEquals(uuid(1), open.getStringExtra("habitId"))
 
         val today = view.tap(R.id.widget_root)
         assertEquals(TodayWidget.ACTION_OPEN_TODAY, today.action)

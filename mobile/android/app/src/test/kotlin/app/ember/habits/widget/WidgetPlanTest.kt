@@ -1,5 +1,6 @@
 package app.ember.habits.widget
 
+import app.ember.habits.uuid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -114,10 +115,10 @@ class WidgetPlanTest {
 
     @Test
     fun intentUriIsUniquePerActionHabitAndDate() {
-        assertEquals("ember://widget/check-in/42/2026-11-19", WidgetPlan.uri(true, 42, "2026-11-19"))
-        assertEquals("ember://widget/open/42/2026-11-19", WidgetPlan.uri(false, 42, "2026-11-19"))
-        assertNotEquals(WidgetPlan.uri(true, 42, "2026-11-19"), WidgetPlan.uri(true, 43, "2026-11-19"))
-        assertNotEquals(WidgetPlan.uri(true, 42, "2026-11-19"), WidgetPlan.uri(true, 42, "2026-11-20"))
+        assertEquals("ember://widget/check-in/${uuid(42)}/2026-11-19", WidgetPlan.uri(true, uuid(42), "2026-11-19"))
+        assertEquals("ember://widget/open/${uuid(42)}/2026-11-19", WidgetPlan.uri(false, uuid(42), "2026-11-19"))
+        assertNotEquals(WidgetPlan.uri(true, uuid(42), "2026-11-19"), WidgetPlan.uri(true, uuid(43), "2026-11-19"))
+        assertNotEquals(WidgetPlan.uri(true, uuid(42), "2026-11-19"), WidgetPlan.uri(true, uuid(42), "2026-11-20"))
     }
 
     @Test

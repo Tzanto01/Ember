@@ -1,6 +1,7 @@
 package app.ember.habits
 
 import android.app.AlarmManager
+import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Looper
@@ -12,6 +13,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -47,13 +50,13 @@ class TodayWidgetTest {
     }
 
     private fun row(habitId: Long) = WidgetStore.current(host.context)!!.getJSONArray("habits").let { habits ->
-        (0 until habits.length()).map { habits.getJSONObject(it) }.first { it.getLong("id") == habitId }
+        (0 until habits.length()).map { habits.getJSONObject(it) }.first { it.getString("id") == uuid(habitId) }
     }
 
     private fun tap(
         action: String = TodayWidget.ACTION_CHECK_IN,
         target: Class<*> = MainActivity::class.java,
-        habitId: Long = 2,
+        habitId: String = uuid(2),
         date: String? = host.today,
         userId: String? = "user-1",
         token: String? = host.token,
@@ -79,7 +82,7 @@ class TodayWidgetTest {
         assertEquals("1 of 2 · not saved yet", label)
         val pending = WidgetStore.takePending(host.context)
         assertEquals(1, pending.length())
-        assertEquals(2L, pending.getJSONObject(0).getLong("habitId"))
+        assertEquals(uuid(2), pending.getJSONObject(0).get("habitId"))
         assertEquals(1, pending.getJSONObject(0).getInt("count"))
     }
 
@@ -96,8 +99,8 @@ class TodayWidgetTest {
         val tap = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents.single()
         assertEquals(TodayWidget.ACTION_CHECK_IN, tap.action)
         assertEquals(TodayWidget::class.java.name, tap.component!!.className)
-        assertEquals("ember://widget/check-in/2/${host.today}", tap.dataString)
-        assertEquals(2L, tap.getLongExtra("habitId", 0))
+        assertEquals("ember://widget/check-in/${uuid(2)}/${host.today}", tap.dataString)
+        assertEquals(uuid(2), tap.getStringExtra("habitId"))
         assertEquals(host.today, tap.getStringExtra("date"))
         assertEquals("user-1", tap.getStringExtra("userId"))
         assertEquals(token, tap.getStringExtra("token"))
@@ -117,14 +120,14 @@ class TodayWidgetTest {
             tap(target = TodayWidget::class.java, token = null),
             tap(target = TodayWidget::class.java, token = token, userId = "user-2"),
             tap(target = TodayWidget::class.java, token = token, date = "2020-01-01"),
-            tap(target = TodayWidget::class.java, token = token, habitId = 3),
+            tap(target = TodayWidget::class.java, token = token, habitId = uuid(3)),
         )
         for (intent in taps) host.context.sendBroadcast(intent)
         idle()
 
         assertEquals("open", row(2).getString("state"))
         assertEquals(0, WidgetStore.takePending(host.context).length())
-        assertEquals(0, WidgetStore.inFlightCount("user-1", 2, host.today))
+        assertEquals(0, WidgetStore.inFlightCount("user-1", uuid(2), host.today))
     }
 
     @Test
@@ -132,7 +135,7 @@ class TodayWidgetTest {
         host.today(host.habit(2, "Walk"))
 
         val checkIn = TodayWidget.validTap(host.context, tap())!!
-        assertEquals(2L, checkIn.getLong("habitId"))
+        assertEquals(uuid(2), checkIn.get("habitId"))
         assertEquals(host.today, checkIn.getString("date"))
         assertEquals("user-1", checkIn.getString("userId"))
         assertTrue(!checkIn.has("open"))
@@ -148,10 +151,44 @@ class TodayWidgetTest {
             tap(userId = "user-2"),
             tap(date = "2020-01-01"),
             tap(date = null),
-            tap(habitId = 3),
-            tap(habitId = 0),
+            tap(habitId = uuid(3)),
+            tap(habitId = "water"),
+            tap().putExtra("habitId", 0L),
         )
         for (intent in rejected) assertNull(intent.toString(), TodayWidget.validTap(host.context, intent))
+    }
+
+    /** Stores today's snapshot as an earlier app version wrote it, with int habit ids, and returns its tap token. */
+    private fun earlierVersionsSnapshot(): String {
+        val token = "a".repeat(32)
+        val walk = JSONObject().put("id", 2).put("name", "Walk").put("state", "open").put("count", 0).put("timesPerDay", 1)
+        val snapshot = JSONObject().put("userId", "user-1").put("date", host.today).put("timeZone", host.zone).put("token", token)
+            .put("habits", JSONArray().put(walk)).put("more", 0).put("done", 0).put("total", 1)
+        WidgetStore.prefs(host.context).edit().putString("snapshot", snapshot.toString()).commit()
+        return token
+    }
+
+    @Test
+    fun aTapAnEarlierVersionsWidgetMadeIsHandedToTheAppWithTheOldIdsDigits() {
+        val token = earlierVersionsSnapshot()
+
+        val checkIn = TodayWidget.validTap(host.context, tap(token = token).putExtra("habitId", 2L))!!
+
+        assertEquals("2", checkIn.get("habitId"))
+    }
+
+    @Test
+    fun aKeyedTapOnARowWithAnOldIdSendsNothingAndAsksForTheDay() {
+        host.key()
+        val token = earlierVersionsSnapshot()
+
+        host.context.sendBroadcast(tap(target = TodayWidget::class.java, token = token).putExtra("habitId", 2L))
+        idle()
+
+        assertEquals(0, WidgetStore.takePending(host.context).length())
+        assertEquals("open", WidgetStore.stored(host.context)!!.getJSONArray("habits").getJSONObject(0).getString("state"))
+        val job = host.context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
+        assertEquals(TodayRefreshJob::class.java.name, job.service.className)
     }
 
     /** Asserts the widget's next redraw is set for just after the coming midnight in [zone], and returns it. */

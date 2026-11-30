@@ -3,6 +3,7 @@ package app.ember.habits.widget
 import android.content.Context
 import app.ember.habits.DeviceZone
 import app.ember.habits.InMemoryContext
+import app.ember.habits.uuid
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -35,7 +36,7 @@ class WidgetStoreSnapshotTest {
     private val zone = zones.first()
 
     private fun habit(id: Long, name: String = "Water", state: String = "open", count: Int = 0, timesPerDay: Int = 1) =
-        JSONObject().put("id", id).put("name", name).put("state", state).put("count", count).put("timesPerDay", timesPerDay)
+        JSONObject().put("id", uuid(id)).put("name", name).put("state", state).put("count", count).put("timesPerDay", timesPerDay)
 
     private fun rows(vararg habits: JSONObject) = JSONArray().apply { habits.forEach { put(it) } }
 
@@ -54,7 +55,7 @@ class WidgetStoreSnapshotTest {
     private fun dayBefore(date: String) = LocalDate.parse(date).minusDays(1).toString()
 
     @Test
-    fun snapshotForTodayInItsZoneIsShownWithCleanedRowsAndCounts() {
+    fun snapshotForTodayInItsZoneIsShownWithItsUuidIdsCleanedRowsAndCounts() {
         save(
             habits = rows(habit(1, name = "  Water  ", state = "done", count = 1), habit(2, name = "x".repeat(120), state = "partial", count = 5, timesPerDay = 3)),
             more = 2
@@ -64,6 +65,8 @@ class WidgetStoreSnapshotTest {
         assertNotNull(current)
         assertEquals(zone.today, current!!.getString("date"))
         val habits = current.getJSONArray("habits")
+        assertEquals(uuid(1), habits.getJSONObject(0).get("id"))
+        assertEquals(uuid(2), habits.getJSONObject(1).get("id"))
         assertEquals("Water", habits.getJSONObject(0).getString("name"))
         assertEquals("x".repeat(100), habits.getJSONObject(1).getString("name"))
         assertEquals(3, habits.getJSONObject(1).getInt("count"))
@@ -146,7 +149,9 @@ class WidgetStoreSnapshotTest {
             "non-ISO date" to { save(date = "2026-3-14") },
             "too many rows" to { save(habits = rows(*Array(WidgetStore.MAX_HABITS + 1) { habit(it + 1L) })) },
             "negative more" to { save(more = -1) },
-            "habit id 0" to { save(habits = rows(habit(0))) },
+            "old int habit id" to { save(habits = rows(habit(1).put("id", 1))) },
+            "old id digits" to { save(habits = rows(habit(1).put("id", "1"))) },
+            "uppercase habit id" to { save(habits = rows(habit(1).put("id", uuid(1).uppercase()))) },
             "blank name" to { save(habits = rows(habit(1, name = "   "))) },
             "unknown state" to { save(habits = rows(habit(1, state = "skipped"))) },
             "no times per day" to { save(habits = rows(habit(1, timesPerDay = 0))) },
@@ -161,11 +166,11 @@ class WidgetStoreSnapshotTest {
             "invalid next row" to {
                 save(next = JSONObject().put("date", "9999-12-31").put("habits", rows(habit(2, state = "skipped"))).put("more", 0))
             },
-            "held id 0" to { save(held = JSONArray().put(1).put(0)) },
+            "old int held id" to { save(held = JSONArray().put(uuid(1)).put(1)) },
             "held not an id" to { save(held = JSONArray().put("water")) },
-            "too many held" to { save(held = JSONArray((1L..WidgetStore.MAX_HABITS + 1L).toList())) },
+            "too many held" to { save(held = JSONArray((1L..WidgetStore.MAX_HABITS + 1L).map { uuid(it) })) },
             "invalid next held" to {
-                save(next = JSONObject().put("date", "9999-12-31").put("habits", rows(habit(2))).put("more", 0).put("held", JSONArray().put(-2)))
+                save(next = JSONObject().put("date", "9999-12-31").put("habits", rows(habit(2))).put("more", 0).put("held", JSONArray().put(2)))
             }
         )
 
@@ -218,7 +223,7 @@ class WidgetStoreSnapshotTest {
     fun signingOutKeepsOnlyTheStyle() {
         WidgetStore.setStyle(context, "ember", true, "dark")
         save()
-        WidgetStore.addPending(context, "user-1", 1, zone.today, 1)
+        WidgetStore.addPending(context, "user-1", uuid(1), zone.today, 1)
         prefs.edit().putString("widgetKey", "sealed").putString("widgetKeyIv", "iv").putString("apiBase", "https://api.example.test").commit()
 
         WidgetStore.clear(context)
@@ -229,7 +234,7 @@ class WidgetStoreSnapshotTest {
 
     private fun markDone(token: String, date: String, habitId: Long) =
         synchronized(WidgetStore.LOCK) {
-            WidgetStore.editRow(context, token, date, habitId) { row ->
+            WidgetStore.editRow(context, token, date, uuid(habitId)) { row ->
                 row.put("state", "done").put("count", 1)
                 true
             }

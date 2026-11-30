@@ -135,7 +135,7 @@ class MainActivityTest {
 
     private fun tap(token: String) = Intent(TodayWidget.ACTION_CHECK_IN)
         .setComponent(ComponentName(context, MainActivity::class.java))
-        .putExtra("habitId", 2L)
+        .putExtra("habitId", uuid(2))
         .putExtra("date", WidgetStore.current(context)!!.getString("date"))
         .putExtra("userId", "user-1")
         .putExtra("token", token)
@@ -191,7 +191,7 @@ class MainActivityTest {
         val cold = start(tap(token))
         val coldTaps = cold.listen("widgetTap").resolved
         assertEquals(1, coldTaps.size)
-        assertEquals(2L, coldTaps[0]!!.getLong("habitId"))
+        assertEquals(uuid(2), coldTaps[0]!!.getString("habitId"))
         assertEquals("user-1", coldTaps[0]!!.getString("userId"))
 
         val warm = start(launcher())
