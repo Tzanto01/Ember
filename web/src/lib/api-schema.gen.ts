@@ -1830,7 +1830,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1863,7 +1863,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1894,7 +1894,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1940,7 +1940,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1991,7 +1991,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -2038,7 +2038,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                     date: string;
                 };
                 cookie?: never;
@@ -2075,7 +2075,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                     date: string;
                 };
                 cookie?: never;
@@ -2122,7 +2122,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -2154,7 +2154,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -2205,7 +2205,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                     date: string;
                 };
                 cookie?: never;
@@ -2252,7 +2252,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -2299,7 +2299,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                     date: string;
                 };
                 cookie?: never;
@@ -2332,7 +2332,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                     date: string;
                 };
                 cookie?: never;
@@ -2455,7 +2455,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -2486,7 +2486,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -2960,7 +2960,7 @@ export interface paths {
                 query?: {
                     from?: string;
                     to?: string;
-                    habitId?: number;
+                    habitId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3009,7 +3009,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                     date: string;
                 };
                 cookie?: never;
@@ -3046,7 +3046,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                     date: string;
                 };
                 cookie?: never;
@@ -3170,7 +3170,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: number;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -4463,8 +4463,8 @@ export interface components {
             joined: null | boolean;
         };
         CheckInRequest: {
-            /** Format: int32 */
-            habitId: null | number;
+            /** Format: uuid */
+            habitId: null | string;
             date: null | string;
         };
         CodeRequest: {
@@ -4515,12 +4515,16 @@ export interface components {
             portionUnit?: null | string;
             pictureOfferAnswered?: null | boolean;
             pillSlots?: null | components["schemas"]["PillSlotRequest"][];
+            /** Format: uuid */
+            id?: null | string;
         };
         CreateRoutineRequest: {
             name: null | string;
             reminderTime?: null | string;
             reminderExclusions?: null | string[];
-            habitIds?: null | number[];
+            habitIds?: null | string[];
+            /** Format: uuid */
+            id?: null | string;
         };
         DayDto: {
             /** Format: date */
@@ -4624,15 +4628,15 @@ export interface components {
             ct: null | string;
         };
         EncryptedHabitNoteDto: {
-            /** Format: int32 */
-            habitId: number;
+            /** Format: uuid */
+            habitId: string;
             /** Format: date */
             date: string;
             encrypted: components["schemas"]["EncryptedBlobDto"];
         };
         EncryptedMoodDto: {
-            /** Format: int32 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             encrypted: components["schemas"]["EncryptedBlobDto"];
             archived: boolean;
         };
@@ -4656,8 +4660,8 @@ export interface components {
             shareFlame: null | boolean;
         };
         HabitDto: {
-            /** Format: int32 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             name: string;
             frequency: components["schemas"]["FrequencyType"];
             /** Format: int32 */
@@ -4678,8 +4682,8 @@ export interface components {
             days: null | string[];
             /** Format: int32 */
             timesPerDay: number;
-            /** Format: int32 */
-            routineId: null | number;
+            /** Format: uuid */
+            routineId: null | string;
             reminderTimes: string[];
             reminderExclusions: string[];
             serverReminders: boolean;
@@ -4696,8 +4700,8 @@ export interface components {
         /** @enum {unknown} */
         HabitKind: "build" | "letGo";
         HabitNoteDto: {
-            /** Format: int32 */
-            habitId: number;
+            /** Format: uuid */
+            habitId: string;
             /** Format: date */
             date: string;
             text: null | string;
@@ -4832,8 +4836,8 @@ export interface components {
             firesideDropped: number;
         };
         MoodDto: {
-            /** Format: int32 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             label: null | string;
             emoji: null | string;
             archived: boolean;
@@ -4843,6 +4847,8 @@ export interface components {
             emoji?: null | string;
             encrypted?: null | components["schemas"]["EncryptedDto"];
             archived?: null | boolean;
+            /** Format: uuid */
+            id?: null | string;
         };
         NativeTokenRequest: {
             code: null | string;
@@ -4885,7 +4891,7 @@ export interface components {
         /** @enum {unknown} */
         PortionUnit: "ml" | "min" | "pages" | "m" | null;
         /** @enum {string} */
-        ProblemType: "antiforgery" | "before_habit_start" | "busy" | "conflict" | "consent_required" | "expired" | "fireside_consent_required" | "forbidden" | "habit_limit" | "in_future" | "internal" | "invalid_code" | "not_found" | "password_required" | "rate_limited" | "too_large" | "unauthenticated" | "update_required" | "validation";
+        ProblemType: "antiforgery" | "before_habit_start" | "busy" | "conflict" | "consent_required" | "expired" | "fireside_consent_required" | "forbidden" | "habit_limit" | "in_future" | "internal" | "invalid_code" | "invalid_id" | "not_found" | "password_required" | "rate_limited" | "too_large" | "unauthenticated" | "update_required" | "validation";
         PushKeysRequest: {
             p256dh: null | string;
             auth: null | string;
@@ -4929,17 +4935,17 @@ export interface components {
             newPassword: string;
         };
         RoutineDto: {
-            /** Format: int32 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             name: string;
             reminderTime: null | string;
             reminderChannels: string[];
-            habitIds: number[];
+            habitIds: string[];
             reminderExclusions: string[];
             serverReminders: boolean;
         };
         RoutineOrderRequest: {
-            ids: null | number[];
+            ids: null | string[];
         };
         SetDestinationRequest: {
             enabled: null | boolean;
@@ -5029,7 +5035,7 @@ export interface components {
             reminderTime?: null | string;
             clearReminder?: null | boolean;
             reminderExclusions?: null | string[];
-            habitIds?: null | number[];
+            habitIds?: null | string[];
         };
         WarmthRequest: {
             message: null | string;
@@ -5061,8 +5067,8 @@ export interface components {
             habits: components["schemas"]["WeeklyHabitDto"][];
         };
         WeeklyHabitDto: {
-            /** Format: int32 */
-            habitId: number;
+            /** Format: uuid */
+            habitId: string;
             name: string;
             /** Format: int32 */
             done: number;
