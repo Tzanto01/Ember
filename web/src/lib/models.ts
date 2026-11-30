@@ -385,10 +385,7 @@ export type TwoFactorSetup = Schemas['SetupDto'];
 export type ResetPasswordRequest = Schemas['ResetPasswordRequest'];
 
 /** `POST /api/me/delete`. `password` when the account has one, else `confirm: "DELETE"`. */
-export interface DeleteAccountRequest {
-  password?: string;
-  confirm: 'DELETE';
-}
+export type DeleteAccountRequest = Narrowed<Schemas['DeleteRequest'], { confirm: 'DELETE' }>;
 
 /**
  * `POST /api/me/push-subscriptions` body (same shape as `PushSubscription.toJSON()`). `showNames`: whether reminders to
