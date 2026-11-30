@@ -2,6 +2,7 @@ using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Jobs;
 using Ember.Bot.Modules;
 using Ember.Core.Data;
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
@@ -172,8 +173,9 @@ public class ReminderTimesTests
         habit.ReminderTimes = At("08:00", "20:00");
         user.Habits.Add(habit);
 
-        ExportBuilder.BuildDocument(user).Habits.Should().ContainSingle()
-            .Which.Should().Match<ExportBuilder.HabitRecord>(h => h.ReminderTime == new TimeOnly(8, 0) && h.ReminderTimes.SequenceEqual(habit.ReminderTimes));
-        ExportBuilder.BuildCsv(user).Should().Contain(",Water,daily,,08:00;20:00,");
+        var document = DataDocumentBuilder.Build(user, forDiscord: false, [], []);
+
+        document.Habits.Should().ContainSingle().Which.ReminderTimes.Should().Equal(habit.ReminderTimes);
+        DocumentCsv.Build(document).Should().Contain(",Water,build,daily,,,2,08:00;20:00,");
     }
 }

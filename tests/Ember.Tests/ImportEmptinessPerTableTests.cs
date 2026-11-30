@@ -1,4 +1,5 @@
 using Ember.Core.Data;
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Privacy;
 using Ember.Core.Rules;
@@ -11,14 +12,14 @@ using Microsoft.Extensions.Time.Testing;
 namespace Ember.Tests;
 
 /// <summary>
-/// Pins, on Postgres, that an account holding a single row of one entity counts as non-empty for an import exactly where the registry
-/// says <see cref="UserData.BlocksImport"/>, through both <see cref="AccountService.IsAccountEmptyAsync"/> and <see cref="AccountService.ImportAsync"/>.
+/// Pins, on Postgres, that an account holding a single row of one entity refuses the import of an empty data document exactly where
+/// the registry says <see cref="UserData.BlocksImport"/>, through <see cref="AccountService.ImportAsync"/>.
 /// </summary>
 [Collection("Postgres")]
 public class ImportEmptinessPerTableTests(PostgresFixture postgres)
 {
     private static readonly DateTimeOffset Now = new(2027, 1, 15, 9, 0, 0, TimeSpan.Zero);
-    private static readonly ImportData EmptyImport = new([], [], [], [], [], null, new SettingsChange(SecondReminderMinutes: 0));
+    private static readonly DataDocument EmptyDocument = DataDocumentBuilder.Build(new User { Settings = new() { Timezone = "UTC" } }, forDiscord: false, [], []);
 
     /// <summary>The user's own row plus the single row of the entity, built for the user and a second user that may be needed as the friend.</summary>
     internal static readonly Dictionary<Type, Func<Guid, Guid, object[]>> Seeds = new()
@@ -94,11 +95,9 @@ public class ImportEmptinessPerTableTests(PostgresFixture postgres)
         {
             var blocks = DataLifecycle.Entities.Single(e => e.Entity == type).BlocksImport;
 
-            var empty = await host.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().IsAccountEmptyAsync(userId));
-            var result = await host.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().ImportAsync(userId, EmptyImport));
+            var result = await host.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().ImportAsync(userId, EmptyDocument));
 
-            empty.Should().Be(!blocks, $"{type.Name} BlocksImport is {blocks}");
-            result.Should().Be(blocks ? ImportResult.NotEmpty : ImportResult.Imported, $"{type.Name} BlocksImport is {blocks}");
+            result.Outcome.Should().Be(blocks ? ApplyOutcome.NotEmpty : ApplyOutcome.Applied, $"{type.Name} BlocksImport is {blocks}");
         }
     }
 }
