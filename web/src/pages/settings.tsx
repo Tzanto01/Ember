@@ -447,7 +447,7 @@ export default function SettingsPage() {
       case 'weekly-summary':
         return (
           <WeeklySummaryRow
-            checked={weeklySummary ?? me.discordWeeklySummary !== false}
+            checked={weeklySummary ?? me.discordWeeklySummary}
             onCheckedChange={changeWeeklySummary}
           />
         );
