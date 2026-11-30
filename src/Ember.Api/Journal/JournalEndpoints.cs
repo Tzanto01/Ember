@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ember.Api.Auth;
 using Ember.Api.Hosting;
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
@@ -14,7 +15,11 @@ namespace Ember.Api.Journal;
 /// <summary>The journal for the day, own moods and the private-journal key (contract "Journal for the day", "Private journal").</summary>
 internal static class JournalEndpoints
 {
-    public sealed record EncryptedDto(int? V, string? Iv, string? Ct);
+    public sealed record EncryptedDto(int? V, string? Iv, string? Ct)
+    {
+        /// <summary>The sent value for <see cref="JournalValidation.WriteForm"/>; a missing field becomes one the check refuses.</summary>
+        public EncryptedValue ToValue() => new(V ?? 0, Iv ?? "", Ct ?? "");
+    }
     public sealed record DayNoteRequest(string? Text = null, [property: JsonConverter(typeof(LegacyIds.KeyConverter))] string? Mood = null,
         EncryptedDto? Encrypted = null);
     public sealed record HabitNoteRequest(string? Text = null, EncryptedDto? Encrypted = null);
@@ -25,7 +30,14 @@ internal static class JournalEndpoints
     public sealed record PassphraseRequest(string? Salt, int? Iterations, string? Iv, string? Wrapped);
     public sealed record RecoveryRequest(string? Salt, string? Iv, string? Wrapped);
     public sealed record JournalKeyRequest(PassphraseRequest? Passphrase, RecoveryRequest? Recovery, string? Password = null,
-        int? IfVersion = null);
+        int? IfVersion = null)
+    {
+        /// <summary>The checked key material (<see cref="JournalValidation.ValidKey"/>); a missing field becomes one the check refuses.</summary>
+        public JournalKey? Validate(Dictionary<string, string[]> errors) => JournalValidation.ValidKey(
+            Passphrase is { } p ? new PassphraseWrap(p.Salt ?? "", p.Iterations ?? 0, p.Iv ?? "", p.Wrapped ?? "") : null,
+            Recovery is { } r ? new RecoveryWrap(r.Salt ?? "", r.Iv ?? "", r.Wrapped ?? "") : null,
+            errors);
+    }
 
     /// <summary>A stored ciphertext; Core writes its version, iv and ciphertext together.</summary>
     public sealed record EncryptedBlobDto(int V, string Iv, string Ct);
@@ -85,7 +97,7 @@ internal static class JournalEndpoints
                 return Problems.DayEdit(DayEditResult.BeforeHabitStart)!;
 
             var errors = new Dictionary<string, string[]>();
-            var cipher = JournalValidation.WriteForm(request.Encrypted, request.Text is not null || request.Mood is not null, true,
+            var cipher = JournalValidation.WriteForm(request.Encrypted?.ToValue(), request.Text is not null || request.Mood is not null, true,
                 await journal.GetJournalKeyAsync(userId), errors);
             string? text = null, mood = null;
             if (request.Encrypted is null)
@@ -137,7 +149,7 @@ internal static class JournalEndpoints
                 return Problems.DayEdit(DayEditResult.BeforeHabitStart)!;
 
             var errors = new Dictionary<string, string[]>();
-            var cipher = JournalValidation.WriteForm(request.Encrypted, request.Text is not null, true, await journal.GetJournalKeyAsync(userId),
+            var cipher = JournalValidation.WriteForm(request.Encrypted?.ToValue(), request.Text is not null, true, await journal.GetJournalKeyAsync(userId),
                 errors, JournalLimits.HabitNoteCipherTextLength);
             string? text = null;
             if (request.Encrypted is null)
@@ -173,7 +185,7 @@ internal static class JournalEndpoints
             if (request.Id is { } chosen && !Ids.IsNew(chosen)) return Problems.InvalidId();
 
             var errors = new Dictionary<string, string[]>();
-            var cipher = JournalValidation.WriteForm(request.Encrypted, request.Label is not null || request.Emoji is not null, true,
+            var cipher = JournalValidation.WriteForm(request.Encrypted?.ToValue(), request.Label is not null || request.Emoji is not null, true,
                 await journal.GetJournalKeyAsync(userId), errors);
             string? label = null, emoji = null;
             if (request.Encrypted is null)
@@ -214,7 +226,7 @@ internal static class JournalEndpoints
 
             var errors = new Dictionary<string, string[]>();
             var plaintextGiven = request.Label is not null || emojiGiven;
-            var cipher = JournalValidation.WriteForm(request.Encrypted, plaintextGiven, plaintextGiven, await journal.GetJournalKeyAsync(userId),
+            var cipher = JournalValidation.WriteForm(request.Encrypted?.ToValue(), plaintextGiven, plaintextGiven, await journal.GetJournalKeyAsync(userId),
                 errors);
             string? label = null, emoji = null;
             if (request.Encrypted is null && plaintextGiven)
@@ -243,7 +255,7 @@ internal static class JournalEndpoints
             SignInManager<User> signIn, JournalService journal) =>
         {
             var errors = new Dictionary<string, string[]>();
-            var material = JournalValidation.ValidKey(request, errors);
+            var material = request.Validate(errors);
             if (errors.Count > 0) return Problems.Validation(errors);
 
             var user = await users.GetUserAsync(principal);

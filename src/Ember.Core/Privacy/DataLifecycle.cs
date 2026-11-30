@@ -29,28 +29,6 @@ public enum ExportRule
     Never,
 }
 
-/// <summary>What merging a bot-only account into a web account does with the source's rows.</summary>
-public enum MergeRule
-{
-    /// <summary>Every row moves to the target.</summary>
-    Moves,
-
-    /// <summary>The rows move to the target, except where the target already has the same one.</summary>
-    MovesUnlessTargetHasIt,
-
-    /// <summary>The rows move with the parent row they belong to.</summary>
-    MovesWithParent,
-
-    /// <summary>The rows go with the source account's deletion.</summary>
-    DeletedWithSource,
-
-    /// <summary>The source and target rows are combined into the target's.</summary>
-    Combined,
-
-    /// <summary>The rows aren't keyed to a user, so the merge leaves them as they are.</summary>
-    Untouched,
-}
-
 /// <summary>
 /// Where the data document (format version 3) holds an entity's rows: <paramref name="Path"/> is the section's JSON path (the
 /// account's own lists are nested, as in <c>account.sessions</c>) and <paramref name="RecordType"/> the CSV <c>record_type</c> of its rows.
@@ -61,13 +39,13 @@ public sealed record DocumentSection(string Path, string RecordType);
 /// One entity of the EF model and its place in the data lifecycle: whose it is (<paramref name="Owner"/>, the path to the user),
 /// what a health-data deletion does with it, whether it makes an account non-empty for an import, whether it keeps a stale
 /// unconfirmed email signup from being cleaned up, which exports hold it, where the data document holds it (<paramref name="Section"/>,
-/// null exactly when it is never exported) and what an account merge does with it. <paramref name="MovesOnMerge"/> marks rows a merge
-/// gives to the target as they are, rather than applying them from the source's document.
-/// <paramref name="ExportNote"/> and <paramref name="MergeNote"/> give the detail and, for <see cref="ExportRule.Never"/>, the reason.
+/// null exactly when it is never exported) and whether an account merge gives its rows to the target as they are
+/// (<paramref name="MovesOnMerge"/>); the merge applies everything in the source's document (<see cref="Document.DataApply"/>), and the
+/// rest goes with the source. <paramref name="ExportNote"/> gives the detail and, for <see cref="ExportRule.Never"/>, the reason.
 /// </summary>
 public sealed record UserData(
     Type Entity, string Owner, WithdrawalRule Withdrawal, bool BlocksImport, bool KeepsUnconfirmedSignup, ExportRule Export,
-    string ExportNote, DocumentSection? Section, MergeRule Merge, string MergeNote, bool MovesOnMerge)
+    string ExportNote, DocumentSection? Section, bool MovesOnMerge)
 {
     /// <summary>Whether the rows are health data, deleted when the consent stays withdrawn.</summary>
     public bool HealthData => Withdrawal == WithdrawalRule.Deleted;
@@ -87,89 +65,66 @@ public static class DataLifecycle
         new(typeof(User), "Id", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
             ExportRule.WebAndDiscord, "Settings and consent; email, creation time and Today order in the web export only. Secrets (password hash, email codes) never. "
             + "The document holds the settings in settings and the account state (consent, reminder delivery, two-step flag, Fireside switches) in account.",
-            Section: new("settings", "settings"),
-            MergeRule.Combined,
-            "The target keeps its settings; it takes the source's Discord reminder answer when it has none, the union of seen tips and the "
-            + "source's Fireside settings when its Fireside is off. The source is deleted.",
-            MovesOnMerge: false),
+            Section: new("settings", "settings"), MovesOnMerge: false),
         new(typeof(IdentityUserLogin<Guid>), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: true,
-            ExportRule.WebOnly, "The Discord ID only.", Section: new("account", "account"),
-            MergeRule.Moves, "The Discord login moves; the target has none.", MovesOnMerge: false),
+            ExportRule.WebOnly, "The Discord ID only.", Section: new("account", "account"), MovesOnMerge: false),
         new(typeof(IdentityUserClaim<Guid>), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Unused by Ember.", Section: null, MergeRule.DeletedWithSource, "Unused by Ember.", MovesOnMerge: false),
+            ExportRule.Never, "Unused by Ember.", Section: null, MovesOnMerge: false),
         new(typeof(IdentityUserToken<Guid>), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Authenticator keys and recovery codes are secrets.", Section: null,
-            MergeRule.DeletedWithSource, "A bot-only account has no two-step sign-in.", MovesOnMerge: false),
+            ExportRule.Never, "Authenticator keys and recovery codes are secrets.", Section: null, MovesOnMerge: false),
         new(typeof(Habit), "UserId", WithdrawalRule.Deleted, BlocksImport: true, KeepsUnconfirmedSignup: true,
-            ExportRule.WebAndDiscord, "", Section: new("habits", "habit"),
-            MergeRule.Moves, "The habit limit does not apply.", MovesOnMerge: false),
+            ExportRule.WebAndDiscord, "", Section: new("habits", "habit"), MovesOnMerge: false),
         new(typeof(HabitLog), "Habit.UserId", WithdrawalRule.Deleted, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.WebAndDiscord, "", Section: new("logs", "log"), MergeRule.MovesWithParent, "With its habit.", MovesOnMerge: false),
+            ExportRule.WebAndDiscord, "", Section: new("logs", "log"), MovesOnMerge: false),
         new(typeof(HabitSlip), "Habit.UserId", WithdrawalRule.Deleted, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.WebAndDiscord, "", Section: new("slips", "slip"), MergeRule.MovesWithParent, "With its habit.", MovesOnMerge: false),
+            ExportRule.WebAndDiscord, "", Section: new("slips", "slip"), MovesOnMerge: false),
         new(typeof(MadeItDay), "Habit.UserId", WithdrawalRule.Deleted, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.WebAndDiscord, "", Section: new("madeItDays", "made_it"), MergeRule.MovesWithParent, "With its habit.", MovesOnMerge: false),
+            ExportRule.WebAndDiscord, "", Section: new("madeItDays", "made_it"), MovesOnMerge: false),
         new(typeof(HabitNote), "Habit.UserId", WithdrawalRule.Deleted, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.WebOnly, "", Section: new("habitNotes", "habit_note"), MergeRule.MovesWithParent, "With its habit.", MovesOnMerge: false),
+            ExportRule.WebOnly, "", Section: new("habitNotes", "habit_note"), MovesOnMerge: false),
         new(typeof(DayMark), "UserId", WithdrawalRule.Deleted, BlocksImport: true, KeepsUnconfirmedSignup: true,
-            ExportRule.WebAndDiscord, "", Section: new("dayMarks", "day_mark"),
-            MergeRule.MovesUnlessTargetHasIt, "One per day and kind.", MovesOnMerge: false),
+            ExportRule.WebAndDiscord, "", Section: new("dayMarks", "day_mark"), MovesOnMerge: false),
         new(typeof(DayNote), "UserId", WithdrawalRule.Deleted, BlocksImport: true, KeepsUnconfirmedSignup: true,
-            ExportRule.WebOnly, "", Section: new("dayNotes", "day_note"),
-            MergeRule.MovesUnlessTargetHasIt, "The target's entry wins on a date both have.", MovesOnMerge: false),
+            ExportRule.WebOnly, "", Section: new("dayNotes", "day_note"), MovesOnMerge: false),
         new(typeof(Mood), "UserId", WithdrawalRule.Deleted, BlocksImport: true, KeepsUnconfirmedSignup: true,
-            ExportRule.WebOnly, "", Section: new("moods", "mood"), MergeRule.MovesUnlessTargetHasIt,
-            "A plaintext mood with the same trimmed label (ignoring case) as a target mood is combined into it, unless the source has encrypted entries.",
-            MovesOnMerge: false),
+            ExportRule.WebOnly, "", Section: new("moods", "mood"), MovesOnMerge: false),
         new(typeof(UserHelps), "UserId", WithdrawalRule.Deleted, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.WebOnly, "The ciphertext as stored.", Section: new("helps", "helps"),
-            MergeRule.MovesUnlessTargetHasIt, "Dropped with the source when the target has a list.", MovesOnMerge: false),
+            ExportRule.WebOnly, "The ciphertext as stored.", Section: new("helps", "helps"), MovesOnMerge: false),
         new(typeof(Routine), "UserId", WithdrawalRule.Kept, BlocksImport: true, KeepsUnconfirmedSignup: true,
-            ExportRule.WebAndDiscord, "", Section: new("routines", "routine"),
-            MergeRule.Moves, "After the target's routines, keeping their order; the routine limit does not apply.", MovesOnMerge: false),
+            ExportRule.WebAndDiscord, "", Section: new("routines", "routine"), MovesOnMerge: false),
         new(typeof(JournalKey), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: true,
-            ExportRule.WebOnly, "The wrapped key; the server never has the unwrapped one.", Section: new("journalKey", "journal_key"),
-            MergeRule.Moves, "The merge is refused when both accounts have one.", MovesOnMerge: false),
+            ExportRule.WebOnly, "The wrapped key; the server never has the unwrapped one.", Section: new("journalKey", "journal_key"), MovesOnMerge: false),
         new(typeof(PushSubscription), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: true,
-            ExportRule.WebOnly, "Endpoint, label, enabled and time; keys never.", Section: new("account.pushSubscriptions", "push_subscription"),
-            MergeRule.Moves, "One without a session joins the merging session; kept at most at the per-user limit.", MovesOnMerge: true),
+            ExportRule.WebOnly, "Endpoint, label, enabled and time; keys never.", Section: new("account.pushSubscriptions", "push_subscription"), MovesOnMerge: true),
         new(typeof(ReminderPhone), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.WebOnly, "", Section: new("account.phones", "phone"),
-            MergeRule.Moves, "One without a session joins the merging session; kept at most at the per-user limit.", MovesOnMerge: true),
+            ExportRule.WebOnly, "", Section: new("account.phones", "phone"), MovesOnMerge: true),
         new(typeof(ReminderMessage), "UserId", WithdrawalRule.DeletedWithHabit, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Delivery state of sent reminders.", Section: null, MergeRule.Moves, "", MovesOnMerge: true),
+            ExportRule.Never, "Delivery state of sent reminders.", Section: null, MovesOnMerge: true),
         new(typeof(PushReminder), "UserId", WithdrawalRule.DeletedWithHabit, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Delivery state of sent reminders.", Section: null, MergeRule.Moves, "", MovesOnMerge: true),
+            ExportRule.Never, "Delivery state of sent reminders.", Section: null, MovesOnMerge: true),
         new(typeof(ReminderActionToken), "UserId", WithdrawalRule.DeletedWithHabit, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Only a hash of a one-time token.", Section: null, MergeRule.Moves, "", MovesOnMerge: true),
+            ExportRule.Never, "Only a hash of a one-time token.", Section: null, MovesOnMerge: true),
         new(typeof(AuthSession), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
             ExportRule.WebOnly, "Times, platform, app version and whether a widget key is set (decision D7); the session id (a credential) and the widget key hash never.",
-            Section: new("account.sessions", "session"),
-            MergeRule.DeletedWithSource, "The source's sessions are ended before the merge.", MovesOnMerge: false),
+            Section: new("account.sessions", "session"), MovesOnMerge: false),
         new(typeof(Feedback), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.WebOnly, "Linked reports only (decision D7).", Section: new("account.feedback", "feedback"),
-            MergeRule.Moves, "", MovesOnMerge: true),
+            ExportRule.WebOnly, "Linked reports only (decision D7).", Section: new("account.feedback", "feedback"), MovesOnMerge: true),
         new(typeof(FeedbackImage), "Feedback.UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
             ExportRule.Never, "Kept until Lookout confirmed the report and it is 30 days old, at most 12 months; the operator sends pictures on request.",
-            Section: null, MergeRule.MovesWithParent, "With its feedback.", MovesOnMerge: true),
+            Section: null, MovesOnMerge: true),
         new(typeof(FeedbackIntake), "None (counts only)", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Times and byte counts for the 24-hour limits, not tied to a user.", Section: null, MergeRule.Untouched, "",
-            MovesOnMerge: false),
+            ExportRule.Never, "Times and byte counts for the 24-hour limits, not tied to a user.", Section: null, MovesOnMerge: false),
         new(typeof(FiresideCode), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Fireside codes are never exported.", Section: null, MergeRule.DeletedWithSource, "", MovesOnMerge: false),
+            ExportRule.Never, "Fireside codes are never exported.", Section: null, MovesOnMerge: false),
         new(typeof(FiresideLink), "OwnerId, FriendId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Fireside friends are never exported.", Section: null, MergeRule.MovesUnlessTargetHasIt,
-            "Up to the friend limit, none the target already has; links between the two accounts are dropped.", MovesOnMerge: false),
+            ExportRule.Never, "Fireside friends are never exported.", Section: null, MovesOnMerge: false),
         new(typeof(Warmth), "FromUserId, ToUserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Warmth is never exported.", Section: null,
-            MergeRule.MovesUnlessTargetHasIt, "Between the friends that move; the rest goes with the source.", MovesOnMerge: false),
+            ExportRule.Never, "Warmth is never exported.", Section: null, MovesOnMerge: false),
         new(typeof(LookoutUserRef), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "A pseudonymous reference for the feedback board.", Section: null, MergeRule.Moves, "", MovesOnMerge: true),
+            ExportRule.Never, "A pseudonymous reference for the feedback board.", Section: null, MovesOnMerge: true),
         new(typeof(LookoutOutbox), "UserRef (no foreign key)", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "The queue to the feedback board, keyed by reference, not by user.", Section: null, MergeRule.Untouched, "",
-            MovesOnMerge: false),
+            ExportRule.Never, "The queue to the feedback board, keyed by reference, not by user.", Section: null, MovesOnMerge: false),
         new(typeof(LookoutDiagnostic), "None (anonymous uploads)", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.Never, "Anonymous diagnostics uploads queued for the feedback board, not tied to a user.", Section: null,
-            MergeRule.Untouched, "", MovesOnMerge: false),
+            ExportRule.Never, "Anonymous diagnostics uploads queued for the feedback board, not tied to a user.", Section: null, MovesOnMerge: false),
     ];
 }

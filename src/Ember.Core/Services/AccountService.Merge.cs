@@ -1,6 +1,7 @@
+using Ember.Core.Document;
 using Ember.Core.Models;
 using Ember.Core.Privacy;
-using Microsoft.AspNetCore.Identity;
+using Ember.Core.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ember.Core.Services;
@@ -12,11 +13,13 @@ namespace Ember.Core.Services;
 public partial class AccountService
 {
     /// <summary>
-    /// The entities the registry marks <see cref="MergeRule.Moves"/> whose rows go to the target as they are; the others have their own
-    /// rule below (only the Discord login moves, routines go after the target's, subscriptions and phones join the session and limit).
+    /// The entities the registry marks <see cref="UserData.MovesOnMerge"/> whose rows go to the target as they are; subscriptions and
+    /// phones also join the session and limit, and the reminder bookkeeping of the source's habits and routines is carried across their
+    /// deletion and re-creation by the apply.
     /// </summary>
-    private static readonly Type[] PlainMoves = UserRows.Matching(e => e.Merge == MergeRule.Moves)
-        .Except([typeof(IdentityUserLogin<Guid>), typeof(Routine), typeof(PushSubscription), typeof(ReminderPhone)]).ToArray();
+    private static readonly Type[] PlainMoves = UserRows.Matching(e => e.MovesOnMerge)
+        .Except([typeof(PushSubscription), typeof(ReminderPhone), typeof(ReminderMessage), typeof(PushReminder), typeof(ReminderActionToken)])
+        .ToArray();
 
     /// <summary>
     /// What merging <paramref name="sourceUserId"/> into <paramref name="targetUserId"/> would move, or null when it is no longer a bot-only account
@@ -35,30 +38,31 @@ public partial class AccountService
         var logs = await _db.HabitLogs.CountAsync(l => l.Habit.UserId == sourceUserId, cancellationToken);
         var dayMarks = await _db.DayMarks.CountAsync(m => m.UserId == sourceUserId, cancellationToken);
         var (moving, sourceFriends) = await _fireside.FiresideMovesAsync(targetUserId, sourceUserId, cancellationToken);
-        return new MergePreview(habitNames.Count, logs, dayMarks, habitNames, sourceFriends - moving.Count);
+        return new MergePreview(habitNames.Count, logs, dayMarks, habitNames, sourceFriends - moving.Count,
+            await KeptNoteDatesAsync(targetUserId, sourceUserId, cancellationToken));
     }
 
     /// <summary>
-    /// In one transaction, after locking both user rows and re-checking that the source is still a bot-only account
-    /// owning the Discord login and the target still has no Discord login: moves the source's habits (with their logs),
-    /// routines, day marks (one per day and kind when both have it), journal entries (the target's wins on a date both have),
-    /// own moods, journal key, push subscriptions and phones (one without a session joins <paramref name="sessionId"/>; each kept at
-    /// most at its per-user limit), feedback, Lookout refs and Discord login to the target, gives the target the source's Discord reminder answer
-    /// (<see cref="User.DiscordReminders"/>, <see cref="User.DiscordRemindersAskedAt"/>) when the target has none and the union of both
-    /// accounts' <see cref="UserSettings.TipsSeen"/>, merges Fireside (<see cref="FiresideService.MergeFiresideAsync"/>), deletes the source and gives
-    /// the target a new security stamp. A plaintext source mood whose trimmed label matches a plaintext target mood
-    /// (ignoring case) is combined into it: the source's entries pointing at it point at the target's mood and the source mood
-    /// is dropped (skipped when the source has encrypted entries, which may reference it inside the ciphertext).
-    /// Moved routines go after the target's own, keeping their order. The habit and routine limits do not apply. The target's settings are kept; the caller reschedules the target's reminders. Returns <see cref="AccountMergeResult.JournalConflict"/>
-    /// without changes when both accounts have a journal key, and <see cref="AccountMergeResult.ConsentRequired"/> without changes when the
-    /// target hasn't agreed to the current health-data consent, checked under the row locks. After a merge it stops tracking every entity
-    /// of the database context, since the merge writes past it, so reads later in the same scope (the target user) see the merged account.
+    /// In one transaction: locks both user rows; re-checks that the source is still a bot-only account owning the Discord login
+    /// (<see cref="IsMergeableSourceAsync"/>), that the target still has no Discord login and has agreed to the current health-data
+    /// consent, and that not both accounts have a journal key; builds the source's data document (<see cref="DataDocumentBuilder"/>);
+    /// moves the Discord login, the rows the registry marks <see cref="UserData.MovesOnMerge"/> (push subscriptions and phones without a
+    /// session join <paramref name="sessionId"/>, each kept at most at its per-user limit), the source's Discord reminder answer
+    /// (<see cref="User.DiscordReminders"/>, <see cref="User.DiscordRemindersAskedAt"/>) when the target has none, and Fireside
+    /// (<see cref="FiresideService.MergeFiresideAsync"/>); deletes the source; applies its document in <see cref="ApplyMode.Merge"/>
+    /// (<see cref="DataApply"/>: ids kept, the target's settings kept with the seen tips combined, a day both hold combined, plain moods
+    /// with the same label combined, the source's routines after the target's, no habit or routine limit); and gives the target a new
+    /// security stamp. Returns <see cref="AccountMergeResult.JournalConflict"/>, <see cref="AccountMergeResult.ConsentRequired"/>,
+    /// <see cref="AccountMergeResult.Conflict"/> or <see cref="AccountMergeResult.Invalid"/> without changes. On a merge it stops tracking
+    /// every entity of the database context, since the merge writes past it, so reads later in the same scope see the merged account;
+    /// the caller reschedules the target's reminders.
     /// </summary>
-    public async Task<AccountMergeResult> MergeBotOnlyAccountAsync(Guid targetUserId, Guid sourceUserId, ulong discordUserId,
+    public async Task<AccountMerge> MergeBotOnlyAccountAsync(Guid targetUserId, Guid sourceUserId, ulong discordUserId,
         Guid? sessionId = null, CancellationToken cancellationToken = default)
     {
-        if (targetUserId == sourceUserId) return AccountMergeResult.Conflict;
+        if (targetUserId == sourceUserId) return AccountMerge.Of(AccountMergeResult.Conflict);
 
+        IReadOnlyList<DateOnly> keptNoteDates;
         await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
         {
             await _db.Database.ExecuteSqlAsync(
@@ -67,71 +71,55 @@ public partial class AccountService
             if (!await _db.Users.AnyAsync(u => u.Id == targetUserId, cancellationToken)
                 || await _db.UserLogins.AnyAsync(l => l.UserId == targetUserId && l.LoginProvider == DiscordLogin.Provider, cancellationToken)
                 || !await IsMergeableSourceAsync(sourceUserId, discordUserId, cancellationToken))
-                return AccountMergeResult.Conflict;
-            if (!await _consent.HasHealthDataConsentAsync(targetUserId)) return AccountMergeResult.ConsentRequired;
-
+                return AccountMerge.Of(AccountMergeResult.Conflict);
+            if (!await _consent.HasHealthDataConsentAsync(targetUserId)) return AccountMerge.Of(AccountMergeResult.ConsentRequired);
             if (await _db.JournalKeys.CountAsync(k => k.UserId == targetUserId || k.UserId == sourceUserId, cancellationToken) == 2)
-                return AccountMergeResult.JournalConflict;
+                return AccountMerge.Of(AccountMergeResult.JournalConflict);
 
-            var routineOffset = (await _db.Routines.Where(r => r.UserId == targetUserId)
-                .MaxAsync(r => (int?)r.Position, cancellationToken) ?? -1) + 1;
-            await _db.Routines
-                .Where(r => r.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(r => r.UserId, targetUserId)
-                    .SetProperty(r => r.Position, r => r.Position + routineOffset), cancellationToken);
+            var document = (await DataDocumentBuilder.BuildAsync(_db, sourceUserId, cancellationToken: cancellationToken))!;
 
-            await MergeMoodsAsync(targetUserId, sourceUserId, cancellationToken);
-
-            await _db.DayNotes
-                .Where(n => n.UserId == sourceUserId && _db.DayNotes.Any(t => t.UserId == targetUserId && t.Date == n.Date))
-                .ExecuteDeleteAsync(cancellationToken);
-            await _db.DayNotes
-                .Where(n => n.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(n => n.UserId, targetUserId), cancellationToken);
-
-            await _db.UserHelps
-                .Where(h => h.UserId == sourceUserId && !_db.UserHelps.Any(t => t.UserId == targetUserId))
-                .ExecuteUpdateAsync(s => s.SetProperty(h => h.UserId, targetUserId), cancellationToken);
-
-            await _db.DayMarks
-                .Where(m => m.UserId == sourceUserId
-                    && _db.DayMarks.Any(t => t.UserId == targetUserId && t.Date == m.Date && t.Kind == m.Kind))
-                .ExecuteDeleteAsync(cancellationToken);
-            await _db.DayMarks
-                .Where(m => m.UserId == sourceUserId)
-                .ExecuteUpdateAsync(s => s.SetProperty(m => m.UserId, targetUserId), cancellationToken);
-
+            var key = DiscordLogin.Key(discordUserId);
+            await _db.UserLogins
+                .Where(l => l.LoginProvider == DiscordLogin.Provider && l.ProviderKey == key)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.UserId, targetUserId), cancellationToken);
+            await UserRows.MoveAsync(_db, PlainMoves, sourceUserId, targetUserId, cancellationToken);
             await _db.PushSubscriptions
                 .Where(s => s.UserId == sourceUserId)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.UserId, targetUserId).SetProperty(p => p.SessionId, p => p.SessionId ?? sessionId), cancellationToken);
             await _reminders.TrimPushSubscriptionsAsync(targetUserId, cancellationToken);
-
             await _db.ReminderPhones
                 .Where(p => p.UserId == sourceUserId)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.UserId, targetUserId).SetProperty(p => p.SessionId, p => p.SessionId ?? sessionId), cancellationToken);
             await _reminders.TrimReminderPhonesAsync(targetUserId, cancellationToken);
+            var reminderMessages = await _db.ReminderMessages.AsNoTracking().Where(m => m.UserId == sourceUserId).ToListAsync(cancellationToken);
+            var pushReminders = await _db.PushReminders.AsNoTracking().Where(r => r.UserId == sourceUserId).ToListAsync(cancellationToken);
+            var actionTokens = await _db.ReminderActionTokens.AsNoTracking().Where(t => t.UserId == sourceUserId).ToListAsync(cancellationToken);
 
             var source = await _db.Users.Where(u => u.Id == sourceUserId)
-                .Select(u => new { u.DiscordReminders, u.DiscordRemindersAskedAt, u.Settings.TipsSeen })
+                .Select(u => new { u.DiscordReminders, u.DiscordRemindersAskedAt })
                 .FirstAsync(cancellationToken);
             await _db.Users
                 .Where(u => u.Id == targetUserId && u.DiscordReminders == null)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(u => u.DiscordReminders, source.DiscordReminders)
                     .SetProperty(u => u.DiscordRemindersAskedAt, source.DiscordRemindersAskedAt), cancellationToken);
-            foreach (var tip in source.TipsSeen) await _settings.MarkTipSeenAsync(targetUserId, tip);
-
-            var key = DiscordLogin.Key(discordUserId);
-            await _db.UserLogins
-                .Where(l => l.LoginProvider == DiscordLogin.Provider && l.ProviderKey == key)
-                .ExecuteUpdateAsync(s => s.SetProperty(l => l.UserId, targetUserId), cancellationToken);
-
-            await UserRows.MoveAsync(_db, PlainMoves, sourceUserId, targetUserId, cancellationToken);
-
             await _fireside.MergeFiresideAsync(targetUserId, sourceUserId, cancellationToken);
 
             await _db.Users.Where(u => u.Id == sourceUserId).ExecuteDeleteAsync(cancellationToken);
+
+            var applied = await Apply.ApplyAsync(targetUserId, document, ApplyMode.Merge, cancellationToken);
+            if (applied.Outcome != ApplyOutcome.Applied)
+            {
+                _db.ChangeTracker.Clear();
+                return AccountMerge.Of(applied.Outcome == ApplyOutcome.Invalid ? AccountMergeResult.Invalid : AccountMergeResult.Conflict);
+            }
+            foreach (var row in reminderMessages) (row.Id, row.UserId) = (0, targetUserId);
+            foreach (var row in pushReminders) (row.Id, row.UserId) = (0, targetUserId);
+            foreach (var row in actionTokens) (row.Id, row.UserId) = (0, targetUserId);
+            _db.ReminderMessages.AddRange(reminderMessages);
+            _db.PushReminders.AddRange(pushReminders);
+            _db.ReminderActionTokens.AddRange(actionTokens);
+            await _db.SaveChangesAsync(cancellationToken);
 
             var securityStamp = Guid.NewGuid().ToString("N").ToUpperInvariant();
             var concurrencyStamp = Guid.NewGuid().ToString();
@@ -142,40 +130,30 @@ public partial class AccountService
                     .SetProperty(u => u.ConcurrencyStamp, concurrencyStamp), cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
+            keptNoteDates = applied.KeptNoteDates;
         }
 
         _db.ChangeTracker.Clear();
-        return AccountMergeResult.Merged;
+        return new AccountMerge(AccountMergeResult.Merged, keptNoteDates);
     }
 
-    private async Task MergeMoodsAsync(Guid targetUserId, Guid sourceUserId, CancellationToken cancellationToken)
+    /// <summary>The days, in order, on which both accounts have a journal entry that a merge would not join (<see cref="DataApply.KeepsTargetNote"/>).</summary>
+    private async Task<List<DateOnly>> KeptNoteDatesAsync(Guid targetUserId, Guid sourceUserId, CancellationToken cancellationToken)
     {
-        if (!await _db.DayNotes.AnyAsync(n => n.UserId == sourceUserId && n.CipherVersion != null, cancellationToken))
-        {
-            var plaintext = await _db.Moods
-                .Where(m => (m.UserId == targetUserId || m.UserId == sourceUserId) && m.CipherVersion == null && m.Label != null)
-                .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
-                .Select(m => new { m.Id, m.UserId, m.Label })
-                .ToListAsync(cancellationToken);
-            foreach (var source in plaintext.Where(m => m.UserId == sourceUserId))
-            {
-                var target = plaintext.FirstOrDefault(m => m.UserId == targetUserId
-                    && string.Equals(m.Label!.Trim(), source.Label!.Trim(), StringComparison.OrdinalIgnoreCase));
-                if (target is null) continue;
-
-                var (from, to) = ($"custom:{source.Id}", $"custom:{target.Id}");
-                await _db.DayNotes
-                    .Where(n => n.UserId == sourceUserId && n.Mood == from)
-                    .ExecuteUpdateAsync(s => s.SetProperty(n => n.Mood, to), cancellationToken);
-                await _db.Moods.Where(m => m.Id == source.Id).ExecuteDeleteAsync(cancellationToken);
-            }
-        }
-
-        await _db.Moods
-            .Where(m => m.UserId == sourceUserId)
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.UserId, targetUserId), cancellationToken);
+        var sourceNotes = await _db.DayNotes.AsNoTracking().Where(n => n.UserId == sourceUserId).ToListAsync(cancellationToken);
+        var dates = sourceNotes.Select(n => n.Date).ToList();
+        var targetNotes = await _db.DayNotes.AsNoTracking().Where(n => n.UserId == targetUserId && dates.Contains(n.Date))
+            .ToDictionaryAsync(n => n.Date, cancellationToken);
+        return sourceNotes
+            .Where(s => targetNotes.TryGetValue(s.Date, out var t) && DataApply.KeepsTargetNote(
+                t.Text, DataApply.Cipher(t.CipherVersion, t.CipherIv, t.CipherText),
+                s.Text, DataApply.Cipher(s.CipherVersion, s.CipherIv, s.CipherText), JournalLimits.TextLength))
+            .Select(n => n.Date)
+            .Order()
+            .ToList();
     }
 
+    /// <summary>Whether <paramref name="sourceUserId"/> is a bot-only account (no password, email or two-step sign-in) owning the Discord login of <paramref name="discordUserId"/>.</summary>
     private async Task<bool> IsMergeableSourceAsync(Guid sourceUserId, ulong discordUserId, CancellationToken cancellationToken)
         => await _db.Users.AnyAsync(u => u.Id == sourceUserId && u.PasswordHash == null && u.Email == null && !u.TwoFactorEnabled, cancellationToken)
            && await _habits.FindDiscordUserAsync(discordUserId, cancellationToken) == sourceUserId;

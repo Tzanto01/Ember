@@ -227,7 +227,7 @@ internal static class ImportEndpoints
         var moodById = new Dictionary<Guid, Mood>();
         foreach (var (m, path) in Items(doc.Moods, "moods", errors))
         {
-            var cipher = JournalValidation.WriteForm(m.Encrypted, m.Label is not null || m.Emoji is not null, true, key, local);
+            var cipher = JournalValidation.WriteForm(m.Encrypted?.ToValue(), m.Label is not null || m.Emoji is not null, true, key, local);
             string? label = null, emoji = null;
             if (m.Encrypted is null)
             {
@@ -254,7 +254,7 @@ internal static class ImportEndpoints
         foreach (var (n, path) in Items(doc.DayNotes, "day_notes", errors))
         {
             var date = ValidDay(n.Date, today, earliestStart, noted, local);
-            var cipher = JournalValidation.WriteForm(n.Encrypted, n.Text is not null || n.Mood is not null, true, key, local);
+            var cipher = JournalValidation.WriteForm(n.Encrypted?.ToValue(), n.Text is not null || n.Mood is not null, true, key, local);
             string? text = null, builtIn = null;
             Mood? custom = null;
             if (n.Encrypted is null)
@@ -292,7 +292,7 @@ internal static class ImportEndpoints
             else if (date > today) local["date"] = ["Can't be after today."];
             else if (habit is not null && date < HabitRules.StartDate(habit, tz)) local["date"] = ["Can't be before the habit's start."];
             else if (habit is not null && !habitNoted.Add((habit, date))) local["date"] = ["Only one note per habit and day."];
-            var cipher = JournalValidation.WriteForm(n.Encrypted, n.Text is not null, true, key, local,
+            var cipher = JournalValidation.WriteForm(n.Encrypted?.ToValue(), n.Text is not null, true, key, local,
                 JournalLimits.HabitNoteCipherTextLength);
             string? text = null;
             if (n.Encrypted is null)
@@ -314,7 +314,7 @@ internal static class ImportEndpoints
         JournalKey? material = null;
         if (doc.JournalKey is { } journalKey)
         {
-            material = JournalValidation.ValidKey(journalKey, local);
+            material = journalKey.Validate(local);
             Nest(errors, "journal_key", local);
         }
 

@@ -1,22 +1,22 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
+using Ember.Core.Document;
 using Ember.Core.Models;
-using Ember.Core.Rules;
 using Ember.Core.Services;
 
-namespace Ember.Api.Journal;
+namespace Ember.Core.Rules;
 
-/// <summary>The field checks of journal writes (day notes, habit notes, moods, the journal key), shared by the journal and import endpoints.</summary>
-internal static class JournalValidation
+/// <summary>The field checks of journal writes (day notes, habit notes, moods, the journal key), shared by the journal endpoints, the import and the data document.</summary>
+public static class JournalValidation
 {
-    internal static readonly HashSet<string> BuiltInMoods = ["low", "meh", "okay", "good", "great"];
+    public static readonly HashSet<string> BuiltInMoods = ["low", "meh", "okay", "good", "great"];
 
     /// <summary>
     /// The validated blob of an encrypted write, or null for a plaintext one. Adds an error when the form isn't allowed now:
     /// encrypted needs a key, plaintext (<paramref name="plaintextWrite"/>) is refused while a key exists and isn't turning off.
     /// </summary>
-    internal static JournalCipher? WriteForm(JournalEndpoints.EncryptedDto? encrypted, bool plaintextGiven, bool plaintextWrite,
+    public static JournalCipher? WriteForm(EncryptedValue? encrypted, bool plaintextGiven, bool plaintextWrite,
         JournalKey? key, Dictionary<string, string[]> errors, int maxCipherTextLength = JournalLimits.CipherTextLength)
     {
         if (encrypted is null)
@@ -34,13 +34,13 @@ internal static class JournalValidation
             ExpectBase64(encrypted.Iv, 12, "encrypted.iv", errors);
             if (encrypted.Ct is null || encrypted.Ct.Length > maxCipherTextLength || Base64Length(encrypted.Ct) is not >= 16)
                 errors["encrypted.ct"] = [$"Must be base64 of at least 16 bytes and at most {maxCipherTextLength} characters."];
-            if (errors.Count == count) return new JournalCipher(1, encrypted.Iv!, encrypted.Ct!);
+            if (errors.Count == count) return new JournalCipher(1, encrypted.Iv, encrypted.Ct!);
         }
         return null;
     }
 
     /// <summary>The id of a <c>custom:&lt;id&gt;</c> mood key in its canonical form.</summary>
-    internal static bool TryParseCustomMood(string mood, out Guid id)
+    public static bool TryParseCustomMood(string mood, out Guid id)
     {
         id = Guid.Empty;
         return mood.StartsWith("custom:", StringComparison.Ordinal)
@@ -49,14 +49,14 @@ internal static class JournalValidation
     }
 
     /// <summary>The trimmed journal text, null when empty; adds an error when it is longer than <paramref name="maxLength"/>.</summary>
-    internal static string? ValidText(string? text, Dictionary<string, string[]> errors, int maxLength = JournalLimits.TextLength)
+    public static string? ValidText(string? text, Dictionary<string, string[]> errors, int maxLength = JournalLimits.TextLength)
     {
         var trimmed = text?.Trim() is { Length: > 0 } t ? t : null;
         if (trimmed?.Length > maxLength) errors["text"] = [$"Must be at most {maxLength} characters."];
         return trimmed;
     }
 
-    internal static string? ValidLabel(string? label, Dictionary<string, string[]> errors)
+    public static string? ValidLabel(string? label, Dictionary<string, string[]> errors)
     {
         var trimmed = label?.Trim();
         if (trimmed is { Length: >= 1 and <= JournalLimits.LabelLength }) return trimmed;
@@ -64,7 +64,7 @@ internal static class JournalValidation
         return null;
     }
 
-    internal static string? ValidEmoji(string? emoji, Dictionary<string, string[]> errors)
+    public static string? ValidEmoji(string? emoji, Dictionary<string, string[]> errors)
     {
         if (emoji is null || IsEmoji(emoji)) return emoji;
         errors["emoji"] = ["Must be a single emoji."];
@@ -79,10 +79,8 @@ internal static class JournalValidation
             && Rune.GetUnicodeCategory(first) is UnicodeCategory.OtherSymbol or UnicodeCategory.ModifierSymbol;
     }
 
-    internal static JournalKey? ValidKey(JournalEndpoints.JournalKeyRequest request, Dictionary<string, string[]> errors)
+    public static JournalKey? ValidKey(PassphraseWrap? passphrase, RecoveryWrap? recovery, Dictionary<string, string[]> errors)
     {
-        var passphrase = request.Passphrase;
-        var recovery = request.Recovery;
         ExpectBase64(passphrase?.Salt, 16, "passphrase.salt", errors);
         if (passphrase?.Iterations is not (>= 600_000 and <= 10_000_000))
             errors["passphrase.iterations"] = ["Must be between 600000 and 10000000."];
@@ -95,13 +93,13 @@ internal static class JournalValidation
 
         return new JournalKey
         {
-            PassphraseSalt = passphrase!.Salt!,
-            PassphraseIterations = passphrase.Iterations!.Value,
-            PassphraseIv = passphrase.Iv!,
-            PassphraseWrapped = passphrase.Wrapped!,
-            RecoverySalt = recovery!.Salt!,
-            RecoveryIv = recovery.Iv!,
-            RecoveryWrapped = recovery.Wrapped!,
+            PassphraseSalt = passphrase!.Salt,
+            PassphraseIterations = passphrase.Iterations,
+            PassphraseIv = passphrase.Iv,
+            PassphraseWrapped = passphrase.Wrapped,
+            RecoverySalt = recovery!.Salt,
+            RecoveryIv = recovery.Iv,
+            RecoveryWrapped = recovery.Wrapped,
         };
     }
 
