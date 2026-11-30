@@ -3,7 +3,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
 import { legacyId } from '@/lib/ids';
+import { LocalStore } from '@/lib/local/store';
+import type { LocalData } from '@/lib/local/types';
 import { type FetchMock, me, mockFetch } from '@/test/test-support';
 
 describe('router guards', () => {
@@ -180,6 +184,23 @@ describe('router guards', () => {
 
     const derived = await legacyId('habit', 12);
     await waitFor(() => expect(url(router)).toBe(`/history/${derived}`));
+  });
+
+  it('opens a link with an int habit id in no-account mode at the habit the device migration renumbered', async () => {
+    (globalThis as unknown as { indexedDB: unknown }).indexedDB = new IDBFactory();
+    const renumbered = '01900000-0000-7000-8000-000000000012';
+    await new LocalStore().replace({
+      profile: { userId: me.id, legacyIds: { habit: { '12': renumbered }, routine: {}, mood: {} } },
+    } as unknown as LocalData);
+    localStorage.setItem('ember.mode', 'local');
+    try {
+      const router = await visit('/history/12');
+      (await mock.next('GET', '/api/me')).respond(200, me);
+
+      await waitFor(() => expect(url(router)).toBe(`/history/${renumbered}`));
+    } finally {
+      localStorage.removeItem('ember.mode');
+    }
   });
 
   it('shows a routine form its way up to Routines, then Today, with the Today tab lit throughout', async () => {

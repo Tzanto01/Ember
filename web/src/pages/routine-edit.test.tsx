@@ -87,6 +87,32 @@ describe('RoutineEditPage (new)', () => {
     expect(router.state.location.pathname).toBe('/routines');
   });
 
+  it('edits the routine an earlier try stored when the form was changed before trying again, so the last try wins', async () => {
+    const user = userEvent.setup();
+    const f = mockFetch();
+    const router = renderNew();
+    await load(f);
+    const name = screen.getByLabelText('Name', { exact: true });
+    await user.type(name, 'Morning');
+
+    await user.click(screen.getByRole('button', { name: 'Create routine' }));
+    const first = await f.next('POST', '/api/routines');
+    const id = (first.body as { id: string }).id;
+    first.fail();
+    await user.click(await screen.findByRole('button', { name: 'Add Walk' }));
+    await user.clear(name);
+    await user.type(name, 'Early');
+    await user.click(screen.getByRole('button', { name: 'Create routine' }));
+    const stored: Routine = { id, name: 'Morning', reminderTime: null, reminderChannels: [], habitIds: [] } as unknown as Routine;
+    (await f.next('POST', '/api/routines')).respond(201, stored);
+
+    const edit = await f.next('PATCH', `/api/routines/${id}`);
+    expect(edit.body).toEqual({ name: 'Early', habitIds: [uid(1)] });
+    edit.respond(200, { ...stored, name: 'Early', habitIds: [uid(1)] });
+    expect(await screen.findByRole('heading', { name: 'Routines' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/routines');
+  });
+
   it('says gently when the routine limit is reached', async () => {
     const user = userEvent.setup();
     const f = mockFetch();

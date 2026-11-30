@@ -36,6 +36,28 @@ function failure(error: unknown, creating = false): FriendlyProblem | null {
   return creating && apiError.status === 409 ? { ...problem, message: t('routines.limit') } : problem;
 }
 
+/** The form's values as sent: the trimmed name, the listed habits and the reminder time ('' for none). */
+interface RoutineValues {
+  name: string;
+  habitIds: string[];
+  reminderTime: string;
+}
+
+/**
+ * The `PATCH /api/routines/{id}` body that brings `routine` to `values`, comparing only its habits in `known`; empty when
+ * nothing changed.
+ */
+function routinePatch(routine: Routine, values: RoutineValues, known: Set<string>): RoutinePatch {
+  const patch: RoutinePatch = {};
+  if (values.name !== routine.name) patch.name = values.name;
+  if (values.habitIds.join() !== routine.habitIds.filter((id) => known.has(id)).join())
+    patch.habitIds = values.habitIds;
+  if (!values.reminderTime && routine.reminderTime !== null) patch.clearReminder = true;
+  else if (values.reminderTime && values.reminderTime !== routine.reminderTime)
+    patch.reminderTime = values.reminderTime;
+  return patch;
+}
+
 interface Feedback {
   tone: NoticeTone;
   text: string;
@@ -67,9 +89,19 @@ export function RoutineDetails({ routine, habits, routines }: RoutineDetailsProp
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
+  const triedCreate = useRef(false);
+
   const save = useMutation({
-    mutationFn: (body: NewRoutine | RoutinePatch) =>
-      routine ? api.updateRoutine(routine.id, body) : api.createRoutine({ ...(body as NewRoutine), id: newId }),
+    mutationFn: async (body: NewRoutine | RoutinePatch) => {
+      if (routine) return api.updateRoutine(routine.id, body);
+      const created = body as NewRoutine;
+      const resent = triedCreate.current;
+      triedCreate.current = true;
+      const saved = await api.createRoutine({ ...created, id: newId });
+      const values = { name: created.name, habitIds: created.habitIds ?? [], reminderTime: created.reminderTime ?? '' };
+      const patch = resent ? routinePatch(saved, values, known) : {};
+      return Object.keys(patch).length ? api.updateRoutine(saved.id, patch) : saved;
+    },
     onSuccess: (saved) => {
       queryClient.setQueryData<Routine[]>(routinesKey, (list) =>
         list && (routine ? list.map((r) => (r.id === saved.id ? saved : r)) : [...list, saved]),
@@ -110,11 +142,7 @@ export function RoutineDetails({ routine, habits, routines }: RoutineDetailsProp
       save.mutate(body);
       return;
     }
-    const patch: RoutinePatch = {};
-    if (trimmed !== routine.name) patch.name = trimmed;
-    if (habitIds.join() !== routine.habitIds.filter((id) => known.has(id)).join()) patch.habitIds = habitIds;
-    if (!reminderTime && routine.reminderTime !== null) patch.clearReminder = true;
-    else if (reminderTime && reminderTime !== routine.reminderTime) patch.reminderTime = reminderTime;
+    const patch = routinePatch(routine, { name: trimmed, habitIds, reminderTime }, known);
     if (Object.keys(patch).length === 0) {
       setFeedback({ tone: 'info', text: t('habitEdit.unchanged') });
       return;

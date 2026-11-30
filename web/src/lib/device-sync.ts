@@ -75,7 +75,7 @@ export class DeviceSync {
     if (!me || this.auth.leaving) return;
     const result = await this.queue
       .replay(me.id, (edit) =>
-        isDayEdit(edit) ? this.api.sendDayEdit(edit, true) : this.api.sendNoteEdit(edit, true),
+        isDayEdit(edit) ? this.api.sendDayEdit(edit, me.id) : this.api.sendNoteEdit(edit, me.id),
       )
       .catch(() => null);
     if (result?.dropped) this.dropped.update((count) => count + result.dropped);
@@ -176,7 +176,7 @@ export class DeviceSync {
   private async checkIn(extra: unknown, tapped: unknown = null): Promise<void> {
     const me = this.auth.me.get() ?? (await this.auth.loadMe().catch(() => null));
     const name = me && extra ? await this.reminders?.checkIn(me.id, me.timezone, extra, this.queue) : null;
-    const habitId = me && tapped ? (await checkInTarget(tapped, me.id))?.habitId : undefined;
+    const habitId = me && tapped ? (await checkInTarget(tapped, me.id, this.reminders?.handOverIds))?.habitId : undefined;
     const letGo = !!habitId && (tapped as { letGo?: unknown }).letGo === true;
     navigate(letGo ? `/history/${habitId}` : habitId ? `/today?habit=${habitId}` : '/today');
     if (name) this.nativeCheckIn.set({ name });

@@ -16,11 +16,12 @@ import { Button } from '@/components/ui/button';
 import { UpdateRequired } from '@/components/update-required';
 import { env } from '@/lib/env';
 import { guest, signedIn } from '@/lib/guards';
-import { type IdKind, isLegacyId, legacyId } from '@/lib/ids';
+import { type IdKind, isLegacyId, isRecordId, legacyId } from '@/lib/ids';
 import type { en } from '@/lib/i18n';
+import { localModeOn } from '@/lib/local/mode';
 import { setNavigator } from '@/lib/navigation';
 import { safeReturnUrl } from '@/lib/return-url';
-import { auth, http } from '@/lib/services';
+import { auth, handOverIds, http } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { useTranslation } from 'react-i18next';
 
@@ -54,14 +55,16 @@ function legal(doc: LegalDoc, title: TitleKey): RouteObject {
 
 /**
  * Sends a link that still names a habit or routine by its int id from before v1.34 (a push, a bookmark, a notification)
- * to the same page under the derived UUID: the `param` path segment, or without one Today's `habit` query.
+ * to the same page under its UUID: the `param` path segment, or without one Today's `habit` query. With an account
+ * that is the derived one; in no-account mode the one the store's own record got ({@link handOverIds}).
  */
 function currentIds(kind: IdKind, param?: string) {
   return async ({ params, request }: LoaderFunctionArgs) => {
     const url = new URL(request.url);
     const raw = param ? params[param] : url.searchParams.get('habit');
     if (!raw || !isLegacyId(raw)) return null;
-    const id = await legacyId(kind, Number(raw));
+    const id = localModeOn() ? await handOverIds(kind, raw) : await legacyId(kind, Number(raw));
+    if (!isRecordId(id)) return null;
     if (param) url.pathname = url.pathname.replace(`/${raw}`, `/${id}`);
     else url.searchParams.set('habit', id);
     return redirect(url.pathname + url.search);

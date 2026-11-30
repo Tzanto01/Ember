@@ -233,6 +233,10 @@ export class JournalService implements JournalApi {
     return moods;
   }
 
+  /**
+   * Adds an own mood. With an `id` kept across tries, a retry that the server answers with the mood an earlier try
+   * stored under it, holding another label or emoji, edits that mood to this try's.
+   */
   async addMood(mood: { id?: string; label: string; emoji: string | null }): Promise<OwnMood> {
     const me = this.requireMe();
     const plain = { label: moodLabel(mood.label), emoji: mood.emoji };
@@ -242,7 +246,10 @@ export class JournalService implements JournalApi {
       ...(key ? { encrypted: await encryptMood(key, plain) } : plain),
     });
     this.bump();
-    return this.readMood(stored, key);
+    const added = await this.readMood(stored, key);
+    return added.label === plain.label && added.emoji === plain.emoji
+      ? added
+      : this.updateMood(added.id, plain);
   }
 
   async updateMood(

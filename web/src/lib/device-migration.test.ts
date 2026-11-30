@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrateDevice } from './device-migration';
 import { type CachedHabits, DeviceStore, type QueueEdit } from './device-store';
 import { isNewId, legacyId } from './ids';
+import { storedIds } from './local/legacy-ids';
 import { LocalStore } from './local/store';
 import type { LocalData } from './local/types';
 
@@ -80,6 +81,8 @@ describe('migrateDevice', () => {
     local = new LocalStore();
   });
 
+  afterEach(() => vi.restoreAllMocks());
+
   it('moves an old device to UUID ids consistently, and a second run changes nothing', async () => {
     await local.replace(oldLocal as unknown as LocalData);
     await deviceStore.addEdit(account, {
@@ -155,6 +158,151 @@ describe('migrateDevice', () => {
     const once = await snapshot(deviceStore, local);
     await migrateDevice(deviceStore, local);
     expect(await snapshot(deviceStore, local)).toEqual(once);
+  });
+
+  it("keeps the no-account store's old ids, so ids handed over later still find its records", async () => {
+    await local.replace(oldLocal as unknown as LocalData);
+
+    await migrateDevice(deviceStore, local);
+
+    const data = (await local.load())!;
+    const walk = data.habits.find((h) => h.name === 'Walk')!.id;
+    const ids = storedIds(local);
+    expect(await ids('habit', '2', device)).toBe(walk);
+    expect(await ids('routine', 1, device)).toBe(data.routines[0]!.id);
+    expect(await ids('mood', '1')).toBe(data.moods[0]!.id);
+    expect(await ids('habit', '9', device)).toBe('9');
+    expect(await ids('habit', '2', account)).toBe(await legacyId('habit', 2));
+  });
+
+  describe('with a no-account user whose cached rows and habit timer still hold int ids', () => {
+    beforeEach(async () => {
+      await local.replace(oldLocal as unknown as LocalData);
+      await deviceStore.saveHabits({
+        userId: device,
+        timeZone: 'Europe/Berlin',
+        habits: [{ id: 2, routineId: null, name: 'Walk' }],
+        routines: [{ id: 1, name: 'Morning', habitIds: [1] }],
+      } as unknown as CachedHabits);
+      await deviceStore.addEdit(account, {
+        habitId: 3,
+        date: '2026-02-04',
+        completed: true,
+      } as unknown as QueueEdit);
+      localStorage.setItem(
+        'ember.habitTimer',
+        JSON.stringify({ userId: device, habitId: 2, name: 'Walk' }),
+      );
+    });
+
+    async function expectRenumbered() {
+      const data = (await local.load())!;
+      const walk = data.habits.find((h) => h.name === 'Walk')!.id;
+      const stretch = data.habits.find((h) => h.name === 'Stretch')!.id;
+      expect(await deviceStore.habits(device)).toMatchObject({
+        habits: [{ id: walk }],
+        routines: [{ id: data.routines[0]!.id, habitIds: [stretch] }],
+      });
+      expect(JSON.parse(localStorage.getItem('ember.habitTimer')!)).toMatchObject({
+        habitId: walk,
+      });
+      expect(await deviceStore.edits(account)).toMatchObject([
+        { habitId: await legacyId('habit', 3) },
+      ]);
+    }
+
+    it('leaves them for the next run when the store update fails, and that run renumbers them', async () => {
+      vi.spyOn(local, 'update').mockRejectedValueOnce(new Error('QuotaExceededError'));
+
+      await migrateDevice(deviceStore, local);
+
+      expect(await deviceStore.habits(device)).toMatchObject({
+        habits: [{ id: 2 }],
+        routines: [{ id: 1, habitIds: [1] }],
+      });
+      expect(JSON.parse(localStorage.getItem('ember.habitTimer')!)).toMatchObject({ habitId: 2 });
+      expect(await deviceStore.edits(account)).toMatchObject([
+        { habitId: await legacyId('habit', 3) },
+      ]);
+
+      await migrateDevice(deviceStore, local);
+
+      await expectRenumbered();
+    });
+
+    it('renumbers them on the next run when this one stopped after renumbering the store', async () => {
+      vi.spyOn(deviceStore, 'everything').mockRejectedValueOnce(new Error('stopped'));
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => {
+        throw new Error('stopped');
+      });
+
+      await migrateDevice(deviceStore, local);
+      vi.restoreAllMocks();
+      expect(JSON.parse(localStorage.getItem('ember.habitTimer')!)).toMatchObject({ habitId: 2 });
+
+      await migrateDevice(deviceStore, local);
+
+      await expectRenumbered();
+    });
+
+    it('changes nothing while the store cannot be read', async () => {
+      const before = await snapshot(deviceStore, local);
+      vi.spyOn(local, 'load').mockRejectedValueOnce(new Error('blocked'));
+
+      await migrateDevice(deviceStore, local);
+
+      expect(await snapshot(deviceStore, local)).toEqual(before);
+    });
+  });
+
+  it('keeps what another tab changed while its run overlapped: a replayed edit stays gone, a newer habit list stays', async () => {
+    await deviceStore.addEdit(account, {
+      habitId: 3,
+      date: '2026-02-04',
+      completed: true,
+    } as unknown as QueueEdit);
+    await deviceStore.saveHabits({
+      userId: account,
+      timeZone: 'Europe/Berlin',
+      habits: [{ id: 3, routineId: null, name: 'Read' }],
+    } as unknown as CachedHabits);
+    const newer = { id: await legacyId('habit', 3), routineId: null, name: 'Read more' };
+    const read = deviceStore.everything.bind(deviceStore);
+    vi.spyOn(deviceStore, 'everything').mockImplementationOnce(async () => {
+      const seen = await read();
+      const otherTab = new DeviceStore();
+      await migrateDevice(otherTab, local);
+      const [replayed] = await otherTab.edits(account);
+      await otherTab.deleteEdit(replayed!.seq);
+      await otherTab.saveHabits({
+        userId: account,
+        timeZone: 'Europe/Berlin',
+        habits: [newer],
+      } as unknown as CachedHabits);
+      return seen;
+    });
+
+    await migrateDevice(deviceStore, local);
+
+    expect(await deviceStore.edits(account)).toEqual([]);
+    expect((await deviceStore.habits(account))!.habits).toEqual([newer]);
+  });
+
+  it('still converts the queue when the browser blocks localStorage', async () => {
+    await deviceStore.addEdit(account, {
+      habitId: 3,
+      date: '2026-02-04',
+      completed: true,
+    } as unknown as QueueEdit);
+    vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+
+    await migrateDevice(deviceStore, local);
+
+    expect(await deviceStore.edits(account)).toMatchObject([
+      { habitId: await legacyId('habit', 3) },
+    ]);
   });
 
   it('leaves a fresh install as it is', async () => {

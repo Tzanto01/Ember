@@ -12,7 +12,9 @@ import {
   HabitFields,
   habitFormValue,
   habitNameError,
+  habitPatch,
   habitTimerError,
+  type HabitFormState,
 } from '@/components/habits/habit-fields';
 import { PictureOffer } from '@/components/habit-visuals/form/picture-offer';
 import {
@@ -65,6 +67,7 @@ export default function HabitNewPage() {
   const [problem, setProblem] = useState<FriendlyProblem | null>(null);
   const submitting = useRef(false);
   const [habitId] = useState(uuidv7);
+  const triedBodies = useRef<string[]>([]);
   const reach = useReminderReach();
   const reminderHash = useReminderSettingsHash();
   const reminders = reach !== 'local';
@@ -75,9 +78,22 @@ export default function HabitNewPage() {
   const silent = localPhone && !phoneOn;
 
   const create = useMutation({
-    mutationFn: async ({ body, ask }: { body: NewHabit; ask: boolean }) => {
+    mutationFn: async ({
+      body,
+      ask,
+      sent,
+    }: {
+      body: NewHabit;
+      ask: boolean;
+      sent: HabitFormState;
+    }) => {
       const allowed = ask ? await allowDeviceReminders() : true;
-      await api.createHabit({ ...body, id: habitId });
+      const json = JSON.stringify(body);
+      const resent = triedBodies.current.some((tried) => tried !== json);
+      triedBodies.current.push(json);
+      const stored = await api.createHabit({ ...body, id: habitId });
+      const patch = resent ? habitPatch(stored, sent, units) : {};
+      if (Object.keys(patch).length) await api.updateHabit(habitId, patch);
       return allowed;
     },
     onSuccess: (allowed) => {
@@ -164,7 +180,11 @@ export default function HabitNewPage() {
     }
     submitting.current = true;
     setProblem(null);
-    create.mutate({ body, ask: !!body.reminderTimes && canAskDevice() });
+    create.mutate({
+      body,
+      ask: !!body.reminderTimes && canAskDevice(),
+      sent: body.reminderTimes ? form : { ...form, reminderTimes: [] },
+    });
   }
 
   const preview = habitFormValue(form);

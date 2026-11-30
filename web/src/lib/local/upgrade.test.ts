@@ -24,6 +24,9 @@ class FakeServer {
   me: Me = { ...baseMe, id: 'account-1' };
   imports: unknown[] = [];
   habitNames: string[] = [];
+  habitCreatedAt: string[] = [];
+  /** The ids the imported habits get, in import order; ints from 1 when unset. */
+  habitIds: string[] | null = null;
   routineNames: string[] = [];
   key: JournalKey | null = null;
   moods = new Map<number, unknown>();
@@ -76,6 +79,7 @@ class FakeServer {
       }
       this.imports.push(body);
       this.habitNames = (body['habits'] as { name: string }[]).map((h) => h.name);
+      this.habitCreatedAt = (body['habits'] as { created_at: string }[]).map((h) => h.created_at);
       this.routineNames = ((body['routines'] ?? []) as { name: string }[]).map((r) => r.name);
       for (const mood of (body['moods'] ?? []) as { label: string; emoji: string | null; archived: boolean }[]) {
         const id = this.nextMood++;
@@ -84,7 +88,15 @@ class FakeServer {
       return this.loseImportAnswer ? call.fail() : call.respond(204);
     }
     if (route === 'GET /api/habits') {
-      return call.respond(200, this.habitNames.map((name, i) => ({ ...habit, id: i + 1, name })));
+      return call.respond(
+        200,
+        this.habitNames.map((name, i) => ({
+          ...habit,
+          id: this.habitIds?.[i] ?? i + 1,
+          name,
+          createdAt: this.habitCreatedAt[i] ?? habit.createdAt,
+        })),
+      );
     }
     if (route === 'GET /api/routines') {
       return call.respond(200, this.routineNames.map((name, i) => ({ id: i + 1, name, reminderTime: null, reminderChannels: [], habitIds: [] })));
@@ -127,9 +139,9 @@ class FakeServer {
       return call.respond(200, note);
     }
     if (route === 'GET /api/day-notes') return call.respond(200, [...this.notes.values()]);
-    const habitNotePut = /^PUT \/api\/habits\/(\d+)\/notes\/(.+)$/.exec(route);
+    const habitNotePut = /^PUT \/api\/habits\/([^/]+)\/notes\/(.+)$/.exec(route);
     if (habitNotePut) {
-      const note = { ...body, habitId: Number(habitNotePut[1]), date: decodeURIComponent(habitNotePut[2]!) };
+      const note = { ...body, habitId: habitNotePut[1], date: decodeURIComponent(habitNotePut[2]!) };
       this.habitNotes.set(`${note.habitId}|${note.date}`, note);
       return call.respond(200, note);
     }
@@ -341,6 +353,27 @@ describe('UpgradeService', () => {
     expect(server.imports[0]).toMatchObject({ habit_notes: [] });
     expect(server.habitNotes.get('1|2026-10-02')).toMatchObject({ encrypted: { v: 1 } });
     for (const call of mock.all.slice(sentBefore)) expect(JSON.stringify(call.body ?? null)).not.toContain(habitNote);
+  });
+
+  it('puts each habit note on the account habit made from its own habit when two habits share a name', async () => {
+    const data = deviceData();
+    const older = data.habits[0]!;
+    const newer = { ...older, id: uid(2), createdAt: '2026-10-01T09:00:00.000Z' };
+    data.habits = [older, newer];
+    data.logs = [];
+    data.habitNotes = [
+      { habitId: older.id, date: '2026-10-02', text: 'Synthetic older note' },
+      { habitId: newer.id, date: '2026-10-03', text: 'Synthetic newer note' },
+    ];
+    await store.replace(data);
+    server.habitIds = [uid(9), uid(8)];
+
+    expect((await upgrade.run({ privateJournal: secret })).ok).toBe(true);
+
+    expect([...server.habitNotes.keys()].sort()).toEqual([
+      `${uid(8)}|2026-10-03`,
+      `${uid(9)}|2026-10-02`,
+    ]);
   });
 
   const callIndex = (route: string) => mock.all.findIndex((c) => `${c.method} ${new URL(c.url, 'http://ember.test').pathname}` === route);

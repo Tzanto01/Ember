@@ -74,6 +74,7 @@ class FakeServer {
     const url = new URL(call.url, 'http://ember.test');
     const path = url.pathname;
     const body = (call.body ?? {}) as {
+      id?: unknown;
       encrypted?: unknown;
       label?: unknown;
       emoji?: unknown;
@@ -147,6 +148,8 @@ class FakeServer {
     }
     if (route === 'GET /api/moods') return call.respond(200, [...this.moods.values()]);
     if (route === 'POST /api/moods') {
+      const existing = typeof body.id === 'string' ? this.moods.get(body.id) : undefined;
+      if (existing) return call.respond(201, existing);
       const stored = { id: uid(this.nextMood++), archived: false, ...body } as StoredMood;
       this.moods.set(stored.id, stored);
       return call.respond(201, stored);
@@ -242,7 +245,7 @@ describe('JournalService', () => {
     await journal.restore();
     const replay = () =>
       queue.replay(baseMe.id, (edit) =>
-        isDayEdit(edit) ? api.sendDayEdit(edit, true) : api.sendNoteEdit(edit, true),
+        isDayEdit(edit) ? api.sendDayEdit(edit, baseMe.id) : api.sendNoteEdit(edit, baseMe.id),
       );
     return { auth, journal, queue, replay };
   }
@@ -443,6 +446,24 @@ describe('JournalService', () => {
     await journal.save('2026-10-30', { text: 'Held since before.', mood: 'custom:7' });
 
     expect(server.notes.get('2026-10-30')).toMatchObject({ mood: `custom:${await legacyId('mood', 7)}` });
+  });
+
+  it('edits the mood an earlier try stored when a retried add with the same id was changed meanwhile, plain and private', async () => {
+    const { journal } = await device();
+    const plain = uid(41);
+    await journal.addMood({ id: plain, label: 'Calm', emoji: null });
+
+    const retried = await journal.addMood({ id: plain, label: 'Calmer', emoji: '🌿' });
+
+    expect(retried).toMatchObject({ id: plain, label: 'Calmer', emoji: '🌿' });
+    expect(server.moods.get(plain)).toMatchObject({ label: 'Calmer', emoji: '🌿' });
+
+    await journal.enable(passphrase, false, loginPassword);
+    const sealed = uid(40);
+    await journal.addMood({ id: sealed, label: 'Foggy', emoji: null });
+
+    expect(await journal.addMood({ id: sealed, label: 'Misty', emoji: null })).toMatchObject({ label: 'Misty' });
+    expect((await journal.moods()).find((m) => m.id === sealed)).toMatchObject({ label: 'Misty' });
   });
 
   it('shows readable entries and counts one that fails to decrypt as hidden', async () => {

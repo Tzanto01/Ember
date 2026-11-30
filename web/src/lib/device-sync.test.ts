@@ -7,6 +7,9 @@ import { AuthService } from './auth';
 import { DeviceStore } from './device-store';
 import { DeviceSync } from './device-sync';
 import { Http } from './http';
+import { storedIds } from './local/legacy-ids';
+import { LocalStore } from './local/store';
+import type { LocalData } from './local/types';
 import { reminderNames } from './native/reminder-names';
 import { type CheerTarget, weeklyCheerOn } from './native/weekly-cheer';
 import { Reminders } from './native/reminders';
@@ -219,7 +222,7 @@ describe('DeviceSync', () => {
       );
       const sync = new DeviceSync(auth, api, queue, reminders);
       sync.start();
-      return { fetch, queue, auth, sync, rebuild };
+      return { fetch, queue, auth, sync, rebuild, device, api };
     }
 
     async function queueFailedEdit(ctx: Awaited<ReturnType<typeof setup>>) {
@@ -240,6 +243,41 @@ describe('DeviceSync', () => {
       await queueFailedEdit(ctx);
 
       window.dispatchEvent(new Event('online'));
+
+      (await ctx.fetch.next('PUT', putUrl)).respond(200, habit);
+      await vi.waitFor(() => expect(ctx.queue.pending.get()).toBe(0));
+    });
+
+    it('sends int ids queued after the device migration (an old tab) under their current ids', async () => {
+      const ctx = await setup(false);
+      await ctx.device.addEdit(me.id, { habitId: '12', date: '2026-11-01', completed: true });
+      await ctx.device.addEdit(me.id, {
+        kind: 'note',
+        date: '2026-11-01',
+        body: { text: 'ok', mood: 'custom:5' },
+      });
+
+      ctx.auth.setMe(me);
+
+      (
+        await ctx.fetch.next('PUT', `/api/habits/${await legacyId('habit', 12)}/days/2026-11-01`)
+      ).respond(200, habit);
+      const note = await ctx.fetch.next('PUT', '/api/day-notes/2026-11-01');
+      expect(note.body).toEqual({ text: 'ok', mood: `custom:${await legacyId('mood', 5)}` });
+      note.respond(200, { date: '2026-11-01', text: 'ok', mood: null });
+      await vi.waitFor(() => expect(ctx.queue.pending.get()).toBe(0));
+    });
+
+    it("sends a no-account user's int ids queued after the device migration under the ids it renumbered them to", async () => {
+      const ctx = await setup(false);
+      const local = new LocalStore();
+      await local.replace({
+        profile: { userId: me.id, legacyIds: { habit: { '12': uid(1) }, routine: {}, mood: {} } },
+      } as unknown as LocalData);
+      ctx.api.handOverIds = storedIds(local);
+      await ctx.device.addEdit(me.id, { habitId: '12', date: '2026-11-01', completed: true });
+
+      ctx.auth.setMe(me);
 
       (await ctx.fetch.next('PUT', putUrl)).respond(200, habit);
       await vi.waitFor(() => expect(ctx.queue.pending.get()).toBe(0));
@@ -515,6 +553,24 @@ describe('DeviceSync', () => {
       (await fetch.next('PUT', `/api/habits/${derived.id}/days/2026-11-01`)).respond(200, derived);
 
       await vi.waitFor(() => expect(paths).toEqual(['/today']));
+    });
+
+    it("checks in and opens a no-account user's widget rows stored with int ids at the habit the device migration renumbered", async () => {
+      const { fetch, paths, reminders } = await setup();
+      const local = new LocalStore();
+      await local.replace({
+        profile: { userId: me.id, legacyIds: { habit: { '12': uid(1) }, routine: {}, mood: {} } },
+      } as unknown as LocalData);
+      reminders.handOverIds = storedIds(local);
+
+      native.listeners.get('widgetTap')?.({ ...today, habitId: '12' });
+      (await fetch.next('GET', '/api/habits')).respond(200, [twice]);
+      (await fetch.next('GET', '/api/routines')).respond(200, []);
+      (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, twice);
+      await vi.waitFor(() => expect(paths).toEqual(['/today']));
+
+      native.listeners.get('widgetTap')?.({ ...today, habitId: '12', open: true });
+      await vi.waitFor(() => expect(paths).toEqual(['/today', `/today?habit=${uid(1)}`]));
     });
 
     it('only opens Today at the habit for a widget tap marked open, writing nothing', async () => {

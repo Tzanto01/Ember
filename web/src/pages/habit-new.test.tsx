@@ -779,6 +779,30 @@ describe('HabitNewPage', () => {
     expect((second.body as { id: unknown }).id).toBe((first.body as { id: unknown }).id);
   });
 
+  it('edits the habit an earlier try stored when the form was changed before trying again, so the last try wins', async () => {
+    const user = userEvent.setup();
+    const fetch = mockFetch();
+    const router = renderPage();
+    (await fetch.next('GET', '/api/habit-templates')).respond(200, [template]);
+    await user.click(await screen.findByRole('button', { name: 'Start from scratch' }));
+    const name = screen.getByLabelText('Name', { exact: true });
+    await user.type(name, 'Stretch');
+
+    await user.click(screen.getByRole('button', { name: 'Create habit' }));
+    const first = await fetch.next('POST', '/api/habits');
+    const id = (first.body as { id: string }).id;
+    first.fail();
+    await user.type(name, ' longer');
+    await user.click(await screen.findByRole('button', { name: 'Create habit' }));
+    (await fetch.next('POST', '/api/habits')).respond(201, { ...habit, id, name: 'Stretch' });
+
+    const edit = await fetch.next('PATCH', `/api/habits/${id}`);
+    expect(edit.body).toEqual({ name: 'Stretch longer' });
+    edit.respond(200, { ...habit, id, name: 'Stretch longer' });
+    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/today');
+  });
+
   it('skips to the form when suggestions fail to load, and asks for a name before sending anything', async () => {
     const user = userEvent.setup();
     const fetch = mockFetch();

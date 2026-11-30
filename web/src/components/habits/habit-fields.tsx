@@ -20,6 +20,7 @@ import {
   type Frequency,
   type Habit,
   type HabitKind,
+  type HabitPatch,
   type HabitPicture,
   type PillSlot,
   type PortionUnit,
@@ -237,6 +238,42 @@ export function habitFormValue(
       frequency === 'weekly' ? 1 : state.timesPerDay,
     ),
   };
+}
+
+/** The `PATCH /api/habits/{id}` body that brings `habit` to `form`: only the changed fields, empty when nothing changed. */
+export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSystem): HabitPatch {
+  const value = habitFormValue(form, units);
+  const patch: HabitPatch = {};
+  if (value.name !== habit.name) patch.name = value.name;
+  if (value.frequency !== habit.frequency) patch.frequency = value.frequency;
+  if (value.frequency === 'weekly' && value.weeklyTarget !== habit.weeklyTarget)
+    patch.weeklyTarget = value.weeklyTarget;
+  if (value.days !== null ? value.days.join() !== (habit.days ?? []).join() : habit.days !== null)
+    patch.days = value.days;
+  if (value.timesPerDay !== habit.timesPerDay) patch.timesPerDay = value.timesPerDay;
+  if (value.timerMinutes === null && habit.timerMinutes) patch.clearTimer = true;
+  else if (value.timerMinutes !== null && value.timerMinutes !== habit.timerMinutes)
+    patch.timerMinutes = value.timerMinutes;
+  const saved = habitToForm(habit, units);
+  if (value.picture === null) {
+    if (saved.picture) patch.clearPicture = true;
+  } else {
+    if (value.picture !== saved.picture) patch.picture = value.picture;
+    const portionChanged =
+      form.portion.trim() !== saved.portion || form.portionUnit !== saved.portionUnit;
+    if (value.portionAmount !== null && (patch.picture || portionChanged)) {
+      patch.portionAmount = value.portionAmount;
+      patch.portionUnit = value.portionUnit;
+    }
+  }
+  if (
+    value.pillSlots !== null &&
+    JSON.stringify(value.pillSlots) !== JSON.stringify(normalizePillSlots(saved.pillSlots))
+  )
+    patch.pillSlots = value.pillSlots;
+  if (value.reminderTimes.join() !== reminderTimesOf(habit).join())
+    patch.reminderTimes = value.reminderTimes;
+  return patch;
 }
 
 const frequencies = [

@@ -7,7 +7,8 @@ import { addDays, isLocalDate } from '../local-date';
 import { localModeOn } from '../local/mode';
 import { type AnyHabit, isLetGo, type LocalDateString, type ReminderDestination, type Routine } from '../models';
 import { type OfflineQueue, shouldDrop } from '../offline-queue';
-import { currentId, isRecordId } from '../ids';
+import { isRecordId } from '../ids';
+import { derivedIds, type HandOverIds } from '../local/legacy-ids';
 import { asApiError } from '../problem';
 import { notificationColor } from '../theme';
 import { reminderNames } from './reminder-names';
@@ -64,15 +65,19 @@ export interface CheckInTarget {
 
 /**
  * `extra` as a check-in for `userId`: a string `userId` equal to it, a record id `habitId` (an int from a notification
- * or widget tap made before v1.34 becomes its {@link legacyId}) and a real `yyyy-MM-dd` `date`; anything else (other
- * user, routine reminder, malformed) is null.
+ * or widget tap made before v1.34 resolves through `ids`) and a real `yyyy-MM-dd` `date`; anything else (other user,
+ * routine reminder, malformed) is null.
  */
-export async function checkInTarget(extra: unknown, userId: string): Promise<CheckInTarget | null> {
+export async function checkInTarget(
+  extra: unknown,
+  userId: string,
+  ids: HandOverIds = derivedIds,
+): Promise<CheckInTarget | null> {
   if (typeof extra !== 'object' || extra === null) return null;
   const { userId: owner, habitId, date } = extra as Record<string, unknown>;
   if (typeof owner !== 'string' || owner !== userId) return null;
   if (typeof date !== 'string' || !isLocalDate(date)) return null;
-  const id = await currentId('habit', habitId);
+  const id = await ids('habit', habitId, owner);
   return isRecordId(id) ? { habitId: id, date } : null;
 }
 
@@ -80,14 +85,15 @@ export async function checkInTarget(extra: unknown, userId: string): Promise<Che
 async function remindedOf(
   extra: unknown,
   userId: string,
+  ids: HandOverIds,
 ): Promise<Pick<PlannedReminder, 'habitId' | 'routineId' | 'date'> | null> {
   if (typeof extra !== 'object' || extra === null || (extra as { timer?: unknown }).timer === true) return null;
-  const habit = await checkInTarget(extra, userId);
+  const habit = await checkInTarget(extra, userId, ids);
   if (habit) return habit;
   const { userId: owner, routineId, date } = extra as Record<string, unknown>;
   if (typeof owner !== 'string' || owner !== userId) return null;
   if (typeof date !== 'string' || !isLocalDate(date)) return null;
-  const id = await currentId('routine', routineId);
+  const id = await ids('routine', routineId, owner);
   return isRecordId(id) ? { routineId: id, date } : null;
 }
 
@@ -107,6 +113,9 @@ export class Reminders {
 
   /** Called when a check-in was queued here without going through {@link ApiClient}; set by the composition root. */
   onCheckIn: ((habitId: string, date: LocalDateString) => void) | null = null;
+
+  /** Resolves the old int ids that notifications and widget taps from before v1.34 carry; set by the composition root. */
+  handOverIds: HandOverIds = derivedIds;
 
   constructor(
     private readonly api: ApiClient,
@@ -223,7 +232,7 @@ export class Reminders {
     extra: unknown,
     queue: OfflineQueue,
   ): Promise<string | null> {
-    const target = await checkInTarget(extra, userId);
+    const target = await checkInTarget(extra, userId, this.handOverIds);
     if (!target || (extra as { timer?: unknown }).timer === true) return null;
     try {
       const loaded = await this.load(userId, timeZone);
@@ -253,7 +262,7 @@ export class Reminders {
       const pending = (
         await Promise.all(
           (Array.isArray(checkIns) ? checkIns : []).map(async (entry) => {
-            const target = await checkInTarget(entry, userId);
+            const target = await checkInTarget(entry, userId, this.handOverIds);
             return target && Number.isSafeInteger(entry.count) && entry.count >= 1 ? [{ target, count: entry.count }] : [];
           }),
         )
@@ -529,7 +538,7 @@ export class Reminders {
         (
           await Promise.all(
             records.map(async ({ id, extra }) => {
-              const reminder = await remindedOf(extra, userId);
+              const reminder = await remindedOf(extra, userId, this.handOverIds);
               return reminder && settled(habits, routines, reminder) ? [id] : [];
             }),
           )
