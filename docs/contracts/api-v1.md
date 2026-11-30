@@ -89,11 +89,12 @@ Shared interface between `src/Ember.Api` (producer, team `api`) and `web/` (cons
 | 403 | `antiforgery` | Missing or wrong `X-XSRF-TOKEN` |
 | 404 | `not_found` | Missing, or belongs to another user (never reveal which) |
 | 409 | `habit_limit` | 25 habits already |
-| 409 | `conflict` | Linking, unlinking or merge not allowed; `detail` is a short user-facing reason |
+| 409 | `conflict` | Linking, unlinking or merge not allowed, or a create's chosen `id` belongs to another account (v1.34); `detail` is a short user-facing reason |
 | 401 | `invalid_code` | An emailed sign-up code that didn't work, for any reason (v1.11) |
 | 410 | `expired` | A reminder action token that can no longer be used (v1.10) |
 | 422 | `before_habit_start` / `in_future` | Day outside the editable range |
-| 426 | `update_required` | The Android app is below the minimum version; the client shows its update screen (v1.33) |
+| 422 | `invalid_id` | A create's chosen `id` isn't a UUIDv7 (v1.34) |
+| 426 | `update_required` | The Android app is below the minimum version, or the request names a habit, routine or mood by an int id; the client shows its update screen (v1.33, v1.34) |
 | 413 | `too_large` | A diagnostics upload whose stored report would be over 64 000 bytes (v1.26) |
 | 429 | `rate_limited` | Too many attempts; `Retry-After` header set |
 | 500 | `internal` | No detail leaks |
@@ -933,8 +934,16 @@ The Discord bot (it shows no tick; its slips still clear the mark through Core) 
 - Habits, routines and moods have UUID ids, written lowercase with dashes (`0192f3c4-5b6a-7c8d-9e0f-1a2b3c4d5e6f`). Every field and key that names one carries that string instead of a number: `id`, `habitId`, `routineId`, `habitIds`, the Today order keys `h:<id>` and `r:<id>`, and the mood key `custom:<id>`. Day facts (logs, slips, made-it days, habit notes, low days, day notes), feedback, Fireside and reminder bookkeeping keep their own ids, which never leave the server.
 - **New records:** a UUIDv7, made by whoever creates the record (a client, the bot or the server).
 - **Existing records:** the UUIDv8 derived from the old int id, `LegacyId(kind, n)`: the first 16 bytes of SHA-256 over the UTF-8 text `ember-legacy:{kind}:{n}` (`kind` is `habit`, `routine` or `mood`, `n` the decimal id), with the version nibble set to 8 and the RFC 9562 variant bits set, read big-endian. `fixtures/legacy-ids-v1.json` holds the shared cases; the server, the web app and the migration all match it. Anything that still holds an old int (a Discord button, a queued offline edit, a push URL, a `custom:<n>` mood inside an encrypted note, a v2 file) computes the new id itself. There is no mapping table and no `legacyId` field on the wire.
-- **Create with an id:** `POST /api/habits`, `POST /api/routines` and `POST /api/moods` take an optional `id`. Missing: the server makes a UUIDv7. Present, it must be a UUIDv7 in the wire form, else 422 `invalid_id`. The same account sending an id it already owns gets that record back (200, nothing changes), so a retried create is harmless. An id that belongs to another account → 409 `conflict` with a generic detail that doesn't say whose it is.
-- **Old clients:** an int (or all-digit) id in a route or body where a UUID belongs → 426 `update_required` (see "Minimum app version v1.33"), never 404, so an offline queue keeps its edits until the app is updated.
+- **Create with an id:** `POST /api/habits`, `POST /api/routines` and `POST /api/moods` take an optional `id`. Missing: the server makes a UUIDv7.
+  - Present, it must be a UUIDv7 (version 7, RFC 9562 variant) with dashes, else 422 `invalid_id`, nothing stored. This check comes before any lookup, so a derived UUIDv8 or a random UUIDv4 is refused the same way whether or not a record has it. `POST /api/moods` checks the health-data consent first, as before.
+  - The same account sending an id it already owns gets the stored record back exactly as a create answers: 201, the same `Location`, the record as stored. The body of the retry is ignored, nothing changes and nothing is stored twice, so a retried create (an offline queue, a lost response) is harmless. A retry still passes the body's validation first, and a retry at the habit, routine or mood limit gets its record, not the limit error.
+  - An id that belongs to another account → 409 `conflict` with the fixed detail "This id can't be used. Make a new one.", the same for every kind and owner, so it says nothing about whose it is.
+  - Two creates racing with the same id end the same way: the database key decides, the loser answers as a retry (its own account) or 409 (another account), and one record is stored.
+- **Old clients:** a habit, routine or mood named by an int id answers 426 `update_required` (see "Minimum app version v1.33"), never 404 or 400, so an offline queue keeps its edits until the app is updated. Nothing is written.
+  - Routes: a path `/api/habits/<digits>`, `/api/routines/<digits>` or `/api/moods/<digits>`, with or without anything after it, any method. Id routes match only a UUID (`{id:guid}`), so an unknown UUID or another account's stays 404 and any other malformed id stays the generic 404.
+  - Bodies: a JSON number or an all-digit string where a habit, routine or mood id belongs (`id`, `habitId`, `habitIds`, `ids`), a Today order key `h:<digits>` or `r:<digits>` (`PUT /api/me/today-order`), and a day note mood `custom:<digits>` (`PUT /api/day-notes/{date}`). Any other id that isn't a UUID with dashes stays 400 `validation`.
+  - Query strings keep their type check: `GET /api/habit-notes?habitId=<digits>` answers 400 `validation`; nothing is queued for a read.
+  - Exempt: `POST /api/me/import`, whose files carry int ids on purpose (see "Export and import" below), and the Fireside routes, whose ids stay ints.
 - **Mood key:** `custom:<uuid>`, 43 characters. A day note's stored mood allows 64.
 - **Export and import (until step 4):** the v2 export writes these ids as UUID strings; `format_version` stays 2. Import reads a file id as either an int (taken as `LegacyId` of its kind) or a UUID string, uses it only to resolve the file's own references (`routine_id`, log `habit_id`, `custom:<id>` in plaintext notes, `settings.today_order`), and still gives every imported habit, routine and mood a new UUIDv7.
 - **Migration `UuidIds`:** one transaction. Each Habits, Routines and Moods row gets `LegacyId` of its int id as its key; the int stays in a nullable `LegacyId` column until step 5. Every foreign key follows its parent, and the stored Today order keys and plaintext `custom:<n>` moods are rewritten in place, keeping their order. `Down` restores the int keys from `LegacyId` and numbers rows created after the migration after the largest one.
