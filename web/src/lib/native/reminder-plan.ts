@@ -1,3 +1,4 @@
+import { compareIds } from '../ids';
 import { addDays, startOfWeek, weekdayIndex } from '../local-date';
 import {
   type AnyHabit,
@@ -18,10 +19,10 @@ export const timerNotificationId = 1;
 export interface PlannedReminder {
   /** Unique within one plan and stable across plans for the same habit or routine, date, time and kind; see {@link reminderId}. */
   id: number;
-  habitId?: number;
-  routineId?: number;
+  habitId?: string;
+  routineId?: string;
   /** For a routine reminder: the members it reminds of, those still pending or partial on `date` and not skipped. */
-  habitIds?: number[];
+  habitIds?: string[];
   date: LocalDateString;
   /** UTC instant in milliseconds. */
   at: number;
@@ -293,7 +294,9 @@ export function planReminders(
   return planned
     .sort(
       (a, b) =>
-        a.at - b.at || (a.habitId ?? 0) - (b.habitId ?? 0) || (a.routineId ?? 0) - (b.routineId ?? 0),
+        a.at - b.at ||
+        compareIds(a.habitId ?? '', b.habitId ?? '') ||
+        compareIds(a.routineId ?? '', b.routineId ?? ''),
     )
     .slice(0, planCap)
     .map((reminder) => {

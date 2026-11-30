@@ -8,7 +8,7 @@ import { Http } from '../http';
 import type { AnyHabit, Habit } from '../models';
 import { OfflineQueue } from '../offline-queue';
 import { Store } from '../store';
-import { type FetchMock, habit, letGoHabit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import { HabitTimer, type TimerNotifier, type TimerRecord } from './habit-timer';
 import { timerSound } from './timer-sound';
 
@@ -18,7 +18,7 @@ const start = Date.parse('2026-11-01T10:00:00Z');
 const walk: Habit = { ...habit, timerMinutes: 30 };
 const record: TimerRecord = {
   userId: 'u1',
-  habitId: 1,
+  habitId: uid(1),
   name: 'Walk',
   minutes: 30,
   date: '2026-11-01',
@@ -191,14 +191,14 @@ describe('HabitTimer', () => {
 
   it('holds one timer: starting another replaces it', () => {
     timer.start(walk);
-    timer.start({ id: 2, name: 'Read', timerMinutes: 10 });
+    timer.start({ id: uid(2), name: 'Read', timerMinutes: 10 });
 
-    expect(timer.view.get()?.record).toMatchObject({ habitId: 2, name: 'Read' });
+    expect(timer.view.get()?.record).toMatchObject({ habitId: uid(2), name: 'Read' });
     expect(notifier.scheduled).toBe(start + 10 * minute);
   });
 
   it.each([null, undefined, 0, 241, 1.5])('starts nothing with a length of %s', (timerMinutes) => {
-    timer.start({ id: 1, name: 'Walk', timerMinutes: timerMinutes as number | null });
+    timer.start({ id: uid(1), name: 'Walk', timerMinutes: timerMinutes as number | null });
     expect(phase()).toBeNull();
   });
 
@@ -301,7 +301,7 @@ describe('HabitTimer', () => {
 
     it.each([
       ['gone', []],
-      ['let-go now', [{ ...letGoHabit, id: 1 }]],
+      ['let-go now', [{ ...letGoHabit, id: uid(1) }]],
     ])('clears when its habit is %s, and takes over a new name', (_case, habits) => {
       timer.start(walk);
       timer.reconcile([{ ...walk, name: 'Stroll' }]);
@@ -407,13 +407,13 @@ describe('HabitTimer', () => {
       const next = { ...walk, today: { ...habit.today, date: '2026-11-02', state: 'done' as const, count: 1 } };
       const offer = timer.offer();
       await answerHabits([next]);
-      (await fetch.next('GET', '/api/habits/1/days?from=2026-11-01&to=2026-11-01')).respond(200, [habit.today]);
+      (await fetch.next('GET', `/api/habits/${uid(1)}/days?from=2026-11-01&to=2026-11-01`)).respond(200, [habit.today]);
       await expect(offer).resolves.toEqual({ canCheckIn: true, yesterday: true });
 
       const done = timer.confirm();
       await answerHabits([next]);
-      (await fetch.next('GET', '/api/habits/1/days?from=2026-11-01&to=2026-11-01')).respond(200, [habit.today]);
-      const put = await fetch.next('PUT', '/api/habits/1/days/2026-11-01');
+      (await fetch.next('GET', `/api/habits/${uid(1)}/days?from=2026-11-01&to=2026-11-01`)).respond(200, [habit.today]);
+      const put = await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
       expect(put.body).toEqual({ completed: true });
       put.respond(200, next);
       await expect(done).resolves.toEqual({ status: 'done' });
@@ -429,7 +429,7 @@ describe('HabitTimer', () => {
     it('checks in once for two taps and clears the timer', async () => {
       const taps = [timer.confirm(), timer.confirm()];
       await answerHabits([walk]);
-      const put = await fetch.next('PUT', '/api/habits/1/days/2026-11-01');
+      const put = await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
       expect(put.body).toEqual({ completed: true });
       put.respond(200, { ...walk, today: { ...habit.today, state: 'done', completed: true, count: 1 } });
 
@@ -443,7 +443,7 @@ describe('HabitTimer', () => {
     it('adds one to the count read right before', async () => {
       const done = timer.confirm();
       await answerHabits([{ ...walk, timesPerDay: 3, today: { ...habit.today, state: 'partial', count: 1 } }]);
-      const put = await fetch.next('PUT', '/api/habits/1/days/2026-11-01');
+      const put = await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
       expect(put.body).toEqual({ count: 2 });
       put.respond(200, { ...walk, timesPerDay: 3, today: { ...habit.today, state: 'partial', count: 2 } });
       await expect(done).resolves.toEqual({ status: 'done' });
@@ -457,7 +457,7 @@ describe('HabitTimer', () => {
     });
 
     it('counts a check-in waiting in the offline queue', async () => {
-      await device.addEdit('u1', { habitId: 1, date: '2026-11-01', completed: null, count: 1 });
+      await device.addEdit('u1', { habitId: uid(1), date: '2026-11-01', completed: null, count: 1 });
       await queue.refreshCount('u1');
       const done = timer.confirm();
       await answerHabits([{ ...walk, timesPerDay: 3 }]);
@@ -470,17 +470,17 @@ describe('HabitTimer', () => {
       await device.saveHabits({ userId: 'u1', timeZone: me.timezone, habits: [walk] });
       const done = timer.confirm();
       (await fetch.next('GET', '/api/habits')).fail();
-      (await fetch.next('PUT', '/api/habits/1/days/2026-11-01')).fail();
+      (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).fail();
 
       await expect(done).resolves.toEqual({ status: 'done' });
-      expect(await device.edits('u1')).toMatchObject([{ habitId: 1, date: '2026-11-01', completed: true }]);
+      expect(await device.edits('u1')).toMatchObject([{ habitId: uid(1), date: '2026-11-01', completed: true }]);
       expect(phase()).toBeNull();
     });
 
     it('is queued offline when the cached list is from before the timer’s day', async () => {
       const older = { ...walk, today: { ...habit.today, date: '2026-10-31', state: 'done' as const, count: 1 } };
       await device.saveHabits({ userId: 'u1', timeZone: me.timezone, habits: [older] });
-      const day = '/api/habits/1/days?from=2026-11-01&to=2026-11-01';
+      const day = `/api/habits/${uid(1)}/days?from=2026-11-01&to=2026-11-01`;
       const offer = timer.offer();
       (await fetch.next('GET', '/api/habits')).fail();
       (await fetch.next('GET', day)).fail();
@@ -489,9 +489,9 @@ describe('HabitTimer', () => {
       const done = timer.confirm();
       (await fetch.next('GET', '/api/habits')).fail();
       (await fetch.next('GET', day)).fail();
-      (await fetch.next('PUT', '/api/habits/1/days/2026-11-01')).fail();
+      (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).fail();
       await expect(done).resolves.toEqual({ status: 'done' });
-      expect(await device.edits('u1')).toMatchObject([{ habitId: 1, date: '2026-11-01', completed: true }]);
+      expect(await device.edits('u1')).toMatchObject([{ habitId: uid(1), date: '2026-11-01', completed: true }]);
     });
 
     it.each([
@@ -503,7 +503,7 @@ describe('HabitTimer', () => {
       await device.saveHabits({ userId: 'u1', timeZone: me.timezone, habits: [newer] });
       const offer = timer.offer();
       (await fetch.next('GET', '/api/habits')).fail();
-      (await fetch.next('GET', '/api/habits/1/days?from=2026-11-01&to=2026-11-01')).fail();
+      (await fetch.next('GET', `/api/habits/${uid(1)}/days?from=2026-11-01&to=2026-11-01`)).fail();
       await expect(offer).resolves.toEqual({ canCheckIn, yesterday: true });
     });
 
@@ -516,7 +516,7 @@ describe('HabitTimer', () => {
     it('keeps the timer when the server refuses', async () => {
       const done = timer.confirm();
       await answerHabits([walk]);
-      (await fetch.next('PUT', '/api/habits/1/days/2026-11-01')).respond(429, {});
+      (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(429, {});
 
       await expect(done).resolves.toMatchObject({ status: 'failed', error: { status: 429 } });
       expect(phase()).toBe('ended');
@@ -534,11 +534,11 @@ describe('HabitTimer', () => {
     });
 
     it('is over after a check-in of that habit and day made elsewhere, and of no other', () => {
-      timer.checkedIn(2, '2026-11-01');
-      timer.checkedIn(1, '2026-10-31');
+      timer.checkedIn(uid(2), '2026-11-01');
+      timer.checkedIn(uid(1), '2026-10-31');
       expect(phase()).toBe('ended');
 
-      timer.checkedIn(1, '2026-11-01');
+      timer.checkedIn(uid(1), '2026-11-01');
       expect(phase()).toBeNull();
     });
   });
@@ -548,20 +548,20 @@ describe('HabitTimer', () => {
     api.onCheckIn = (id, date) => timer.checkedIn(id, date);
     const several = { ...walk, timesPerDay: 3, today: { ...habit.today, state: 'partial' as const, count: 2 } };
     timer.start(walk);
-    timer.checkedIn(1, '2026-11-01');
+    timer.checkedIn(uid(1), '2026-11-01');
     expect(phase()).toBe('running');
     ended();
 
     const listed = api.listHabits();
     await answerHabits([several]);
     await listed;
-    const undone = api.setDayCount(1, '2026-11-01', 1);
-    (await fetch.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, several);
+    const undone = api.setDayCount(uid(1), '2026-11-01', 1);
+    (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, several);
     await undone;
     expect(phase()).toBe('ended');
 
-    const added = api.setDayCount(1, '2026-11-01', 3);
-    (await fetch.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, several);
+    const added = api.setDayCount(uid(1), '2026-11-01', 3);
+    (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, several);
     await added;
     expect(phase()).toBeNull();
   });

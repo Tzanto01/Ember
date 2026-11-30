@@ -22,7 +22,7 @@ import type { ThemeId } from '../theme';
 export interface LocalHabit {
   /** v1.21; missing means `build` (data saved before let-go habits). */
   kind?: HabitKind;
-  id: number;
+  id: string;
   name: string;
   frequency: Frequency;
   /** 1–6 for weekly habits, else null. */
@@ -51,13 +51,13 @@ export interface LocalHabit {
   pausedUntil: LocalDateString | null;
   /** ISO 8601 UTC instant; the local start day is its date in the profile's time zone (as in Core). */
   createdAt: string;
-  routineId: number | null;
+  routineId: string | null;
   routinePosition: number | null;
 }
 
 /** One habit day with a check-in; `completed` is fixed when written (a done day stays done). */
 export interface LocalLog {
-  habitId: number;
+  habitId: string;
   date: LocalDateString;
   completed: boolean;
   count: number;
@@ -67,7 +67,7 @@ export interface LocalLog {
 
 /** The slips of a let-go habit on one day (one record per habit and date, `count` at least 1). */
 export interface LocalSlip {
-  habitId: number;
+  habitId: string;
   date: LocalDateString;
   count: number;
   /** Distinct reason ids in the order they were first given; may be empty. */
@@ -76,19 +76,19 @@ export interface LocalSlip {
 
 /** A let-go habit's "made it" mark on one day (v1.24; one record per habit and date). */
 export interface LocalMadeItDay {
-  habitId: number;
+  habitId: string;
   date: LocalDateString;
 }
 
 export interface LocalRoutine {
-  id: number;
+  id: string;
   name: string;
   reminderTime: TimeOfDay | null;
   reminderChannels: ReminderChannel[];
 }
 
 export interface LocalMood {
-  id: number;
+  id: string;
   label: string;
   emoji: string | null;
   archived: boolean;
@@ -102,7 +102,7 @@ export interface LocalNote {
 
 /** A short note on one habit's day (plaintext; no-account mode has no private journal). */
 export interface LocalHabitNote {
-  habitId: number;
+  habitId: string;
   date: LocalDateString;
   text: string;
 }
@@ -141,8 +141,6 @@ export interface LocalProfile {
   lastBackupAt: string | null;
   /** ISO instant until which the backup reminder stays quiet, or null. */
   backupReminderSnoozedUntil: string | null;
-  /** Next id per kind; ids are never reused on this device. */
-  nextIds: { habit: number; routine: number; mood: number };
 }
 
 /** Everything no-account mode keeps, stored as one IndexedDB record so every write is all or nothing. */
@@ -180,9 +178,9 @@ export interface UpgradeProgress {
   /** Everything moved and the device data is gone; only the recovery code waits to be acknowledged. */
   finished?: boolean;
   /** Private journal: device mood id to account mood id. */
-  moodIds: Record<string, number>;
+  moodIds: Record<string, string>;
   /** Private journal: device ids of archived moods already archived in the account. */
-  archivedMoods: number[];
+  archivedMoods: string[];
   /** Private journal: dates of entries already saved in the account. */
   notesDone: string[];
   /** Private journal: `<device habit id>|<date>` of habit notes already saved in the account; missing reads as none. */

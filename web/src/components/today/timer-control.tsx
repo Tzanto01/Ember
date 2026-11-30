@@ -20,7 +20,7 @@ export function timeLeftText(ms: number): string {
 }
 
 /** Focuses the timer's first control, or the habit's check button once the row has none. */
-function focusControl(root: HTMLElement | null, habitId: number): void {
+function focusControl(root: HTMLElement | null, habitId: string): void {
   (root?.querySelector('button') ?? document.getElementById(checkButtonId(habitId)))?.focus();
 }
 

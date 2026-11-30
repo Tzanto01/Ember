@@ -1,3 +1,4 @@
+import { uid } from '@/test/test-support';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../../../docs/contracts/fixtures/letgo-v1.json';
 import { habitView, letGoDays } from './rules';
@@ -16,12 +17,11 @@ function toLocalData(c: FixtureCase): LocalData {
       createdAt: '2026-01-01T00:00:00Z',
       lastBackupAt: null,
       backupReminderSnoozedUntil: null,
-      nextIds: { habit: 2, routine: 1, mood: 1 },
     },
     habits: [
       {
         kind: 'letGo',
-        id: 1,
+        id: uid(1),
         name: 'Let go',
         frequency: 'daily',
         weeklyTarget: null,
@@ -37,8 +37,8 @@ function toLocalData(c: FixtureCase): LocalData {
       },
     ],
     logs: [],
-    slips: c.habit.slips.map((s) => ({ habitId: 1, date: s.date, count: s.count, reasons: s.reasons as SlipReason[] })),
-    madeIt: c.habit.madeIt.map((date) => ({ habitId: 1, date })),
+    slips: c.habit.slips.map((s) => ({ habitId: uid(1), date: s.date, count: s.count, reasons: s.reasons as SlipReason[] })),
+    madeIt: c.habit.madeIt.map((date) => ({ habitId: uid(1), date })),
     lowDays: [],
     routines: [],
     moods: [],
@@ -53,9 +53,9 @@ describe('client let-go rules match the shared let-go fixture', () => {
 
   it.each(fixture.cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const data = toLocalData(c);
-    const view = habitView(data, 1, c.today);
+    const view = habitView(data, uid(1), c.today);
 
-    expect(letGoDays(data, 1, c.from, c.today)).toEqual(c.expected.days);
+    expect(letGoDays(data, uid(1), c.from, c.today)).toEqual(c.expected.days);
     expect(view.stats).toEqual(c.expected.stats);
     expect(view.today).toEqual(c.expected.today);
     expect(view.kind).toBe('letGo');

@@ -1,5 +1,6 @@
 import type { EncryptedBlob, JournalKey, LocalDateString, MoodKey } from '../models';
 import { type HelpItem, type HelpsList, maxHelps, maxHelpText } from '../helps/types';
+import { currentMood } from '../ids';
 import { WrongSecretError } from './types';
 import { t } from '../i18n';
 
@@ -250,7 +251,10 @@ export function encryptNote(
   return seal(key, { text: note.text, mood: note.mood }, noteAad(date));
 }
 
-/** Decrypts a day's entry stored for `date`. Rejects when it was sealed for another day, key or kind. */
+/**
+ * Decrypts a day's entry stored for `date`, its mood as it is now ({@link currentMood}). Rejects when it was sealed for
+ * another day, key or kind.
+ */
 export async function decryptNote(
   key: CryptoKey,
   date: LocalDateString,
@@ -258,7 +262,7 @@ export async function decryptNote(
 ): Promise<{ text: string | null; mood: MoodKey | null }> {
   const { text, mood } = await open(key, blob, noteAad(date));
   if (!stringOrNull(text) || !stringOrNull(mood)) throw new Error('Unexpected payload.');
-  return { text, mood: mood as MoodKey | null };
+  return { text, mood: await currentMood(mood as MoodKey | null) };
 }
 
 /** Encrypts a habit's note for `date`; the AAD binds it to the kind and `date` (not the habit, whose id changes on import). */

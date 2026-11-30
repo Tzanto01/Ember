@@ -193,12 +193,12 @@ export function rememberNotTodayOpen(open: boolean): void {
 }
 
 /** The routines open on Today on this device; every other routine shows as one closed row. */
-export function openRoutines(): Set<number> {
-  return new Set((read(routinesOpenKey) ?? '').split(',').filter(Boolean).map(Number));
+export function openRoutines(): Set<string> {
+  return new Set((read(routinesOpenKey) ?? '').split(',').filter(Boolean));
 }
 
 /** Remembers on this device whether a routine is open on Today. */
-export function rememberRoutineOpen(id: number, open: boolean): void {
+export function rememberRoutineOpen(id: string, open: boolean): void {
   const ids = openRoutines();
   if (open) ids.add(id);
   else ids.delete(id);

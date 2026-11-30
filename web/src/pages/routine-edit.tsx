@@ -10,6 +10,7 @@ import { RoutineDelete, RoutineDetails } from '@/components/routines/routine-sec
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
+import { isRecordId } from '@/lib/ids';
 import { buildHabits, type Routine } from '@/lib/models';
 import { asApiError, problemToMessage } from '@/lib/problem';
 import { routineHabitsKey, routinesKey } from '@/lib/query-keys';
@@ -20,8 +21,8 @@ export default function RoutineEditPage() {
   const { t } = useTranslation();
   const raw = useParams()['id'];
   const creating = raw === undefined;
-  const id = Number(raw);
-  const valid = creating || (Number.isInteger(id) && id > 0);
+  const id = raw ?? '';
+  const valid = creating || isRecordId(id);
   const queryClient = useQueryClient();
   const routines = useQuery({ queryKey: routinesKey, queryFn: () => api.listRoutines(), enabled: valid });
   const habits = useQuery({ queryKey: routineHabitsKey, queryFn: async () => buildHabits(await api.listHabits()), enabled: valid });

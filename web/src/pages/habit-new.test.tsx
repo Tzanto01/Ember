@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '@/lib/env';
 import type { HabitTemplate } from '@/lib/models';
 import { auth, localMode, push } from '@/lib/services';
-import { type FetchMock, habit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, me, mockFetch, newId } from '@/test/test-support';
 import HabitNewPage from './habit-new';
 
 vi.mock('@/lib/env', async (original) => ({
@@ -127,6 +127,8 @@ describe('HabitNewPage', () => {
       await user.click(screen.getByRole('button', { name: 'Create habit' }));
 
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+
+        id: newId,
         name: 'Water',
         frequency: 'daily',
         timesPerDay: 2,
@@ -228,6 +230,8 @@ describe('HabitNewPage', () => {
       await create(user);
 
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+
+        id: newId,
         name: 'Drink water',
         frequency: 'daily',
         timesPerDay: 7,
@@ -250,6 +254,8 @@ describe('HabitNewPage', () => {
       await create(user);
 
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+
+        id: newId,
         name: 'Drink water',
         frequency: 'daily',
         timesPerDay: 1,
@@ -452,6 +458,7 @@ describe('HabitNewPage', () => {
       expect(screen.getByRole('button', { name: 'Try the shelf' })).toBeInTheDocument();
       await create(user);
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+        id: newId,
         name: 'Read a page',
         frequency: 'daily',
         timesPerDay: 1,
@@ -492,6 +499,7 @@ describe('HabitNewPage', () => {
       await user.click(screen.getByRole('button', { name: 'Create habit' }));
       const post = await fetch.next('POST', '/api/habits');
       expect(post.body).toEqual({
+        id: newId,
         name: 'Walk',
         frequency: 'daily',
         timesPerDay: 1,
@@ -551,6 +559,7 @@ describe('HabitNewPage', () => {
       expect(screen.queryByRole('checkbox')).toBeNull();
       const first = await createWith(fetch, 'Water', '08:00');
       expect(first.body).toEqual({
+        id: newId,
         name: 'Water',
         frequency: 'daily',
         timesPerDay: 1,
@@ -602,6 +611,8 @@ describe('HabitNewPage', () => {
       await user().click(screen.getByRole('button', { name: 'Create habit' }));
 
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+
+        id: newId,
         name: 'Water',
         frequency: 'daily',
         timesPerDay: 1,
@@ -626,6 +637,7 @@ describe('HabitNewPage', () => {
 
       const create = await fetch.next('POST', '/api/habits');
       expect(create.body).toEqual({
+        id: newId,
         name: 'Coffee after 3pm',
         kind: 'letGo',
         frequency: 'daily',
@@ -652,6 +664,7 @@ describe('HabitNewPage', () => {
 
       const create = await fetch.next('POST', '/api/habits');
       expect(create.body).toEqual({
+        id: newId,
         name: 'Scrolling',
         kind: 'letGo',
         frequency: 'daily',
@@ -691,6 +704,8 @@ describe('HabitNewPage', () => {
       await user.click(screen.getByRole('button', { name: 'Create habit' }));
 
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+
+        id: newId,
         name: '🌙 Social-media-free evenings',
         kind: 'letGo',
         frequency: 'daily',
@@ -734,6 +749,7 @@ describe('HabitNewPage', () => {
 
     const create = await fetch.next('POST', '/api/habits');
     expect(create.body).toEqual({
+      id: newId,
       name: 'Stretch',
       frequency: 'weekly',
       weeklyTarget: 4,
@@ -743,6 +759,24 @@ describe('HabitNewPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/today');
+  });
+
+  it('sends the same new id again when a create is tried again, so the habit is stored once', async () => {
+    const user = userEvent.setup();
+    const fetch = mockFetch();
+    renderPage();
+    (await fetch.next('GET', '/api/habit-templates')).respond(200, [template]);
+    await user.click(await screen.findByRole('button', { name: 'Start from scratch' }));
+    await user.type(screen.getByLabelText('Name', { exact: true }), 'Stretch');
+
+    await user.click(screen.getByRole('button', { name: 'Create habit' }));
+    const first = await fetch.next('POST', '/api/habits');
+    first.respond(500);
+    await user.click(await screen.findByRole('button', { name: 'Create habit' }));
+    const second = await fetch.next('POST', '/api/habits');
+
+    expect((first.body as { id: unknown }).id).toEqual(newId);
+    expect((second.body as { id: unknown }).id).toBe((first.body as { id: unknown }).id);
   });
 
   it('skips to the form when suggestions fail to load, and asks for a name before sending anything', async () => {
@@ -787,6 +821,8 @@ describe('HabitNewPage', () => {
     await user.click(screen.getByRole('button', { name: 'Create habit' }));
 
     expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+
+      id: newId,
       name: 'Water',
       frequency: 'weekdays',
       days: ['mon', 'tue', 'wed', 'thu'],
@@ -842,7 +878,8 @@ describe('HabitNewPage', () => {
     await user.click(screen.getByRole('button', { name: 'Create habit' }));
 
     const create = await fetch.next('POST', '/api/habits');
-    expect(create.body).toEqual({ name: 'Water', frequency: 'daily', timesPerDay: 1 });
+    expect(create.body).toEqual({
+      id: newId, name: 'Water', frequency: 'daily', timesPerDay: 1 });
     create.respond(400, {
       type: 'validation',
       errors: { timesPerDay: ['Choose 1 to 10 times a day.'] },
@@ -903,6 +940,8 @@ describe('HabitNewPage', () => {
     await user.click(screen.getByRole('button', { name: 'Create habit' }));
 
     expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+
+      id: newId,
       name: 'Walk',
       frequency: 'daily',
       timesPerDay: 1,

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnyHabit, Habit, Me, ReminderDestination, Routine, WeeklyStats } from '@/lib/models';
 import { findGuideTarget } from '@/lib/guide/highlight';
 import { auth, backup, deviceSync, localMode } from '@/lib/services';
-import { type FetchMock, habit, letGoHabit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import TodayPage from './today';
 
 vi.mock('@/lib/services', async (original) => {
@@ -132,7 +132,7 @@ describe('TodayPage', () => {
     expect(button).toHaveAttribute('aria-pressed', 'false');
 
     await userEvent.click(button);
-    const put = await f.next('PUT', '/api/habits/1/days/2026-11-01');
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
     expect(put.body).toEqual({ completed: true });
     expect(button).toHaveAttribute('aria-pressed', 'true');
 
@@ -146,7 +146,7 @@ describe('TodayPage', () => {
     await answerLoad(f, [habit]);
     await userEvent.click(await checkButton());
 
-    (await f.next('PUT', '/api/habits/1/days/2026-11-01')).respond(500, { title: 'Server error' });
+    (await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(500, { title: 'Server error' });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Your check-in for Walk didn't save",
@@ -159,7 +159,7 @@ describe('TodayPage', () => {
     renderToday();
     await answerLoad(f, [habit]);
     await userEvent.click(await checkButton());
-    const put = await f.next('PUT', '/api/habits/1/days/2026-11-01');
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
 
     act(() => deviceSync.synced.update((n) => n + 1));
     await answerLoad(f, [doneHabit], {
@@ -189,7 +189,7 @@ describe('TodayPage', () => {
 
   it("plays the theme's reward only after the user's own tap, never on first render", async () => {
     document.documentElement.style.setProperty('--ember-reward', 'glow');
-    const read = { ...habit, id: 2, name: 'Read', today: { ...doneHabit.today } };
+    const read = { ...habit, id: uid(2), name: 'Read', today: { ...doneHabit.today } };
     renderToday();
     await answerLoad(f, [habit, read]);
     const button = await checkButton();
@@ -202,7 +202,7 @@ describe('TodayPage', () => {
     await waitFor(() => expect(button.className).toMatch(/ember-reward-glow/));
     expect(alreadyDone.className).not.toMatch(/ember-reward-/);
 
-    (await f.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, doneHabit);
+    (await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, doneHabit);
     const settled = await checkButton();
     fireEvent(settled, new Event('webkitAnimationEnd', { bubbles: true }));
     await waitFor(() => expect(settled.className).not.toMatch(/ember-reward-/));
@@ -248,8 +248,8 @@ describe('TodayPage', () => {
       this: Element,
     ) {});
     Element.prototype.scrollIntoView = scrolled;
-    const router = renderToday('/today?habit=2');
-    await answerLoad(f, [habit, { ...habit, id: 2, name: 'Read' }]);
+    const router = renderToday(`/today?habit=${uid(2)}`);
+    await answerLoad(f, [habit, { ...habit, id: uid(2), name: 'Read' }]);
 
     await waitFor(() => expect(router.state.location.search).toBe(''));
     const row = screen.getByRole('heading', { name: 'Read' }).closest('li')!;
@@ -290,9 +290,9 @@ describe('TodayPage', () => {
     await vi.waitFor(() => expect(f.pending.some((c) => c.url === '/api/me')).toBe(true));
     await userEvent.click(button);
     (await f.next('GET', '/api/me')).respond(200, { ...me, localToday: '2026-11-01' });
-    (await f.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, doneHabit);
+    (await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, doneHabit);
 
-    const read = { ...habit, id: 2, name: 'Read' };
+    const read = { ...habit, id: uid(2), name: 'Read' };
     await vi.waitFor(
       () => {
         for (const call of [...f.pending]) {
@@ -320,7 +320,7 @@ describe('TodayPage', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Check in Water for today, 1/3 done' }),
     );
-    const put = await f.next('PUT', '/api/habits/1/days/2026-11-01');
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
     expect(put.body).toEqual({ count: 2 });
     expect(
       screen.getByRole('button', { name: 'Check in Water for today, 2/3 done' }),
@@ -347,7 +347,7 @@ describe('TodayPage', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Water, 5 of 8 glasses. Add 250 ml.' }),
     );
-    const put = await f.next('PUT', '/api/habits/1/days/2026-11-01');
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
     expect(put.body).toEqual({ count: 6 });
     expect(screen.getByText('6 of 8, 1.5 L')).toBeInTheDocument();
     put.respond(200, { ...water, today: { ...water.today, count: 6 } });
@@ -367,7 +367,7 @@ describe('TodayPage', () => {
     };
     const full: Habit = {
       ...habit,
-      id: 2,
+      id: uid(2),
       name: 'Water',
       timesPerDay: 2,
       picture: 'bottle',
@@ -383,7 +383,7 @@ describe('TodayPage', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Tablets, 1st' }));
 
-    const put = await f.next('PUT', '/api/habits/1/days/2026-11-01');
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
     expect(put.body).toEqual({ count: 0 });
     expect(f.all.filter((call) => call.method === 'PUT')).toHaveLength(1);
   });
@@ -402,24 +402,24 @@ describe('TodayPage', () => {
     expect(screen.getByText(/Rest day, and you checked in anyway/)).toBeInTheDocument();
     expect(screen.queryByText('Done today')).toBeNull();
     await userEvent.click(await checkButton());
-    await f.next('DELETE', '/api/habits/1/days/2026-11-01');
+    await f.next('DELETE', `/api/habits/${uid(1)}/days/2026-11-01`);
 
     expect(screen.getByText(/Rest day, nothing planned/)).toBeInTheDocument();
     expect(await checkButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('shows each routine in For today as one closed row that opens to its habits in routine order', async () => {
-    const water = { ...habit, id: 3, name: 'Water' };
-    const read = { ...habit, id: 2, name: 'Read' };
+    const water = { ...habit, id: uid(3), name: 'Water' };
+    const read = { ...habit, id: uid(2), name: 'Read' };
     renderToday();
     await answerLoad(f, [habit, read, water], {
       routines: [
         {
-          id: 5,
+          id: uid(5),
           name: 'Morning',
           reminderTime: null,
           reminderChannels: [],
-          habitIds: [3, 1],
+          habitIds: [uid(3), uid(1)],
           reminderExclusions: [],
           serverReminders: false,
         },
@@ -444,7 +444,7 @@ describe('TodayPage', () => {
     ]);
     expect(screen.getByRole('link', { name: 'Edit Morning routine' })).toHaveAttribute(
       'href',
-      '/routines/5/edit',
+      `/routines/${uid(5)}/edit`,
     );
   });
 
@@ -528,12 +528,12 @@ describe('TodayPage', () => {
 
   it('says so when every habit is done for today', async () => {
     renderToday();
-    await answerLoad(f, [habit, { ...doneHabit, id: 2, name: 'Read' }]);
+    await answerLoad(f, [habit, { ...doneHabit, id: uid(2), name: 'Read' }]);
     await checkButton();
     expect(screen.queryByText(/That's everything for today/)).toBeNull();
 
     await userEvent.click(await checkButton());
-    (await f.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, doneHabit);
+    (await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, doneHabit);
 
     expect((await screen.findAllByText(/That's everything for today/)).length).toBeGreaterThan(0);
   });
@@ -675,7 +675,7 @@ describe('TodayPage', () => {
       { ...habit, frequency: 'weekly', weeklyTarget: 3 },
       {
         ...habit,
-        id: 2,
+        id: uid(2),
         name: 'Read',
         frequency: 'weekdays',
         days: ['mon', 'tue', 'wed', 'thu', 'fri'],
@@ -700,7 +700,7 @@ describe('TodayPage', () => {
     renderToday();
     await answerLoad(f, [
       doneHabit,
-      { ...habit, id: 2, name: 'Swim', frequency: 'weekly', weeklyTarget: 2 },
+      { ...habit, id: uid(2), name: 'Swim', frequency: 'weekly', weeklyTarget: 2 },
     ]);
 
     expect((await screen.findAllByText(/That's everything for today/)).length).toBeGreaterThan(0);
@@ -774,7 +774,7 @@ describe('TodayPage let-go habits', () => {
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
-    const post = await f.next('POST', '/api/habits/9/slips');
+    const post = await f.next('POST', `/api/habits/${uid(9)}/slips`);
     expect(post.body).toEqual({ date: '2026-11-01', reason: 'tired' });
     post.respond(200, {
       ...letGoHabit,
@@ -788,7 +788,7 @@ describe('TodayPage let-go habits', () => {
     expect(await screen.findByText('Starting again, gently')).toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Undo' }));
-    const del = await f.next('DELETE', '/api/habits/9/slips/2026-11-01');
+    const del = await f.next('DELETE', `/api/habits/${uid(9)}/slips/2026-11-01`);
     del.respond(200, letGoHabit);
     expect(
       await within(dialog).findByText('Taken back. Today has no slips noted.'),
@@ -804,7 +804,7 @@ describe('TodayPage let-go habits', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }),
     );
 
-    expect((await f.next('POST', '/api/habits/9/slips')).body).toEqual({ date: '2026-11-01' });
+    expect((await f.next('POST', `/api/habits/${uid(9)}/slips`)).body).toEqual({ date: '2026-11-01' });
   });
 
   it('shows the reason form again with no reason picked when the sheet is reopened after a save, and saves a second slip', async () => {
@@ -818,7 +818,7 @@ describe('TodayPage let-go habits', () => {
     let dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tired' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    (await f.next('POST', '/api/habits/9/slips')).respond(200, slipped);
+    (await f.next('POST', `/api/habits/${uid(9)}/slips`)).respond(200, slipped);
     await within(dialog).findByText(/^Noted\./);
     expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
@@ -833,7 +833,7 @@ describe('TodayPage let-go habits', () => {
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
-    expect((await f.next('POST', '/api/habits/9/slips')).body).toEqual({ date: '2026-11-01' });
+    expect((await f.next('POST', `/api/habits/${uid(9)}/slips`)).body).toEqual({ date: '2026-11-01' });
   });
 
   it('offers no Undo when the saved slip is not the only one that day', async () => {
@@ -842,7 +842,7 @@ describe('TodayPage let-go habits', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'I slipped: Coffee' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    (await f.next('POST', '/api/habits/9/slips')).respond(200, {
+    (await f.next('POST', `/api/habits/${uid(9)}/slips`)).respond(200, {
       ...letGoHabit,
       today: { ...letGoHabit.today, state: 'slipped', slips: 2 },
     });
@@ -886,7 +886,7 @@ describe('TodayPage made it today', () => {
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(button);
-    (await f.next('PUT', '/api/habits/9/made-it/2026-11-01')).respond(200, marked);
+    (await f.next('PUT', `/api/habits/${uid(9)}/made-it/2026-11-01`)).respond(200, marked);
 
     expect(await screen.findByText('Nice. Let that feel good.')).toBeVisible();
     expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -898,7 +898,7 @@ describe('TodayPage made it today', () => {
     expect(button).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(button);
-    (await f.next('DELETE', '/api/habits/9/made-it/2026-11-01')).respond(200, letGoHabit);
+    (await f.next('DELETE', `/api/habits/${uid(9)}/made-it/2026-11-01`)).respond(200, letGoHabit);
     await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'false'));
     expect(screen.queryByText('Nice. Let that feel good.')).toBeNull();
   });
@@ -910,7 +910,7 @@ describe('TodayPage made it today', () => {
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(button);
-    (await f.next('PUT', '/api/habits/9/made-it/2026-11-01')).respond(200, marked);
+    (await f.next('PUT', `/api/habits/${uid(9)}/made-it/2026-11-01`)).respond(200, marked);
     await screen.findByText('Nice. Let that feel good.');
     act(() => {
       vi.advanceTimersByTime(5000);
@@ -939,7 +939,7 @@ describe('TodayPage made it today', () => {
     const button = await screen.findByRole('button', { name: 'Made it today: Coffee' });
 
     await userEvent.click(button);
-    (await f.next('PUT', '/api/habits/9/made-it/2026-11-01')).respond(500, {
+    (await f.next('PUT', `/api/habits/${uid(9)}/made-it/2026-11-01`)).respond(500, {
       title: 'Server error',
       status: 500,
     });
@@ -959,7 +959,7 @@ describe('TodayPage sections and order', () => {
     change: Partial<Habit> = {},
   ): Habit => ({
     ...habit,
-    id,
+    id: uid(id),
     name,
     reminderTime: time,
     reminderTimes: time ? [time] : [],
@@ -1030,7 +1030,7 @@ describe('TodayPage sections and order', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Check in Swim for today' }));
     expect(rowNames('For today')).toEqual(['Swim']);
-    (await f.next('PUT', '/api/habits/3/days/2026-11-01')).respond(200, {
+    (await f.next('PUT', `/api/habits/${uid(3)}/days/2026-11-01`)).respond(200, {
       ...swim,
       today: { ...swim.today, state: 'done', completed: true, count: 1 },
       stats: { ...swim.stats, week: { done: 2, target: 2 } },
@@ -1050,19 +1050,19 @@ describe('TodayPage sections and order', () => {
     await choose('Options for Meds', 'Move down');
 
     const put = await f.next('PUT', '/api/me/today-order');
-    expect(put.body).toEqual({ order: ['h:2', 'h:1', 'h:9'] });
+    expect(put.body).toEqual({ order: [`h:${uid(2)}`, `h:${uid(1)}`, `h:${uid(9)}`] });
     expect(rowNames('For today')).toEqual(['Read', 'Meds']);
-    put.respond(200, { order: ['h:2', 'h:1', 'h:9'] });
+    put.respond(200, { order: [`h:${uid(2)}`, `h:${uid(1)}`, `h:${uid(9)}`] });
     expect(await screen.findByText('Meds moved down.')).toBeInTheDocument();
-    expect(auth.me.get()?.todayOrder).toEqual(['h:2', 'h:1', 'h:9']);
+    expect(auth.me.get()?.todayOrder).toEqual([`h:${uid(2)}`, `h:${uid(1)}`, `h:${uid(9)}`]);
     expect(screen.getByRole('button', { name: 'List options' })).toBeInTheDocument();
   });
 
   it('goes back to the time order with "Sort by time again"', async () => {
-    auth.setMe({ ...me, todayOrder: ['h:2', 'h:1'] });
+    auth.setMe({ ...me, todayOrder: [`h:${uid(2)}`, `h:${uid(1)}`] });
     renderToday();
     await answerLoad(f, [at(1, 'Meds', '08:00'), at(2, 'Read', '21:00')], {
-      account: { todayOrder: ['h:2', 'h:1'] },
+      account: { todayOrder: [`h:${uid(2)}`, `h:${uid(1)}`] },
     });
     await screen.findByRole('heading', { name: 'Meds' });
     expect(rowNames('For today')).toEqual(['Read', 'Meds']);
@@ -1092,11 +1092,11 @@ describe('TodayPage sections and order', () => {
 
   it("moves a routine member within its routine and sends the routine's full habit list, the hidden member in its slot", async () => {
     const routine: Routine = {
-      id: 5,
+      id: uid(5),
       name: 'Morning',
       reminderTime: null,
       reminderChannels: [],
-      habitIds: [3, 1, 2],
+      habitIds: [uid(3), uid(1), uid(2)],
       reminderExclusions: [],
       serverReminders: false,
     };
@@ -1108,25 +1108,25 @@ describe('TodayPage sections and order', () => {
 
     await choose('Options for Water', 'Move up');
 
-    const patch = await f.next('PATCH', '/api/routines/5');
-    expect(patch.body).toEqual({ habitIds: [3, 2, 1] });
+    const patch = await f.next('PATCH', `/api/routines/${uid(5)}`);
+    expect(patch.body).toEqual({ habitIds: [uid(3), uid(2), uid(1)] });
     const block = screen.getByRole('heading', { level: 3, name: 'Morning' }).closest('section')!;
     expect(
       within(block)
         .getAllByRole('heading', { level: 4 })
         .map((h) => h.textContent),
     ).toEqual(['Water', 'Walk']);
-    patch.respond(200, { ...routine, habitIds: [3, 2, 1] });
+    patch.respond(200, { ...routine, habitIds: [uid(3), uid(2), uid(1)] });
     expect(await screen.findByText('Water moved up.')).toBeInTheDocument();
   });
 
   it('moves a routine as one block with "Move down"', async () => {
     const routine: Routine = {
-      id: 5,
+      id: uid(5),
       name: 'Morning',
       reminderTime: '07:00',
       reminderChannels: [],
-      habitIds: [1, 2],
+      habitIds: [uid(1), uid(2)],
       reminderExclusions: [],
       serverReminders: false,
     };
@@ -1138,7 +1138,7 @@ describe('TodayPage sections and order', () => {
 
     await choose('Options for Morning routine', 'Move down');
 
-    expect((await f.next('PUT', '/api/me/today-order')).body).toEqual({ order: ['h:3', 'r:5'] });
+    expect((await f.next('PUT', '/api/me/today-order')).body).toEqual({ order: [`h:${uid(3)}`, `r:${uid(5)}`] });
     expect(rowNames('For today')).toEqual(['Read', 'Morning']);
   });
 
@@ -1161,7 +1161,7 @@ describe('TodayPage sections and order', () => {
     expect(rowNames('For today')).toEqual(['Read', 'Meds']);
     fireEvent.pointerUp(row, { pointerId: 1, clientX: 10, clientY: 400 });
 
-    expect((await f.next('PUT', '/api/me/today-order')).body).toEqual({ order: ['h:2', 'h:1'] });
+    expect((await f.next('PUT', '/api/me/today-order')).body).toEqual({ order: [`h:${uid(2)}`, `h:${uid(1)}`] });
     expect(screen.queryByText('Moving “Meds”. Let go to drop it here.')).toBeNull();
   });
 
@@ -1182,7 +1182,7 @@ describe('TodayPage sections and order', () => {
 
 describe('TodayPage habit notes', () => {
   let f: FetchMock;
-  const notesUrl = '/api/habit-notes?from=2026-09-02&to=2026-11-01&habitId=1';
+  const notesUrl = `/api/habit-notes?from=2026-09-02&to=2026-11-01&habitId=${uid(1)}`;
 
   beforeEach(() => {
     f = mockFetch();
@@ -1202,7 +1202,7 @@ describe('TodayPage habit notes', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Options for Walk' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Note' }));
     (await f.next('GET', notesUrl)).respond(200, [
-      { habitId: 1, date: '2026-10-30', text: 'Felt easy.' },
+      { habitId: uid(1), date: '2026-10-30', text: 'Felt easy.' },
     ]);
 
     const dialog = await screen.findByRole('dialog', { name: 'Walk' });
@@ -1213,9 +1213,9 @@ describe('TodayPage habit notes', () => {
     expect(box).toHaveAttribute('maxlength', '280');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
 
-    const put = await f.next('PUT', '/api/habits/1/notes/2026-11-01');
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/notes/2026-11-01`);
     expect(put.body).toEqual({ text: 'Heavy, went anyway.' });
-    put.respond(200, { habitId: 1, date: '2026-11-01', text: 'Heavy, went anyway.' });
+    put.respond(200, { habitId: uid(1), date: '2026-11-01', text: 'Heavy, went anyway.' });
     expect(await screen.findByText('Note on Walk saved.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -1231,7 +1231,7 @@ describe('TodayPage habit notes', () => {
     await userEvent.type(within(dialog).getByRole('textbox'), 'Still counts.');
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
-    (await f.next('PUT', '/api/habits/1/notes/2026-11-01')).fail();
+    (await f.next('PUT', `/api/habits/${uid(1)}/notes/2026-11-01`)).fail();
 
     expect(await within(dialog).findByText(/Your words are still here/)).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox')).toHaveValue('Still counts.');
@@ -1243,7 +1243,7 @@ describe('TodayPage habit notes', () => {
     await answerLoad(f, [habit], { account: { offerHabitNote: true } });
 
     await userEvent.click(await checkButton());
-    (await f.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, doneHabit);
+    (await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, doneHabit);
 
     const dialog = await screen.findByRole('dialog', { name: 'Walk' });
     expect(
@@ -1258,7 +1258,7 @@ describe('TodayPage habit notes', () => {
     await answerLoad(f, [habit]);
 
     await userEvent.click(await checkButton());
-    (await f.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, doneHabit);
+    (await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, doneHabit);
 
     expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1274,7 +1274,7 @@ describe('TodayPage review fixes', () => {
     change: Partial<Habit> = {},
   ): Habit => ({
     ...habit,
-    id,
+    id: uid(id),
     name,
     reminderTime: time,
     reminderTimes: time ? [time] : [],
@@ -1329,14 +1329,14 @@ describe('TodayPage review fixes', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Not for today · 1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Check in Read for today' }));
 
-    expect((await f.next('PUT', '/api/habits/2/days/2026-11-01')).body).toEqual({
+    expect((await f.next('PUT', `/api/habits/${uid(2)}/days/2026-11-01`)).body).toEqual({
       completed: true,
     });
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('opens Not for today for a reminder link to a habit in it', async () => {
-    renderToday('/today?habit=2');
+    renderToday(`/today?habit=${uid(2)}`);
     await answerLoad(f, [habit, restDay(2, 'Gym')]);
 
     await waitFor(() =>
@@ -1360,7 +1360,7 @@ describe('TodayPage review fixes', () => {
     expect(forToday()).toEqual(['Tea', 'Meds']);
     fireEvent.pointerUp(row, { pointerId: 1, clientX: 10, clientY: 400 });
 
-    expect((await f.next('PUT', '/api/me/today-order')).body).toEqual({ order: ['h:3', 'h:1'] });
+    expect((await f.next('PUT', '/api/me/today-order')).body).toEqual({ order: [`h:${uid(3)}`, `h:${uid(1)}`] });
   });
 
   it('blocks touch scrolling only while a row is lifted', async () => {
@@ -1413,11 +1413,11 @@ describe('TodayPage review fixes', () => {
 
   it('sends routine moves one at a time and hands the saved routine to the Routines screens', async () => {
     const routine: Routine = {
-      id: 5,
+      id: uid(5),
       name: 'Morning',
       reminderTime: null,
       reminderChannels: [],
-      habitIds: [1, 2, 3],
+      habitIds: [uid(1), uid(2), uid(3)],
       reminderExclusions: [],
       serverReminders: false,
     };
@@ -1431,23 +1431,23 @@ describe('TodayPage review fixes', () => {
 
     await choose('Options for Stretch', 'Move up');
     await choose('Options for Stretch', 'Move up');
-    const first = await f.next('PATCH', '/api/routines/5');
-    expect(first.body).toEqual({ habitIds: [1, 3, 2] });
+    const first = await f.next('PATCH', `/api/routines/${uid(5)}`);
+    expect(first.body).toEqual({ habitIds: [uid(1), uid(3), uid(2)] });
     expect(f.pending.filter((c) => c.method === 'PATCH')).toHaveLength(0);
-    first.respond(200, { ...routine, habitIds: [1, 3, 2] });
-    const second = await f.next('PATCH', '/api/routines/5');
-    expect(second.body).toEqual({ habitIds: [3, 1, 2] });
-    second.respond(200, { ...routine, habitIds: [3, 1, 2] });
+    first.respond(200, { ...routine, habitIds: [uid(1), uid(3), uid(2)] });
+    const second = await f.next('PATCH', `/api/routines/${uid(5)}`);
+    expect(second.body).toEqual({ habitIds: [uid(3), uid(1), uid(2)] });
+    second.respond(200, { ...routine, habitIds: [uid(3), uid(1), uid(2)] });
 
     await waitFor(() =>
-      expect(client.getQueryData<Routine[]>(['routines'])?.[0]?.habitIds).toEqual([3, 1, 2]),
+      expect(client.getQueryData<Routine[]>(['routines'])?.[0]?.habitIds).toEqual([uid(3), uid(1), uid(2)]),
     );
   });
 
   it('moves focus to For today after "Sort by time again" takes the list menu away', async () => {
     renderToday();
     await answerLoad(f, [at(1, 'Meds', '08:00'), at(2, 'Read', '21:00')], {
-      account: { todayOrder: ['h:2', 'h:1'] },
+      account: { todayOrder: [`h:${uid(2)}`, `h:${uid(1)}`] },
     });
     await screen.findByRole('heading', { name: 'Meds' });
 
@@ -1468,12 +1468,12 @@ describe('TodayPage review fixes', () => {
 
     expect(save).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(save);
-    (await f.next('GET', '/api/habit-notes?from=2026-09-02&to=2026-11-01&habitId=1')).respond(200, [
-      { habitId: 1, date: '2026-11-01', text: 'Kept.' },
+    (await f.next('GET', `/api/habit-notes?from=2026-09-02&to=2026-11-01&habitId=${uid(1)}`)).respond(200, [
+      { habitId: uid(1), date: '2026-11-01', text: 'Kept.' },
     ]);
     await waitFor(() => expect(within(dialog).getByRole('textbox')).toHaveValue('Kept.'));
     expect(save).toHaveAttribute('aria-disabled', 'true');
-    expect(f.all.some((c) => c.url.startsWith('/api/habits/1/notes'))).toBe(false);
+    expect(f.all.some((c) => c.url.startsWith(`/api/habits/${uid(1)}/notes`))).toBe(false);
 
     await userEvent.type(within(dialog).getByRole('textbox'), ' Still.');
     expect(save).not.toHaveAttribute('aria-disabled');
@@ -1484,19 +1484,19 @@ describe('TodayPage routine row', () => {
   let f: FetchMock;
   const member = (id: number, name: string, change: Partial<Habit> = {}): Habit => ({
     ...habit,
-    id,
+    id: uid(id),
     name,
     ...change,
   });
   const day = (state: Habit['today']['state'], change: Partial<Habit['today']> = {}) => ({
     today: { ...habit.today, state, ...change },
   });
-  const morning = (habitIds: number[]): Routine => ({
-    id: 5,
+  const morning = (members: number[]): Routine => ({
+    id: uid(5),
     name: 'Morning',
     reminderTime: null,
     reminderChannels: [],
-    habitIds,
+    habitIds: members.map(uid),
     reminderExclusions: [],
     serverReminders: false,
   });
@@ -1635,7 +1635,7 @@ describe('TodayPage routine row', () => {
     fireEvent.pointerUp(row, { pointerId: 1, clientX: 10, clientY: 400 });
     fireEvent.click(await toggle());
 
-    expect((await f.next('PUT', '/api/me/today-order')).body).toEqual({ order: ['h:3', 'r:5'] });
+    expect((await f.next('PUT', '/api/me/today-order')).body).toEqual({ order: [`h:${uid(3)}`, `r:${uid(5)}`] });
     expect(await toggle()).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -1647,9 +1647,9 @@ describe('TodayPage routine row', () => {
     await userEvent.click(button);
 
     await userEvent.click(screen.getByRole('button', { name: 'Check in Walk for today' }));
-    const put = await f.next('PUT', '/api/habits/1/days/2026-11-01');
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
     expect(put.body).toEqual({ completed: true });
-    put.respond(200, { ...doneHabit, id: 1, name: 'Walk' });
+    put.respond(200, { ...doneHabit, id: uid(1), name: 'Walk' });
 
     await waitFor(() => expect(button).toHaveAccessibleDescription('1 of 2 done'));
   });
@@ -1659,7 +1659,7 @@ describe('TodayPage routine row', () => {
       this: Element,
     ) {});
     Element.prototype.scrollIntoView = scrolled;
-    renderToday('/today?habit=2');
+    renderToday(`/today?habit=${uid(2)}`);
     await answerLoad(f, [member(1, 'Walk'), member(2, 'Water')], { routines: [morning([1, 2])] });
 
     await waitFor(() =>

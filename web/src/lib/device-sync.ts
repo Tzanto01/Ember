@@ -176,7 +176,7 @@ export class DeviceSync {
   private async checkIn(extra: unknown, tapped: unknown = null): Promise<void> {
     const me = this.auth.me.get() ?? (await this.auth.loadMe().catch(() => null));
     const name = me && extra ? await this.reminders?.checkIn(me.id, me.timezone, extra, this.queue) : null;
-    const habitId = me && tapped ? checkInTarget(tapped, me.id)?.habitId : undefined;
+    const habitId = me && tapped ? (await checkInTarget(tapped, me.id))?.habitId : undefined;
     const letGo = !!habitId && (tapped as { letGo?: unknown }).letGo === true;
     navigate(letGo ? `/history/${habitId}` : habitId ? `/today?habit=${habitId}` : '/today');
     if (name) this.nativeCheckIn.set({ name });

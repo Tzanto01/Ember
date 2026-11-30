@@ -1,3 +1,4 @@
+import { uid } from '@/test/test-support';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Habit, Routine } from '../models';
 import {
@@ -15,7 +16,7 @@ function habit(overrides: Partial<Habit> = {}): Habit {
   const reminderTime = overrides.reminderTime === undefined ? '20:00' : overrides.reminderTime;
   return {
     kind: 'build',
-    id: 1,
+    id: uid(1),
     name: 'Walk',
     frequency: 'daily',
     weeklyTarget: null,
@@ -55,16 +56,16 @@ describe('planReminders', () => {
   it('schedules only habits with the mobile channel and a reminder time', () => {
     const plan = planReminders(
       [
-        habit({ id: 1 }),
-        habit({ id: 2, reminderChannels: ['discord', 'webpush'] }),
-        habit({ id: 3, reminderChannels: undefined }),
-        habit({ id: 4, reminderTime: null }),
+        habit({ id: uid(1) }),
+        habit({ id: uid(2), reminderChannels: ['discord', 'webpush'] }),
+        habit({ id: uid(3), reminderChannels: undefined }),
+        habit({ id: uid(4), reminderTime: null }),
       ],
       'Europe/Berlin',
       berlinMorning,
     );
 
-    expect(new Set(plan.map((r) => r.habitId))).toEqual(new Set([1]));
+    expect(new Set(plan.map((r) => r.habitId))).toEqual(new Set([uid(1)]));
     expect(plan).toHaveLength(planDays);
   });
 
@@ -137,17 +138,17 @@ describe('planReminders', () => {
 
   it('plans nothing on a low day, for any habit or routine, but keeps the next day', () => {
     const low = { date: '2026-11-02', state: 'lowday' as const, completed: null, count: 0, skipped: false };
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [3], reminderExclusions: [], serverReminders: false };
+    const routine: Routine = { id: uid(7), name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [uid(3)], reminderExclusions: [], serverReminders: false };
 
     const plan = planReminders(
-      [habit({ id: 1, today: low }), habit({ id: 2, today: low, reminderTime: '21:00' }), habit({ id: 3, today: low })],
+      [habit({ id: uid(1), today: low }), habit({ id: uid(2), today: low, reminderTime: '21:00' }), habit({ id: uid(3), today: low })],
       'Europe/Berlin',
       berlinMorning,
       [routine],
     );
 
     expect(plan.some((r) => r.date === '2026-11-02')).toBe(false);
-    expect(plan.filter((r) => r.date === '2026-11-03').map((r) => r.habitId ?? `r${r.routineId}`)).toEqual(['r7', 1, 2]);
+    expect(plan.filter((r) => r.date === '2026-11-03').map((r) => r.habitId ?? `r ${r.routineId}`)).toEqual([`r ${uid(7)}`, uid(1), uid(2)]);
   });
 
   it('stops a weekly habit for the rest of the week once its target is met, and starts again on Monday', () => {
@@ -191,34 +192,34 @@ describe('planReminders', () => {
 
   it("plans a routine's reminder instead of its members' own, once a day while a member is pending", () => {
     const routine: Routine = {
-      id: 7,
+      id: uid(7),
       name: 'Evening',
       reminderTime: '18:00',
       reminderChannels: ['mobile'],
-      habitIds: [1, 2],
+      habitIds: [uid(1), uid(2)],
       reminderExclusions: [],
       serverReminders: false,
     };
     const plan = planReminders(
-      [habit({ id: 1 }), habit({ id: 2, reminderTime: null }), habit({ id: 3 })],
+      [habit({ id: uid(1) }), habit({ id: uid(2), reminderTime: null }), habit({ id: uid(3) })],
       'Europe/Berlin',
       berlinMorning,
       [routine],
     );
 
-    expect(plan.filter((r) => r.habitId === 1)).toEqual([]);
-    expect(plan.filter((r) => r.routineId === 7).map((r) => r.date)).toHaveLength(planDays);
-    expect(plan.find((r) => r.routineId === 7)?.at).toBe(Date.parse('2026-11-02T17:00:00Z'));
-    expect(plan.filter((r) => r.habitId === 3)).toHaveLength(planDays);
+    expect(plan.filter((r) => r.habitId === uid(1))).toEqual([]);
+    expect(plan.filter((r) => r.routineId === uid(7)).map((r) => r.date)).toHaveLength(planDays);
+    expect(plan.find((r) => r.routineId === uid(7))?.at).toBe(Date.parse('2026-11-02T17:00:00Z'));
+    expect(plan.filter((r) => r.habitId === uid(3))).toHaveLength(planDays);
   });
 
   it('plans no routine reminder today when none of its habits is still pending', () => {
     const routine: Routine = {
-      id: 7,
+      id: uid(7),
       name: 'Evening',
       reminderTime: '18:00',
       reminderChannels: ['mobile'],
-      habitIds: [1, 2],
+      habitIds: [uid(1), uid(2)],
       reminderExclusions: [],
       serverReminders: false,
     };
@@ -226,23 +227,23 @@ describe('planReminders', () => {
     const rest = { date: '2026-11-02', state: 'offday' as const, completed: null, count: 0, skipped: false };
 
     const plan = planReminders(
-      [habit({ id: 1, today: done }), habit({ id: 2, today: rest })],
+      [habit({ id: uid(1), today: done }), habit({ id: uid(2), today: rest })],
       'Europe/Berlin',
       berlinMorning,
       [routine],
     );
 
-    expect(plan[0]).toMatchObject({ routineId: 7, date: '2026-11-03' });
+    expect(plan[0]).toMatchObject({ routineId: uid(7), date: '2026-11-03' });
     expect(plan.some((r) => r.habitId !== undefined)).toBe(false);
   });
 
   it("names the routine members each day's reminder is for, so the phone can drop it once all of them are done", () => {
     const routine: Routine = {
-      id: 7,
+      id: uid(7),
       name: 'Evening',
       reminderTime: '18:00',
       reminderChannels: ['mobile'],
-      habitIds: [1, 2, 3],
+      habitIds: [uid(1), uid(2), uid(3)],
       reminderExclusions: [],
       serverReminders: false,
     };
@@ -250,15 +251,15 @@ describe('planReminders', () => {
     const off = { date: '2026-11-02', state: 'offday' as const, completed: null, count: 0, skipped: false };
 
     const plan = planReminders(
-      [habit({ id: 1, today: done }), habit({ id: 2 }), habit({ id: 3, frequency: 'weekdays', days: ['tue'], today: off })],
+      [habit({ id: uid(1), today: done }), habit({ id: uid(2) }), habit({ id: uid(3), frequency: 'weekdays', days: ['tue'], today: off })],
       'Europe/Berlin',
       berlinMorning,
       [routine],
     );
 
-    expect(plan.filter((r) => r.routineId === 7).slice(0, 2).map((r) => [r.date, r.habitIds])).toEqual([
-      ['2026-11-02', [2]],
-      ['2026-11-03', [1, 2, 3]],
+    expect(plan.filter((r) => r.routineId === uid(7)).slice(0, 2).map((r) => [r.date, r.habitIds])).toEqual([
+      ['2026-11-02', [uid(2)]],
+      ['2026-11-03', [uid(1), uid(2), uid(3)]],
     ]);
   });
 
@@ -287,7 +288,7 @@ describe('planReminders', () => {
 
   it('sorts soonest first, gives unique ids and keeps the soonest 400', () => {
     const habits = Array.from({ length: 30 }, (_, i) =>
-      habit({ id: i + 1, reminderTime: `${12 + Math.floor(i / 3)}:${['00', '20', '40'][i % 3]}` }),
+      habit({ id: uid(i + 1), reminderTime: `${12 + Math.floor(i / 3)}:${['00', '20', '40'][i % 3]}` }),
     );
 
     const plan = planReminders(habits.reverse(), 'Europe/Berlin', berlinMorning);
@@ -296,22 +297,22 @@ describe('planReminders', () => {
     expect(plan).toHaveLength(400);
     expect(new Set(plan.map((r) => r.id)).size).toBe(400);
     expect(plan.map((r) => r.at)).toEqual([...plan.map((r) => r.at)].sort((a, b) => a - b));
-    expect(plan[0].habitId).toBe(1);
+    expect(plan[0].habitId).toBe(uid(1));
     expect(plan[399].date).toBe('2026-11-15');
   });
 
   it('plans a second reminder the chosen minutes after each one, for the same habit or routine and date', () => {
     const routine: Routine = {
-      id: 7,
+      id: uid(7),
       name: 'Evening',
       reminderTime: '18:00',
       reminderChannels: ['mobile'],
-      habitIds: [2],
+      habitIds: [uid(2)],
       reminderExclusions: [],
       serverReminders: false,
     };
     const plan = planReminders(
-      [habit({ id: 1 }), habit({ id: 2 })],
+      [habit({ id: uid(1) }), habit({ id: uid(2) })],
       'Europe/Berlin',
       berlinMorning,
       [routine],
@@ -323,10 +324,10 @@ describe('planReminders', () => {
         .filter((r) => r.date === '2026-11-02')
         .map((r) => [r.habitId ?? r.routineId, r.second ?? false, new Date(r.at).toISOString()]),
     ).toEqual([
-      [7, false, '2026-11-02T17:00:00.000Z'],
-      [7, true, '2026-11-02T17:30:00.000Z'],
-      [1, false, '2026-11-02T19:00:00.000Z'],
-      [1, true, '2026-11-02T19:30:00.000Z'],
+      [uid(7), false, '2026-11-02T17:00:00.000Z'],
+      [uid(7), true, '2026-11-02T17:30:00.000Z'],
+      [uid(1), false, '2026-11-02T19:00:00.000Z'],
+      [uid(1), true, '2026-11-02T19:30:00.000Z'],
     ]);
     expect(plan.filter((r) => r.second)).toHaveLength(2 * planDays);
   });
@@ -394,20 +395,20 @@ describe('planReminders', () => {
   });
 
   it('plans nothing more today for a partly done day that was skipped, nor its routine, and keeps tomorrow', () => {
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2], reminderExclusions: [], serverReminders: false };
+    const routine: Routine = { id: uid(7), name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [uid(1), uid(2)], reminderExclusions: [], serverReminders: false };
     const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
     const partSkipped = { date: '2026-11-02', state: 'partial' as const, completed: null, count: 1, skipped: true };
-    const water = habit({ id: 3, timesPerDay: 3, reminderTime: null, reminderTimes: ['13:00', '20:00'], today: partSkipped });
+    const water = habit({ id: uid(3), timesPerDay: 3, reminderTime: null, reminderTimes: ['13:00', '20:00'], today: partSkipped });
 
     const plan = planReminders(
-      [habit({ id: 1, today: done }), habit({ id: 2, timesPerDay: 3, today: partSkipped }), water],
+      [habit({ id: uid(1), today: done }), habit({ id: uid(2), timesPerDay: 3, today: partSkipped }), water],
       'Europe/Berlin',
       berlinMorning,
       [routine],
     );
 
     expect(plan.filter((r) => r.date === '2026-11-02')).toEqual([]);
-    expect(plan.filter((r) => r.date === '2026-11-03').map((r) => r.routineId ?? r.habitId)).toEqual([3, 7, 3]);
+    expect(plan.filter((r) => r.date === '2026-11-03').map((r) => r.routineId ?? r.habitId)).toEqual([uid(3), uid(7), uid(3)]);
   });
 
   it('keeps the reminders of a day whose count went back to 0, which is not a skip', () => {
@@ -428,12 +429,12 @@ describe('planReminders', () => {
   });
 
   it('plans no routine reminder today when its only open members are skipped, and plans it tomorrow', () => {
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2], reminderExclusions: [], serverReminders: false };
+    const routine: Routine = { id: uid(7), name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [uid(1), uid(2)], reminderExclusions: [], serverReminders: false };
     const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
     const skipped = { date: '2026-11-02', state: 'pending' as const, completed: false, count: 0, skipped: true };
 
     const plan = planReminders(
-      [habit({ id: 1, today: done }), habit({ id: 2, today: skipped })],
+      [habit({ id: uid(1), today: done }), habit({ id: uid(2), today: skipped })],
       'Europe/Berlin',
       berlinMorning,
       [routine],
@@ -442,14 +443,14 @@ describe('planReminders', () => {
 
     expect(plan.filter((r) => r.date === '2026-11-02')).toEqual([]);
     expect(plan.filter((r) => r.date === '2026-11-03').map((r) => [r.routineId, r.second ?? false])).toEqual([
-      [7, false],
-      [7, true],
+      [uid(7), false],
+      [uid(7), true],
     ]);
   });
 
   it('keeps ids unique and the soonest 400 with second reminders on', () => {
     const habits = Array.from({ length: 20 }, (_, i) =>
-      habit({ id: i + 1, reminderTime: `${12 + Math.floor(i / 2)}:${i % 2 ? '30' : '00'}` }),
+      habit({ id: uid(i + 1), reminderTime: `${12 + Math.floor(i / 2)}:${i % 2 ? '30' : '00'}` }),
     );
 
     const plan = planReminders(habits, 'Europe/Berlin', berlinMorning, [], 15);
@@ -458,7 +459,7 @@ describe('planReminders', () => {
     expect(new Set(plan.map((r) => r.id)).size).toBe(planCap);
     expect(plan.map((r) => r.at)).toEqual([...plan.map((r) => r.at)].sort((a, b) => a - b));
     expect(plan[1]).toMatchObject({
-      habitId: 1,
+      habitId: uid(1),
       second: true,
       at: Date.parse('2026-11-02T11:15:00Z'),
     });
@@ -472,25 +473,25 @@ describe('planReminders in the account mode', () => {
     mode: 'account',
     phone,
   });
-  const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: [], habitIds: [3], reminderExclusions: [], serverReminders: false };
+  const routine: Routine = { id: uid(7), name: 'Evening', reminderTime: '18:00', reminderChannels: [], habitIds: [uid(3)], reminderExclusions: [], serverReminders: false };
   const reminded = (target: ReminderTarget, habits: Habit[], routines: Routine[] = [], second = 0) =>
-    new Set(planReminders(habits, zone, berlinMorning, routines, second, target).map((r) => r.habitId ?? -(r.routineId ?? 0)));
+    new Set(planReminders(habits, zone, berlinMorning, routines, second, target).map((r) => r.habitId ?? `r ${r.routineId}`));
 
   it('reminds on this phone for every item not excluded for it, whatever the legacy channels say', () => {
     const habits = [
-      habit({ id: 1, reminderChannels: ['discord'] }),
-      habit({ id: 2, reminderExclusions: ['phone-5'] }),
-      habit({ id: 4, reminderExclusions: ['phone-9', 'discord'] }),
-      habit({ id: 3, reminderTime: null }),
+      habit({ id: uid(1), reminderChannels: ['discord'] }),
+      habit({ id: uid(2), reminderExclusions: ['phone-5'] }),
+      habit({ id: uid(4), reminderExclusions: ['phone-9', 'discord'] }),
+      habit({ id: uid(3), reminderTime: null }),
     ];
 
-    expect(reminded(here(), habits, [routine, { ...routine, id: 8, reminderExclusions: ['phone-5'] }])).toEqual(
-      new Set([1, 4, -7]),
+    expect(reminded(here(), habits, [routine, { ...routine, id: uid(8), reminderExclusions: ['phone-5'] }])).toEqual(
+      new Set([uid(1), uid(4), `r ${uid(7)}`]),
     );
   });
 
   it('plans nothing while the phone is not registered or turned off in Settings', () => {
-    const habits = [habit({ id: 1 })];
+    const habits = [habit({ id: uid(1) })];
 
     expect(planReminders(habits, zone, berlinMorning, [routine], 30, here(null))).toEqual([]);
     expect(planReminders(habits, zone, berlinMorning, [routine], 30, here({ id: 'phone-5', enabled: false }))).toEqual([]);
@@ -498,7 +499,7 @@ describe('planReminders in the account mode', () => {
 
   it('leaves the second reminder to the server for items a server destination reminds on, and keeps both otherwise', () => {
     const plan = planReminders(
-      [habit({ id: 1, serverReminders: true }), habit({ id: 2, serverReminders: false }), habit({ id: 3 })],
+      [habit({ id: uid(1), serverReminders: true }), habit({ id: uid(2), serverReminders: false }), habit({ id: uid(3) })],
       zone,
       berlinMorning,
       [{ ...routine, serverReminders: true }],
@@ -507,30 +508,30 @@ describe('planReminders in the account mode', () => {
     );
     const seconds = (pick: (r: (typeof plan)[number]) => boolean) => plan.filter((r) => pick(r) && r.second).length;
 
-    expect(plan.filter((r) => r.habitId === 1)).toHaveLength(planDays);
-    expect(seconds((r) => r.habitId === 1)).toBe(0);
-    expect(seconds((r) => r.habitId === 2)).toBe(planDays);
-    expect(plan.filter((r) => r.routineId === 7)).toHaveLength(planDays);
-    expect(seconds((r) => r.routineId === 7)).toBe(0);
+    expect(plan.filter((r) => r.habitId === uid(1))).toHaveLength(planDays);
+    expect(seconds((r) => r.habitId === uid(1))).toBe(0);
+    expect(seconds((r) => r.habitId === uid(2))).toBe(planDays);
+    expect(plan.filter((r) => r.routineId === uid(7))).toHaveLength(planDays);
+    expect(seconds((r) => r.routineId === uid(7))).toBe(0);
   });
 
   it('keeps both reminders of a routine when the phone is its only destination', () => {
     const plan = planReminders(
-      [habit({ id: 4 })],
+      [habit({ id: uid(4) })],
       zone,
       berlinMorning,
-      [{ ...routine, habitIds: [4], serverReminders: false }],
+      [{ ...routine, habitIds: [uid(4)], serverReminders: false }],
       30,
       here(),
     );
 
-    expect(plan.filter((r) => r.routineId === 7 && r.second)).toHaveLength(planDays);
+    expect(plan.filter((r) => r.routineId === uid(7) && r.second)).toHaveLength(planDays);
   });
 
   it('plans from habits and routines cached before v1.14 without throwing, as reminding everywhere with both reminders', () => {
-    const { reminderChannels: _channels, ...old } = habit({ id: 1 });
-    const { reminderChannels: _routineChannels, ...oldRoutine } = { ...routine, habitIds: [2] };
-    const habits = [old as Habit, habit({ id: 2 })];
+    const { reminderChannels: _channels, ...old } = habit({ id: uid(1) });
+    const { reminderChannels: _routineChannels, ...oldRoutine } = { ...routine, habitIds: [uid(2)] };
+    const habits = [old as Habit, habit({ id: uid(2) })];
     const routines = [oldRoutine as Routine];
 
     expect(planReminders(habits, zone, berlinMorning, routines, 30, here()).filter((r) => r.second)).toHaveLength(
@@ -544,8 +545,8 @@ describe('planReminders in no-account mode', () => {
   it('keeps the mobile channel rule and both reminders, ignoring exclusions and server reminders', () => {
     const plan = planReminders(
       [
-        habit({ id: 1, reminderExclusions: ['phone-5'], serverReminders: true }),
-        habit({ id: 2, reminderChannels: [] }),
+        habit({ id: uid(1), reminderExclusions: ['phone-5'], serverReminders: true }),
+        habit({ id: uid(2), reminderChannels: [] }),
       ],
       'Europe/Berlin',
       berlinMorning,
@@ -554,7 +555,7 @@ describe('planReminders in no-account mode', () => {
       { mode: 'local' },
     );
 
-    expect(plan.every((r) => r.habitId === 1)).toBe(true);
+    expect(plan.every((r) => r.habitId === uid(1))).toBe(true);
     expect(plan.filter((r) => r.second)).toHaveLength(planDays);
   });
 });
@@ -580,7 +581,7 @@ describe('zonedToUtc', () => {
 
   describe('with several reminder times', () => {
     const water = (overrides: Partial<Habit> = {}) =>
-      habit({ id: 2, timesPerDay: 3, reminderTime: '08:00', reminderTimes: ['08:00', '13:00', '20:00'], ...overrides });
+      habit({ id: uid(2), timesPerDay: 3, reminderTime: '08:00', reminderTimes: ['08:00', '13:00', '20:00'], ...overrides });
     const todayAt = (plan: ReturnType<typeof planReminders>) =>
       plan.filter((r) => r.date === '2026-11-02').map((r) => new Date(r.at).toISOString());
 
@@ -598,13 +599,13 @@ describe('zonedToUtc', () => {
 
     it('keeps each reminder id when other habits change, with a different id per time', () => {
       const alone = planReminders([water()], 'Europe/Berlin', berlinMorning);
-      const withOthers = planReminders([habit({ id: 1, reminderTime: '07:00' }), water()], 'Europe/Berlin', berlinMorning);
+      const withOthers = planReminders([habit({ id: uid(1), reminderTime: '07:00' }), water()], 'Europe/Berlin', berlinMorning);
       const ids = (plan: ReturnType<typeof planReminders>) =>
-        plan.filter((r) => r.habitId === 2).map((r) => [r.date, r.time, r.id]);
+        plan.filter((r) => r.habitId === uid(2)).map((r) => [r.date, r.time, r.id]);
 
       expect(ids(withOthers)).toEqual(ids(alone));
       expect(new Set(alone.map((r) => r.id)).size).toBe(alone.length);
-      expect(alone[0].id).toBe(reminderId({ habitId: 2, date: '2026-11-02', time: '13:00' }));
+      expect(alone[0].id).toBe(reminderId({ habitId: uid(2), date: '2026-11-02', time: '13:00' }));
     });
 
     it('skips a second reminder when the next reminder time comes first', () => {
@@ -628,23 +629,23 @@ describe('zonedToUtc', () => {
 
 describe('settled', () => {
   it('settles a routine whose other members are done once the open one is skipped today, as the server does', () => {
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2], reminderExclusions: [], serverReminders: false };
+    const routine: Routine = { id: uid(7), name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [uid(1), uid(2)], reminderExclusions: [], serverReminders: false };
     const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
     const skipped = { date: '2026-11-02', state: 'pending' as const, completed: false, count: 0, skipped: true };
-    const habits = [habit({ id: 1, today: done }), habit({ id: 2, today: skipped })];
+    const habits = [habit({ id: uid(1), today: done }), habit({ id: uid(2), today: skipped })];
 
-    expect(settled(habits, [routine], { routineId: 7, date: '2026-11-02' })).toBe(true);
-    expect(settled(habits, [routine], { habitId: 2, date: '2026-11-02' })).toBe(false);
+    expect(settled(habits, [routine], { routineId: uid(7), date: '2026-11-02' })).toBe(true);
+    expect(settled(habits, [routine], { habitId: uid(2), date: '2026-11-02' })).toBe(false);
   });
 
   it('keeps a routine open while a member that is not skipped is still open', () => {
-    const routine: Routine = { id: 7, name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [1, 2], reminderExclusions: [], serverReminders: false };
+    const routine: Routine = { id: uid(7), name: 'Evening', reminderTime: '18:00', reminderChannels: ['mobile'], habitIds: [uid(1), uid(2)], reminderExclusions: [], serverReminders: false };
     const open = { date: '2026-11-02', state: 'pending' as const, completed: null, count: 0, skipped: false };
     const skipped = { date: '2026-11-02', state: 'pending' as const, completed: false, count: 0, skipped: true };
 
     expect(
-      settled([habit({ id: 1, today: open }), habit({ id: 2, today: skipped })], [routine], {
-        routineId: 7,
+      settled([habit({ id: uid(1), today: open }), habit({ id: uid(2), today: skipped })], [routine], {
+        routineId: uid(7),
         date: '2026-11-02',
       }),
     ).toBe(false);
@@ -656,7 +657,7 @@ describe('notification ids', () => {
 
   it.each([0, 1, 0x7fffffff])('never take the habit timer\'s id, also when the hash is %s or wraps', (hash) => {
     vi.spyOn(Math, 'imul').mockReturnValue(hash);
-    const ids = planReminders([habit({ id: 1 }), habit({ id: 2 })], 'Europe/Berlin', Date.parse('2026-11-01T08:00:00Z')).map(({ id }) => id);
+    const ids = planReminders([habit({ id: uid(1) }), habit({ id: uid(2) })], 'Europe/Berlin', Date.parse('2026-11-01T08:00:00Z')).map(({ id }) => id);
 
     expect(ids.length).toBeGreaterThan(2);
     expect(new Set(ids).size).toBe(ids.length);

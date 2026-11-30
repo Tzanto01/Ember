@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveRegion } from '@/components/live-region';
 import type { Habit } from '@/lib/models';
 import { auth, habitTimer, reminders } from '@/lib/services';
-import { habit, me } from '@/test/test-support';
+import { habit, me, uid } from '@/test/test-support';
 import { inGerman } from '@/test/test-utils';
 import { HabitRow } from './habit-row';
 
@@ -21,7 +21,7 @@ vi.mock('@/lib/services', async (original) => ({
 }));
 
 const walk: Habit = { ...habit, timerMinutes: 30 };
-const read: Habit = { ...habit, id: 2, name: 'Read', timerMinutes: 90 };
+const read: Habit = { ...habit, id: uid(2), name: 'Read', timerMinutes: 90 };
 
 function Rows({ habits, onToggle }: { habits: Habit[]; onToggle?: () => void }) {
   const [message, setMessage] = useState('');
@@ -137,7 +137,7 @@ describe("a Today row's timer", { timeout: 15_000 }, () => {
         habits={[
           habit,
           { ...read, pausedToday: true, today: { ...habit.today, state: 'paused' } },
-          { ...read, id: 3, name: 'Draw', startDate: '2026-12-01', today: { ...habit.today, state: 'beforestart' } },
+          { ...read, id: uid(3), name: 'Draw', startDate: '2026-12-01', today: { ...habit.today, state: 'beforestart' } },
         ]}
       />,
     );

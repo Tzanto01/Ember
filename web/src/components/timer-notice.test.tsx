@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnyHabit, Habit } from '@/lib/models';
 import { auth, habitTimer } from '@/lib/services';
-import { type FetchMock, habit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, me, mockFetch, uid } from '@/test/test-support';
 import { TimerNotice } from './timer-notice';
 
 const key = 'ember.habitTimer';
@@ -30,7 +30,7 @@ describe('TimerNotice', { timeout: 15_000 }, () => {
   async function end(habits: AnyHabit[], date = '2026-11-01') {
     localStorage.setItem(
       key,
-      JSON.stringify({ userId: me.id, habitId: 1, name: 'Walk', minutes: 30, date, endsAt: now - 1000, remainingMs: null, told: true }),
+      JSON.stringify({ userId: me.id, habitId: uid(1), name: 'Walk', minutes: 30, date, endsAt: now - 1000, remainingMs: null, told: true }),
     );
     habitTimer.check();
     render(<TimerNotice />);
@@ -50,7 +50,7 @@ describe('TimerNotice', { timeout: 15_000 }, () => {
 
     await user.click(button);
     await answer([walk]);
-    const put = await fetch.next('PUT', '/api/habits/1/days/2026-11-01');
+    const put = await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
     expect(put.body).toEqual({ completed: true });
     put.respond(200, doneWalk);
 
@@ -62,7 +62,7 @@ describe('TimerNotice', { timeout: 15_000 }, () => {
   it('shows no button before the offer is known', async () => {
     localStorage.setItem(
       key,
-      JSON.stringify({ userId: me.id, habitId: 1, name: 'Walk', minutes: 30, date: '2026-11-01', endsAt: now, remainingMs: null, told: true }),
+      JSON.stringify({ userId: me.id, habitId: uid(1), name: 'Walk', minutes: 30, date: '2026-11-01', endsAt: now, remainingMs: null, told: true }),
     );
     habitTimer.check();
     render(<TimerNotice />);
@@ -76,7 +76,7 @@ describe('TimerNotice', { timeout: 15_000 }, () => {
     const user = userEvent.setup();
     localStorage.setItem(
       key,
-      JSON.stringify({ userId: me.id, habitId: 1, name: 'Walk', minutes: 30, date: '2026-11-01', endsAt: now, remainingMs: null, told: true }),
+      JSON.stringify({ userId: me.id, habitId: uid(1), name: 'Walk', minutes: 30, date: '2026-11-01', endsAt: now, remainingMs: null, told: true }),
     );
     habitTimer.check();
     render(<TimerNotice />);
@@ -95,7 +95,7 @@ describe('TimerNotice', { timeout: 15_000 }, () => {
     await end([walk]);
     await user.click(await mark());
     await answer([walk]);
-    const put = await fetch.next('PUT', '/api/habits/1/days/2026-11-01');
+    const put = await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
 
     await user.click(screen.getByRole('button', { name: 'Not now' }));
     expect(localStorage.getItem(key)).not.toBeNull();
@@ -119,7 +119,7 @@ describe('TimerNotice', { timeout: 15_000 }, () => {
 
   it('names yesterday when the timer started then', async () => {
     await end([walk], '2026-10-31');
-    (await fetch.next('GET', '/api/habits/1/days?from=2026-10-31&to=2026-10-31')).respond(200, [
+    (await fetch.next('GET', `/api/habits/${uid(1)}/days?from=2026-10-31&to=2026-10-31`)).respond(200, [
       { date: '2026-10-31', state: 'pending', completed: null, count: 0, skipped: false },
     ]);
 
@@ -131,7 +131,7 @@ describe('TimerNotice', { timeout: 15_000 }, () => {
     await end([walk]);
     await user.click(await mark());
     await answer([walk]);
-    (await fetch.next('PUT', '/api/habits/1/days/2026-11-01')).respond(500);
+    (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(500);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your check-in for Walk');
     expect(await mark()).toBeInTheDocument();

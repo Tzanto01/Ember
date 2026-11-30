@@ -7,7 +7,7 @@ import type { AnyHabit, DayEntry, DayNoteBody, DayState, Habit, Routine } from '
  */
 export interface DayEdit {
   kind?: 'day';
-  habitId: number;
+  habitId: string;
   date: string;
   completed: boolean | null;
   count?: number;
@@ -111,12 +111,10 @@ export class DeviceStore {
     this.db ??= new Promise((resolve, reject) => {
       const request = indexedDB.open(dbName, 1);
       request.onupgradeneeded = () => {
-        const queue = request.result.createObjectStore(edits, {
-          keyPath: 'seq',
-          autoIncrement: true,
-        });
-        queue.createIndex('userId', 'userId');
-        request.result.createObjectStore(cache, { keyPath: 'userId' });
+        const db = request.result;
+        if (!db.objectStoreNames.contains(edits))
+          db.createObjectStore(edits, { keyPath: 'seq', autoIncrement: true }).createIndex('userId', 'userId');
+        if (!db.objectStoreNames.contains(cache)) db.createObjectStore(cache, { keyPath: 'userId' });
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -164,6 +162,27 @@ export class DeviceStore {
     const habits = await this.store(cache, 'readwrite');
     const others = (await done(habits.getAllKeys())).filter((key) => key !== userId);
     await Promise.all(others.map((key) => done(habits.delete(key))));
+  }
+
+  /** Every user's queued edits and cached habit lists, as stored (for the device migration). */
+  async everything(): Promise<{ edits: unknown[]; habits: unknown[] }> {
+    const [queued, cached] = await Promise.all([
+      done((await this.store(edits, 'readonly')).getAll()),
+      done((await this.store(cache, 'readonly')).getAll()),
+    ]);
+    return { edits: queued, habits: cached };
+  }
+
+  /** Writes back queued edits (by `seq`) and cached habit lists (by `userId`) in one transaction. */
+  async rewrite(queued: QueuedEdit[], cached: CachedHabits[]): Promise<void> {
+    if (!queued.length && !cached.length) return;
+    const transaction = (await this.open()).transaction([edits, cache], 'readwrite');
+    for (const edit of queued) transaction.objectStore(edits).put(edit);
+    for (const entry of cached) transaction.objectStore(cache).put(entry);
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = transaction.onabort = () => reject(transaction.error);
+    });
   }
 
   /** Removes the user's queued edits and cached habits. */

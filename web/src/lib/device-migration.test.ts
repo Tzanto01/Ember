@@ -1,0 +1,169 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { migrateDevice } from './device-migration';
+import { type CachedHabits, DeviceStore, type QueueEdit } from './device-store';
+import { isNewId, legacyId } from './ids';
+import { LocalStore } from './local/store';
+import type { LocalData } from './local/types';
+
+const account = 'account-user';
+const device = 'device-user';
+
+/** A no-account store as saved before UUID ids: int ids, `nextIds`, and every kind of reference to them. */
+const oldLocal = {
+  profile: {
+    userId: device,
+    timezone: 'Europe/Berlin',
+    graceDaysPerWeek: 1,
+    theme: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    lastBackupAt: null,
+    backupReminderSnoozedUntil: null,
+    todayOrder: ['r:1', 'h:2', 'h:9'],
+    nextIds: { habit: 3, routine: 2, mood: 2 },
+  },
+  habits: [
+    {
+      id: 2,
+      name: 'Walk',
+      routineId: null,
+      routinePosition: null,
+      createdAt: '2026-01-02T00:00:00.000Z',
+    },
+    {
+      id: 1,
+      name: 'Stretch',
+      routineId: 1,
+      routinePosition: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+  ],
+  logs: [{ habitId: 1, date: '2026-02-01', completed: true, count: 1 }],
+  slips: [{ habitId: 2, date: '2026-02-02', count: 1, reasons: [] }],
+  madeIt: [{ habitId: 2, date: '2026-02-03' }],
+  lowDays: [],
+  routines: [{ id: 1, name: 'Morning', reminderTime: null, reminderChannels: [] }],
+  moods: [{ id: 1, label: 'Cozy', emoji: null, archived: true }],
+  notes: [{ date: '2026-02-01', text: 'ok', mood: 'custom:1' }],
+  habitNotes: [{ habitId: 1, date: '2026-02-01', text: 'easy' }],
+  upgrade: {
+    userId: account,
+    importSent: true,
+    imported: true,
+    journalOmitted: true,
+    journalEnabled: true,
+    recoveryCode: null,
+    moodIds: { '1': 7 },
+    archivedMoods: [1],
+    notesDone: [],
+    habitNotesDone: ['1|2026-02-01'],
+  },
+};
+
+async function snapshot(deviceStore: DeviceStore, local: LocalStore) {
+  return {
+    device: await deviceStore.everything(),
+    local: await local.load(),
+    storage: { ...localStorage },
+  };
+}
+
+describe('migrateDevice', () => {
+  let deviceStore: DeviceStore;
+  let local: LocalStore;
+
+  beforeEach(() => {
+    (globalThis as unknown as { indexedDB: unknown }).indexedDB = new IDBFactory();
+    localStorage.clear();
+    deviceStore = new DeviceStore();
+    local = new LocalStore();
+  });
+
+  it('moves an old device to UUID ids consistently, and a second run changes nothing', async () => {
+    await local.replace(oldLocal as unknown as LocalData);
+    await deviceStore.addEdit(account, {
+      habitId: 3,
+      date: '2026-02-04',
+      completed: true,
+    } as unknown as QueueEdit);
+    await deviceStore.addEdit(account, {
+      kind: 'note',
+      date: '2026-02-04',
+      body: { text: 'hi', mood: 'custom:5' },
+    } as QueueEdit);
+    await deviceStore.saveHabits({
+      userId: account,
+      timeZone: 'Europe/Berlin',
+      habits: [{ id: 3, routineId: 4, name: 'Read' }],
+      routines: [{ id: 4, name: 'Evening', habitIds: [3] }],
+    } as unknown as CachedHabits);
+    localStorage.setItem('ember.mode', 'local');
+    localStorage.setItem('ember.openRoutines', '1');
+    localStorage.setItem(
+      'ember.habitTimer',
+      JSON.stringify({ userId: device, habitId: 2, name: 'Walk' }),
+    );
+    localStorage.setItem(
+      'ember.offlineMe',
+      JSON.stringify({ id: account, todayOrder: ['h:3', 'r:4'] }),
+    );
+
+    await migrateDevice(deviceStore, local);
+
+    const habit3 = await legacyId('habit', 3);
+    const routine4 = await legacyId('routine', 4);
+    const { edits, habits: cached } = await deviceStore.everything();
+    expect(edits).toMatchObject([
+      { habitId: habit3 },
+      { body: { text: 'hi', mood: `custom:${await legacyId('mood', 5)}` } },
+    ]);
+    expect(cached).toMatchObject([
+      {
+        habits: [{ id: habit3, routineId: routine4 }],
+        routines: [{ id: routine4, habitIds: [habit3] }],
+      },
+    ]);
+
+    const data = (await local.load())!;
+    const stretch = data.habits.find((h) => h.name === 'Stretch')!.id;
+    const walk = data.habits.find((h) => h.name === 'Walk')!.id;
+    const morning = data.routines[0]!.id;
+    const cozy = data.moods[0]!.id;
+    for (const id of [stretch, walk, morning, cozy]) expect(isNewId(id)).toBe(true);
+    expect(stretch < walk).toBe(true);
+    expect(data.habits.find((h) => h.id === stretch)!.routineId).toBe(morning);
+    expect(data.logs[0]!.habitId).toBe(stretch);
+    expect(data.slips![0]!.habitId).toBe(walk);
+    expect(data.madeIt![0]!.habitId).toBe(walk);
+    expect(data.habitNotes![0]!.habitId).toBe(stretch);
+    expect(data.notes[0]!.mood).toBe(`custom:${cozy}`);
+    expect(data.profile.todayOrder).toEqual([`r:${morning}`, `h:${walk}`, 'h:9']);
+    expect('nextIds' in data.profile).toBe(false);
+    expect(data.upgrade).toMatchObject({
+      moodIds: { [cozy]: await legacyId('mood', 7) },
+      archivedMoods: [cozy],
+      habitNotesDone: [`${stretch}|2026-02-01`],
+    });
+
+    expect(localStorage.getItem('ember.openRoutines')).toBe(morning);
+    expect(JSON.parse(localStorage.getItem('ember.habitTimer')!)).toMatchObject({ habitId: walk });
+    expect(JSON.parse(localStorage.getItem('ember.offlineMe')!)).toMatchObject({
+      todayOrder: [`h:${habit3}`, `r:${routine4}`],
+    });
+
+    const once = await snapshot(deviceStore, local);
+    await migrateDevice(deviceStore, local);
+    expect(await snapshot(deviceStore, local)).toEqual(once);
+  });
+
+  it('leaves a fresh install as it is', async () => {
+    await migrateDevice(deviceStore, local);
+
+    expect(await snapshot(deviceStore, local)).toEqual({
+      device: { edits: [], habits: [] },
+      local: null,
+      storage: {},
+    });
+  });
+});

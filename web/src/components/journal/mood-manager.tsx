@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
+import { uuidv7 } from '@/lib/ids';
 import { t } from '@/lib/i18n';
 import { JournalLockedError } from '@/lib/journal/types';
 import type { OwnMood } from '@/lib/models';
@@ -134,7 +135,7 @@ function MoodRow({
   onChange: (patch: MoodPatch, words: string) => Promise<boolean>;
   /** Focus the Archive / Unarchive button on mount: the row just moved between the lists. */
   focusArchive: boolean;
-  onArchived: (moodId: number | null) => void;
+  onArchived: (moodId: string | null) => void;
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -217,9 +218,10 @@ export function MoodManager() {
   const state = useStore(journal.state);
   const query = useQuery({ queryKey: moodsKey, queryFn: () => journal.moods(), enabled: state !== 'locked' });
   const [formKey, setFormKey] = useState(0);
+  const [newMoodId, setNewMoodId] = useState(uuidv7);
   const [problem, setProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const [movedId, setMovedId] = useState<number | null>(null);
+  const [movedId, setMovedId] = useState<string | null>(null);
 
   function remember(mood: OwnMood) {
     queryClient.setQueryData<OwnMood[]>(moodsKey, (list) =>
@@ -311,8 +313,14 @@ export function MoodManager() {
         submitLabel={t('moods.add')}
         busyLabel={t('moods.adding')}
         onSubmit={async (values) => {
-          const ok = await run(() => journal.addMood(values), (mood) => t('moods.added', { label: mood.label }));
-          if (ok) setFormKey((k) => k + 1);
+          const ok = await run(
+            () => journal.addMood({ ...values, id: newMoodId }),
+            (mood) => t('moods.added', { label: mood.label }),
+          );
+          if (ok) {
+            setFormKey((k) => k + 1);
+            setNewMoodId(uuidv7());
+          }
           return ok;
         }}
       />

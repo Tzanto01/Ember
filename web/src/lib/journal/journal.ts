@@ -1,5 +1,6 @@
 import type { ApiClient, ExportFile } from '../api-client';
 import type { NoteEdit } from '../device-store';
+import { compareIds, currentMood } from '../ids';
 import { addDays } from '../local-date';
 import type {
   DayNote,
@@ -163,7 +164,7 @@ export class JournalService implements JournalApi {
   ): Promise<{ queued: boolean }> {
     const me = this.requireMe();
     const text = entryText(entry.text);
-    const mood = entry.mood ?? null;
+    const mood = await currentMood(entry.mood ?? null);
     let body: DayNoteBody | null = text === null && mood === null ? null : { text, mood };
     const key = this.sealingKey(me);
     if (key && body) body = { encrypted: await encryptNote(key, date, { text, mood }) };
@@ -200,12 +201,12 @@ export class JournalService implements JournalApi {
   async habitNotes(
     from?: LocalDateString,
     to?: LocalDateString,
-    habitId?: number,
+    habitId?: string,
   ): Promise<{ notes: HabitNote[]; hidden: number }> {
     return this.readHabitNotes(await this.api.listHabitNotes(from, to, habitId));
   }
 
-  async saveHabitNote(habitId: number, date: LocalDateString, text: string | null): Promise<void> {
+  async saveHabitNote(habitId: string, date: LocalDateString, text: string | null): Promise<void> {
     const me = this.requireMe();
     const trimmed = text?.trim() ?? '';
     if (trimmed.length > maxHabitNote) throw new RangeError(t('habitNote.tooLong', { max: maxHabitNote }));
@@ -232,19 +233,20 @@ export class JournalService implements JournalApi {
     return moods;
   }
 
-  async addMood(mood: { label: string; emoji: string | null }): Promise<OwnMood> {
+  async addMood(mood: { id?: string; label: string; emoji: string | null }): Promise<OwnMood> {
     const me = this.requireMe();
     const plain = { label: moodLabel(mood.label), emoji: mood.emoji };
     const key = this.sealingKey(me);
-    const stored = await this.api.createMood(
-      key ? { encrypted: await encryptMood(key, plain) } : plain,
-    );
+    const stored = await this.api.createMood({
+      ...(mood.id ? { id: mood.id } : {}),
+      ...(key ? { encrypted: await encryptMood(key, plain) } : plain),
+    });
     this.bump();
     return this.readMood(stored, key);
   }
 
   async updateMood(
-    id: number,
+    id: string,
     patch: { label?: string; emoji?: string | null; archived?: boolean },
   ): Promise<OwnMood> {
     const me = this.requireMe();
@@ -455,13 +457,13 @@ export class JournalService implements JournalApi {
       );
       return false;
     });
-    const habitNotes: { habitId: number; habitName: string; date: LocalDateString; text: string }[] = [];
+    const habitNotes: { habitId: string; habitName: string; date: LocalDateString; text: string }[] = [];
     await this.scanHabitNotes(async (stored, habit) => {
       const { notes } = await this.readHabitNotes(stored);
       habitNotes.push(...notes.map((n) => ({ habitId: n.habitId, habitName: habit.name, date: n.date, text: n.text })));
       return false;
     });
-    habitNotes.sort((a, b) => a.date.localeCompare(b.date) || a.habitId - b.habitId);
+    habitNotes.sort((a, b) => a.date.localeCompare(b.date) || compareIds(a.habitId, b.habitId));
     const sealedHelps = me.journal.encrypted && !me.journal.turningOff ? await this.api.getHelps() : null;
     const helps = sealedHelps ? await this.openHelps(sealedHelps.encrypted).then((list) => list.items, () => []) : [];
     const file = { exportedAt: new Date().toISOString(), entries, moods, helps, habitNotes };
@@ -519,7 +521,7 @@ export class JournalService implements JournalApi {
       if (sealed) return { dropText: plain.text };
       return { edit: { ...edit, body: plain } };
     }
-    plain = { text: body.text ?? null, mood: body.mood ?? null };
+    plain = { text: body.text ?? null, mood: await currentMood(body.mood ?? null) };
     if (!sealed) return { dropText: plain.text };
     if (!key) return this.holdNote(me.id, edit);
     return { edit: { ...edit, body: { encrypted: await encryptNote(key, edit.date, plain) } } };

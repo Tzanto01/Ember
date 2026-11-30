@@ -11,6 +11,7 @@ import { cardVariants } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Notice, type NoticeTone } from '@/components/ui/notice';
 import { env } from '@/lib/env';
+import { uuidv7 } from '@/lib/ids';
 import { t } from '@/lib/i18n';
 import type { Habit, NewRoutine, Routine, RoutinePatch } from '@/lib/models';
 import { asApiError, type FriendlyProblem, problemToMessage } from '@/lib/problem';
@@ -60,6 +61,7 @@ export function RoutineDetails({ routine, habits, routines }: RoutineDetailsProp
   const [name, setName] = useState(routine?.name ?? '');
   const [habitIds, setHabitIds] = useState(() => (routine?.habitIds ?? []).filter((id) => known.has(id)));
   const [reminderTime, setReminderTime] = useState(routine?.reminderTime ?? '');
+  const [newId] = useState(uuidv7);
   const localWeb = useStore(localMode.mode) === 'local' && !env.native;
   const [touched, setTouched] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -67,7 +69,7 @@ export function RoutineDetails({ routine, habits, routines }: RoutineDetailsProp
 
   const save = useMutation({
     mutationFn: (body: NewRoutine | RoutinePatch) =>
-      routine ? api.updateRoutine(routine.id, body) : api.createRoutine(body as NewRoutine),
+      routine ? api.updateRoutine(routine.id, body) : api.createRoutine({ ...(body as NewRoutine), id: newId }),
     onSuccess: (saved) => {
       queryClient.setQueryData<Routine[]>(routinesKey, (list) =>
         list && (routine ? list.map((r) => (r.id === saved.id ? saved : r)) : [...list, saved]),

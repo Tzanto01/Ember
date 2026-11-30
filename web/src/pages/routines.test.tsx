@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Routine } from '@/lib/models';
-import { type FetchMock, habit, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, mockFetch, uid } from '@/test/test-support';
 import RoutinesPage from './routines';
 
-const routine = (id: number, name: string): Routine => ({
-  id,
+const routine = (n: number, name: string): Routine => ({
+  id: uid(n),
   name,
   reminderTime: null,
   reminderChannels: [],
@@ -50,7 +50,7 @@ describe('RoutinesPage order', () => {
     expect(up).toHaveFocus();
     expect(await screen.findByText('Physical routine moved to 2 of 3.')).toBeInTheDocument();
     const save = await f.next('PUT', '/api/routines/order');
-    expect(save.body).toEqual({ ids: [1, 3, 2] });
+    expect(save.body).toEqual({ ids: [uid(1), uid(3), uid(2)] });
     save.respond(204);
   });
 

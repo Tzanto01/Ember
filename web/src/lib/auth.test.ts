@@ -12,7 +12,7 @@ import { setNavigator } from './navigation';
 import { OfflineQueue } from './offline-queue';
 import { requiresTwoFactor } from './problem';
 import { PushService } from './push';
-import { type FetchMock, me, memorySecureStore, mockFetch } from '@/test/test-support';
+import { type FetchMock, me, memorySecureStore, mockFetch, uid } from '@/test/test-support';
 import { chooseTheme } from './theme';
 
 describe('AuthService', () => {
@@ -214,7 +214,7 @@ describe('AuthService', () => {
       for (const userId of [me.id, 'other']) {
         await device.saveHabits({ userId, timeZone: me.timezone, habits: [] });
         queue.userId.set(userId);
-        await queue.add({ habitId: 1, date: '2026-07-08', completed: true });
+        await queue.add({ habitId: uid(1), date: '2026-07-08', completed: true });
       }
 
       const loading = auth.loadMe(true).catch(() => null);

@@ -6,6 +6,7 @@ import type { Http, Method, RequestOptions } from '../http';
 import { OfflineQueue } from '../offline-queue';
 import { LocalBackend } from './backend';
 import { LocalStore } from './store';
+import { uid } from '@/test/test-support';
 
 interface Sent {
   method: Method;
@@ -17,16 +18,16 @@ interface Sent {
  * endpoints; every other method is called once with an id and two dates.
  */
 const args: Record<string, unknown[][]> = {
-  sendDayEdit: [[{ habitId: 1, date: '2026-11-01', completed: true }]],
-  dayEdit: [[{ habitId: 1, date: '2026-11-01', completed: true }]],
-  sendOrQueue: [[{ habitId: 1, date: '2026-11-01', completed: true }]],
+  sendDayEdit: [[{ habitId: uid(1), date: '2026-11-01', completed: true }]],
+  dayEdit: [[{ habitId: uid(1), date: '2026-11-01', completed: true }]],
+  sendOrQueue: [[{ habitId: uid(1), date: '2026-11-01', completed: true }]],
   sendNoteEdit: [
     [{ kind: 'note', date: '2026-11-01', body: null }],
     [{ kind: 'note', date: '2026-11-01', body: { text: 'Synthetic' } }],
   ],
   saveHabitNote: [
-    [1, '2026-11-01', { text: 'Synthetic' }],
-    [1, '2026-11-01', null],
+    [uid(1), '2026-11-01', { text: 'Synthetic' }],
+    [uid(1), '2026-11-01', null],
   ],
 };
 
@@ -49,7 +50,7 @@ async function clientRequests(): Promise<{ sent: Sent[]; silent: string[] }> {
   for (const name of Object.getOwnPropertyNames(ApiClient.prototype)) {
     if (name === 'constructor') continue;
     const before = made;
-    for (const list of args[name] ?? [[1, '2026-11-01', '2026-11-02']]) {
+    for (const list of args[name] ?? [[uid(1), '2026-11-01', '2026-11-02']]) {
       try {
         await client[name].call(api, ...list);
       } catch {
@@ -105,7 +106,7 @@ const serverOnly = [
   'PUT /api/me/journal-key',
   // Server reminder destinations, the phone's registration and the widget key.
   'GET /api/me/reminder-destinations',
-  'PATCH /api/me/reminder-destinations/1',
+  `PATCH /api/me/reminder-destinations/${uid(1)}`,
   'POST /api/me/phones',
   'POST /api/me/widget-key',
 ].sort();

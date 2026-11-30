@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { legacyId } from '@/lib/ids';
 import { type FetchMock, me, mockFetch } from '@/test/test-support';
 
 describe('router guards', () => {
@@ -171,6 +172,14 @@ describe('router guards', () => {
     expect(url(router)).toBe('/history');
     const month = within(screen.getByRole('navigation', { name: 'History view' })).getByRole('link', { name: 'Month' });
     expect(month).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('opens a push link with an int habit id from before UUID ids at the habit it derives to', async () => {
+    const router = await visit('/history/12');
+    (await mock.next('GET', '/api/me')).respond(200, me);
+
+    const derived = await legacyId('habit', 12);
+    await waitFor(() => expect(url(router)).toBe(`/history/${derived}`));
   });
 
   it('shows a routine form its way up to Routines, then Today, with the Today tab lit throughout', async () => {

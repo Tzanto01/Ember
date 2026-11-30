@@ -1,3 +1,4 @@
+import { uid } from '@/test/test-support';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +15,7 @@ import { LocalStore } from './store';
 import type { LocalData, LocalHabit, LocalLog } from './types';
 
 interface FixtureHabit {
-  id: number;
+  id: string;
   frequency: string;
   weeklyTarget: number | null;
   days: string[] | null;
@@ -22,7 +23,7 @@ interface FixtureHabit {
   startDate: string;
   pausedFrom: string | null;
   pausedUntil: string | null;
-  routineId: number | null;
+  routineId: string | null;
   logs: Omit<LocalLog, 'habitId'>[];
 }
 
@@ -30,7 +31,7 @@ interface FixtureUser {
   timezone: string;
   graceDaysPerWeek: number;
   lowDays: string[];
-  routines: { id: number; habitIds: number[] }[];
+  routines: { id: string; habitIds: string[] }[];
   habits: FixtureHabit[];
 }
 
@@ -47,11 +48,11 @@ interface FixtureWidgetCase {
   lowDays: string[];
   todayOrder: string[] | null;
   habits: FixtureWidgetHabit[];
-  routines: { id: number; name: string; reminderTime: string | null; habitIds: number[] }[];
+  routines: { id: string; name: string; reminderTime: string | null; habitIds: string[] }[];
 }
 
 const editsStart = '2027-01-01';
-const editHabitId = 1;
+const editHabitId = uid(1);
 
 function localHabit(h: FixtureHabit): LocalHabit {
   return {
@@ -81,7 +82,6 @@ function toLocalData(c: FixtureUser): LocalData {
       createdAt: '2026-01-01T00:00:00Z',
       lastBackupAt: null,
       backupReminderSnoozedUntil: null,
-      nextIds: { habit: 99, routine: 99, mood: 1 },
     },
     habits: c.habits.map(localHabit),
     logs: c.habits.flatMap((h) =>
@@ -146,9 +146,9 @@ describe('client rules match the Core rules fixture', () => {
 
     for (const h of c.habits) {
       const days = habitDays(data, h.id, c.from, c.today, c.today);
-      expect(days).toEqual((c.expected.days as Record<string, unknown>)[String(h.id)]);
+      expect(days).toEqual((c.expected.days as Record<string, unknown>)[h.id]);
       expect(habitView(data, h.id, c.today).stats).toEqual(
-        (c.expected.stats as Record<string, unknown>)[String(h.id)],
+        (c.expected.stats as Record<string, unknown>)[h.id],
       );
     }
 
@@ -160,7 +160,7 @@ describe('client rules match the Core rules fixture', () => {
         return (state === 'pending' || state === 'partial') && !skipped;
       });
       expect(pending).toEqual(
-        (c.expected.routinePending as Record<string, number[]>)[String(r.id)],
+        (c.expected.routinePending as Record<string, number[]>)[r.id],
       );
       const routine = {
         id: r.id,
@@ -173,7 +173,7 @@ describe('client rules match the Core rules fixture', () => {
       };
       const views = c.habits.map((h) => habitView(data, h.id, c.today));
       expect(settled(views, [routine], { routineId: r.id, date: c.today })).toBe(
-        (c.expected.routineDone as Record<string, boolean>)[String(r.id)],
+        (c.expected.routineDone as Record<string, boolean>)[r.id],
       );
     }
 

@@ -9,13 +9,13 @@ import { routineTitle } from './routine-title';
 
 export interface RoutineHabitsProps {
   /** The member habit ids, in routine order. */
-  value: number[];
-  onChange: (ids: number[]) => void;
+  value: string[];
+  onChange: (ids: string[]) => void;
   habits: Habit[];
   /** Every routine, to say which other routine a habit would move from. */
   routines: Routine[];
   /** The routine being edited (null while creating). */
-  routineId: number | null;
+  routineId: string | null;
   /** A server message for `habitIds`. */
   error?: string | null;
 }
@@ -34,7 +34,7 @@ export function RoutineHabits({ value, onChange, habits, routines, routineId, er
   const otherRoutine = (habit: Habit) =>
     routines.find((r) => r.id !== routineId && r.habitIds.includes(habit.id)) ?? null;
 
-  function apply(next: number[], focusId: string, message: string): void {
+  function apply(next: string[], focusId: string, message: string): void {
     flushSync(() => {
       onChange(next);
       setAnnouncement(message);

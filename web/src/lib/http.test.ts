@@ -8,7 +8,7 @@ import { TokenStore } from './native/token-store';
 import { setNavigator } from './navigation';
 import { OfflineQueue } from './offline-queue';
 import { ApiError } from './problem';
-import { type FetchMock, me, memorySecureStore, mockFetch } from '@/test/test-support';
+import { type FetchMock, me, memorySecureStore, mockFetch, uid } from '@/test/test-support';
 
 vi.mock('@capacitor/app', () => ({ App: { getInfo: async () => ({ version: '1.4.2', build: '7' }) } }));
 
@@ -115,9 +115,9 @@ describe('Http XSRF and cookies', () => {
     'sends the cookie token on a relative %s in the web build, with same-origin credentials',
     async (method) => {
       setCookie('token-1');
-      void new Http(web).request(method, '/api/habits/1', { body: {} });
+      void new Http(web).request(method, `/api/habits/${uid(1)}`, { body: {} });
 
-      const call = await mock.next(method, '/api/habits/1');
+      const call = await mock.next(method, `/api/habits/${uid(1)}`);
       expect(call.headers.get('X-XSRF-TOKEN')).toBe('token-1');
       expect(call.credentials).toBe('same-origin');
       call.respond(204);
@@ -192,9 +192,9 @@ describe('Http errors', () => {
     antiforgery.respond(204);
     const retry = await mock.next('POST', '/api/habits');
     expect(retry.headers.get('X-XSRF-TOKEN')).toBe('fresh');
-    retry.respond(200, { id: 7 });
+    retry.respond(200, { id: uid(7) });
 
-    await expect(result).resolves.toEqual({ id: 7 });
+    await expect(result).resolves.toEqual({ id: uid(7) });
   });
 
   it('does not retry a second antiforgery failure and rejects with an ApiError', async () => {
@@ -302,9 +302,9 @@ describe('Http errors', () => {
   });
 
   it('passes other failures through as unhandled ApiErrors', async () => {
-    const rejection = new Http(web).request('GET', '/api/habits/9').catch((e: unknown) => e);
+    const rejection = new Http(web).request('GET', `/api/habits/${uid(9)}`).catch((e: unknown) => e);
 
-    (await mock.next('GET', '/api/habits/9')).respond(404, { type: 'not_found' });
+    (await mock.next('GET', `/api/habits/${uid(9)}`)).respond(404, { type: 'not_found' });
 
     const error = (await rejection) as ApiError;
     expect(error.status).toBe(404);
@@ -332,24 +332,24 @@ describe('Http habit write hook', () => {
     const get = http.request('GET', '/api/habits');
     (await mock.next('GET', '/api/habits')).respond(200, []);
     await get;
-    const replay = http.request('PUT', '/api/habits/1/days/2026-11-01', {
+    const replay = http.request('PUT', `/api/habits/${uid(1)}/days/2026-11-01`, {
       body: { completed: true },
       replay: true,
     });
-    (await mock.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, {});
+    (await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, {});
     await replay;
-    const failed = http.request('POST', '/api/habits/1/pause', { body: {} }).catch(() => null);
-    (await mock.next('POST', '/api/habits/1/pause')).respond(500);
+    const failed = http.request('POST', `/api/habits/${uid(1)}/pause`, { body: {} }).catch(() => null);
+    (await mock.next('POST', `/api/habits/${uid(1)}/pause`)).respond(500);
     await failed;
     expect(onHabitWrite).not.toHaveBeenCalled();
 
-    const write = http.request('PUT', '/api/habits/1/days/2026-11-01', { body: { completed: true } });
-    (await mock.next('PUT', '/api/habits/1/days/2026-11-01')).respond(200, {});
+    const write = http.request('PUT', `/api/habits/${uid(1)}/days/2026-11-01`, { body: { completed: true } });
+    (await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, {});
     await write;
     expect(onHabitWrite).toHaveBeenCalledTimes(1);
 
-    const routine = http.request('PATCH', '/api/routines/1', { body: { reminderTime: '07:30' } });
-    (await mock.next('PATCH', '/api/routines/1')).respond(200, {});
+    const routine = http.request('PATCH', `/api/routines/${uid(1)}`, { body: { reminderTime: '07:30' } });
+    (await mock.next('PATCH', `/api/routines/${uid(1)}`)).respond(200, {});
     await routine;
     expect(onHabitWrite).toHaveBeenCalledTimes(2);
 
@@ -444,23 +444,23 @@ describe('Http native bearer with TokenStore', () => {
     await signIn();
 
     const first = http.request('GET', '/api/habits');
-    const second = http.request('GET', '/api/habits/2');
+    const second = http.request('GET', `/api/habits/${uid(2)}`);
     (await mock.next('GET', '/api/habits')).respond(401);
-    (await mock.next('GET', '/api/habits/2')).respond(401);
+    (await mock.next('GET', `/api/habits/${uid(2)}`)).respond(401);
 
     const refresh = await mock.next('POST', '/api/auth/refresh');
     expect(refresh.body).toEqual({ refreshToken: 'refresh-1' });
     refresh.respond(200, tokens('access-2', 'refresh-2'));
 
     const retryFirst = await mock.next('GET', '/api/habits');
-    const retrySecond = await mock.next('GET', '/api/habits/2');
+    const retrySecond = await mock.next('GET', `/api/habits/${uid(2)}`);
     expect(retryFirst.headers.get('Authorization')).toBe('Bearer access-2');
     expect(retrySecond.headers.get('Authorization')).toBe('Bearer access-2');
-    retryFirst.respond(200, [{ id: 1 }]);
-    retrySecond.respond(200, { id: 2 });
+    retryFirst.respond(200, [{ id: uid(1) }]);
+    retrySecond.respond(200, { id: uid(2) });
 
-    await expect(first).resolves.toEqual([{ id: 1 }]);
-    await expect(second).resolves.toEqual({ id: 2 });
+    await expect(first).resolves.toEqual([{ id: uid(1) }]);
+    await expect(second).resolves.toEqual({ id: uid(2) });
     expect(mock.all.filter((c) => c.url === '/api/auth/refresh')).toHaveLength(1);
     expect(secure.get('ember.refreshToken')).toBe('refresh-2');
   });
@@ -566,9 +566,9 @@ describe('Http native bearer with TokenStore', () => {
     );
     (await mock.next('GET', 'https://ember.example/api/habits')).respond(200, []);
     await habits;
-    const days = api.getDays(1, '2026-10-01', '2026-10-31');
+    const days = api.getDays(uid(1), '2026-10-01', '2026-10-31');
     (
-      await mock.next('GET', 'https://ember.example/api/habits/1/days?from=2026-10-01&to=2026-10-31')
+      await mock.next('GET', `https://ember.example/api/habits/${uid(1)}/days?from=2026-10-01&to=2026-10-31`)
     ).respond(200, []);
     await days;
 
@@ -602,18 +602,18 @@ describe('Http offline cache', () => {
 
   it('answers a GET from the device only while unreachable, marks it, and clears the mark once the server answers', async () => {
     const http = new Http(web);
-    const cache = cached([{ id: 1 }]);
+    const cache = cached([{ id: uid(1) }]);
     http.offlineCache = cache;
 
     const offline = http.request('GET', '/api/habits');
     (await mock.next('GET', '/api/habits')).fail();
-    expect(await offline).toEqual([{ id: 1 }]);
+    expect(await offline).toEqual([{ id: uid(1) }]);
     expect(http.offlineData.get()).toBe(true);
 
     const online = http.request('GET', '/api/habits');
-    (await mock.next('GET', '/api/habits')).respond(200, [{ id: 2 }]);
-    expect(await online).toEqual([{ id: 2 }]);
-    expect(cache.save).toHaveBeenCalledWith('/api/habits', [{ id: 2 }]);
+    (await mock.next('GET', '/api/habits')).respond(200, [{ id: uid(2) }]);
+    expect(await online).toEqual([{ id: uid(2) }]);
+    expect(cache.save).toHaveBeenCalledWith('/api/habits', [{ id: uid(2) }]);
     expect(http.offlineData.get()).toBe(false);
 
     const failed = http.request('GET', '/api/habits').catch((e: unknown) => e);
@@ -631,13 +631,13 @@ describe('Http maintenance fallback', () => {
 
   it('serves the device copy and reports unreachable on the maintenance 503, but not on a plain 503', async () => {
     const http = new Http(web);
-    http.offlineCache = { save: vi.fn(), load: vi.fn(async () => [{ id: 1 }]) };
+    http.offlineCache = { save: vi.fn(), load: vi.fn(async () => [{ id: uid(1) }]) };
     const unreachable = vi.fn();
     http.onUnreachable = unreachable;
 
     const resting = http.request('GET', '/api/habits');
     (await mock.next('GET', '/api/habits')).respond(503, maintenance, { 'Content-Type': 'application/problem+json' });
-    expect(await resting).toEqual([{ id: 1 }]);
+    expect(await resting).toEqual([{ id: uid(1) }]);
     expect(http.offlineData.get()).toBe(true);
     expect(unreachable).toHaveBeenCalledTimes(1);
 

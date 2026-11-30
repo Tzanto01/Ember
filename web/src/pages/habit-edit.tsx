@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
+import { isRecordId } from '@/lib/ids';
 import { type AnyHabit, isLetGo } from '@/lib/models';
 import { habitQueryKey, routinesKey } from '@/lib/query-keys';
 import { asApiError, problemToMessage } from '@/lib/problem';
@@ -47,8 +48,8 @@ function Summary({ habit }: { habit: AnyHabit }) {
 /** `/habits/:id/edit`: details, where reminders go, pause and delete; reloads `me` on entry for a fresh local today. */
 export default function HabitEditPage() {
   const { t } = useTranslation();
-  const id = Number(useParams()['id']);
-  const valid = Number.isInteger(id) && id > 0;
+  const id = useParams()['id'] ?? '';
+  const valid = isRecordId(id);
   const queryClient = useQueryClient();
   const queryKey = habitQueryKey(id);
   const query = useQuery({

@@ -15,7 +15,9 @@ export class LocalStore {
   private open(): Promise<IDBDatabase> {
     this.db ??= new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(dbName, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(storeName)) request.result.createObjectStore(storeName);
+      };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     }).catch((error: unknown) => {

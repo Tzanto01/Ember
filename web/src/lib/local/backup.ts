@@ -1,5 +1,6 @@
 import type { ExportFile } from '../api-client';
 import { t } from '../i18n';
+import { compareIds, isRecordId, uuidv7 } from '../ids';
 import { isValidTimeZone } from '../local-date';
 import { builtinMoods, type MoodKey, type ReminderChannel, type SlipReason, slipReasons, type TimeOfDay } from '../models';
 import { themes, type ThemeId } from '../theme';
@@ -104,11 +105,17 @@ function channels(value: unknown): ReminderChannel[] {
   return parseChannels(value) ?? damaged();
 }
 
-function uniqueId(value: unknown, seen: Set<number>): number {
-  const id = int(value, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
+/** A file's own record id: an int (files from before v1.34) or a UUID string, kept as text to resolve its references. */
+function uniqueId(value: unknown, seen: Set<string>): string {
+  const id = typeof value === 'string' && isRecordId(value) ? value : String(int(value, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER));
   if (seen.has(id)) damaged();
   seen.add(id);
   return id;
+}
+
+/** A file's reference to one of its own records, as {@link uniqueId} keeps it; `''` (matching nothing) for anything else. */
+function fileRef(value: unknown): string {
+  return typeof value === 'number' || typeof value === 'string' ? String(value) : '';
 }
 
 function parse(text: string): ParsedBackup {
@@ -137,14 +144,15 @@ function parse(text: string): ParsedBackup {
 
   const routineList = list(field(doc, 'routines'));
   if (routineList.length > limits.routines) throw new Rejected(copy.routines);
-  const routineIds = new Map<number, number>();
-  const routineSeen = new Set<number>();
-  const routines = routineList.map((raw, index): LocalRoutine => {
+  const routineIds = new Map<string, string>();
+  const routineSeen = new Set<string>();
+  const routines = routineList.map((raw): LocalRoutine => {
     const r = record(raw);
     const fileId = uniqueId(field(r, 'id'), routineSeen);
-    routineIds.set(fileId, index + 1);
+    const id = uuidv7();
+    routineIds.set(fileId, id);
     return {
-      id: index + 1,
+      id,
       name: validName(field(r, 'name'), limits.routineName) ?? damaged(),
       reminderTime: time(field(r, 'reminder_time')),
       reminderChannels: channels(field(r, 'reminder_channels')),
@@ -153,9 +161,9 @@ function parse(text: string): ParsedBackup {
 
   const habitList = list(field(doc, 'habits'), true);
   if (habitList.length > limits.habits) throw new Rejected(copy.habits);
-  const habitIds = new Map<number, LocalHabit>();
-  const habitSeen = new Set<number>();
-  const habits = habitList.map((raw, index): LocalHabit => {
+  const habitIds = new Map<string, LocalHabit>();
+  const habitSeen = new Set<string>();
+  const habits = habitList.map((raw): LocalHabit => {
     const h = record(raw);
     const fileId = uniqueId(field(h, 'id'), habitSeen);
     const kind = field(h, 'kind') ?? 'build';
@@ -168,8 +176,8 @@ function parse(text: string): ParsedBackup {
     const pausedFrom = optionalDate(field(h, 'paused_from'));
     const pausedUntil = optionalDate(field(h, 'paused_until'));
     if (pausedFrom && pausedUntil && pausedFrom > pausedUntil) damaged();
-    const routineId = field(h, 'routine_id') ?? null;
-    if (routineId !== null && !routineIds.has(routineId as number)) damaged();
+    const fileRoutine = field(h, 'routine_id') ?? null;
+    const routineId = fileRoutine === null ? null : (routineIds.get(fileRef(fileRoutine)) ?? damaged());
     const position = field(h, 'routine_position') ?? null;
     const listed = field(h, 'reminder_times');
     const single = time(field(h, 'reminder_time'));
@@ -190,7 +198,7 @@ function parse(text: string): ParsedBackup {
     const pillSlots = normalizePillSlots(field(h, 'pill_slots') ?? []) ?? damaged();
     if (pillSlotsError(picture, pillSlots)) damaged();
     const habit: LocalHabit = {
-      id: index + 1,
+      id: uuidv7(),
       name: validName(field(h, 'name'), limits.habitName) ?? damaged(),
       frequency,
       weeklyTarget: frequency === 'weekly' ? (weeklyTarget === null ? 3 : int(weeklyTarget, 1, limits.weeklyTarget)) : null,
@@ -208,7 +216,7 @@ function parse(text: string): ParsedBackup {
       pausedFrom,
       pausedUntil,
       createdAt: new Date(createdAt).toISOString(),
-      routineId: routineId === null ? null : routineIds.get(routineId as number)!,
+      routineId,
       routinePosition: position === null ? null : int(position, 0, Number.MAX_SAFE_INTEGER),
     };
     if (frequency !== 'weekly' && weeklyTarget !== null) damaged();
@@ -223,7 +231,7 @@ function parse(text: string): ParsedBackup {
   for (const routine of routines) {
     habits
       .filter((h) => h.routineId === routine.id)
-      .sort((a, b) => (a.routinePosition ?? Infinity) - (b.routinePosition ?? Infinity) || a.id - b.id)
+      .sort((a, b) => (a.routinePosition ?? Infinity) - (b.routinePosition ?? Infinity) || compareIds(a.id, b.id))
       .forEach((h, position) => (h.routinePosition = position));
   }
   for (const habit of habits) if (habit.routineId === null) habit.routinePosition = null;
@@ -231,7 +239,7 @@ function parse(text: string): ParsedBackup {
   const seenDays = new Set<string>();
   const logs = list(field(doc, 'logs'), true).map((raw): LocalLog => {
     const l = record(raw);
-    const habit = habitIds.get(field(l, 'habit_id') as number) ?? damaged();
+    const habit = habitIds.get(fileRef(field(l, 'habit_id'))) ?? damaged();
     if (habit.kind === 'letGo') damaged();
     const date = optionalDate(field(l, 'date')) ?? damaged();
     const completed = field(l, 'completed');
@@ -250,7 +258,7 @@ function parse(text: string): ParsedBackup {
   const slipDays = new Set<string>();
   const slips = list(field(doc, 'slips')).map((raw): LocalSlip => {
     const s = record(raw);
-    const habit = habitIds.get(field(s, 'habit_id') as number) ?? damaged();
+    const habit = habitIds.get(fileRef(field(s, 'habit_id'))) ?? damaged();
     if (habit.kind !== 'letGo') damaged();
     const date = optionalDate(field(s, 'date')) ?? damaged();
     if (date > today || date < habitStartDate(habit, timezone)) damaged();
@@ -266,7 +274,7 @@ function parse(text: string): ParsedBackup {
   const markedDays = new Set<string>();
   const madeIt = list(field(doc, 'made_it_days')).flatMap((raw): LocalMadeItDay[] => {
     const m = record(raw);
-    const habit = habitIds.get(field(m, 'habit_id') as number) ?? damaged();
+    const habit = habitIds.get(fileRef(field(m, 'habit_id'))) ?? damaged();
     if (habit.kind !== 'letGo') damaged();
     const date = optionalDate(field(m, 'date')) ?? damaged();
     if (date > today || date < habitStartDate(habit, timezone)) damaged();
@@ -285,9 +293,9 @@ function parse(text: string): ParsedBackup {
   }
 
   let skippedEncrypted = 0;
-  const moodIds = new Map<number, number>();
-  const encryptedMoods = new Set<number>();
-  const moodSeen = new Set<number>();
+  const moodIds = new Map<string, string>();
+  const encryptedMoods = new Set<string>();
+  const moodSeen = new Set<string>();
   const moods: LocalMood[] = [];
   for (const raw of list(field(doc, 'moods'))) {
     const m = record(raw);
@@ -302,7 +310,7 @@ function parse(text: string): ParsedBackup {
     const archived = field(m, 'archived') ?? false;
     if (typeof archived !== 'boolean') damaged();
     const mood: LocalMood = {
-      id: moods.length + 1,
+      id: uuidv7(),
       label: validName(field(m, 'label'), limits.moodLabel) ?? damaged(),
       emoji,
       archived,
@@ -335,7 +343,7 @@ function parse(text: string): ParsedBackup {
   const habitNotes: LocalHabitNote[] = [];
   for (const raw of list(field(doc, 'habit_notes'))) {
     const n = record(raw);
-    const habit = habitIds.get(field(n, 'habit_id') as number) ?? damaged();
+    const habit = habitIds.get(fileRef(field(n, 'habit_id'))) ?? damaged();
     const date = optionalDate(field(n, 'date')) ?? damaged();
     const key = `${habit.id}|${date}`;
     if (habitNoteDays.has(key) || date > today) damaged();
@@ -374,12 +382,12 @@ function parse(text: string): ParsedBackup {
   };
 }
 
-function noteMood(value: unknown, moodIds: Map<number, number>, encrypted: Set<number>): MoodKey | null {
+function noteMood(value: unknown, moodIds: Map<string, string>, encrypted: Set<string>): MoodKey | null {
   if (value === null) return null;
   if ((builtinMoods as readonly unknown[]).includes(value)) return value as MoodKey;
-  const match = typeof value === 'string' ? /^custom:(\d+)$/.exec(value) : null;
+  const match = typeof value === 'string' ? /^custom:(.+)$/.exec(value) : null;
   if (!match) damaged();
-  const fileId = Number(match[1]);
+  const fileId = match[1]!;
   const id = moodIds.get(fileId);
   if (id !== undefined) return `custom:${id}`;
   return encrypted.has(fileId) ? null : damaged();
@@ -405,9 +413,6 @@ export class BackupService implements BackupApi {
     const { settings, ...data } = backup.data;
     await this.store.upsert((stored) => {
       const current = stored ?? newLocalData({ timezone: settings.timezone, theme: settings.theme }, new Date());
-      const habit = current.profile.nextIds.habit - 1;
-      const routine = current.profile.nextIds.routine - 1;
-      const mood = current.profile.nextIds.mood - 1;
       const next: LocalData = {
         profile: {
           ...current.profile,
@@ -415,31 +420,21 @@ export class BackupService implements BackupApi {
           graceDaysPerWeek: settings.graceDaysPerWeek,
           theme: settings.theme,
           todayOrder: null,
-          nextIds: {
-            habit: habit + data.habits.length + 1,
-            routine: routine + data.routines.length + 1,
-            mood: mood + data.moods.length + 1,
-          },
         },
         habits: data.habits.map((h) => ({
           ...h,
-          id: h.id + habit,
           days: h.days && [...h.days],
           reminderTimes: h.reminderTimes && [...h.reminderTimes],
           reminderChannels: [...h.reminderChannels],
-          routineId: h.routineId === null ? null : h.routineId + routine,
         })),
-        logs: data.logs.map((l) => ({ ...l, habitId: l.habitId + habit })),
-        slips: (data.slips ?? []).map((sl) => ({ ...sl, habitId: sl.habitId + habit, reasons: [...sl.reasons] })),
-        madeIt: (data.madeIt ?? []).map((m) => ({ ...m, habitId: m.habitId + habit })),
+        logs: data.logs.map((l) => ({ ...l })),
+        slips: (data.slips ?? []).map((sl) => ({ ...sl, reasons: [...sl.reasons] })),
+        madeIt: (data.madeIt ?? []).map((m) => ({ ...m })),
         lowDays: [...data.lowDays],
-        routines: data.routines.map((r) => ({ ...r, id: r.id + routine, reminderChannels: [...r.reminderChannels] })),
-        moods: data.moods.map((m) => ({ ...m, id: m.id + mood })),
-        notes: data.notes.map((n) => ({
-          ...n,
-          mood: n.mood?.startsWith('custom:') ? `custom:${Number(n.mood.slice(7)) + mood}` : n.mood,
-        })),
-        habitNotes: (data.habitNotes ?? []).map((n) => ({ ...n, habitId: n.habitId + habit })),
+        routines: data.routines.map((r) => ({ ...r, reminderChannels: [...r.reminderChannels] })),
+        moods: data.moods.map((m) => ({ ...m })),
+        notes: data.notes.map((n) => ({ ...n })),
+        habitNotes: (data.habitNotes ?? []).map((n) => ({ ...n })),
       };
       return next;
     });

@@ -55,17 +55,18 @@ export interface JournalApi {
   appendPrivate(date: LocalDateString, block: string): Promise<void>;
 
   /** Readable habit notes in the range (one habit with `habitId`); `hidden` counts encrypted ones this device can't read. */
-  habitNotes(from?: LocalDateString, to?: LocalDateString, habitId?: number): Promise<{ notes: HabitNote[]; hidden: number }>;
+  habitNotes(from?: LocalDateString, to?: LocalDateString, habitId?: string): Promise<{ notes: HabitNote[]; hidden: number }>;
   /**
    * Saves a habit's note for `date` (encrypting when private) or, with empty text, deletes it. Online only: never
    * queued, a failure rejects. `RangeError` past 280 characters, `JournalLockedError` while locked.
    */
-  saveHabitNote(habitId: number, date: LocalDateString, text: string | null): Promise<void>;
+  saveHabitNote(habitId: string, date: LocalDateString, text: string | null): Promise<void>;
 
   /** Own moods, archived included; empty while locked. */
   moods(): Promise<OwnMood[]>;
-  addMood(mood: { label: string; emoji: string | null }): Promise<OwnMood>;
-  updateMood(id: number, patch: { label?: string; emoji?: string | null; archived?: boolean }): Promise<OwnMood>;
+  /** Adds an own mood; `id` is its UUIDv7, kept across tries so a retry stores it once (new one when absent). */
+  addMood(mood: { id?: string; label: string; emoji: string | null }): Promise<OwnMood>;
+  updateMood(id: string, patch: { label?: string; emoji?: string | null; archived?: boolean }): Promise<OwnMood>;
 
   /** Re-reads the key state for the signed-in user (remembered key on this device). Call after `me` loads. */
   restore(): Promise<void>;

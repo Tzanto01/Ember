@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnyHabit, DayEntry } from '@/lib/models';
 import { auth } from '@/lib/services';
-import { type FetchMock, habit, letGoHabit, me, mockFetch } from '@/test/test-support';
+import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import HistoryPage from './history';
 
 const localToday = '2026-11-04';
@@ -32,8 +32,8 @@ async function answerHabits(f: FetchMock, habits: AnyHabit[]) {
   (await f.next('GET', '/api/habits')).respond(200, habits);
 }
 
-async function answerMonth(f: FetchMock, id: number, from: string, to: string, days: DayEntry[] = []) {
-  (await f.next('GET', `/api/habits/${id}/days?from=${from}&to=${to}`)).respond(200, days);
+async function answerMonth(f: FetchMock, n: number, from: string, to: string, days: DayEntry[] = []) {
+  (await f.next('GET', `/api/habits/${uid(n)}/days?from=${from}&to=${to}`)).respond(200, days);
   (await f.next('GET', `/api/low-days?from=${from}&to=${to}`)).respond(200, []);
 }
 
@@ -68,7 +68,7 @@ describe('HistoryPage', () => {
 
   it('follows the server\'s local day, not the stale cached one, when choosing the month', async () => {
     auth.setMe({ ...me, localToday: '2026-10-31' });
-    renderHistory('/history/1');
+    renderHistory(`/history/${uid(1)}`);
 
     (await f.next('GET', '/api/me')).respond(200, { ...me, localToday: '2026-11-02' });
     (await f.next('GET', '/api/habits')).respond(200, [habit]);
@@ -94,7 +94,7 @@ describe('HistoryPage', () => {
     expect(panel.querySelector('#day-panel-heading')).toHaveFocus();
 
     await userEvent.click(within(panel).getByRole('button', { name: 'Done' }));
-    const put = await f.next('PUT', '/api/habits/1/days/2026-11-03');
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-03`);
     expect(put.body).toEqual({ completed: true });
     put.respond(200, habit);
     await answerMonth(f, 1, '2026-11-01', '2026-11-04', [
@@ -112,9 +112,9 @@ describe('HistoryPage', () => {
     const day = await waitFor(() => container.querySelector<HTMLButtonElement>('#day-2026-11-03')!);
 
     await userEvent.click(day);
-    (await f.next('GET', '/api/habit-notes?from=2026-09-04&to=2026-11-03&habitId=1')).respond(200, [
-      { habitId: 1, date: '2026-11-03', text: 'Felt easy, seeing progress.' },
-      { habitId: 1, date: '2026-11-01', text: 'Short one, still counts.' },
+    (await f.next('GET', `/api/habit-notes?from=2026-09-04&to=2026-11-03&habitId=${uid(1)}`)).respond(200, [
+      { habitId: uid(1), date: '2026-11-03', text: 'Felt easy, seeing progress.' },
+      { habitId: uid(1), date: '2026-11-01', text: 'Short one, still counts.' },
     ]);
 
     const card = (await screen.findByRole('heading', { name: 'Note on Walk' })).closest('section')!;
@@ -129,7 +129,7 @@ describe('HistoryPage', () => {
   });
 
   it("pages months only between the habit's start month and the current month", async () => {
-    renderHistory('/history/1');
+    renderHistory(`/history/${uid(1)}`);
     await answerHabits(f, [{ ...habit, startDate: '2026-10-15' }]);
     await answerMonth(f, 1, '2026-11-01', '2026-11-04');
     await answerMonth(f, 1, '2026-10-15', '2026-11-04');
@@ -152,7 +152,7 @@ describe('HistoryPage', () => {
   });
 
   it('closes the open day when the month changes, so coming back does not reopen it', async () => {
-    const container = renderHistory('/history/1');
+    const container = renderHistory(`/history/${uid(1)}`);
     await answerHabits(f, [{ ...habit, startDate: '2026-10-15' }]);
     await answerMonth(f, 1, '2026-11-01', '2026-11-04');
     await userEvent.click(await screen.findByRole('button', { name: /3 November|November 3/ }));
@@ -180,14 +180,14 @@ describe('HistoryPage', () => {
     expect(within(panel).getByText('2 of 3 done')).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole('button', { name: 'One more check-in' }));
-    expect((await f.next('PUT', '/api/habits/1/days/2026-11-03')).body).toEqual({ count: 3 });
+    expect((await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-03`)).body).toEqual({ count: 3 });
   });
 
   it('shows the kept days of the last 7 and 30 days for a daily habit, low days included', async () => {
     renderHistory();
     await answerHabits(f, [habit]);
     await answerMonth(f, 1, '2026-11-01', '2026-11-04');
-    (await f.next('GET', '/api/habits/1/days?from=2026-10-06&to=2026-11-04')).respond(200, [
+    (await f.next('GET', `/api/habits/${uid(1)}/days?from=2026-10-06&to=2026-11-04`)).respond(200, [
       { date: '2026-10-10', state: 'done', completed: true, count: 1, skipped: false },
       { date: '2026-11-03', state: 'done', completed: true, count: 1, skipped: false },
     ]);
@@ -214,18 +214,18 @@ describe('HistoryPage for a let-go habit', () => {
   });
 
   async function answerSlips(slips: { date: string; count: number; reasons: string[] }[] = []) {
-    (await f.next('GET', `/api/habits/9/slips?from=2026-11-01&to=2026-11-04`)).respond(200, slips);
+    (await f.next('GET', `/api/habits/${uid(9)}/slips?from=2026-11-01&to=2026-11-04`)).respond(200, slips);
   }
 
   let refetchTimer: ReturnType<typeof setInterval> | undefined;
   function answerRefetches(slips: { date: string; count: number; reasons: string[] }[], madeIt: { date: string }[] = []) {
     clearInterval(refetchTimer);
     const timer = (refetchTimer = setInterval(() => {
-      for (const call of f.pending.filter((c) => c.url.startsWith('/api/habits/9/slips?'))) {
+      for (const call of f.pending.filter((c) => c.url.startsWith(`/api/habits/${uid(9)}/slips?`))) {
         f.pending.splice(f.pending.indexOf(call), 1);
         call.respond(200, slips);
       }
-      for (const call of f.pending.filter((c) => c.url.startsWith('/api/habits/9/made-it?'))) {
+      for (const call of f.pending.filter((c) => c.url.startsWith(`/api/habits/${uid(9)}/made-it?`))) {
         f.pending.splice(f.pending.indexOf(call), 1);
         call.respond(200, madeIt);
       }
@@ -234,7 +234,7 @@ describe('HistoryPage for a let-go habit', () => {
   }
 
   it('shows days free, longest stretch and free days this month even with streaks off, and no check-in requests', async () => {
-    renderHistory('/history/9');
+    renderHistory(`/history/${uid(9)}`);
     await answerHabits(f, [coffee]);
     await answerSlips();
 
@@ -246,7 +246,7 @@ describe('HistoryPage for a let-go habit', () => {
   });
 
   it('keeps all three tiles on a fresh start with nothing counted yet', async () => {
-    renderHistory('/history/9');
+    renderHistory(`/history/${uid(9)}`);
     await answerHabits(f, [{ ...coffee, stats: { ...coffee.stats, daysFree: 0, longestStretch: 0, freeDaysThisMonth: 0 } }]);
     await answerSlips();
 
@@ -256,7 +256,7 @@ describe('HistoryPage for a let-go habit', () => {
   });
 
   it('marks days with a slip and lets a past day get a slip added and removed', async () => {
-    const container = renderHistory('/history/9');
+    const container = renderHistory(`/history/${uid(9)}`);
     await answerHabits(f, [coffee]);
     await answerSlips([{ date: '2026-11-02', count: 1, reasons: ['tired'] }]);
 
@@ -274,7 +274,7 @@ describe('HistoryPage for a let-go habit', () => {
     const panel = container.querySelector<HTMLElement>('#day-panel')!;
     expect(within(panel).queryByRole('button', { name: "Remove this day's slips" })).toBeNull();
     await userEvent.click(within(panel).getByRole('button', { name: 'Note a slip on this day' }));
-    const post = await f.next('POST', '/api/habits/9/slips');
+    const post = await f.next('POST', `/api/habits/${uid(9)}/slips`);
     expect(post.body).toEqual({ date: '2026-11-03' });
     post.respond(200, coffee);
     answerRefetches([
@@ -284,16 +284,16 @@ describe('HistoryPage for a let-go habit', () => {
     await waitFor(() => expect(container.querySelector('#day-2026-11-03')).toHaveAttribute('data-state', 'slipped'));
 
     await userEvent.click(await within(panel).findByRole('button', { name: "Remove this day's slips" }));
-    (await f.next('DELETE', '/api/habits/9/slips/2026-11-03')).respond(200, coffee);
+    (await f.next('DELETE', `/api/habits/${uid(9)}/slips/2026-11-03`)).respond(200, coffee);
     answerRefetches([{ date: '2026-11-02', count: 1, reasons: ['tired'] }]);
     await waitFor(() => expect(container.querySelector('#day-2026-11-03')).toHaveAttribute('data-state', 'free'));
   });
   describe('made it marks', () => {
-    const madeItUrl = '/api/habits/9/made-it?from=2026-11-01&to=2026-11-04';
-    const slipsUrl = '/api/habits/9/slips?from=2026-11-01&to=2026-11-04';
+    const madeItUrl = `/api/habits/${uid(9)}/made-it?from=2026-11-01&to=2026-11-04`;
+    const slipsUrl = `/api/habits/${uid(9)}/slips?from=2026-11-01&to=2026-11-04`;
 
     async function open(markedDays: string[], slippedDays: string[] = []) {
-      const container = renderHistory('/history/9');
+      const container = renderHistory(`/history/${uid(9)}`);
       await answerHabits(f, [coffee]);
       (await f.next('GET', slipsUrl)).respond(
         200,
@@ -335,7 +335,7 @@ describe('HistoryPage for a let-go habit', () => {
       expect(within(panel).queryByRole('button', { name: 'Remove the made it mark' })).toBeNull();
 
       await userEvent.click(within(panel).getByRole('button', { name: 'Mark this day as made it' }));
-      (await f.next('PUT', '/api/habits/9/made-it/2026-11-03')).respond(200, coffee);
+      (await f.next('PUT', `/api/habits/${uid(9)}/made-it/2026-11-03`)).respond(200, coffee);
       answerRefetches([], [{ date: '2026-11-03' }]);
 
       await waitFor(() =>
@@ -351,7 +351,7 @@ describe('HistoryPage for a let-go habit', () => {
       const panel = container.querySelector<HTMLElement>('#day-panel')!;
 
       await userEvent.click(await within(panel).findByRole('button', { name: 'Remove the made it mark' }));
-      (await f.next('DELETE', '/api/habits/9/made-it/2026-11-03')).respond(200, coffee);
+      (await f.next('DELETE', `/api/habits/${uid(9)}/made-it/2026-11-03`)).respond(200, coffee);
       answerRefetches([], []);
 
       await waitFor(() =>

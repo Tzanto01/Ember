@@ -317,7 +317,7 @@ export type BuiltinMood = 'low' | 'meh' | 'okay' | 'good' | 'great';
 export const builtinMoods: readonly BuiltinMood[] = ['low', 'meh', 'okay', 'good', 'great'];
 
 /** A built-in mood key or `custom:<id>` for one of the user's own moods. */
-export type MoodKey = BuiltinMood | `custom:${number}`;
+export type MoodKey = BuiltinMood | `custom:${string}`;
 
 /** v1.7 ciphertext (all base64): AES-GCM `ct` with its 12-byte `iv`. */
 export type EncryptedBlob = Narrowed<Schemas['EncryptedBlobDto'], { v: 1 }>;
@@ -353,8 +353,8 @@ export type OwnMood = Narrowed<Schemas['MoodDto'], { label: string }>;
 export type StoredMood =
   OwnMood | Narrowed<Schemas['EncryptedMoodDto'], { encrypted: EncryptedBlob }>;
 
-/** `POST /api/moods` body. */
-export type NewMoodBody = { label: string; emoji?: string | null } | { encrypted: EncryptedBlob };
+/** `POST /api/moods` body; `id` (v1.34) is the new mood's UUIDv7, so a retried create stores it once. */
+export type NewMoodBody = { id?: string } & ({ label: string; emoji?: string | null } | { encrypted: EncryptedBlob });
 
 /** `PATCH /api/moods/{id}` body. */
 export type MoodPatchBody =

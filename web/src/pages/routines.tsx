@@ -34,7 +34,7 @@ export default function RoutinesPage() {
   const routines = useQuery({ queryKey: routinesKey, queryFn: () => api.listRoutines() });
   const habits = useQuery({ queryKey: routineHabitsKey, queryFn: async () => buildHabits(await api.listHabits()) });
   const reorder = useMutation({
-    mutationFn: (ids: number[]) => api.setRoutineOrder(ids),
+    mutationFn: (ids: string[]) => api.setRoutineOrder(ids),
     onSettled: () => queryClient.invalidateQueries({ queryKey: todayKey }),
   });
   const names = new Map((habits.data ?? []).map((h) => [h.id, h.name]));

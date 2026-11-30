@@ -19,7 +19,7 @@ interface Screen {
   /** No-account mode with one daily habit with a timer length checked in today, or an account with nothing loaded beyond `me`. */
   mode: 'local' | 'account';
   path: string;
-  url: (habitId: number) => string;
+  url: (habitId: string) => string;
   Page: ComponentType;
 }
 
@@ -53,7 +53,7 @@ describe('guide "Show me" targets', { timeout: 15_000 }, () => {
   });
 
   it.each(Object.entries(screens) as [GuideScreen, Screen][])('all exist on the %s screen', async (screen, { mode, path, url, Page }) => {
-    let habitId = 0;
+    let habitId = '';
     if (mode === 'local') {
       await localMode.start();
       habitId = (await api.createHabit({ name: 'Walk', frequency: 'daily', timerMinutes: 30 })).id;

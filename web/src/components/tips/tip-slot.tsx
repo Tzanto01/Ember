@@ -29,7 +29,7 @@ const fiveMinutes = 5 * 60_000;
 /** After "Show me" on the picture tip: whose habit now has its picture, until the note is dismissed. */
 const pictureNote = new Store<{ userId: string; name: string } | null>(null);
 /** A "Not for this habit" that did not save: the offer is back, saying why. */
-const declineFailed = new Store<{ habitId: number; message: string } | null>(null);
+const declineFailed = new Store<{ habitId: string; message: string } | null>(null);
 const sending = new Set<string>();
 const flushed = new Set<string>();
 let listening = false;

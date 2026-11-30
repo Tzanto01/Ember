@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { UpdateRequired } from '@/components/update-required';
 import { env } from '@/lib/env';
 import { guest, signedIn } from '@/lib/guards';
+import { type IdKind, isLegacyId, legacyId } from '@/lib/ids';
 import type { en } from '@/lib/i18n';
 import { setNavigator } from '@/lib/navigation';
 import { safeReturnUrl } from '@/lib/return-url';
@@ -48,6 +49,22 @@ function legal(doc: LegalDoc, title: TitleKey): RouteObject {
         return <LegalPage doc={doc} />;
       },
     },
+  };
+}
+
+/**
+ * Sends a link that still names a habit or routine by its int id from before v1.34 (a push, a bookmark, a notification)
+ * to the same page under the derived UUID: the `param` path segment, or without one Today's `habit` query.
+ */
+function currentIds(kind: IdKind, param?: string) {
+  return async ({ params, request }: LoaderFunctionArgs) => {
+    const url = new URL(request.url);
+    const raw = param ? params[param] : url.searchParams.get('habit');
+    if (!raw || !isLegacyId(raw)) return null;
+    const id = await legacyId(kind, Number(raw));
+    if (param) url.pathname = url.pathname.replace(`/${raw}`, `/${id}`);
+    else url.searchParams.set('habit', id);
+    return redirect(url.pathname + url.search);
   };
 }
 
@@ -223,16 +240,16 @@ export const routes: RouteObject[] = [
           defaultShouldRevalidate ||
           (currentUrl.pathname !== nextUrl.pathname && !!auth.me.get()?.consent.withdrawnAt),
         children: [
-          { path: 'today', ...page('title.today', () => import('./pages/today')) },
+          { path: 'today', loader: currentIds('habit'), ...page('title.today', () => import('./pages/today')) },
           { path: 'history', ...page('title.history', () => import('./pages/history')) },
-          { path: 'history/:habitId', ...page('title.history', () => import('./pages/history')) },
+          { path: 'history/:habitId', loader: currentIds('habit', 'habitId'), ...page('title.history', () => import('./pages/history')) },
           { path: 'habits/new', ...page('title.habitNew', () => import('./pages/habit-new')) },
-          { path: 'habits/:id/edit', ...page('title.habitEdit', () => import('./pages/habit-edit')) },
+          { path: 'habits/:id/edit', loader: currentIds('habit', 'id'), ...page('title.habitEdit', () => import('./pages/habit-edit')) },
           { path: 'history/year', ...page('title.year', () => import('./pages/year')) },
           { path: 'year', loader: () => redirect('/history/year') },
           { path: 'routines', ...page('title.routines', () => import('./pages/routines')) },
           { path: 'routines/new', ...page('title.routineNew', () => import('./pages/routine-edit')) },
-          { path: 'routines/:id/edit', ...page('title.routineEdit', () => import('./pages/routine-edit')) },
+          { path: 'routines/:id/edit', loader: currentIds('routine', 'id'), ...page('title.routineEdit', () => import('./pages/routine-edit')) },
           { path: 'settings/:group?', ...page('title.settings', () => import('./pages/settings')) },
           { path: 'whats-new', ...page('title.whatsNew', () => import('./pages/whats-new')) },
           { path: 'moments', ...page('title.moments', () => import('./pages/moments')) },

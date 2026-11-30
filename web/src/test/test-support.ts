@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { type Habit, type LetGoHabit, type Me, tipIds } from '@/lib/models';
 import type { SecureStore } from '@/lib/native/token-store';
 
@@ -101,6 +101,15 @@ export function capacitorPlugin<T extends object>(methods: T): T {
 }
 
 /** Synthetic signed-in user who has seen every tip. */
+/**
+ * A synthetic record id for test number `n`: a valid UUIDv7 whose ordinal order follows `n`, so tests read like the old
+ * small int ids.
+ */
+export const uid = (n: number): string => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+
+/** Matches a UUIDv7 a create sends as its new record's id. */
+export const newId: unknown = expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+
 export const me: Me = {
   id: 'u1',
   email: 'a@example.test',
@@ -130,7 +139,7 @@ export const me: Me = {
 /** Synthetic habit, pending today (2026-11-01). */
 export const habit: Habit = {
   kind: 'build',
-  id: 1,
+  id: uid(1),
   name: 'Walk',
   frequency: 'daily',
   weeklyTarget: null,
@@ -160,7 +169,7 @@ export const habit: Habit = {
 /** Synthetic let-go habit, free and unmarked today (2026-11-01) with 4 days free. */
 export const letGoHabit: LetGoHabit = {
   ...habit,
-  id: 9,
+  id: uid(9),
   name: 'Coffee',
   kind: 'letGo',
   today: { date: '2026-11-01', state: 'free', slips: 0, madeIt: false },

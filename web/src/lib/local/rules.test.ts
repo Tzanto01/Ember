@@ -1,3 +1,4 @@
+import { uid } from '@/test/test-support';
 import { describe, expect, it } from 'vitest';
 import type { DayState, Habit, LocalDateString } from '../models';
 import { dayStats, habitDays, habitStartDate, habitView, isScheduledOn, localToday, pause, retarget, weeklySummary, writeDay } from './rules';
@@ -15,7 +16,7 @@ const ago = (n: number) => shift(TODAY, -n);
 
 function habit(over: Partial<LocalHabit> = {}): LocalHabit {
   return {
-    id: 1,
+    id: uid(1),
     name: 'Water',
     frequency: 'daily',
     weeklyTarget: null,
@@ -32,8 +33,8 @@ function habit(over: Partial<LocalHabit> = {}): LocalHabit {
   };
 }
 
-const done = (...agos: number[]): LocalLog[] => agos.map((n) => ({ habitId: 1, date: ago(n), completed: true, count: 1 }));
-const missed = (...agos: number[]): LocalLog[] => agos.map((n) => ({ habitId: 1, date: ago(n), completed: false, count: 0 }));
+const done = (...agos: number[]): LocalLog[] => agos.map((n) => ({ habitId: uid(1), date: ago(n), completed: true, count: 1 }));
+const missed = (...agos: number[]): LocalLog[] => agos.map((n) => ({ habitId: uid(1), date: ago(n), completed: false, count: 0 }));
 
 function data(
   habits: LocalHabit[],
@@ -49,7 +50,6 @@ function data(
       createdAt: LONG_AGO,
       lastBackupAt: null,
       backupReminderSnoozedUntil: null,
-      nextIds: { habit: 99, routine: 1, mood: 1 },
     },
     habits,
     logs,
@@ -120,8 +120,8 @@ describe('habitDays day states', () => {
     ['an unlogged offday, today', { frequency: 'weekdays', days: ['mon'] }, [], [], 0, 'offday', null, 0],
     ['an unlogged scheduled day, closed', { frequency: 'weekdays', days: ['mon'] }, [], [], 2, 'notdone', null, 0],
     ['a checked-in offday', { frequency: 'weekdays', days: ['mon'] }, done(1), [], 1, 'done', true, 1],
-    ['some but not all check-ins', { timesPerDay: 3 }, [{ habitId: 1, date: ago(3), completed: false, count: 2 }], [], 3, 'partial', null, 2],
-    ['some check-ins on an offday', { frequency: 'weekdays', days: ['mon'], timesPerDay: 3 }, [{ habitId: 1, date: ago(1), completed: false, count: 1 }], [], 1, 'partial', null, 1],
+    ['some but not all check-ins', { timesPerDay: 3 }, [{ habitId: uid(1), date: ago(3), completed: false, count: 2 }], [], 3, 'partial', null, 2],
+    ['some check-ins on an offday', { frequency: 'weekdays', days: ['mon'], timesPerDay: 3 }, [{ habitId: uid(1), date: ago(1), completed: false, count: 1 }], [], 1, 'partial', null, 1],
     ['a weekly habit day without a log, closed', { frequency: 'weekly', weeklyTarget: 3 }, [], [], 3, 'notdone', null, 0],
   ];
 
@@ -130,13 +130,13 @@ describe('habitDays day states', () => {
   });
 
   it('marks a skipped day as skipped and still open today, unlike a day counted back to 0', () => {
-    const skip: LocalLog[] = [{ habitId: 1, date: TODAY, completed: false, count: 0, skipped: true }];
+    const skip: LocalLog[] = [{ habitId: uid(1), date: TODAY, completed: false, count: 0, skipped: true }];
     expect(dayOf(habit(), skip, TODAY)).toEqual({ date: TODAY, state: 'pending', completed: false, count: 0, skipped: true });
     expect(dayOf(habit(), missed(0), TODAY).skipped).toBe(false);
   });
 
   it('lists the range oldest first and inclusive', () => {
-    const days = habitDays(data([habit()], done(2)), 1, ago(3), ago(1), TODAY);
+    const days = habitDays(data([habit()], done(2)), uid(1), ago(3), ago(1), TODAY);
     expect(days.map((d) => [d.date, d.state])).toEqual([
       [ago(3), 'notdone'],
       [ago(2), 'done'],
@@ -183,10 +183,10 @@ describe('streak and grace days', () => {
   it('a partial day counts as not done', () => {
     const h = habit({ timesPerDay: 2 });
     const logs: LocalLog[] = [
-      { habitId: 1, date: ago(2), completed: false, count: 1 },
-      { habitId: 1, date: ago(0), completed: true, count: 2 },
-      { habitId: 1, date: ago(1), completed: true, count: 2 },
-      { habitId: 1, date: ago(3), completed: true, count: 2 },
+      { habitId: uid(1), date: ago(2), completed: false, count: 1 },
+      { habitId: uid(1), date: ago(0), completed: true, count: 2 },
+      { habitId: uid(1), date: ago(1), completed: true, count: 2 },
+      { habitId: uid(1), date: ago(3), completed: true, count: 2 },
     ];
     expect(stats(h, logs, { grace: 0 }).streak).toBe(2);
   });
@@ -226,13 +226,13 @@ describe('streak and grace days', () => {
   });
 
   it('a gap on the Core switchover day (2026-10-11) is covered', () => {
-    const logs: LocalLog[] = ['2026-10-12', '2026-10-10', '2026-10-09'].map((date) => ({ habitId: 1, date, completed: true, count: 1 }));
-    expect((habitView(data([habit()], logs, { grace: 0 }), 1, '2026-10-12') as Habit).stats.streak).toBe(3);
+    const logs: LocalLog[] = ['2026-10-12', '2026-10-10', '2026-10-09'].map((date) => ({ habitId: uid(1), date, completed: true, count: 1 }));
+    expect((habitView(data([habit()], logs, { grace: 0 }), uid(1), '2026-10-12') as Habit).stats.streak).toBe(3);
   });
 
   it('a gap on another day near the switchover day still breaks', () => {
-    const logs: LocalLog[] = ['2026-10-14', '2026-10-13', '2026-10-11', '2026-10-10'].map((date) => ({ habitId: 1, date, completed: true, count: 1 }));
-    expect((habitView(data([habit()], logs, { grace: 0 }), 1, '2026-10-14') as Habit).stats.streak).toBe(2);
+    const logs: LocalLog[] = ['2026-10-14', '2026-10-13', '2026-10-11', '2026-10-10'].map((date) => ({ habitId: uid(1), date, completed: true, count: 1 }));
+    expect((habitView(data([habit()], logs, { grace: 0 }), uid(1), '2026-10-14') as Habit).stats.streak).toBe(2);
   });
 });
 
@@ -264,8 +264,8 @@ describe('last7', () => {
   it('counts a checked-in offday but not a partial day', () => {
     const h = habit({ frequency: 'weekdays', days: ['mon'], timesPerDay: 2 });
     const logs: LocalLog[] = [
-      { habitId: 1, date: ago(1), completed: true, count: 2 },
-      { habitId: 1, date: ago(2), completed: false, count: 1 },
+      { habitId: uid(1), date: ago(1), completed: true, count: 2 },
+      { habitId: uid(1), date: ago(2), completed: false, count: 1 },
     ];
     expect(stats(h, logs).last7).toBe(1);
   });
@@ -280,7 +280,7 @@ describe('weekly habits', () => {
   });
 
   it('the week ends on Sunday', () => {
-    const logs: LocalLog[] = ['2026-11-08', '2026-11-09'].map((date) => ({ habitId: 1, date, completed: true, count: 1 }));
+    const logs: LocalLog[] = ['2026-11-08', '2026-11-09'].map((date) => ({ habitId: uid(1), date, completed: true, count: 1 }));
     expect(stats(weekly, logs, {}, '2026-11-15').week).toEqual({ done: 1, target: 3 });
   });
 
@@ -300,19 +300,19 @@ describe('habitView', () => {
       days: ['mon', 'wed'],
       timesPerDay: 2,
       reminderTime: '09:30',
-      routineId: 4,
+      routineId: uid(4),
       pausedFrom: ago(1),
       pausedUntil: ago(-2),
       createdAt: '2026-11-10T23:30:00Z',
     });
-    expect(habitView(data([h], [], { timezone: 'Europe/Berlin' }), 1, TODAY)).toMatchObject({
-      id: 1,
+    expect(habitView(data([h], [], { timezone: 'Europe/Berlin' }), uid(1), TODAY)).toMatchObject({
+      id: uid(1),
       name: 'Water',
       frequency: 'weekdays',
       weeklyTarget: null,
       days: ['mon', 'wed'],
       timesPerDay: 2,
-      routineId: 4,
+      routineId: uid(4),
       reminderTime: '09:30',
       pausedFrom: ago(1),
       pausedUntil: ago(-2),
@@ -324,7 +324,7 @@ describe('habitView', () => {
   });
 
   it('a pause that ended is not paused today', () => {
-    expect(habitView(data([habit({ pausedFrom: ago(5), pausedUntil: ago(1) })]), 1, TODAY).pausedToday).toBe(false);
+    expect(habitView(data([habit({ pausedFrom: ago(5), pausedUntil: ago(1) })]), uid(1), TODAY).pausedToday).toBe(false);
   });
 });
 
@@ -334,45 +334,45 @@ describe('writeDay', () => {
     writeDay(data([h], logs), h.id, ago(1), edit).filter((l) => l.date === ago(1));
 
   it('completed true fills the day to the target', () => {
-    expect(write([], { completed: true })).toEqual([{ habitId: 1, date: ago(1), completed: true, count: 3 }]);
+    expect(write([], { completed: true })).toEqual([{ habitId: uid(1), date: ago(1), completed: true, count: 3 }]);
   });
 
   it('completed false records a skipped not-done day, replacing a done one', () => {
-    const existing: LocalLog[] = [{ habitId: 1, date: ago(1), completed: true, count: 3 }];
-    expect(write(existing, { completed: false })).toEqual([{ habitId: 1, date: ago(1), completed: false, count: 0, skipped: true }]);
+    const existing: LocalLog[] = [{ habitId: uid(1), date: ago(1), completed: true, count: 3 }];
+    expect(write(existing, { completed: false })).toEqual([{ habitId: uid(1), date: ago(1), completed: false, count: 0, skipped: true }]);
   });
 
   it('any check-in or count after a skip clears the skip, a count of 0 included', () => {
-    const skip: LocalLog[] = [{ habitId: 1, date: ago(1), completed: false, count: 0, skipped: true }];
-    expect(write(skip, { count: 0 })).toEqual([{ habitId: 1, date: ago(1), completed: false, count: 0 }]);
-    expect(write(skip, { count: 1 })).toEqual([{ habitId: 1, date: ago(1), completed: false, count: 1 }]);
-    expect(write(skip, { completed: true })).toEqual([{ habitId: 1, date: ago(1), completed: true, count: 3 }]);
+    const skip: LocalLog[] = [{ habitId: uid(1), date: ago(1), completed: false, count: 0, skipped: true }];
+    expect(write(skip, { count: 0 })).toEqual([{ habitId: uid(1), date: ago(1), completed: false, count: 0 }]);
+    expect(write(skip, { count: 1 })).toEqual([{ habitId: uid(1), date: ago(1), completed: false, count: 1 }]);
+    expect(write(skip, { completed: true })).toEqual([{ habitId: uid(1), date: ago(1), completed: true, count: 3 }]);
     expect(write(skip, { completed: null })).toEqual([]);
   });
 
   it('completed null removes the log', () => {
-    expect(write([{ habitId: 1, date: ago(1), completed: true, count: 3 }], { completed: null })).toEqual([]);
+    expect(write([{ habitId: uid(1), date: ago(1), completed: true, count: 3 }], { completed: null })).toEqual([]);
   });
 
   it('a count below the target is partial, at the target is done', () => {
-    expect(write([], { count: 2 })).toEqual([{ habitId: 1, date: ago(1), completed: false, count: 2 }]);
-    expect(write([], { count: 3 })).toEqual([{ habitId: 1, date: ago(1), completed: true, count: 3 }]);
+    expect(write([], { count: 2 })).toEqual([{ habitId: uid(1), date: ago(1), completed: false, count: 2 }]);
+    expect(write([], { count: 3 })).toEqual([{ habitId: uid(1), date: ago(1), completed: true, count: 3 }]);
   });
 
   it('a done day stays done while the count is not lowered', () => {
     const raised = habit({ timesPerDay: 4 });
-    const existing: LocalLog[] = [{ habitId: 1, date: ago(1), completed: true, count: 2 }];
-    expect(write(existing, { count: 3 }, raised)).toEqual([{ habitId: 1, date: ago(1), completed: true, count: 3 }]);
-    expect(write(existing, { count: 2 }, raised)).toEqual([{ habitId: 1, date: ago(1), completed: true, count: 2 }]);
-    expect(write(existing, { count: 1 }, raised)).toEqual([{ habitId: 1, date: ago(1), completed: false, count: 1 }]);
-    expect(write(existing, { count: 0 }, raised)).toEqual([{ habitId: 1, date: ago(1), completed: false, count: 0 }]);
+    const existing: LocalLog[] = [{ habitId: uid(1), date: ago(1), completed: true, count: 2 }];
+    expect(write(existing, { count: 3 }, raised)).toEqual([{ habitId: uid(1), date: ago(1), completed: true, count: 3 }]);
+    expect(write(existing, { count: 2 }, raised)).toEqual([{ habitId: uid(1), date: ago(1), completed: true, count: 2 }]);
+    expect(write(existing, { count: 1 }, raised)).toEqual([{ habitId: uid(1), date: ago(1), completed: false, count: 1 }]);
+    expect(write(existing, { count: 0 }, raised)).toEqual([{ habitId: uid(1), date: ago(1), completed: false, count: 0 }]);
   });
 
   it('returns a new array and leaves other days and habits alone', () => {
-    const other: LocalLog = { habitId: 2, date: ago(1), completed: true, count: 1 };
-    const sameHabit: LocalLog = { habitId: 1, date: ago(2), completed: true, count: 3 };
-    const input = data([three, habit({ id: 2 })], [other, sameHabit]);
-    const out = writeDay(input, 1, ago(1), { completed: true });
+    const other: LocalLog = { habitId: uid(2), date: ago(1), completed: true, count: 1 };
+    const sameHabit: LocalLog = { habitId: uid(1), date: ago(2), completed: true, count: 3 };
+    const input = data([three, habit({ id: uid(2) })], [other, sameHabit]);
+    const out = writeDay(input, uid(1), ago(1), { completed: true });
     expect(out).toHaveLength(3);
     expect(out).toEqual(expect.arrayContaining([other, sameHabit]));
     expect(input.logs).toEqual([other, sameHabit]);
@@ -380,31 +380,31 @@ describe('writeDay', () => {
 });
 
 describe('retarget', () => {
-  const log = (n: number, count: number, completed: boolean, habitId = 1): LocalLog => ({ habitId, date: ago(n), completed, count });
-  const byDay = (logs: LocalLog[]) => Object.fromEntries(logs.filter((l) => l.habitId === 1).map((l) => [l.date, l.completed]));
+  const log = (n: number, count: number, completed: boolean, habitId = uid(1)): LocalLog => ({ habitId, date: ago(n), completed, count });
+  const byDay = (logs: LocalLog[]) => Object.fromEntries(logs.filter((l) => l.habitId === uid(1)).map((l) => [l.date, l.completed]));
 
   it('a lowered target makes past days that reach it done and recomputes today', () => {
     const input = data([habit({ timesPerDay: 3 })], [log(5, 3, true), log(4, 2, false), log(3, 1, false), log(0, 2, false)]);
-    expect(byDay(retarget(input, 1, 2, TODAY))).toEqual({ [ago(5)]: true, [ago(4)]: true, [ago(3)]: false, [ago(0)]: true });
+    expect(byDay(retarget(input, uid(1), 2, TODAY))).toEqual({ [ago(5)]: true, [ago(4)]: true, [ago(3)]: false, [ago(0)]: true });
   });
 
   it('a raised target never takes a done past day away but recomputes today', () => {
     const input = data([habit({ timesPerDay: 2 })], [log(3, 2, true), log(0, 2, true), log(1, 4, true)]);
-    expect(byDay(retarget(input, 1, 4, TODAY))).toEqual({ [ago(3)]: true, [ago(1)]: true, [ago(0)]: false });
+    expect(byDay(retarget(input, uid(1), 4, TODAY))).toEqual({ [ago(3)]: true, [ago(1)]: true, [ago(0)]: false });
   });
 
   it('clamps counts above a lowered target, leaves other habits alone and does not modify its input', () => {
-    const logs = [log(4, 2, false), log(4, 1, false, 2)];
-    const input = data([habit({ timesPerDay: 3 }), habit({ id: 2, timesPerDay: 3 })], logs);
-    const out = retarget(input, 1, 1, TODAY);
-    expect(out.map((l) => [l.habitId, l.count, l.completed])).toEqual([[1, 1, true], [2, 1, false]]);
+    const logs = [log(4, 2, false), log(4, 1, false, uid(2))];
+    const input = data([habit({ timesPerDay: 3 }), habit({ id: uid(2), timesPerDay: 3 })], logs);
+    const out = retarget(input, uid(1), 1, TODAY);
+    expect(out.map((l) => [l.habitId, l.count, l.completed])).toEqual([[uid(1), 1, true], [uid(2), 1, false]]);
     expect(input.logs[0]).toMatchObject({ count: 2, completed: false });
   });
 });
 
 describe('dayStats', () => {
-  const ids = (n: number, over: Partial<LocalHabit> = {}) => habit({ id: n, name: `H${n}`, ...over });
-  const L = (habitId: number, n: number, completed: boolean, count: number): LocalLog => ({ habitId, date: ago(n), completed, count });
+  const ids = (n: number, over: Partial<LocalHabit> = {}) => habit({ id: uid(n), name: `H${n}`, ...over });
+  const L = (habit: number, n: number, completed: boolean, count: number): LocalLog => ({ habitId: uid(habit), date: ago(n), completed, count });
 
   const habits = [
     ids(1),
@@ -466,7 +466,7 @@ describe('weeklySummary', () => {
       totalPossible: 7,
       headline: 'You nailed every single check-in this week 🔥 That\'s 7 check-ins. Incredible.',
       footer: 'You\'re on fire. Keep going.',
-      habits: [{ habitId: 1, name: 'Water', done: 7, possible: 7, streak: 7 }],
+      habits: [{ habitId: uid(1), name: 'Water', done: 7, possible: 7, streak: 7 }],
     });
   });
 
@@ -517,9 +517,9 @@ describe('weeklySummary', () => {
   });
 
   it('lists habits oldest first and sums the totals', () => {
-    const younger = habit({ id: 2, name: 'Walk', createdAt: '2026-02-01T00:00:00Z' });
-    const older = habit({ id: 3, name: 'Read' });
-    const logs: LocalLog[] = [{ habitId: 2, date: ago(1), completed: true, count: 1 }, { habitId: 3, date: ago(1), completed: true, count: 1 }];
+    const younger = habit({ id: uid(2), name: 'Walk', createdAt: '2026-02-01T00:00:00Z' });
+    const older = habit({ id: uid(3), name: 'Read' });
+    const logs: LocalLog[] = [{ habitId: uid(2), date: ago(1), completed: true, count: 1 }, { habitId: uid(3), date: ago(1), completed: true, count: 1 }];
     const s = summary([younger, older], logs);
     expect(s.habits.map((x) => x.name)).toEqual(['Read', 'Walk']);
     expect([s.totalDone, s.totalPossible]).toEqual([2, 14]);
@@ -559,7 +559,7 @@ describe('pause', () => {
 
   it('after a resume the earlier days stay paused and today is open', () => {
     const resumed = { ...habit({ pausedFrom: ago(2), pausedUntil: ago(-5) }), ...pause(habit({ pausedFrom: ago(2), pausedUntil: ago(-5) }), null, TODAY) };
-    const days = habitDays(data([resumed]), 1, ago(2), ago(0), TODAY);
+    const days = habitDays(data([resumed]), uid(1), ago(2), ago(0), TODAY);
     expect(days.map((d) => d.state)).toEqual(['paused', 'paused', 'pending']);
   });
 });

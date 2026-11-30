@@ -29,11 +29,11 @@ const earlierDate: Intl.DateTimeFormatOptions = {
 };
 
 /** Query key of one habit's notes around `date`, so History and Today read the same cache. */
-export const habitNotesKey = (habitId: number, date: LocalDateString) =>
+export const habitNotesKey = (habitId: string, date: LocalDateString) =>
   [...journalKey, 'habit', habitId, date] as const;
 
 export interface NoteSheetProps {
-  habit: { id: number; name: string };
+  habit: { id: string; name: string };
   date: LocalDateString;
   open: boolean;
   onOpenChange: (open: boolean) => void;

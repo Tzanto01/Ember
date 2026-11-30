@@ -1,8 +1,10 @@
+import { uid } from '@/test/test-support';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../api-client';
 import { DeviceStore } from '../device-store';
+import { legacyId, uuidv7 } from '../ids';
 import { Http } from '../http';
 import { OfflineQueue } from '../offline-queue';
 import { ApiError, problemToMessage } from '../problem';
@@ -13,10 +15,10 @@ import type { LocalData, LocalHabit, LocalRoutine } from './types';
 const now = new Date('2026-11-01T10:00:00Z');
 const today = '2026-11-01';
 
-function localHabit(id: number, overrides: Partial<LocalHabit> = {}): LocalHabit {
+function localHabit(n: number, overrides: Partial<LocalHabit> = {}): LocalHabit {
   return {
-    id,
-    name: `Habit ${id}`,
+    id: uid(n),
+    name: `Habit ${n}`,
     frequency: 'daily',
     weeklyTarget: null,
     days: null,
@@ -32,15 +34,14 @@ function localHabit(id: number, overrides: Partial<LocalHabit> = {}): LocalHabit
   };
 }
 
-function localRoutine(id: number): LocalRoutine {
-  return { id, name: `Routine ${id}`, reminderTime: null, reminderChannels: [] };
+function localRoutine(n: number): LocalRoutine {
+  return { id: uid(n), name: `Routine ${n}`, reminderTime: null, reminderChannels: [] };
 }
 
 /** Device data as saved before 0.10.0-beta.4: no Today order and no backfill mark. */
 function beforeBeta4(habits: LocalHabit[], routines: LocalRoutine[] = []): LocalData {
   const data = seed(habits);
   data.routines = routines;
-  data.profile.nextIds.routine = routines.length + 1;
   delete data.profile.todayOrder;
   delete data.profile.todayOrderRestored;
   return data;
@@ -52,7 +53,6 @@ function seed(habits: LocalHabit[] = []): LocalData {
     new Date('2026-10-01T00:00:00Z'),
   );
   data.habits = habits;
-  data.profile.nextIds.habit = habits.length + 1;
   return data;
 }
 
@@ -94,13 +94,13 @@ describe('LocalBackend through ApiClient', () => {
   it('checks in past days and today and the habit, its days and the day stats follow, all without fetch', async () => {
     await store.replace(seed([localHabit(1)]));
 
-    await api.setDay(1, '2026-10-31', true);
-    const habit = await api.setDay(1, today, true);
+    await api.setDay(uid(1), '2026-10-31', true);
+    const habit = await api.setDay(uid(1), today, true);
 
     expect(habit.today).toEqual({ date: today, state: 'done', completed: true, count: 1, skipped: false });
     expect(habit.stats.streak).toBe(2);
-    expect((await api.getHabit(1)).today.state).toBe('done');
-    expect((await api.getDays(1, '2026-10-31', today)).map((d) => d.state)).toEqual([
+    expect((await api.getHabit(uid(1))).today.state).toBe('done');
+    expect((await api.getDays(uid(1), '2026-10-31', today)).map((d) => d.state)).toEqual([
       'done',
       'done',
     ]);
@@ -108,20 +108,20 @@ describe('LocalBackend through ApiClient', () => {
       { date: today, scheduled: 1, done: 1, partial: 0, showedUp: true },
     ]);
 
-    const cleared = await api.clearDay(1, today);
+    const cleared = await api.clearDay(uid(1), today);
     expect(cleared.today.state).toBe('pending');
   });
 
   it('marks a skipped day on the habit, its days and the export, and a count of 0 clears the mark', async () => {
     await store.replace(seed([localHabit(1)]));
 
-    const skipped = await api.setDay(1, today, false);
+    const skipped = await api.setDay(uid(1), today, false);
     expect(skipped.today).toEqual({ date: today, state: 'pending', completed: false, count: 0, skipped: true });
-    expect((await api.getDays(1, today, today))[0].skipped).toBe(true);
+    expect((await api.getDays(uid(1), today, today))[0].skipped).toBe(true);
     const doc = JSON.parse(await (await api.exportData('json')).blob.text());
-    expect(doc.logs).toEqual([{ habit_id: 1, date: today, completed: false, count: 0, skipped: true }]);
+    expect(doc.logs).toEqual([{ habit_id: uid(1), date: today, completed: false, count: 0, skipped: true }]);
 
-    expect((await api.setDayCount(1, today, 0)).today.skipped).toBe(false);
+    expect((await api.setDayCount(uid(1), today, 0)).today.skipped).toBe(false);
   });
 
   it('stores a language choice on the device, reads it back as the profile language and rejects anything but en or de', async () => {
@@ -149,10 +149,10 @@ describe('LocalBackend through ApiClient', () => {
     expect(name.type).toBe('validation');
     expect(problemToMessage(name).fields['name']).toBeTruthy();
 
-    expect((await rejection(api.setDay(1, '2026-11-02', true))).type).toBe('in_future');
-    expect((await rejection(api.setDay(1, '2026-10-19', true))).type).toBe('before_habit_start');
-    expect((await rejection(api.setDayCount(1, today, 3))).status).toBe(400);
-    expect((await rejection(api.getHabit(99))).type).toBe('not_found');
+    expect((await rejection(api.setDay(uid(1), '2026-11-02', true))).type).toBe('in_future');
+    expect((await rejection(api.setDay(uid(1), '2026-10-19', true))).type).toBe('before_habit_start');
+    expect((await rejection(api.setDayCount(uid(1), today, 3))).status).toBe(400);
+    expect((await rejection(api.getHabit(uid(99)))).type).toBe('not_found');
     expect(
       (await rejection(api.updateMe({ timezone: 'Mars/Olympus' }))).problem?.errors?.['timezone'],
     ).toBeTruthy();
@@ -180,9 +180,9 @@ describe('LocalBackend through ApiClient', () => {
 
   it('recomputes today after timesPerDay rises, so a done day becomes partial', async () => {
     await store.replace(seed([localHabit(1, { timesPerDay: 2 })]));
-    await api.setDayCount(1, today, 2);
+    await api.setDayCount(uid(1), today, 2);
 
-    const habit = await api.updateHabit(1, { timesPerDay: 3 });
+    const habit = await api.updateHabit(uid(1), { timesPerDay: 3 });
 
     expect(habit.timesPerDay).toBe(3);
     expect(habit.today.state).toBe('partial');
@@ -191,16 +191,16 @@ describe('LocalBackend through ApiClient', () => {
   it('clamps logged counts to one when a habit switches to weekly, like Core', async () => {
     const data = seed([localHabit(1, { timesPerDay: 3 })]);
     data.logs = [
-      { habitId: 1, date: '2026-10-30', completed: true, count: 3 },
-      { habitId: 1, date: '2026-10-31', completed: false, count: 2 },
+      { habitId: uid(1), date: '2026-10-30', completed: true, count: 3 },
+      { habitId: uid(1), date: '2026-10-31', completed: false, count: 2 },
     ];
     await store.replace(data);
 
-    await api.updateHabit(1, { frequency: 'weekly', timesPerDay: 1, weeklyTarget: 3 });
+    await api.updateHabit(uid(1), { frequency: 'weekly', timesPerDay: 1, weeklyTarget: 3 });
 
     expect((await store.load())?.logs).toEqual([
-      { habitId: 1, date: '2026-10-30', completed: true, count: 1 },
-      { habitId: 1, date: '2026-10-31', completed: true, count: 1 },
+      { habitId: uid(1), date: '2026-10-30', completed: true, count: 1 },
+      { habitId: uid(1), date: '2026-10-31', completed: true, count: 1 },
     ]);
   });
 
@@ -236,14 +236,14 @@ describe('LocalBackend through ApiClient', () => {
   it('keeps a habit in one routine at a time, in the listed order, and caps routines at 10', async () => {
     await store.replace(seed([localHabit(1), localHabit(2), localHabit(3)]));
 
-    const morning = await api.createRoutine({ name: 'Morning', habitIds: [3, 1] });
-    const evening = await api.createRoutine({ name: 'Evening', habitIds: [1] });
+    const morning = await api.createRoutine({ name: 'Morning', habitIds: [uid(3), uid(1)] });
+    const evening = await api.createRoutine({ name: 'Evening', habitIds: [uid(1)] });
 
-    expect(morning.habitIds).toEqual([3, 1]);
-    expect(evening.habitIds).toEqual([1]);
-    expect((await api.listRoutines()).map((r) => r.habitIds)).toEqual([[3], [1]]);
-    expect((await api.getHabit(1)).routineId).toBe(evening.id);
-    expect((await rejection(api.createRoutine({ name: 'Ghost', habitIds: [42] }))).type).toBe(
+    expect(morning.habitIds).toEqual([uid(3), uid(1)]);
+    expect(evening.habitIds).toEqual([uid(1)]);
+    expect((await api.listRoutines()).map((r) => r.habitIds)).toEqual([[uid(3)], [uid(1)]]);
+    expect((await api.getHabit(uid(1))).routineId).toBe(evening.id);
+    expect((await rejection(api.createRoutine({ name: 'Ghost', habitIds: [uid(42)] }))).type).toBe(
       'not_found',
     );
 
@@ -253,7 +253,22 @@ describe('LocalBackend through ApiClient', () => {
     expect(full.problem?.detail).toBeTruthy();
 
     await api.deleteRoutine(evening.id);
-    expect((await api.getHabit(1)).routineId).toBeNull();
+    expect((await api.getHabit(uid(1))).routineId).toBeNull();
+  });
+
+  it('stores a create with its own UUIDv7 once, answering a retry with the same record, and refuses any other id', async () => {
+    await store.replace(seed());
+    const id = uuidv7();
+
+    const first = await api.createHabit({ id, name: 'Walk', frequency: 'daily' });
+    const retry = await api.createHabit({ id, name: 'Walk again', frequency: 'daily' });
+
+    expect(first.id).toBe(id);
+    expect(retry).toEqual(first);
+    expect((await api.listHabits()).map((h) => h.id)).toEqual([id]);
+    const derived = await rejection(api.createRoutine({ id: await legacyId('routine', 1), name: 'Morning' }));
+    expect([derived.status, derived.type]).toEqual([422, 'invalid_id']);
+    expect(await api.listRoutines()).toEqual([]);
   });
 
   it('saves plaintext notes with own moods and refuses archived or unknown moods', async () => {
@@ -277,7 +292,7 @@ describe('LocalBackend through ApiClient', () => {
     expect((await rejection(api.saveDayNote(today, { mood: `custom:${old.id}` }))).type).toBe(
       'validation',
     );
-    expect((await rejection(api.saveDayNote(today, { mood: 'custom:99' }))).type).toBe(
+    expect((await rejection(api.saveDayNote(today, { mood: `custom:${uid(99)}` }))).type).toBe(
       'validation',
     );
     expect((await rejection(api.saveDayNote('2026-11-02', { text: 'Tomorrow' }))).type).toBe(
@@ -351,18 +366,18 @@ describe('LocalBackend through ApiClient', () => {
 
   it('keeps the Today order on the device, trimmed like the API: own keys once, no routine members, null resets', async () => {
     await store.replace(
-      seed([localHabit(1), localHabit(2, { routineId: 1, routinePosition: 0 }), localHabit(3)]),
+      seed([localHabit(1), localHabit(2, { routineId: uid(1), routinePosition: 0 }), localHabit(3)]),
     );
-    await api.createRoutine({ name: 'Morning', habitIds: [2] });
+    await api.createRoutine({ id: uid(1), name: 'Morning', habitIds: [uid(2)] });
     expect((await api.getMe()).todayOrder).toBeNull();
 
-    const kept = await api.setTodayOrder(['h:3', 'r:1', 'h:2', 'h:3', 'h:99', 'r:7', 'x:1', 'h:1']);
+    const kept = await api.setTodayOrder([`h:${uid(3)}`, `r:${uid(1)}`, `h:${uid(2)}`, `h:${uid(3)}`, `h:${uid(99)}`, `r:${uid(7)}`, 'x:1', `h:${uid(1)}`]);
 
-    expect(kept).toEqual(['h:3', 'r:1', 'h:1']);
-    expect((await api.getMe()).todayOrder).toEqual(['h:3', 'r:1', 'h:1']);
+    expect(kept).toEqual([`h:${uid(3)}`, `r:${uid(1)}`, `h:${uid(1)}`]);
+    expect((await api.getMe()).todayOrder).toEqual([`h:${uid(3)}`, `r:${uid(1)}`, `h:${uid(1)}`]);
     expect(await api.setTodayOrder(null)).toBeNull();
     expect((await api.getMe()).todayOrder).toBeNull();
-    const tooLong = await rejection(api.setTodayOrder(Array.from({ length: 501 }, () => 'h:1')));
+    const tooLong = await rejection(api.setTodayOrder(Array.from({ length: 501 }, () => `h:${uid(1)}`)));
     expect([tooLong.status, tooLong.type]).toEqual([400, 'validation']);
   });
 
@@ -373,20 +388,20 @@ describe('LocalBackend through ApiClient', () => {
       await store.replace(
         beforeBeta4(
           [
-            localHabit(1, { routineId: 3, routinePosition: 0 }),
+            localHabit(1, { routineId: uid(3), routinePosition: 0 }),
             localHabit(2),
-            localHabit(3, { routineId: 1, routinePosition: 0 }),
+            localHabit(3, { routineId: uid(1), routinePosition: 0 }),
             localHabit(4, { kind: 'letGo', createdAt: afterLive }),
-            localHabit(5, { routineId: 3, routinePosition: 1 }),
+            localHabit(5, { routineId: uid(3), routinePosition: 1 }),
             localHabit(6),
           ],
           [localRoutine(3), localRoutine(2), localRoutine(1)],
         ),
       );
 
-      expect((await api.getMe()).todayOrder).toEqual(['r:3', 'r:1', 'h:2', 'h:4', 'h:6']);
+      expect((await api.getMe()).todayOrder).toEqual([`r:${uid(3)}`, `r:${uid(1)}`, `h:${uid(2)}`, `h:${uid(4)}`, `h:${uid(6)}`]);
       expect((await store.load())?.profile).toMatchObject({
-        todayOrder: ['r:3', 'r:1', 'h:2', 'h:4', 'h:6'],
+        todayOrder: [`r:${uid(3)}`, `r:${uid(1)}`, `h:${uid(2)}`, `h:${uid(4)}`, `h:${uid(6)}`],
         todayOrderRestored: true,
       });
     });
@@ -394,7 +409,7 @@ describe('LocalBackend through ApiClient', () => {
     it('keeps sorting by time when every habit was made after beta.4 went live', async () => {
       await store.replace(
         beforeBeta4(
-          [localHabit(1, { createdAt: afterLive }), localHabit(2, { createdAt: afterLive, routineId: 1, routinePosition: 0 })],
+          [localHabit(1, { createdAt: afterLive }), localHabit(2, { createdAt: afterLive, routineId: uid(1), routinePosition: 0 })],
           [localRoutine(1)],
         ),
       );
@@ -405,10 +420,10 @@ describe('LocalBackend through ApiClient', () => {
 
     it('leaves an order the device already saved untouched', async () => {
       const data = beforeBeta4([localHabit(1), localHabit(2)]);
-      data.profile.todayOrder = ['h:2'];
+      data.profile.todayOrder = [`h:${uid(2)}`];
       await store.replace(data);
 
-      expect((await api.getMe()).todayOrder).toEqual(['h:2']);
+      expect((await api.getMe()).todayOrder).toEqual([`h:${uid(2)}`]);
       expect((await store.load())?.profile.todayOrderRestored).toBe(true);
     });
 
@@ -417,12 +432,12 @@ describe('LocalBackend through ApiClient', () => {
 
       await api.markTipSeen('streaks');
 
-      expect((await store.load())?.profile).toMatchObject({ todayOrder: ['h:1', 'h:2'], todayOrderRestored: true });
+      expect((await store.load())?.profile).toMatchObject({ todayOrder: [`h:${uid(1)}`, `h:${uid(2)}`], todayOrderRestored: true });
     });
 
     it('does not come back after "Sort by time again"', async () => {
       await store.replace(beforeBeta4([localHabit(1), localHabit(2)]));
-      expect((await api.getMe()).todayOrder).toEqual(['h:1', 'h:2']);
+      expect((await api.getMe()).todayOrder).toEqual([`h:${uid(1)}`, `h:${uid(2)}`]);
 
       expect(await api.setTodayOrder(null)).toBeNull();
 
@@ -432,7 +447,6 @@ describe('LocalBackend through ApiClient', () => {
     it('never backfills a new device', async () => {
       const data = newLocalData({ timezone: 'Europe/Berlin', theme: null }, now);
       data.habits = [localHabit(1)];
-      data.profile.nextIds.habit = 2;
       await store.replace(data);
 
       expect((await api.getMe()).todayOrder).toBeNull();
@@ -449,36 +463,36 @@ describe('LocalBackend through ApiClient', () => {
   it('keeps plaintext habit notes per habit and day within the API rules, and drops them with their habit', async () => {
     await store.replace(seed([localHabit(1), localHabit(2)]));
 
-    expect(await api.saveHabitNote(1, today, { text: '  Felt heavy, went anyway.  ' })).toEqual({
-      habitId: 1,
+    expect(await api.saveHabitNote(uid(1), today, { text: '  Felt heavy, went anyway.  ' })).toEqual({
+      habitId: uid(1),
       date: today,
       text: 'Felt heavy, went anyway.',
     });
-    await api.saveHabitNote(2, '2026-10-30', { text: 'Short one.' });
-    expect(await api.listHabitNotes('2026-10-01', today, 1)).toEqual([
-      { habitId: 1, date: today, text: 'Felt heavy, went anyway.' },
+    await api.saveHabitNote(uid(2), '2026-10-30', { text: 'Short one.' });
+    expect(await api.listHabitNotes('2026-10-01', today, uid(1))).toEqual([
+      { habitId: uid(1), date: today, text: 'Felt heavy, went anyway.' },
     ]);
-    expect((await api.listHabitNotes('2026-10-01', today)).map((n) => n.habitId)).toEqual([2, 1]);
+    expect((await api.listHabitNotes('2026-10-01', today)).map((n) => n.habitId)).toEqual([uid(2), uid(1)]);
 
-    expect((await rejection(api.saveHabitNote(1, '2026-11-02', { text: 'Later' }))).type).toBe(
+    expect((await rejection(api.saveHabitNote(uid(1), '2026-11-02', { text: 'Later' }))).type).toBe(
       'in_future',
     );
-    expect((await rejection(api.saveHabitNote(1, '2026-10-01', { text: 'Early' }))).type).toBe(
+    expect((await rejection(api.saveHabitNote(uid(1), '2026-10-01', { text: 'Early' }))).type).toBe(
       'before_habit_start',
     );
-    expect((await rejection(api.saveHabitNote(1, today, { text: 'a'.repeat(281) }))).status).toBe(
+    expect((await rejection(api.saveHabitNote(uid(1), today, { text: 'a'.repeat(281) }))).status).toBe(
       400,
     );
-    expect((await rejection(api.saveHabitNote(9, today, { text: 'Nobody' }))).type).toBe(
+    expect((await rejection(api.saveHabitNote(uid(9), today, { text: 'Nobody' }))).type).toBe(
       'not_found',
     );
-    expect(await api.saveHabitNote(1, today, { text: 'a'.repeat(280) })).toMatchObject({
+    expect(await api.saveHabitNote(uid(1), today, { text: 'a'.repeat(280) })).toMatchObject({
       text: 'a'.repeat(280),
     });
 
-    await api.saveHabitNote(1, today, null);
-    expect(await api.listHabitNotes('2026-10-01', today, 1)).toEqual([]);
-    await api.deleteHabit(2);
+    await api.saveHabitNote(uid(1), today, null);
+    expect(await api.listHabitNotes('2026-10-01', today, uid(1))).toEqual([]);
+    await api.deleteHabit(uid(2));
     expect(await api.listHabitNotes('2026-10-01', today)).toEqual([]);
   });
 
@@ -534,7 +548,7 @@ describe('LocalBackend through ApiClient', () => {
     const doc = JSON.parse(await file.blob.text());
     expect(doc.format_version).toBe(2);
     expect(doc.habits[0]).toMatchObject({
-      id: 1,
+      id: uid(1),
       name: 'Habit 1',
       times_per_day: 1,
       routine_id: null,
@@ -544,12 +558,12 @@ describe('LocalBackend through ApiClient', () => {
 
   it('clamps exported check-in counts to the times per day', async () => {
     const data = seed([localHabit(1, { timesPerDay: 2 })]);
-    data.logs = [{ habitId: 1, date: '2026-10-25', completed: true, count: 5 }];
+    data.logs = [{ habitId: uid(1), date: '2026-10-25', completed: true, count: 5 }];
     await store.replace(data);
 
     const doc = JSON.parse(await (await api.exportData('json')).blob.text());
 
-    expect(doc.logs).toEqual([{ habit_id: 1, date: '2026-10-25', completed: true, count: 2, skipped: false }]);
+    expect(doc.logs).toEqual([{ habit_id: uid(1), date: '2026-10-25', completed: true, count: 2, skipped: false }]);
   });
 
   it('sets, keeps and clears a timer length, and refuses one the API would refuse', async () => {
@@ -558,22 +572,22 @@ describe('LocalBackend through ApiClient', () => {
 
     const created = await api.createHabit({ name: 'Walk', frequency: 'daily', timerMinutes: 240 });
     expect(created.timerMinutes).toBe(240);
-    expect((await api.getHabit(1)).timerMinutes).toBeNull();
+    expect((await api.getHabit(uid(1))).timerMinutes).toBeNull();
     expect((await api.updateHabit(created.id, { timerMinutes: 1 })).timerMinutes).toBe(1);
     expect((await api.updateHabit(created.id, { name: 'Stroll', timerMinutes: null })).timerMinutes).toBe(1);
     expect((await api.updateHabit(created.id, { clearTimer: true })).timerMinutes).toBeNull();
 
     const bounds = { timerMinutes: ['Must be between 1 and 240.'] };
     expect(await refused(api.createHabit({ name: 'A', frequency: 'daily', timerMinutes: 0 }))).toEqual(bounds);
-    expect(await refused(api.updateHabit(1, { timerMinutes: 241 }))).toEqual(bounds);
-    expect(await refused(api.updateHabit(1, { timerMinutes: 1.5 }))).toEqual(bounds);
-    expect(await refused(api.updateHabit(1, { timerMinutes: 30, clearTimer: true }))).toEqual({
+    expect(await refused(api.updateHabit(uid(1), { timerMinutes: 241 }))).toEqual(bounds);
+    expect(await refused(api.updateHabit(uid(1), { timerMinutes: 1.5 }))).toEqual(bounds);
+    expect(await refused(api.updateHabit(uid(1), { timerMinutes: 30, clearTimer: true }))).toEqual({
       timerMinutes: ["Can't be combined with clearTimer."],
     });
     const letGo = { timerMinutes: ['Never set for let-go habits.'] };
     expect(await refused(api.createHabit({ name: 'A', kind: 'letGo', frequency: 'daily', timerMinutes: 30 }))).toEqual(letGo);
-    expect(await refused(api.updateHabit(2, { timerMinutes: 30 }))).toEqual(letGo);
-    expect((await api.getHabit(2)).timerMinutes).toBeNull();
+    expect(await refused(api.updateHabit(uid(2), { timerMinutes: 30 }))).toEqual(letGo);
+    expect((await api.getHabit(uid(2))).timerMinutes).toBeNull();
   });
 
   it('gives a picture its default portion on create and keeps an edited portion when the same picture is resent', async () => {
@@ -595,18 +609,18 @@ describe('LocalBackend through ApiClient', () => {
     await store.replace(seed([localHabit(1, { picture: 'shelf', portionAmount: 20, portionUnit: 'pages', pictureOfferAnswered: true }), localHabit(2, { kind: 'letGo' })]));
     const refused = async (change: Promise<unknown>) => (await rejection(change)).problem?.errors;
 
-    expect(await refused(api.updateHabit(1, { name: 'Read more', picture: 'shelf', portionAmount: 15, portionUnit: 'm' }))).toEqual({
+    expect(await refused(api.updateHabit(uid(1), { name: 'Read more', picture: 'shelf', portionAmount: 15, portionUnit: 'm' }))).toEqual({
       portionUnit: ['Must be min or pages for shelf.'],
     });
-    expect(await refused(api.updateHabit(1, { picture: 'bottle', clearPicture: true }))).toEqual({
+    expect(await refused(api.updateHabit(uid(1), { picture: 'bottle', clearPicture: true }))).toEqual({
       picture: ["Can't be combined with clearPicture."],
     });
     expect(await refused(api.createHabit({ name: 'A', frequency: 'daily', portionAmount: 250, portionUnit: 'ml' }))).toEqual({
       portionAmount: ['Choose a picture first.'],
     });
-    expect(await refused(api.updateHabit(2, { picture: 'kindling' }))).toEqual({ picture: ['Never set for let-go habits.'] });
+    expect(await refused(api.updateHabit(uid(2), { picture: 'kindling' }))).toEqual({ picture: ['Never set for let-go habits.'] });
 
-    const kept = await api.updateHabit(1, { pictureOfferAnswered: false });
+    const kept = await api.updateHabit(uid(1), { pictureOfferAnswered: false });
     expect([kept.name, kept.picture, kept.portionAmount, kept.portionUnit, kept.pictureOfferAnswered]).toEqual(['Habit 1', 'shelf', 20, 'pages', true]);
   });
 
@@ -637,20 +651,20 @@ describe('LocalBackend through ApiClient', () => {
     const refused = async (change: Promise<unknown>) => (await rejection(change)).problem?.errors;
     const one = [{ name: 'Morning', note: '' }];
 
-    expect(await refused(api.updateHabit(1, { name: 'Drink', pillSlots: one }))).toEqual({ pillSlots: ['Only for the pills picture.'] });
+    expect(await refused(api.updateHabit(uid(1), { name: 'Drink', pillSlots: one }))).toEqual({ pillSlots: ['Only for the pills picture.'] });
     expect(await refused(api.createHabit({ name: 'A', frequency: 'daily', pillSlots: one }))).toEqual({
       pillSlots: ['Only for the pills picture.'],
     });
     const eleven = Array.from({ length: 11 }, (_, i) => ({ name: `${i + 1}`, note: '' }));
-    expect(await refused(api.updateHabit(1, { picture: 'pills', pillSlots: eleven }))).toEqual({ pillSlots: ['At most 10 slots.'] });
-    expect(await refused(api.updateHabit(1, { picture: 'pills', pillSlots: [{ name: 'a'.repeat(25), note: '' }] }))).toEqual({
+    expect(await refused(api.updateHabit(uid(1), { picture: 'pills', pillSlots: eleven }))).toEqual({ pillSlots: ['At most 10 slots.'] });
+    expect(await refused(api.updateHabit(uid(1), { picture: 'pills', pillSlots: [{ name: 'a'.repeat(25), note: '' }] }))).toEqual({
       pillSlots: ['Each name is at most 24 characters.'],
     });
-    expect(await refused(api.updateHabit(1, { picture: 'pills', pillSlots: [{ name: '', note: 'a'.repeat(81) }] }))).toEqual({
+    expect(await refused(api.updateHabit(uid(1), { picture: 'pills', pillSlots: [{ name: '', note: 'a'.repeat(81) }] }))).toEqual({
       pillSlots: ['Each note is at most 80 characters.'],
     });
 
-    const kept = await api.updateHabit(1, { pillSlots: [{ name: ' ', note: '' }] });
+    const kept = await api.updateHabit(uid(1), { pillSlots: [{ name: ' ', note: '' }] });
     expect([kept.name, kept.picture, kept.pillSlots]).toEqual(['Habit 1', 'bottle', []]);
   });
 
@@ -693,109 +707,109 @@ describe('LocalBackend through ApiClient', () => {
     it('answers a bad slip with a validation problem on the field at fault', async () => {
       await store.replace(seed([letGo(1), localHabit(2)]));
 
-      const reason = await rejection(api.addSlip(1, today, 'angry' as never));
+      const reason = await rejection(api.addSlip(uid(1), today, 'angry' as never));
       expect(reason.status).toBe(400);
       expect(reason.type).toBe('validation');
       expect(reason.problem?.errors?.['reason']).toBeTruthy();
       expect(
-        (await rejection(api.addSlip(1, '2026-11-02'))).problem?.errors?.['date'],
+        (await rejection(api.addSlip(uid(1), '2026-11-02'))).problem?.errors?.['date'],
       ).toBeTruthy();
       expect(
-        (await rejection(api.addSlip(1, '2026-10-19'))).problem?.errors?.['date'],
+        (await rejection(api.addSlip(uid(1), '2026-10-19'))).problem?.errors?.['date'],
       ).toBeTruthy();
-      expect((await rejection(api.addSlip(2, today))).problem?.errors?.['kind']).toBeTruthy();
-      expect((await rejection(api.clearSlips(2, today))).problem?.errors?.['kind']).toBeTruthy();
-      expect((await rejection(api.addSlip(99, today))).type).toBe('not_found');
-      expect(await api.getSlips(2, '2026-10-30', today)).toEqual([]);
+      expect((await rejection(api.addSlip(uid(2), today))).problem?.errors?.['kind']).toBeTruthy();
+      expect((await rejection(api.clearSlips(uid(2), today))).problem?.errors?.['kind']).toBeTruthy();
+      expect((await rejection(api.addSlip(uid(99), today))).type).toBe('not_found');
+      expect(await api.getSlips(uid(2), '2026-10-30', today)).toEqual([]);
       expect((await store.load())?.slips ?? []).toEqual([]);
     });
 
     it('marks and unmarks a free day "made it" without changing any stat', async () => {
       await store.replace(seed([letGo(1)]));
-      const before = await api.getHabit(1);
+      const before = await api.getHabit(uid(1));
 
-      await api.markMadeIt(1, '2026-10-28');
-      const marked = await api.markMadeIt(1, today);
+      await api.markMadeIt(uid(1), '2026-10-28');
+      const marked = await api.markMadeIt(uid(1), today);
       expect(marked.today).toEqual({ date: today, state: 'free', slips: 0, madeIt: true });
       expect(marked.stats).toEqual(before.stats);
-      expect((await api.markMadeIt(1, today)).today.madeIt).toBe(true);
-      expect(await api.getMadeIt(1, '2026-10-20', today)).toEqual([{ date: '2026-10-28' }, { date: today }]);
-      expect(await api.getMadeIt(1, '2026-10-29', today)).toEqual([{ date: today }]);
+      expect((await api.markMadeIt(uid(1), today)).today.madeIt).toBe(true);
+      expect(await api.getMadeIt(uid(1), '2026-10-20', today)).toEqual([{ date: '2026-10-28' }, { date: today }]);
+      expect(await api.getMadeIt(uid(1), '2026-10-29', today)).toEqual([{ date: today }]);
 
-      const cleared = await api.clearMadeIt(1, today);
+      const cleared = await api.clearMadeIt(uid(1), today);
       expect(cleared.today.madeIt).toBe(false);
-      expect((await api.clearMadeIt(1, today)).today.madeIt).toBe(false);
-      expect(await api.getMadeIt(1, '2026-10-20', today)).toEqual([{ date: '2026-10-28' }]);
+      expect((await api.clearMadeIt(uid(1), today)).today.madeIt).toBe(false);
+      expect(await api.getMadeIt(uid(1), '2026-10-20', today)).toEqual([{ date: '2026-10-28' }]);
     });
 
     it('refuses a "made it" mark in the contract order, naming the field and saving nothing', async () => {
       const paused = localHabit(3, { kind: 'letGo', pausedFrom: '2026-10-28', pausedUntil: '2026-10-30' });
       const data = seed([letGo(1), localHabit(2), paused]);
-      data.slips = [{ habitId: 1, date: '2026-10-25', count: 1, reasons: [] }];
+      data.slips = [{ habitId: uid(1), date: '2026-10-25', count: 1, reasons: [] }];
       await store.replace(data);
-      const errors = async (habitId: number, date: string) =>
+      const errors = async (habitId: string, date: string) =>
         (await rejection(api.markMadeIt(habitId, date))).problem?.errors;
 
-      expect(await errors(99, '2026-13-01')).toEqual({ date: [expect.any(String)] });
-      expect((await rejection(api.markMadeIt(99, today))).type).toBe('not_found');
-      expect(await errors(2, '2026-11-02')).toEqual({ kind: ['Only for let-go habits.'] });
-      expect(await errors(1, '2026-11-02')).toEqual({ date: ["Can't be after today."] });
-      expect(await errors(1, '2026-10-19')).toEqual({ date: ["Can't be before the habit's start."] });
-      expect(await errors(3, '2026-10-29')).toEqual({ date: ["Can't be on a paused day."] });
-      expect(await errors(1, '2026-10-25')).toEqual({ date: ['That day has a slip noted.'] });
-      expect((await rejection(api.clearMadeIt(2, today))).problem?.errors?.['kind']).toBeTruthy();
-      expect(await api.getMadeIt(2, '2026-10-20', today)).toEqual([]);
+      expect(await errors(uid(99), '2026-13-01')).toEqual({ date: [expect.any(String)] });
+      expect((await rejection(api.markMadeIt(uid(99), today))).type).toBe('not_found');
+      expect(await errors(uid(2), '2026-11-02')).toEqual({ kind: ['Only for let-go habits.'] });
+      expect(await errors(uid(1), '2026-11-02')).toEqual({ date: ["Can't be after today."] });
+      expect(await errors(uid(1), '2026-10-19')).toEqual({ date: ["Can't be before the habit's start."] });
+      expect(await errors(uid(3), '2026-10-29')).toEqual({ date: ["Can't be on a paused day."] });
+      expect(await errors(uid(1), '2026-10-25')).toEqual({ date: ['That day has a slip noted.'] });
+      expect((await rejection(api.clearMadeIt(uid(2), today))).problem?.errors?.['kind']).toBeTruthy();
+      expect(await api.getMadeIt(uid(2), '2026-10-20', today)).toEqual([]);
       expect((await store.load())?.madeIt ?? []).toEqual([]);
     });
 
     it('clears the mark when a slip is noted that day, and removing the slip does not bring it back', async () => {
       await store.replace(seed([letGo(1)]));
-      await api.markMadeIt(1, today);
-      await api.markMadeIt(1, '2026-10-30');
+      await api.markMadeIt(uid(1), today);
+      await api.markMadeIt(uid(1), '2026-10-30');
 
-      const slipped = await api.addSlip(1, today);
+      const slipped = await api.addSlip(uid(1), today);
       expect(slipped.today).toMatchObject({ state: 'slipped', madeIt: false });
-      const undone = await api.clearSlips(1, today);
+      const undone = await api.clearSlips(uid(1), today);
       expect(undone.today).toMatchObject({ state: 'free', madeIt: false });
-      expect(await api.getMadeIt(1, '2026-10-20', today)).toEqual([{ date: '2026-10-30' }]);
+      expect(await api.getMadeIt(uid(1), '2026-10-20', today)).toEqual([{ date: '2026-10-30' }]);
     });
 
     it('clearing slips also clears a mark left on that day', async () => {
       const data = seed([letGo(1)]);
-      data.slips = [{ habitId: 1, date: '2026-10-30', count: 1, reasons: [] }];
+      data.slips = [{ habitId: uid(1), date: '2026-10-30', count: 1, reasons: [] }];
       data.madeIt = [
-        { habitId: 1, date: '2026-10-30' },
-        { habitId: 1, date: '2026-10-29' },
+        { habitId: uid(1), date: '2026-10-30' },
+        { habitId: uid(1), date: '2026-10-29' },
       ];
       await store.replace(data);
 
-      await api.clearSlips(1, '2026-10-30');
+      await api.clearSlips(uid(1), '2026-10-30');
 
-      expect((await store.load())?.madeIt).toEqual([{ habitId: 1, date: '2026-10-29' }]);
+      expect((await store.load())?.madeIt).toEqual([{ habitId: uid(1), date: '2026-10-29' }]);
     });
 
     it('exports the marks and drops them with the habit', async () => {
       const data = seed([letGo(1), letGo(2)]);
       data.madeIt = [
-        { habitId: 2, date: '2026-10-26' },
-        { habitId: 1, date: '2026-10-27' },
+        { habitId: uid(2), date: '2026-10-26' },
+        { habitId: uid(1), date: '2026-10-27' },
       ];
       await store.replace(data);
       const exported = async () => JSON.parse(await (await api.exportData('json')).blob.text()).made_it_days;
 
       expect(await exported()).toEqual([
-        { habit_id: 1, date: '2026-10-27' },
-        { habit_id: 2, date: '2026-10-26' },
+        { habit_id: uid(1), date: '2026-10-27' },
+        { habit_id: uid(2), date: '2026-10-26' },
       ]);
-      await api.deleteHabit(1);
-      expect(await exported()).toEqual([{ habit_id: 2, date: '2026-10-26' }]);
-      expect((await store.load())?.madeIt).toEqual([{ habitId: 2, date: '2026-10-26' }]);
+      await api.deleteHabit(uid(1));
+      expect(await exported()).toEqual([{ habit_id: uid(2), date: '2026-10-26' }]);
+      expect((await store.load())?.madeIt).toEqual([{ habitId: uid(2), date: '2026-10-26' }]);
     });
 
     it('refuses check-ins on a let-go habit with a problem on kind', async () => {
       await store.replace(seed([letGo()]));
 
-      expect((await rejection(api.setDay(1, today, true))).problem?.errors?.['kind']).toBeTruthy();
+      expect((await rejection(api.setDay(uid(1), today, true))).problem?.errors?.['kind']).toBeTruthy();
     });
 
     it('refuses a schedule, a second reminder time or a routine for a let-go habit, naming the field', async () => {
@@ -821,13 +835,13 @@ describe('LocalBackend through ApiClient', () => {
         }),
       ).toEqual(['reminderTimes']);
       expect(
-        (await rejection(api.updateHabit(1, { timesPerDay: 3 }))).problem?.errors?.['timesPerDay'],
+        (await rejection(api.updateHabit(uid(1), { timesPerDay: 3 }))).problem?.errors?.['timesPerDay'],
       ).toBeTruthy();
       expect(
-        (await rejection(api.updateHabit(2, { kind: 'letGo' } as never))).problem?.errors?.['kind'],
+        (await rejection(api.updateHabit(uid(2), { kind: 'letGo' } as never))).problem?.errors?.['kind'],
       ).toBeTruthy();
       expect(
-        (await rejection(api.createRoutine({ name: 'Night', habitIds: [1] }))).problem?.errors?.[
+        (await rejection(api.createRoutine({ name: 'Night', habitIds: [uid(1)] }))).problem?.errors?.[
           'habitIds'
         ],
       ).toBeTruthy();
@@ -835,16 +849,16 @@ describe('LocalBackend through ApiClient', () => {
 
     it('exports kind let_go and its slips, and drops the slips with the habit', async () => {
       const data = seed([letGo(1), localHabit(2)]);
-      data.slips = [{ habitId: 1, date: '2026-10-25', count: 2, reasons: ['lonely'] }];
+      data.slips = [{ habitId: uid(1), date: '2026-10-25', count: 2, reasons: ['lonely'] }];
       await store.replace(data);
 
       const doc = JSON.parse(await (await api.exportData('json')).blob.text());
       expect(doc.habits.map((h: { kind: string }) => h.kind)).toEqual(['let_go', 'build']);
       expect(doc.slips).toEqual([
-        { habit_id: 1, date: '2026-10-25', count: 2, reasons: ['lonely'] },
+        { habit_id: uid(1), date: '2026-10-25', count: 2, reasons: ['lonely'] },
       ]);
 
-      await api.deleteHabit(1);
+      await api.deleteHabit(uid(1));
       expect(JSON.parse(await (await api.exportData('json')).blob.text()).slips).toEqual([]);
     });
   });
@@ -858,17 +872,17 @@ describe('LocalBackend through ApiClient', () => {
         ]),
       );
 
-      expect(await api.pauseHabit(1, '2026-11-05')).toMatchObject({
+      expect(await api.pauseHabit(uid(1), '2026-11-05')).toMatchObject({
         pausedFrom: today,
         pausedUntil: '2026-11-05',
         pausedToday: true,
       });
-      expect(await api.pauseHabit(1, null)).toMatchObject({
+      expect(await api.pauseHabit(uid(1), null)).toMatchObject({
         pausedFrom: null,
         pausedUntil: null,
         pausedToday: false,
       });
-      expect(await api.pauseHabit(2, null)).toMatchObject({
+      expect(await api.pauseHabit(uid(2), null)).toMatchObject({
         pausedFrom: '2026-10-30',
         pausedUntil: '2026-10-31',
         pausedToday: false,
@@ -878,13 +892,13 @@ describe('LocalBackend through ApiClient', () => {
     it('refuses a day before today, a bad day and an unknown habit', async () => {
       await store.replace(seed([localHabit(1)]));
 
-      const past = await rejection(api.pauseHabit(1, '2026-10-31'));
+      const past = await rejection(api.pauseHabit(uid(1), '2026-10-31'));
       expect(past.type).toBe('validation');
       expect(past.problem?.errors).toEqual({ until: ["Can't be before today."] });
       expect(
-        (await rejection(api.pauseHabit(1, 'tomorrow'))).problem?.errors,
+        (await rejection(api.pauseHabit(uid(1), 'tomorrow'))).problem?.errors,
       ).toHaveProperty('until');
-      expect((await rejection(api.pauseHabit(42, '2026-11-05'))).type).toBe('not_found');
+      expect((await rejection(api.pauseHabit(uid(42), '2026-11-05'))).type).toBe('not_found');
     });
   });
 
@@ -892,12 +906,12 @@ describe('LocalBackend through ApiClient', () => {
     await store.replace(
       seed([localHabit(1), localHabit(2, { kind: 'letGo' })]),
     );
-    await api.setDay(1, today, true);
+    await api.setDay(uid(1), today, true);
 
     const list = await api.listHabits();
 
-    expect(list.map((h) => h.id)).toEqual([1, 2]);
-    expect(list).toEqual([await api.getHabit(1), await api.getHabit(2)]);
+    expect(list.map((h) => h.id)).toEqual([uid(1), uid(2)]);
+    expect(list).toEqual([await api.getHabit(uid(1)), await api.getHabit(uid(2))]);
     expect(list[0]?.today.state).toBe('done');
   });
 
@@ -926,18 +940,18 @@ describe('LocalBackend through ApiClient', () => {
   describe('routines', () => {
     it('renames a routine, sets and clears its reminder and replaces its members', async () => {
       await store.replace(seed([localHabit(1), localHabit(2)]));
-      const routine = await api.createRoutine({ name: 'Morning', habitIds: [1] });
+      const routine = await api.createRoutine({ name: 'Morning', habitIds: [uid(1)] });
 
       const changed = await api.updateRoutine(routine.id, {
         name: '  Evening  ',
         reminderTime: '21:30',
-        habitIds: [2],
+        habitIds: [uid(2)],
       });
-      expect(changed).toMatchObject({ name: 'Evening', reminderTime: '21:30', habitIds: [2] });
-      expect((await api.getHabit(1)).routineId).toBeNull();
+      expect(changed).toMatchObject({ name: 'Evening', reminderTime: '21:30', habitIds: [uid(2)] });
+      expect((await api.getHabit(uid(1))).routineId).toBeNull();
 
       const cleared = await api.updateRoutine(routine.id, { clearReminder: true });
-      expect(cleared).toMatchObject({ name: 'Evening', reminderTime: null, habitIds: [2] });
+      expect(cleared).toMatchObject({ name: 'Evening', reminderTime: null, habitIds: [uid(2)] });
     });
 
     it('refuses an empty name, a clear mixed with a time, a bad time and an unknown routine', async () => {
@@ -957,7 +971,7 @@ describe('LocalBackend through ApiClient', () => {
       expect(
         (await rejection(api.updateRoutine(routine.id, { reminderTime: '8am' }))).problem?.errors,
       ).toHaveProperty('reminderTime');
-      expect((await rejection(api.updateRoutine(99, { name: 'Ghost' }))).type).toBe('not_found');
+      expect((await rejection(api.updateRoutine(uid(99), { name: 'Ghost' }))).type).toBe('not_found');
     });
 
     /**
@@ -987,7 +1001,7 @@ describe('LocalBackend through ApiClient', () => {
         'ids',
       );
       expect((await rejection(api.setRoutineOrder([a.id]))).type).toBe('conflict');
-      expect((await rejection(api.setRoutineOrder([a.id, 99]))).type).toBe('conflict');
+      expect((await rejection(api.setRoutineOrder([a.id, uid(99)]))).type).toBe('conflict');
       expect((await api.listRoutines()).map((r) => r.id)).toEqual([b.id, a.id]);
       expect((await local(store).handle('PUT', '/api/routines/order', {})).status).toBe(400);
     });
@@ -1034,14 +1048,14 @@ describe('LocalBackend through ApiClient', () => {
       await store.replace(
         seed([localHabit(1), localHabit(2, { frequency: 'weekly', weeklyTarget: 2 })]),
       );
-      for (const day of ['2026-10-30', '2026-10-31', today]) await api.setDay(1, day, true);
-      await api.setDay(2, '2026-10-29', true);
+      for (const day of ['2026-10-30', '2026-10-31', today]) await api.setDay(uid(1), day, true);
+      await api.setDay(uid(2), '2026-10-29', true);
 
       const stats = await api.weeklyStats();
 
       expect(stats.habits).toEqual([
-        { habitId: 1, name: 'Habit 1', done: 2, possible: 7, streak: 3 },
-        { habitId: 2, name: 'Habit 2', done: 1, possible: 2, streak: null },
+        { habitId: uid(1), name: 'Habit 1', done: 2, possible: 7, streak: 3 },
+        { habitId: uid(2), name: 'Habit 2', done: 1, possible: 2, streak: null },
       ]);
       expect([stats.totalDone, stats.totalPossible]).toEqual([3, 9]);
       expect(stats.headline).not.toBe('');
@@ -1127,7 +1141,7 @@ describe('LocalBackend through ApiClient', () => {
       for (const [method, url] of [
         ['PUT', '/api/low-days/2026-13-45'],
         ['DELETE', '/api/day-notes/not-a-date'],
-        ['PUT', '/api/habits/1/days/%E0%A4%A'],
+        ['PUT', `/api/habits/${uid(1)}/days/%E0%A4%A`],
       ] as const) {
         const answer = await problem(
           await raw.handle(method, url, method === 'PUT' ? {} : undefined),

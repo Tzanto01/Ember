@@ -22,7 +22,7 @@ export const historyKey = ['history'] as const;
 export const yearKey = ['year'] as const;
 
 /** Query key of one habit as habit edit loads it. */
-export const habitQueryKey = (id: number) => ['habit', id] as const;
+export const habitQueryKey = (id: string) => ['habit', id] as const;
 
 /** Query key of the routine list, shared by Today, Routines, the routine form and habit edit. */
 export const routinesKey = ['routines'] as const;
