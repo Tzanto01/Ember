@@ -86,7 +86,7 @@ public class PostgresTransactionTests(PostgresFixture postgres)
                 && command.CommandText.Contains($"\"{armed.Table}\"", StringComparison.Ordinal))
             {
                 _armed = null;
-                Running = Task.Run(armed.Action);
+                Running = Task.Run(armed.Action, CancellationToken.None);
                 await Task.WhenAny(Running, Task.Delay(BlockedAfter, cancellationToken));
                 Blocked = !Running.IsCompleted;
             }

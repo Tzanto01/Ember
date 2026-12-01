@@ -147,13 +147,15 @@ public partial class AccountService
     private async Task LockHabitsAsync(Guid userId, CancellationToken cancellationToken)
     {
         await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Habits" WHERE "UserId" = {userId} FOR UPDATE""", cancellationToken);
-        foreach (var table in HabitDayTables)
-            await _db.Database.ExecuteSqlRawAsync(
-                $$"""SELECT 1 FROM "{{table}}" d JOIN "Habits" h ON h."Id" = d."HabitId" WHERE h."UserId" = {0} FOR UPDATE OF d""",
-                [userId], cancellationToken);
+        await _db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "HabitLogs" d JOIN "Habits" h ON h."Id" = d."HabitId" WHERE h."UserId" = {userId} FOR UPDATE OF d""", cancellationToken);
+        await _db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "HabitSlips" d JOIN "Habits" h ON h."Id" = d."HabitId" WHERE h."UserId" = {userId} FOR UPDATE OF d""", cancellationToken);
+        await _db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "MadeItDays" d JOIN "Habits" h ON h."Id" = d."HabitId" WHERE h."UserId" = {userId} FOR UPDATE OF d""", cancellationToken);
+        await _db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "HabitNotes" d JOIN "Habits" h ON h."Id" = d."HabitId" WHERE h."UserId" = {userId} FOR UPDATE OF d""", cancellationToken);
     }
-
-    private static readonly string[] HabitDayTables = ["HabitLogs", "HabitSlips", "MadeItDays", "HabitNotes"];
 
     /// <summary>The days, in order, on which both accounts have a journal entry that a merge would not join (<see cref="DataApply.KeepsTargetNote"/>).</summary>
     private async Task<List<DateOnly>> KeptNoteDatesAsync(Guid targetUserId, Guid sourceUserId, CancellationToken cancellationToken)
