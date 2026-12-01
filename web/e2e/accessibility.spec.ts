@@ -217,6 +217,7 @@ for (const { code, locale, strings } of languages) {
             const today = await localToday(page);
             await page.locator(`#day-${today}`).click();
             await expect(page.locator('#day-panel')).toHaveCSS('opacity', '1');
+            await page.evaluate(() => window.scrollTo(0, 0));
             await scan(page, '/history (day panel)', found);
             await visitPage(page, '/history/year', /./, found);
 

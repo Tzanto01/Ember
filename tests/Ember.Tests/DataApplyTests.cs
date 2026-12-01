@@ -525,7 +525,7 @@ public class DataDocumentReaderTests
 {
     private static readonly string Json = DataDocumentBuilder.Build(DataApplyTests.FilledSource(), forDiscord: false, [], []).ToJson();
 
-    private static DataDocumentRead Read(string json) => DataDocumentReader.Read(JsonDocument.Parse(json).RootElement);
+    private static DataDocumentRead Read(string json) => DataDocumentReader.Read(JsonElement.Parse(json));
 
     [Fact]
     public void A_written_document_reads_back_unchanged()
