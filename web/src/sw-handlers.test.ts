@@ -1,10 +1,13 @@
 import { describe, expect, it, type Mock, vi } from 'vitest';
 import {
+  handleActivate,
   handleDoneAction,
+  handleInstall,
   handleMessage,
   handleNotificationClick,
   handlePush,
   loggedBody,
+  WIRE_VERSION,
 } from './sw-handlers';
 
 /** Exactly what `WebPushReminderChannel` sends (contract v1.3, web push). */
@@ -316,5 +319,83 @@ describe('handleMessage', () => {
 
     await handleMessage({ type: 'SKIP_WAITING' }, worker);
     expect(worker.skipWaiting).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** Cache Storage holding what earlier workers stored: nothing (before the wire version existed) or a version. */
+function wireStorage(stored?: string) {
+  const entries = new Map<string, string>(stored === undefined ? [] : [['/wire-version', stored]]);
+  return {
+    entries,
+    match: vi.fn(async (key: string, options?: MultiCacheQueryOptions) =>
+      options?.cacheName === 'ember-wire' && entries.has(key) ? new Response(entries.get(key)) : undefined,
+    ),
+    open: vi.fn(async (name: string) => {
+      expect(name).toBe('ember-wire');
+      return {
+        put: async (key: string, response: Response) => void entries.set(key, await response.text()),
+      } as unknown as Cache;
+    }),
+  };
+}
+
+function updatingWorker() {
+  return { skipWaiting: vi.fn(async () => undefined), registration: { active: {} as ServiceWorker } };
+}
+
+function windows(urls: string[]) {
+  const open = urls.map((url) => ({ url, navigate: vi.fn(async () => null) }));
+  return {
+    open,
+    claim: vi.fn(async () => undefined),
+    matchAll: vi.fn(async () => open as unknown as readonly WindowClient[]),
+  };
+}
+
+describe('wire version takeover', () => {
+  it.each([
+    ['no stored version (a worker from before it)', undefined],
+    ['an older stored version', '1'],
+  ])('takes over at once and reloads every window when the old worker left %s', async (_, stored) => {
+    const storage = wireStorage(stored);
+    const worker = updatingWorker();
+    const clients = windows([`${origin}/today`, `${origin}/habits/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b/edit`]);
+
+    await handleInstall(worker, storage);
+    expect(worker.skipWaiting).toHaveBeenCalledOnce();
+    await handleActivate(clients, storage);
+
+    expect(clients.claim).toHaveBeenCalledOnce();
+    expect(clients.open[0]!.navigate).toHaveBeenCalledWith(`${origin}/today`);
+    expect(clients.open[1]!.navigate).toHaveBeenCalledWith(
+      `${origin}/habits/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b/edit`,
+    );
+    expect(storage.entries.get('/wire-version')).toBe(String(WIRE_VERSION));
+  });
+
+  it('waits for the update prompt when the old worker speaks the same wire version', async () => {
+    const storage = wireStorage(String(WIRE_VERSION));
+    const worker = updatingWorker();
+    const clients = windows([`${origin}/today`]);
+
+    await handleInstall(worker, storage);
+    expect(worker.skipWaiting).not.toHaveBeenCalled();
+    await handleActivate(clients, storage);
+
+    expect(clients.claim).not.toHaveBeenCalled();
+    expect(clients.open[0]!.navigate).not.toHaveBeenCalled();
+  });
+
+  it('on a first install records its version, so the page that installed it is never reloaded', async () => {
+    const storage = wireStorage();
+    const worker = { skipWaiting: vi.fn(async () => undefined), registration: { active: null } };
+    const clients = windows([`${origin}/`]);
+
+    await handleInstall(worker, storage);
+    await handleActivate(clients, storage);
+
+    expect(worker.skipWaiting).not.toHaveBeenCalled();
+    expect(clients.open[0]!.navigate).not.toHaveBeenCalled();
+    expect(storage.entries.get('/wire-version')).toBe(String(WIRE_VERSION));
   });
 });

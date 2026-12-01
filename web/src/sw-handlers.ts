@@ -149,6 +149,59 @@ export async function handleDoneAction(
   await handleNotificationClick(notification, clients, origin);
 }
 
+/**
+ * The API wire format this build speaks: 2 is UUID ids (contract v1.34); workers before it stored none, which counts as 1.
+ * A worker that finds a lower one stored takes over without the update prompt and reloads every window, so no page keeps
+ * running a bundle the API no longer understands. Bump it only for a release that breaks old bundles against the new API;
+ * every other release keeps the prompt.
+ */
+export const WIRE_VERSION = 2;
+
+const wireCache = 'ember-wire';
+const wireKey = '/wire-version';
+
+/** The wire version the worker before this one stored, 1 when none is stored or it can't be read. */
+export async function storedWireVersion(storage: Pick<CacheStorage, 'match'>): Promise<number> {
+  try {
+    const stored = Number(await (await storage.match(wireKey, { cacheName: wireCache }))?.text());
+    return Number.isInteger(stored) && stored > 0 ? stored : 1;
+  } catch {
+    return 1;
+  }
+}
+
+async function storeWireVersion(storage: Pick<CacheStorage, 'open'>): Promise<void> {
+  await (await storage.open(wireCache)).put(wireKey, new Response(String(WIRE_VERSION)));
+}
+
+/**
+ * On install. With no active worker there is no older page to replace, so this worker only records {@link WIRE_VERSION}.
+ * Otherwise, when the active worker's stored wire version is lower, this one skips waiting; else it waits for the prompt.
+ */
+export async function handleInstall(
+  worker: Pick<ServiceWorkerGlobalScope, 'skipWaiting'> & { registration: Pick<ServiceWorkerRegistration, 'active'> },
+  storage: Pick<CacheStorage, 'match' | 'open'>,
+): Promise<void> {
+  if (!worker.registration.active) await storeWireVersion(storage).catch(() => undefined);
+  else if ((await storedWireVersion(storage)) < WIRE_VERSION) await worker.skipWaiting();
+}
+
+/**
+ * On activate. When the stored wire version is lower than {@link WIRE_VERSION}, takes control of every open window and
+ * reloads each one into this build; then records this build's version. The reloads aren't awaited: their requests wait for
+ * this activation to finish, so by then the precache holds this build's files and has dropped only the old build's.
+ */
+export async function handleActivate(
+  clients: Pick<Clients, 'claim' | 'matchAll'>,
+  storage: Pick<CacheStorage, 'match' | 'open'>,
+): Promise<void> {
+  if ((await storedWireVersion(storage)) < WIRE_VERSION) {
+    await clients.claim();
+    for (const client of await clients.matchAll({ type: 'window' })) void client.navigate(client.url).catch(() => undefined);
+  }
+  await storeWireVersion(storage).catch(() => undefined);
+}
+
 /** Handles a page's message: `{ type: 'SKIP_WAITING' }` (sent by the update prompt's Reload) activates this worker. */
 export function handleMessage(data: unknown, worker: Pick<ServiceWorkerGlobalScope, 'skipWaiting'>): Promise<void> {
   return (data as { type?: unknown } | null)?.type === 'SKIP_WAITING' ? worker.skipWaiting() : Promise.resolve();

@@ -2,11 +2,26 @@
 import { createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
-import { handleDoneAction, handleMessage, handleNotificationClick, handlePush } from './sw-handlers';
+import {
+  handleActivate,
+  handleDoneAction,
+  handleInstall,
+  handleMessage,
+  handleNotificationClick,
+  handlePush,
+} from './sw-handlers';
 
 declare const self: ServiceWorkerGlobalScope;
 
 precacheAndRoute(self.__WB_MANIFEST);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(handleInstall(self, self.caches));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(handleActivate(self.clients, self.caches));
+});
 
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {
