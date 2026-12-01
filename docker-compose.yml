@@ -50,6 +50,7 @@ services:
       Ember__ForwardedHeaders__KnownProxies__0: ${API_KNOWN_PROXY:-}
       Ember__ForwardedHeaders__KnownNetworks__0: ${API_KNOWN_NETWORK:-}
       Ember__Android__MinVersion: ${ANDROID_MIN_VERSION:-}
+      Ember__Web__MinVersion: ${WEB_MIN_VERSION:-}
       Smtp__Host: ${SMTP_HOST}
       Smtp__Port: ${SMTP_PORT:-587}
       Smtp__User: ${SMTP_USER}

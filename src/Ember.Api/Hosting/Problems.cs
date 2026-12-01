@@ -97,7 +97,7 @@ internal static class Problems
     /// <summary>A queue that is full for now; the client tries again later.</summary>
     public static IResult Busy() => Problem(StatusCodes.Status503ServiceUnavailable, "busy");
 
-    /// <summary>An Android app below the minimum version (<see cref="ClientVersionGate"/>); the app shows its update screen.</summary>
+    /// <summary>An Android app or web build below its minimum version (<see cref="ClientVersionGate"/>); the app shows its update screen.</summary>
     public static IResult UpdateRequired() => Problem(StatusCodes.Status426UpgradeRequired, "update_required");
 
     /// <summary>A create whose chosen <c>id</c> isn't a UUIDv7 (<see cref="Ids.IsNew"/>).</summary>

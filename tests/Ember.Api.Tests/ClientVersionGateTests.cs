@@ -7,7 +7,11 @@ namespace Ember.Api.Tests;
 
 public class ClientVersionGateTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
-    protected override Dictionary<string, string?>? Settings => new() { ["Ember:Android:MinVersion"] = " 0.11.0 " };
+    protected override Dictionary<string, string?>? Settings => new()
+    {
+        ["Ember:Android:MinVersion"] = " 0.11.0 ",
+        ["Ember:Web:MinVersion"] = "0.10.0-beta.6",
+    };
 
     private Task<HttpResponseMessage> Send(string url, string? client, string? origin = null)
     {
@@ -31,9 +35,17 @@ public class ClientVersionGateTests(PostgresFixture postgres) : ApiTestBase(post
     }
 
     [DockerFact]
-    public async Task An_android_app_at_or_above_the_minimum_a_web_client_and_a_request_without_a_version_pass()
+    public async Task A_web_build_below_its_own_minimum_is_told_to_update_while_an_android_app_is_held_to_the_android_minimum()
     {
-        foreach (var client in new[] { "android/0.11.0", "android/0.11", "android/0.11.0+42", "android/1.0.0-beta.1", "web/0.0.1", "discord/0.0.1", "android/not-a-version", null })
+        await (await Send("/api/habits", "web/0.10.0-beta.5")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+        await (await Send("/api/me", "android/0.10.0-beta.6")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+        await (await Send("/api/me", "web/0.10.0-beta.6")).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
+    }
+
+    [DockerFact]
+    public async Task Clients_at_or_above_their_minimum_discord_and_a_request_without_a_version_pass()
+    {
+        foreach (var client in new[] { "android/0.11.0", "android/0.11", "android/0.11.0+42", "android/1.0.0-beta.1", "web/0.10.0", "web/0.10.0-beta.10", "discord/0.0.1", "android/not-a-version", "web/not-a-version", null })
             await (await Send("/api/me", client)).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
     }
 
@@ -45,33 +57,37 @@ public class ClientVersionGateTests(PostgresFixture postgres) : ApiTestBase(post
 public class ClientVersionGateUnsetTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
     [DockerFact]
-    public async Task Without_a_minimum_no_android_app_is_gated()
+    public async Task Without_a_minimum_no_android_app_or_web_build_is_gated()
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/me");
-        request.Headers.Add("X-Ember-Client", "android/0.0.1");
+        foreach (var client in new[] { "android/0.0.1", "web/0.0.1" })
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, "/api/me");
+            request.Headers.Add("X-Ember-Client", client);
 
-        await (await Host.NewClient().Http.SendAsync(request)).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
+            await (await Host.NewClient().Http.SendAsync(request)).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
+        }
     }
 }
 
 public class ClientVersionGateConfigTests
 {
     [Theory]
-    [InlineData("latest")]
-    [InlineData("1.2.3.4.5")]
-    [InlineData("1.2-")]
-    public async Task Starting_the_api_fails_for_a_minimum_that_is_not_a_version(string value)
+    [InlineData("Ember:Android:MinVersion", "latest")]
+    [InlineData("Ember:Android:MinVersion", "1.2.3.4.5")]
+    [InlineData("Ember:Android:MinVersion", "1.2-")]
+    [InlineData("Ember:Web:MinVersion", "latest")]
+    public async Task Starting_the_api_fails_for_a_minimum_that_is_not_a_version(string key, string value)
     {
         await using var app = ApiApp.Build(ApiApp.CreateBuilder([
             "--environment", "Development", "--urls", "http://127.0.0.1:0",
             "--ConnectionStrings:DefaultConnection", "Host=localhost;Database=unused",
             "--Ember:WebOrigin", ApiHost.WebOrigin,
-            "--Ember:Android:MinVersion", value,
+            $"--{key}", value,
         ]));
 
         var start = () => app.StartAsync();
 
-        (await start.Should().ThrowAsync<OptionsValidationException>()).Which.Message.Should().Contain("Ember:Android:MinVersion");
+        (await start.Should().ThrowAsync<OptionsValidationException>()).Which.Message.Should().Contain(key);
     }
 }
 
