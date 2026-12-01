@@ -33,6 +33,9 @@ vi.mock('@/lib/env', () => ({
   },
 }));
 
+const startup = vi.hoisted(() => ({ reloadIntoCurrentBuild: vi.fn(async () => undefined) }));
+vi.mock('@/lib/startup', () => startup);
+
 const manifestUrl = 'https://beta.example.test/download/latest.json';
 
 describe('UpdateRequired', () => {
@@ -83,5 +86,19 @@ describe('UpdateRequired', () => {
       expect.objectContaining({ url: 'https://beta.example.test/download/ember-beta.apk' }),
     );
     expect(screen.queryByRole('link', { name: 'Open Google Play' })).toBeNull();
+  });
+
+  it('on the web says a new version is ready and reloads into it once, without sending anyone to a store', async () => {
+    env.native = false;
+    render(<UpdateRequired />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'A new version of Ember is ready' }),
+    ).toHaveFocus();
+    expect(screen.queryByRole('link')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Reload Ember' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reloading…' }));
+
+    expect(startup.reloadIntoCurrentBuild).toHaveBeenCalledOnce();
   });
 });

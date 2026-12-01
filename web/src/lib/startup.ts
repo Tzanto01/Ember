@@ -82,6 +82,23 @@ export async function activateUpdate(skipWaiting: () => Promise<void>, reload = 
   await skipWaiting().catch(() => undefined);
 }
 
+/**
+ * Moves a web build the server no longer answers (`Http.updateRequired`) to the current one: activates the version waiting
+ * in {@link updateReady}, else has the browser look for a new service worker and activates it once it waits, else reloads.
+ */
+export async function reloadIntoCurrentBuild(reload = () => location.reload()): Promise<void> {
+  const ready = updateReady.get();
+  if (ready) {
+    ready();
+    return;
+  }
+  const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+  await registration?.update().catch(() => undefined);
+  const waiting = registration?.waiting;
+  if (waiting) await activateUpdate(async () => waiting.postMessage({ type: 'SKIP_WAITING' }), reload);
+  else reload();
+}
+
 function registerServiceWorker(): void {
   const updateSW = registerSW({
     immediate: true,

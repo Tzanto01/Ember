@@ -172,3 +172,66 @@ describe('activateUpdate', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('reloadIntoCurrentBuild', () => {
+  afterEach(async () => {
+    (await import('./startup')).updateReady.set(null);
+    vi.unstubAllGlobals();
+  });
+
+  function serviceWorker(waitingAfterUpdate: { postMessage: (message: unknown) => void } | null) {
+    const target = new EventTarget();
+    const registration = {
+      waiting: null as typeof waitingAfterUpdate,
+      update: vi.fn(async () => {
+        registration.waiting = waitingAfterUpdate;
+      }),
+    };
+    return Object.assign(target, { getRegistration: async () => registration, registration });
+  }
+
+  it('activates the version already waiting and asks the browser for nothing more', async () => {
+    const sw = serviceWorker(null);
+    vi.stubGlobal('navigator', { serviceWorker: sw });
+    const { reloadIntoCurrentBuild, updateReady } = await import('./startup');
+    const activate = vi.fn();
+    const reload = vi.fn();
+    updateReady.set(activate);
+
+    await reloadIntoCurrentBuild(reload);
+
+    expect(activate).toHaveBeenCalledOnce();
+    expect(sw.registration.update).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('looks for a new worker, tells the one it finds waiting to take over, and reloads once it has', async () => {
+    const waiting = new EventTarget();
+    const sw = serviceWorker({
+      postMessage: (message) => {
+        if ((message as { type?: string }).type === 'SKIP_WAITING') waiting.dispatchEvent(new Event('activated'));
+      },
+    });
+    waiting.addEventListener('activated', () => sw.dispatchEvent(new Event('controllerchange')));
+    vi.stubGlobal('navigator', { serviceWorker: sw });
+    const { reloadIntoCurrentBuild } = await import('./startup');
+    const reload = vi.fn();
+
+    await reloadIntoCurrentBuild(reload);
+
+    expect(sw.registration.update).toHaveBeenCalledOnce();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('reloads the page when no new worker waits', async () => {
+    const sw = serviceWorker(null);
+    vi.stubGlobal('navigator', { serviceWorker: sw });
+    const { reloadIntoCurrentBuild } = await import('./startup');
+    const reload = vi.fn();
+
+    await reloadIntoCurrentBuild(reload);
+
+    expect(sw.registration.update).toHaveBeenCalledOnce();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+});
