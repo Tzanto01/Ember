@@ -15,6 +15,7 @@ Branch `arch/step3`. It holds `v2/next` up to b2ad2b16 (the beta.6 release notes
   - One `DataApply` for import and Discord merge.
   - v2 files get 426.
   - Contract v1.35.
+  - Server import (`POST /api/me/import`) has no UI of its own: by design only the no-account to account upgrade uses it (`local/upgrade.ts`), and device backups restore on the device (`local/backup.ts`).
 
 ## Reverting
 
@@ -59,7 +60,9 @@ Order matters.
 3. **Back up:** `pg_dump emberdb` on the server and keep it until beta.7.
 4. **Maintenance stop:** stop `api` and `bot`. The migration takes `ACCESS EXCLUSIVE` on about 11 tables.
 5. **Deploy** with `homeserver-deploy`. The migrator runs `UseUuidIds` with its longer timeout.
-6. **Raise the minimum version:** set `ANDROID_MIN_VERSION=0.10.0-beta.6` in the server `.env`, before `api` starts.
+6. **Raise the minimum versions:** set `ANDROID_MIN_VERSION=0.10.0-beta.6` and `WEB_MIN_VERSION=0.10.0-beta.6` in the server `.env`, before `api` starts.
+   - Why web too: a browser keeps running the beta.5 bundle its service worker cached until the user accepts "A new version is ready", and a plain refresh keeps that worker in control. The beta.5 bundle misreads UUIDs: edit pages say the habit is gone, and writes such as the Today order can send wrong ids. With the minimum, it gets 426 on every `/api` call instead, and its offline queue keeps those edits.
+   - The beta.6 worker also takes over by itself (`WIRE_VERSION` 2 in `web/src/sw-handlers.ts`): the beta.5 worker stored no wire version, so the new one skips waiting, claims every window and reloads it. The minimum covers a browser whose new worker hasn't installed yet.
 7. **Re-run the ops grants** so the dashboard role can't read `LegacyId`, then restart the ops container:
    `DASH_PW="$(cat ~/.config/ember-ops/ember_dashboard)" docker exec -i -e DASH_PW homeserver-postgres psql -U finvarex -d emberdb -f - < ops/sql/ember_dashboard.sql`
 8. **Start** `api` and `bot`.
@@ -69,7 +72,8 @@ Order matters.
    - export JSON and CSV;
    - press a button on an old Discord reminder;
    - widget check-in on the new APK;
-   - on an old APK: the update screen appears, and its offline edits stay on the phone.
+   - on an old APK: the update screen appears, and its offline edits stay on the phone;
+   - in a browser still on beta.5: the next visit or refresh reloads it into beta.6 without the prompt.
 
 ## Privacy policy and release notes (beta.6)
 
