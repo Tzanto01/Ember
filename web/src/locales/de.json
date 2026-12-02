@@ -601,7 +601,7 @@
   "keepData.count.lowDays_one": "{{count}} Tief",
   "keepData.count.lowDays_other": "{{count}} Tiefs",
   "keepData.leftOut.both": "{{first}} und {{second}}",
-  "keepData.leftOut.text": "{{items}} aus der Zeit vor deinem ersten Habit können nicht ins Konto verschoben werden. Sie bleiben in deinem Geräte-Backup.",
+  "keepData.leftOut.text": "{{items}} aus der Zeit vor deinem ersten Habit können nicht ins Konto verschoben werden. Wenn du sie behalten möchtest, exportiere vorher ein Backup.",
   "keepData.confirm.required": "Bitte gib deine Passphrase noch mal ein.",
   "keepData.confirm.mismatch": "Die beiden Passphrasen stimmen noch nicht überein.",
   "keepData.moveFailed": "Deine Daten wurden diesmal nicht verschoben. Du kannst es noch mal versuchen.",

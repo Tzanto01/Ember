@@ -601,7 +601,7 @@
   "keepData.count.lowDays_one": "{{count}} low day",
   "keepData.count.lowDays_other": "{{count}} low days",
   "keepData.leftOut.both": "{{first}} and {{second}}",
-  "keepData.leftOut.text": "{{items}} from before your first habit can't be moved to the account. They stay in your device backup.",
+  "keepData.leftOut.text": "{{items}} from before your first habit can't be moved to the account. To keep them, export a backup first.",
   "keepData.confirm.required": "Please type your passphrase again.",
   "keepData.confirm.mismatch": "The two passphrases don't match yet.",
   "keepData.moveFailed": "Your data didn't move this time. You can try again.",

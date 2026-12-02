@@ -179,7 +179,7 @@ describe('KeepDataPage', () => {
 
     expect(
       screen.getByText(
-        "3 journal entries and 1 low day from before your first habit can't be moved to the account. They stay in your device backup.",
+        "3 journal entries and 1 low day from before your first habit can't be moved to the account. To keep them, export a backup first.",
       ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Export backup first' }));
