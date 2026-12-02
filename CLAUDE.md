@@ -19,6 +19,7 @@ The root session is the department lead ([department-lead skill](../../config/.a
 
 - The department lead may merge team branches into the current phase branch locally; teams may sync from it.
 - Merging a phase branch into `main` waits for Nico.
+- **Autonomous head.** The Ember Lead thread (`386d920a-3cfb-4a54-a880-cc1163a59be9`) is for Nico; agents message its runner from the [heads registry](../../config/.agents/skills/department-lead/heads.md) instead. It works from [.briefs/HEAD.md](.briefs/HEAD.md) under the department-lead skill, "Autonomous heads".
 
 ## CPU on the homeserver
 
