@@ -45,7 +45,7 @@ Reviews:
 
 ## Cutover (needs Nico's go)
 
-Order matters.
+Order matters. The exact commands are in [docs/release/beta6-cutover.md](../release/beta6-cutover.md), which changes this order where the server needs it (stop before the dump, minimums and the APK publish inside the window, bot service `ember`).
 
 1. **Publish the beta.6 APK** (0.10.0-beta.6, versionCode 13, built from this branch) to the beta track, and wait until it can be installed. The old APK keeps working against the old server until step 6.
 2. **Restore test (S7)** on a scratch copy of production inside `homeserver-postgres`:
@@ -83,7 +83,7 @@ Users see these changes:
   - `formatVersion: 3`;
   - camelCase keys and enum spellings;
   - UUID ids, where records from before the release get derived ids;
-  - a new `account` section, which also lists the Discord reminder preference;
+  - a new `account` section (the Discord reminder preference is not in it yet: `AccountRecord` has no field for it);
   - CSV column changes, per the step 4 plan, "CSV".
 - **Device backups:** written as v3; v2 backups can still be restored until the sunset.
 - **Import:**
