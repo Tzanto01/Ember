@@ -238,6 +238,16 @@ describe('Reminders', () => {
     expect(schedule.mock.calls[1][0].notifications.map(({ id }) => id)).toEqual(first.map(({ id }) => id));
   });
 
+  it('live, leaves out the reminder a check-in still in the queue cancelled, so it never comes back before that check-in lands', async () => {
+    const first = await rebuildOnline([reminded]);
+    getPending.mockResolvedValue({ notifications: first.slice(1).map(({ id }) => ({ id })) });
+    await device.addEdit('u1', { habitId: uid(1), date: '2026-11-01', completed: true });
+
+    await rebuildOnline([reminded]);
+
+    expect(schedule.mock.calls.at(-1)![0].notifications.map(({ id }) => id)).toEqual(first.slice(1).map(({ id }) => id));
+  });
+
   it('offline, keeps an unchanged plan as it is, since the cache may not have the check-in that cancelled some of it', async () => {
     localStorage.setItem('ember.reminderPhone', JSON.stringify({ id: 'phone-5', enabled: true }));
     const offline = async () => {

@@ -1,6 +1,6 @@
 import type { LocalNotificationsPlugin } from '@capacitor/local-notifications';
 import { type ApiClient, unreachable } from '../api-client';
-import { type DeviceStore, withDayEdit } from '../device-store';
+import { type DeviceStore, type QueueEdit, withDayEdit } from '../device-store';
 import { env } from '../env';
 import { currentLanguage, t } from '../i18n';
 import { addDays, isLocalDate } from '../local-date';
@@ -81,6 +81,11 @@ export async function checkInTarget(
   return isRecordId(id) ? { habitId: id, date } : null;
 }
 
+/** `habits` with the queued day `edits` applied (optimistic view), let-go habits as they are. */
+function withEdits(habits: AnyHabit[], edits: QueueEdit[]): AnyHabit[] {
+  return habits.map((habit) => (isLetGo(habit) ? habit : edits.reduce((current, edit) => withDayEdit(current, edit), habit)));
+}
+
 /** The habit ({@link checkInTarget}) or routine reminder of `userId` that `extra` names; null for anything else, the habit timer's included. */
 async function remindedOf(
   extra: unknown,
@@ -126,10 +131,10 @@ export class Reminders {
   ) {}
 
   /**
-   * Rebuilds the user's reminders from the current habit list (when offline: the cached list with the queued
-   * day edits applied, so an offline check-in still cancels today's reminder), in `timeZone`, with a second
-   * reminder `secondMinutes` after each one when above 0, pushes the widget's snapshot in the account's Today
-   * `order` (marking the rows with queued day edits as held), and removes the delivered reminders that have
+   * Rebuilds the user's reminders from the current habit list (when offline: the cached one) with the queued day
+   * edits applied, so a check-in not saved yet still cancels today's reminder, in `timeZone`, with a second
+   * reminder `secondMinutes` after each one when above 0, pushes the widget's snapshot of the list in the account's
+   * Today `order` (marking the rows with queued day edits as held), and removes the delivered reminders that have
    * nothing left to remind of. Rebuilds run one after another; one still waiting when {@link clearAll} comes is dropped. Never throws.
    */
   rebuild(userId: string, timeZone: string, secondMinutes = 0, order: string[] | null = null): Promise<void> {
@@ -332,13 +337,7 @@ export class Reminders {
       const cached = await this.store.habits(userId).catch(() => null);
       if (!cached) return null;
       const queued = await this.store.edits(userId).catch(() => []);
-      return {
-        habits: cached.habits.map((habit) =>
-          isLetGo(habit) ? habit : queued.reduce((current, edit) => withDayEdit(current, edit), habit),
-        ),
-        routines: cached.routines ?? [],
-        live: false,
-      };
+      return { habits: withEdits(cached.habits, queued), routines: cached.routines ?? [], live: false };
     }
   }
 
@@ -349,6 +348,7 @@ export class Reminders {
     const now = Date.now();
     const today = localDate(now, timeZone);
     const queued = await this.store.edits(userId).catch(() => []);
+    const expected = live ? withEdits(habits, queued) : habits;
     const day = widgetSnapshot(userId, timeZone, today, habits, routines, order);
     const next = widgetSnapshot(userId, timeZone, addDays(today, 1), habits, routines, order);
     await this.toWidget((widget) =>
@@ -367,7 +367,7 @@ export class Reminders {
     );
     if (live && !localModeOn()) await this.handOffKey();
     const plugin = (await this.notifications()).LocalNotifications;
-    await this.clearSettled(plugin, userId, habits, routines);
+    await this.clearSettled(plugin, userId, expected, routines);
     const target: ReminderTarget = localModeOn()
       ? { mode: 'local' }
       : {
@@ -376,13 +376,13 @@ export class Reminders {
             plugin,
             live,
             () =>
-              planReminders(habits, timeZone, now, routines, 0, {
+              planReminders(expected, timeZone, now, routines, 0, {
                 mode: 'account',
                 phone: { id: '', enabled: true },
               }).length > 0,
           ),
         };
-    const plan = planReminders(habits, timeZone, now, routines, secondMinutes, target);
+    const plan = planReminders(expected, timeZone, now, routines, secondMinutes, target);
     const names = reminderNames.get();
     const language = currentLanguage();
     if (this.channelLanguage !== language) {
