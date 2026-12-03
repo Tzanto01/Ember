@@ -150,27 +150,43 @@ public sealed class NoticeTests(V2DatabaseFixture database) : IDisposable
     }
 
     [Fact]
-    public async Task A_second_publish_within_90_seconds_keeps_the_first_even_when_the_edge_still_serves_the_old_document()
+    public async Task A_write_sends_the_tag_of_the_document_it_changed_as_If_Match()
     {
         var (client, fake) = Start();
-        var a = UniqueId("a");
-        var b = UniqueId("b");
-        (await PublishAsync(client, Body(a))).StatusCode.Should().Be(HttpStatusCode.OK);
-        fake.Notices = [];
+        fake.Notices = [new Notice(UniqueId("theirs"), "info", "External", "Extern")];
+        var read = fake.ETag;
 
-        database.Time.Advance(TimeSpan.FromSeconds(60));
-        (await PublishAsync(client, Body(b))).StatusCode.Should().Be(HttpStatusCode.OK);
-        fake.Notices.Select(n => n.Id).Should().BeEquivalentTo([a, b]);
+        (await PublishAsync(client, Body(UniqueId("mine")))).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var c = UniqueId("c");
-        fake.Notices = [];
-        database.Time.Advance(TimeSpan.FromSeconds(20));
-        (await PublishAsync(client, Body(c))).StatusCode.Should().Be(HttpStatusCode.OK);
-        fake.Notices.Select(n => n.Id).Should().BeEquivalentTo([a, b, c]);
+        fake.LastIfMatch.Should().Be(read);
     }
 
     [Fact]
-    public async Task A_delete_by_another_writer_is_listed_once_the_edge_has_served_our_write()
+    public async Task A_change_landing_between_read_and_write_is_a_409_naming_the_live_notices_and_writes_nothing()
+    {
+        var (client, fake) = Start();
+        var theirs = UniqueId("theirs");
+        var mine = UniqueId("mine");
+        fake.BeforePut = () =>
+        {
+            fake.Notices = [new Notice(theirs, "info", "External", "Extern")];
+            fake.BeforePut = null;
+        };
+
+        var response = await PublishAsync(client, Body(mine));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ViewAsync(response)).GetProperty("detail").GetString().Should().Contain(theirs).And.Contain("nothing was saved");
+        fake.Notices.Select(n => n.Id).Should().Equal(theirs);
+        (await LogCountAsync("publish", mine)).Should().Be(0);
+
+        (await PublishAsync(client, Body(mine))).StatusCode.Should().Be(HttpStatusCode.OK);
+        fake.Notices.Select(n => n.Id).Should().Equal(theirs, mine);
+        (await LogCountAsync("publish", mine)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Another_writers_delete_is_listed_on_the_next_read()
     {
         var (client, fake) = Start();
         await PublishAsync(client, Body(UniqueId("gone")));
@@ -197,7 +213,7 @@ public sealed class NoticeTests(V2DatabaseFixture database) : IDisposable
     }
 
     [Fact]
-    public async Task Another_writers_change_within_90_seconds_is_listed_and_kept_by_the_next_publish()
+    public async Task Another_writers_change_is_listed_and_kept_by_the_next_publish()
     {
         var (client, fake) = Start();
         var mine = UniqueId("mine");
@@ -211,18 +227,6 @@ public sealed class NoticeTests(V2DatabaseFixture database) : IDisposable
         var next = UniqueId("next");
         (await PublishAsync(client, Body(next))).StatusCode.Should().Be(HttpStatusCode.OK);
         fake.Notices.Select(n => n.Id).Should().BeEquivalentTo([theirs, next]);
-    }
-
-    [Fact]
-    public async Task After_the_stale_read_window_the_list_follows_the_upstream_document()
-    {
-        var (client, fake) = Start();
-        await PublishAsync(client, Body(UniqueId("stale")));
-        fake.Notices = [];
-
-        Count(await ListAsync(client)).Should().Be(1);
-        database.Time.Advance(NoticeStore.StaleReadWindow + TimeSpan.FromSeconds(1));
-        Count(await ListAsync(client)).Should().Be(0);
     }
 
     [Fact]

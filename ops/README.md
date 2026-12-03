@@ -67,7 +67,7 @@ The container joins `homeserver-net` (Postgres, and outbound calls to GitHub and
 
 ### Publishing notices
 
-Publishing a notice sends the whole `notices.json` document to `PUT https://beta.ember-glow.app/_ops/notices` with the token from `~/.config/ember-ops/notices-token`. Writes go one at a time. For 90 seconds after a write, a read that still shows the document it replaced (the edge caches reads up to 60 seconds) counts as the document it wrote, until a read shows that document; any other read, such as a change from Hosting's `publish-ember-notice.sh`, counts as live. In those 90 seconds a CLI change the edge hasn't served yet, or one that restores exactly the replaced document, can still be overwritten, since the endpoint is last writer wins.
+Publishing a notice sends the whole `notices.json` document to `PUT https://beta.ember-glow.app/_ops/notices` with the token from `~/.config/ember-ops/notices-token`. Writes go one at a time. With the token, the Notices page and every write read `GET /_ops/notices`, which is never cached and returns the document's `ETag`. The write sends that tag as `If-Match`. When someone else changed the notices in between, for example with Hosting's `publish-ember-notice.sh`, the Worker answers 412 and writes nothing. The dashboard then reads the notices again and answers 409, naming the notices live now; the operator checks them and publishes again. The Worker has no compare-and-set, so two writes within milliseconds of each other, or from Cloudflare locations that have not seen each other's write yet, can both land. Without the token, the page shows the published `notices.json` read-only.
 
 ## Run it on the homeserver
 
