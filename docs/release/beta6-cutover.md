@@ -103,6 +103,7 @@ nice -n 15 bun --bun run build:mobile
 bun run cap:sync
 
 cd "$REL/src/mobile/android"
+ANDROID_HOME="$HOME/Android/Sdk" \
 ORG_GRADLE_PROJECT_emberUploadStoreFile="$HOME/.config/ember-signing/ember-beta.jks" \
 ORG_GRADLE_PROJECT_emberUploadStorePasswordFile="$HOME/.config/ember-signing/password" \
 ORG_GRADLE_PROJECT_emberUploadKeyAlias=ember-beta \
