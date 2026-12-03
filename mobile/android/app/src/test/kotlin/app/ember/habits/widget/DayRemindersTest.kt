@@ -1,6 +1,8 @@
 package app.ember.habits.widget
 
+import android.app.NotificationManager
 import android.content.Intent
+import androidx.core.app.NotificationCompat
 import app.ember.habits.TodayHost
 import app.ember.habits.uuid
 import com.capacitorjs.plugins.localnotifications.LocalNotificationManager
@@ -46,6 +48,21 @@ class DayRemindersTest {
         DayReminders.clear(context, "user-1", host.today, setOf(uuid(5)))
 
         assertEquals(setOf(13, 14, 15, 16), pending(11, 12, 13, 14, 15, 16))
+    }
+
+    @Test
+    fun aSettledHabitsDeliveredRemindersAndEndedTimerLeaveTheShadeButAnOpenHabitsStay() {
+        PluginReminders.schedule(context, 1, PluginReminders.habitExtra(5, host.today).put("timer", true))
+        PluginReminders.schedule(context, 18, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(context, 19, PluginReminders.habitExtra(6, host.today))
+        val manager = context.getSystemService(NotificationManager::class.java)
+        for (id in listOf(1, 18, 19)) {
+            manager.notify(id, NotificationCompat.Builder(context, "reminders").setSmallIcon(android.R.drawable.ic_dialog_info).build())
+        }
+
+        DayReminders.clear(context, "user-1", host.today, setOf(uuid(5)))
+
+        assertEquals(listOf(19), manager.activeNotifications.map { it.id })
     }
 
     @Test
