@@ -42,7 +42,7 @@ internal object DayReminders {
      * A reminder's "Done" tap, as the local-notifications plugin hands it to the app, before the app's JS checks it in:
      * when it names a habit reminder the plugin still holds, carries that reminder's own `userId`, `habitId` and `date`
      * (only the plugin's PendingIntent has them, so a tap forged through the exported activity is ignored, as the JS
-     * side's `wasIssued` does) and today's snapshot row shows this tap completes that day, clears that day's reminders
+     * side's `takeIssued` does) and today's snapshot row shows this tap completes that day, clears that day's reminders
      * for the habit ([clear]), so they stop even when the app is closed before its check-in ends. A rebuild from the
      * live habit list schedules them again when the check-in never landed.
      */
