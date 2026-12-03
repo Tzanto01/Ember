@@ -89,9 +89,7 @@ describe('DayJournal', { timeout: 15_000 }, () => {
     await user.paste('a'.repeat(2001));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(screen.getByRole('textbox', { name: /A few words/ })).toHaveAccessibleDescription(
-      expect.stringContaining('Keep it to 2000 characters or fewer.'),
-    );
+    expect(screen.getByRole('textbox', { name: /A few words/ })).toHaveAccessibleDescription(/Keep it to 2000 characters or fewer\./);
     expect(journal.save).not.toHaveBeenCalled();
   });
 
