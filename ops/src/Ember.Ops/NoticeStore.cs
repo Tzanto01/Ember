@@ -174,6 +174,7 @@ public sealed class NoticeStore(IOptions<OpsOptions> options, OpsDatabases db, I
             var now = time.GetUtcNow();
             var (live, readError) = await ReadAsync(o.NoticesPublishUrl, token, CancellationToken.None);
             if (live is null) return Results.Problem(detail: readError, statusCode: StatusCodes.Status502BadGateway);
+            if (live.ETag is null) return BadGateway("The publish endpoint sent no ETag, so a change made meanwhile could be overwritten");
 
             List<Notice> notices = [.. live.Notices];
             var (error, logged) = change(notices, now);
@@ -190,14 +191,14 @@ public sealed class NoticeStore(IOptions<OpsOptions> options, OpsDatabases db, I
         }
     }
 
-    private async Task<IResult?> PutAsync(string url, string token, List<Notice> notices, EntityTagHeaderValue? etag, CancellationToken ct)
+    private async Task<IResult?> PutAsync(string url, string token, List<Notice> notices, EntityTagHeaderValue etag, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Put, url)
         {
             Content = new StringContent(JsonSerializer.Serialize(new NoticeDocument(notices), JsonSerializerOptions.Web), Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (etag is not null) request.Headers.IfMatch.Add(etag);
+        request.Headers.IfMatch.Add(etag);
         try
         {
             using var response = await http.CreateClient(HttpClientName).SendAsync(request, ct);

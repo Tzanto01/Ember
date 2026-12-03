@@ -351,11 +351,34 @@ public sealed class NoticeTests(V2DatabaseFixture database) : IDisposable
         fake.Publishes.Should().Be(0);
     }
 
-    private sealed class StubUpstream(HttpStatusCode putStatus, string putBody) : HttpMessageHandler
+    [Fact]
+    public async Task A_read_without_an_ETag_publishes_nothing()
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(request.Method == HttpMethod.Put
-                ? new HttpResponseMessage(putStatus) { Content = new StringContent(putBody, Encoding.UTF8, "application/problem+json") }
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"notices":[]}""", Encoding.UTF8, "application/json") });
+        var stub = new StubUpstream(HttpStatusCode.NoContent, "", etag: null);
+        var client = Client(stub);
+        var id = UniqueId("untagged");
+
+        var response = await PublishAsync(client, Body(id));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        stub.Puts.Should().Be(0);
+        (await LogCountAsync("publish", id)).Should().Be(0);
+    }
+
+    private sealed class StubUpstream(HttpStatusCode putStatus, string putBody, string? etag = "\"stub\"") : HttpMessageHandler
+    {
+        public int Puts { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Put)
+            {
+                Puts++;
+                return Task.FromResult(new HttpResponseMessage(putStatus) { Content = new StringContent(putBody, Encoding.UTF8, "application/problem+json") });
+            }
+            var read = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"notices":[]}""", Encoding.UTF8, "application/json") };
+            if (etag is not null) read.Headers.ETag = System.Net.Http.Headers.EntityTagHeaderValue.Parse(etag);
+            return Task.FromResult(read);
+        }
     }
 }
