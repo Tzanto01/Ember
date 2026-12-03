@@ -43,6 +43,24 @@ describe('DownloadPage', () => {
     expect(sections()).toEqual(['Android', 'iPhone and any other device', 'If you use Discord']);
   });
 
+  it('shows the version and size of the published APK from latest.json', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ versionCode: 99, versionName: '9.9.9-beta.1', size: 4_900_876 }), { status: 200 }),
+    );
+    visit(desktop);
+
+    expect(await screen.findByText('Version 9.9.9-beta.1, about 4.9 MB, for Android 7 or newer.')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/download/latest.json', expect.anything());
+  });
+
+  it("falls back to this build's version without a size when latest.json can't be read", async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 404 }));
+    visit(desktop);
+
+    expect(await screen.findByText(`Version ${__EMBER_VERSION__}, for Android 7 or newer.`)).toBeInTheDocument();
+    expect(screen.queryByText(/MB/)).toBeNull();
+  });
+
   it('hides the APK inside the Android app and keeps the rest', () => {
     env.native = true;
     visit(androidPhone);

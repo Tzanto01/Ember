@@ -1,17 +1,23 @@
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, ExternalLink } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { TapLink } from '@/components/auth/busy-button';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { pitch } from '@/content/pitch';
-import { downloads } from '@/lib/downloads';
+import { downloads, loadPublishedApk } from '@/lib/downloads';
 import { env } from '@/lib/env';
 import { currentLanguage } from '@/lib/i18n';
 
 function AndroidSection() {
   const { t } = useTranslation();
-  const { apkUrl, version, sizeMb } = downloads.android;
-  const size = new Intl.NumberFormat(currentLanguage()).format(sizeMb);
+  const { apkUrl } = downloads.android;
+  const published = useQuery({ queryKey: ['published-apk'], queryFn: loadPublishedApk, retry: false, staleTime: 5 * 60_000 });
+  const version = published.data?.version ?? __EMBER_VERSION__;
+  const sizeMb = published.data?.sizeMb;
+  const meta = sizeMb
+    ? t('download.android.meta', { version, size: new Intl.NumberFormat(currentLanguage()).format(sizeMb) })
+    : t('download.android.metaNoSize', { version });
   return (
     <section aria-labelledby="download-android" className="flex flex-col gap-3">
       <h2 id="download-android" className="text-[1.375rem]">
@@ -23,9 +29,7 @@ function AndroidSection() {
           {t('download.android.button')}
         </a>
       </Button>
-      <p className="text-muted-foreground">
-        {t('download.android.meta', { version, size })}
-      </p>
+      <p className="text-muted-foreground">{meta}</p>
       <ol className="flex list-decimal flex-col gap-1 pl-5">
         <li>{t('download.android.step1')}</li>
         <li>{t('download.android.step2')}</li>

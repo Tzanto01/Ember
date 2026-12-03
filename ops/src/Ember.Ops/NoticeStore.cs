@@ -92,31 +92,28 @@ public static class NoticeRules
 
 /// <summary>
 /// Reads the live notices document and publishes changes to it, one write at a time, logging each to <c>NoticeLog</c>.
-/// Edge-cached reads lag, so for <see cref="StaleReadWindow"/> a read that still shows a document this process replaced counts as
-/// the document it wrote; any other read, such as another writer's change, counts as live.
+/// With a publish token the document and its <c>ETag</c> come from the uncached publish endpoint, and every write sends that tag
+/// as <c>If-Match</c>. When another writer changed the document in between, the endpoint answers 412, nothing is written and the
+/// write answers 409 naming the notices live now. Without a token the published <c>notices.json</c> is shown read-only.
 /// </summary>
 [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The SemaphoreSlim is only awaited, so it never allocates a wait handle and holds nothing to release.")]
 public sealed class NoticeStore(IOptions<OpsOptions> options, OpsDatabases db, IHttpClientFactory http, TimeProvider time, ILogger<NoticeStore> logger)
 {
     public const string HttpClientName = "notices";
-    public static readonly TimeSpan StaleReadWindow = TimeSpan.FromSeconds(90);
     private const string NotSetUp = "Publishing isn't set up";
 
-    private sealed record Replaced(IReadOnlyList<Notice> Notices, DateTimeOffset At);
-
-    private sealed record Memory(IReadOnlyList<Notice> Written, IReadOnlyList<Replaced> Replaced);
+    private sealed record Live(IReadOnlyList<Notice> Notices, EntityTagHeaderValue? ETag);
 
     private readonly SemaphoreSlim gate = new(1, 1);
-    private volatile Memory? memory;
 
     public async Task<IResult> GetAsync(CancellationToken ct)
     {
         var o = options.Value;
-        var now = time.GetUtcNow();
-        var (notices, _, error) = await EffectiveAsync(o, now, ct);
-        return notices is null
+        var token = Configured(o) ? ReadToken(o) : null;
+        var (live, error) = token is null ? await ReadAsync(o.NoticesUrl, null, ct) : await ReadAsync(o.NoticesPublishUrl, token, ct);
+        return live is null
             ? Results.Problem(detail: error, statusCode: StatusCodes.Status502BadGateway)
-            : Results.Ok(View(notices, now, ReadToken(o) is not null && Configured(o)));
+            : Results.Ok(View(live.Notices, time.GetUtcNow(), token is not null));
     }
 
     /// <summary>Adds the notice, or replaces the one with its id.</summary>
@@ -175,16 +172,16 @@ public sealed class NoticeStore(IOptions<OpsOptions> options, OpsDatabases db, I
         try
         {
             var now = time.GetUtcNow();
-            var (live, upstream, readError) = await EffectiveAsync(o, now, CancellationToken.None);
+            var (live, readError) = await ReadAsync(o.NoticesPublishUrl, token, CancellationToken.None);
             if (live is null) return Results.Problem(detail: readError, statusCode: StatusCodes.Status502BadGateway);
+            if (live.ETag is null) return BadGateway("The publish endpoint sent no ETag, so a change made meanwhile could be overwritten");
 
-            List<Notice> notices = [.. live];
+            List<Notice> notices = [.. live.Notices];
             var (error, logged) = change(notices, now);
             if (error is not null) return error;
             if (NoticeRules.Validate(notices) is { } invalid) return Results.Problem(detail: invalid, statusCode: StatusCodes.Status400BadRequest);
 
-            if (await PutAsync(o.NoticesPublishUrl!, token, notices, CancellationToken.None) is { } failed) return failed;
-            memory = new(notices.ToArray(), [.. (memory?.Replaced ?? []).Where(r => now - r.At < StaleReadWindow), new(live, now), new(upstream!, now)]);
+            if (await PutAsync(o.NoticesPublishUrl!, token, notices, live.ETag, CancellationToken.None) is { } failed) return failed;
             await LogAsync(actor, action, logged!);
             return Results.Ok(View(notices, now, true));
         }
@@ -194,17 +191,19 @@ public sealed class NoticeStore(IOptions<OpsOptions> options, OpsDatabases db, I
         }
     }
 
-    private async Task<IResult?> PutAsync(string url, string token, List<Notice> notices, CancellationToken ct)
+    private async Task<IResult?> PutAsync(string url, string token, List<Notice> notices, EntityTagHeaderValue etag, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Put, url)
         {
             Content = new StringContent(JsonSerializer.Serialize(new NoticeDocument(notices), JsonSerializerOptions.Web), Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.IfMatch.Add(etag);
         try
         {
             using var response = await http.CreateClient(HttpClientName).SendAsync(request, ct);
             if (response.IsSuccessStatusCode) return null;
+            if (response.StatusCode == HttpStatusCode.PreconditionFailed) return await ChangedAsync(url, token);
             if (response.StatusCode == HttpStatusCode.Unauthorized) return BadGateway("The publish token was refused");
             if (response.StatusCode != HttpStatusCode.BadRequest) return BadGateway($"The publish endpoint answered HTTP {(int)response.StatusCode}");
             return Results.Problem(detail: await DetailAsync(response, ct) ?? "The publish endpoint refused the notices", statusCode: StatusCodes.Status400BadRequest);
@@ -214,6 +213,23 @@ public sealed class NoticeStore(IOptions<OpsOptions> options, OpsDatabases db, I
             logger.LogWarning("Notices: publish failed ({Error})", e.GetType().Name);
             return BadGateway(e is TaskCanceledException ? "The publish endpoint timed out" : "Couldn't reach the publish endpoint");
         }
+    }
+
+    /// <summary>The 409 for a write the endpoint refused because the notices changed since they were read; it names the notices live now.</summary>
+    private async Task<IResult> ChangedAsync(string url, string token)
+    {
+        logger.LogInformation("Notices: another writer changed the notices first; nothing was published");
+        var (live, _) = await ReadAsync(url, token, CancellationToken.None);
+        var now = live switch
+        {
+            null => "Reload the page to see them.",
+            { Notices.Count: 0 } => "No notice is published now.",
+            _ => $"Published now: {string.Join(", ", live.Notices.Select(n => n.Id))}.",
+        };
+        return Results.Problem(
+            title: "Notices changed",
+            detail: $"Someone else changed the notices at the same time, so nothing was saved. {now} Check them, then try again.",
+            statusCode: StatusCodes.Status409Conflict);
     }
 
     private static async Task<string?> DetailAsync(HttpResponseMessage response, CancellationToken ct)
@@ -248,25 +264,23 @@ public sealed class NoticeStore(IOptions<OpsOptions> options, OpsDatabases db, I
         }
     }
 
-    private async Task<(IReadOnlyList<Notice>? Notices, IReadOnlyList<Notice>? Upstream, string? Error)> EffectiveAsync(OpsOptions o, DateTimeOffset now, CancellationToken ct)
+    /// <summary>
+    /// Reads the notices at <paramref name="url"/>: with a <paramref name="token"/> from the publish endpoint, which never caches and
+    /// sends the <c>ETag</c> a write must match; without one from the published <c>notices.json</c>, where 404 means no notices.
+    /// </summary>
+    private async Task<(Live? Live, string? Error)> ReadAsync(string? url, string? token, CancellationToken ct)
     {
-        var (upstream, error) = await ReadAsync(o, ct);
-        if (upstream is null) return (null, null, error);
-        if (memory is { Replaced.Count: > 0 } caughtUp && caughtUp.Written.SequenceEqual(upstream))
-            Interlocked.CompareExchange(ref memory, caughtUp with { Replaced = [] }, caughtUp);
-        return (memory is { } m && m.Replaced.Any(r => now - r.At < StaleReadWindow && r.Notices.SequenceEqual(upstream)) ? m.Written : upstream, upstream, null);
-    }
-
-    private async Task<(IReadOnlyList<Notice>? Notices, string? Error)> ReadAsync(OpsOptions o, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(o.NoticesUrl)) return ([], null);
+        if (string.IsNullOrWhiteSpace(url)) return (new([], null), null);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         try
         {
-            using var response = await http.CreateClient(HttpClientName).GetAsync(o.NoticesUrl, ct);
-            if (response.StatusCode == HttpStatusCode.NotFound) return ([], null);
+            using var response = await http.CreateClient(HttpClientName).SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.NotFound && token is null) return (new([], null), null);
+            if (response.StatusCode == HttpStatusCode.Unauthorized && token is not null) return (null, "The publish token was refused");
             if (!response.IsSuccessStatusCode) return (null, $"Reading the live notices failed (HTTP {(int)response.StatusCode})");
             var doc = JsonSerializer.Deserialize<NoticeDocument>(await response.Content.ReadAsStringAsync(ct), JsonSerializerOptions.Web);
-            return ((doc?.Notices ?? []).OfType<Notice>().ToList(), null);
+            return (new((doc?.Notices ?? []).OfType<Notice>().ToList(), response.Headers.ETag), null);
         }
         catch (Exception e) when (e is HttpRequestException or JsonException || e is TaskCanceledException && !ct.IsCancellationRequested)
         {
