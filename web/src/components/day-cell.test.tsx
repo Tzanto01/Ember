@@ -27,7 +27,7 @@ describe('DayCell', () => {
     await inGerman();
     render(<DayCell state="done" date="2026-10-28" onSelect={() => {}} />);
 
-    expect(screen.getByRole('button')).toHaveAccessibleName(expect.stringMatching(/^Mittwoch, 28\. Oktober/));
+    expect(screen.getByRole('button')).toHaveAccessibleName(/^Mittwoch, 28\. Oktober/);
   });
 
   it('prefixes "today, " and marks the current date', () => {
