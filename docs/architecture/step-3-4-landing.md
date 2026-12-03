@@ -83,7 +83,7 @@ Users see these changes:
   - `formatVersion: 3`;
   - camelCase keys and enum spellings;
   - UUID ids, where records from before the release get derived ids;
-  - a new `account` section (the Discord reminder preference is not in it yet: `AccountRecord` has no field for it);
+  - a new `account` section, with the Discord reminder answer and when Ember asked;
   - CSV column changes, per the step 4 plan, "CSV".
 - **Device backups:** written as v3; v2 backups can still be restored until the sunset.
 - **Import:**

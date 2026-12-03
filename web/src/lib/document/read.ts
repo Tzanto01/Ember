@@ -156,6 +156,8 @@ const document = record({
     dmFailureCount: int,
     dmRemindersPausedAt: nullable(string),
     dmPauseNoticeSentAt: nullable(string),
+    discordReminders: nullable(bool),
+    discordRemindersAskedAt: nullable(string),
     firesideEnabled: bool,
     firesideName: nullable(string),
     firesideNotify: bool,
