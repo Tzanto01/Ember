@@ -242,8 +242,11 @@ export interface UpgradeSummary {
   checkIns: number;
   notes: number;
   moods: number;
-  /** Entries and low days the move can't take along (dated before the earliest habit start; every entry when there are no habits); they go with the device copy. */
-  leftOut?: { notes: number; lowDays: number };
+  /**
+   * Day notes and low days dated before the earliest habit start (all of them when there are no habits), and habit notes dated
+   * before their habit's start: the move can't take them along, and they go with the device copy.
+   */
+  leftOut?: { notes: number; habitNotes: number; lowDays: number };
 }
 
 export type UpgradeResult =

@@ -172,14 +172,14 @@ describe('KeepDataPage', () => {
   });
 
   it('says which entries stay behind and records a backup only once it was saved', async () => {
-    vi.mocked(upgrade.summary).mockResolvedValue({ ...summary, leftOut: { notes: 3, lowDays: 1 } });
+    vi.mocked(upgrade.summary).mockResolvedValue({ ...summary, leftOut: { notes: 3, habitNotes: 2, lowDays: 1 } });
     vi.mocked(saveExport).mockResolvedValueOnce(false);
     const user = userEvent.setup();
     await open();
 
     expect(
       screen.getByText(
-        "3 journal entries and 1 low day from before your first habit can't be moved to the account. To keep them, export a backup first.",
+        "3 journal entries, 2 habit notes, and 1 low day from before your habits started can't be moved to the account. To keep them, export a backup first.",
       ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Export backup first' }));
