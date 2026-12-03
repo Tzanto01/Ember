@@ -379,7 +379,7 @@ describe('Reminders', () => {
     expect(first).toMatchObject({ title: 'Ember', body: reminderBody(), actionTypeId: doneActionType });
     expect(first.extra).toEqual({ userId: 'u1', habitId: uid(1), date: '2026-11-01' });
     expect(JSON.stringify(first)).not.toContain('Walk');
-    expect(reminders.wasIssued(first.id, first.extra)).toBe(true);
+    expect(reminders.takeIssued(first.id, first.extra)).toBe(true);
   });
 
   describe('delivered reminders', () => {
@@ -495,7 +495,7 @@ describe('Reminders', () => {
     });
     expect(second.id).not.toBe(first.id);
     expect(second.schedule?.at?.toISOString()).toBe('2026-11-01T19:30:00.000Z');
-    expect(reminders.wasIssued(second.id, second.extra)).toBe(true);
+    expect(reminders.takeIssued(second.id, second.extra)).toBe(true);
   });
 
   it('gives a let-go habit one quiet check-in a day with no Done action and no second reminder', async () => {
@@ -516,7 +516,7 @@ describe('Reminders', () => {
     });
     expect(notifications.every((n) => n.actionTypeId === undefined)).toBe(true);
     expect(new Set(notifications.map((n) => (n.extra as { date: string }).date)).size).toBe(planDays);
-    expect(reminders.wasIssued(notifications[0].id, notifications[0].extra)).toBe(false);
+    expect(reminders.takeIssued(notifications[0].id, notifications[0].extra)).toBe(false);
   });
 
   it('keeps the habit name out of a let-go check-in while "Show habit names" is off', async () => {
@@ -539,18 +539,52 @@ describe('Reminders', () => {
     expect(schedule).not.toHaveBeenCalled();
   });
 
-  it('remembers which "Done" notifications it issued, for that exact extra only', async () => {
+  it('accepts each "Done" it issued once, for that exact extra only, and none after sign-out', async () => {
     reminderNames.set(true);
-    const [first] = await rebuildOnline([reminded]);
+    const [first, tomorrow] = await rebuildOnline([reminded]);
     const extra = { userId: 'u1', habitId: uid(1), date: '2026-11-01' };
 
-    expect(reminders.wasIssued(first.id, extra)).toBe(true);
-    expect(reminders.wasIssued(first.id, { ...extra, habitId: uid(2) })).toBe(false);
-    expect(reminders.wasIssued(first.id + 100, extra)).toBe(false);
+    expect(reminders.takeIssued(first.id, { ...extra, habitId: uid(2) })).toBe(false);
+    expect(reminders.takeIssued(first.id + 100, extra)).toBe(false);
+    expect(reminders.takeIssued(first.id, extra)).toBe(true);
+    expect(reminders.takeIssued(first.id, extra)).toBe(false);
 
     reminderNames.set(false);
     await reminders.clearAll();
-    expect(reminders.wasIssued(first.id, extra)).toBe(false);
+    expect(reminders.takeIssued(tomorrow.id, tomorrow.extra)).toBe(false);
+  });
+
+  it("still refuses an accepted \"Done\" after Ember restarts, and accepts the day's second reminder", async () => {
+    const done = reminders.rebuild('u1', zone, 30);
+    (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
+    (await mock.next('GET', '/api/routines')).respond(200, []);
+    await phoneRegistered();
+    await done;
+    const [first, second] = schedule.mock.calls[0][0].notifications;
+    expect(reminders.takeIssued(first.id, first.extra)).toBe(true);
+
+    const api = new ApiClient(new Http({ native: true, apiBase: '' }), new OfflineQueue(device));
+    const restarted = new Reminders(api, device);
+
+    expect(restarted.takeIssued(first.id, first.extra)).toBe(false);
+    expect(restarted.takeIssued(second.id, second.extra)).toBe(true);
+  });
+
+  it('does not bring back a "Done" accepted while a rebuild was still running', async () => {
+    const [first] = await rebuildOnline([reminded]);
+    localStorage.removeItem('ember.reminderPlanned');
+
+    const again = reminders.rebuild('u1', zone);
+    (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
+    (await mock.next('GET', '/api/routines')).respond(200, []);
+    const registering = await mock.next('POST', '/api/me/phones');
+    vi.setSystemTime(new Date('2026-11-01T19:01:00Z'));
+    expect(reminders.takeIssued(first.id, first.extra)).toBe(true);
+    registering.respond(200, phone);
+    await again;
+
+    expect(schedule).toHaveBeenCalledTimes(2);
+    expect(reminders.takeIssued(first.id, first.extra)).toBe(false);
   });
 
   it('keeps one record per issued "Done", dropping stale future ones, and still schedules when storage is full', async () => {
@@ -569,7 +603,7 @@ describe('Reminders', () => {
 
     expect(localStorage.getItem('ember.reminderIssued')).toBe(once);
     expect(JSON.parse(once ?? '[]')).toHaveLength(planDays);
-    expect(reminders.wasIssued(99, stale)).toBe(false);
+    expect(reminders.takeIssued(99, stale)).toBe(false);
 
     localStorage.removeItem('ember.reminderPlanned');
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

@@ -19,7 +19,7 @@ import type { HabitTimer } from './timer/habit-timer';
  * (`reminders` set) it also re-reads `me` on resume and rebuilds the local reminders after every sync and
  * whenever `me` holds a new time zone, second reminder setting or Today order, or the theme changes (the reminder icon follows
  * its colour). When a user is known whose zone was never set, it sends the device's zone (not UTC) once per user
- * on this device (a failure waits for the next app start). Native "Done" taps on a reminder this app issued ({@link Reminders.wasIssued})
+ * on this device (a failure waits for the next app start). Native "Done" taps on a reminder this app issued, each accepted once ({@link Reminders.takeIssued}),
  * and widget row taps check in through {@link Reminders.checkIn} and open Today (a widget tap with `open: true` only opens Today
  * at that habit); a plain tap on a habit reminder opens Today
  * at that habit (`/today?habit=<id>`). With `cheer` set it hands the weekly cheer to the phone along with every
@@ -160,7 +160,7 @@ export class DeviceSync {
     await LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
       const { id } = event.notification;
       const extra: unknown = event.notification.extra;
-      const done = event.actionId === doneAction && !!this.reminders?.wasIssued(id, extra);
+      const done = event.actionId === doneAction && !!this.reminders?.takeIssued(id, extra);
       void this.checkIn(done ? extra : null, event.actionId === doneAction ? null : extra);
     });
     const { EmberWidget } = await capacitorWidget();

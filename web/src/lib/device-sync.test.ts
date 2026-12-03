@@ -19,6 +19,8 @@ import { setNavigator } from './navigation';
 import { habit, me, memorySecureStore, mockFetch, uid } from '@/test/test-support';
 import { applyTheme } from './theme';
 
+const issuedKey = 'ember.reminderIssued';
+
 const native = vi.hoisted(() => ({
   listeners: new Map<string, (event: unknown) => void>(),
 }));
@@ -443,13 +445,14 @@ describe('DeviceSync', () => {
 
   describe('check-in from a reminder or the widget', () => {
     const today = { userId: 'u1', habitId: uid(1), date: '2026-11-01' };
+    const reminderId = 2;
     const twice = {
       ...habit,
       timesPerDay: 2,
       today: { ...habit.today, count: 1, state: 'partial' as const },
     };
 
-    async function setup(issued = true) {
+    async function setup(issued: object[] | null = [today]) {
       (globalThis as unknown as { indexedDB: unknown }).indexedDB = new IDBFactory();
       native.listeners.clear();
       const fetch = mockFetch();
@@ -459,7 +462,6 @@ describe('DeviceSync', () => {
       const api = new ApiClient(http, queue);
       const reminders = new Reminders(api, device);
       const rebuild = vi.spyOn(reminders, 'rebuild').mockResolvedValue();
-      vi.spyOn(reminders, 'wasIssued').mockImplementation((id) => issued && id === 1);
       const auth = new AuthService(api, queue, null, {
         tokens: new TokenStore(http, memorySecureStore().store),
         reminders,
@@ -470,15 +472,21 @@ describe('DeviceSync', () => {
       setNavigator((path) => paths.push(path));
       sync.start();
       await vi.waitFor(() => expect(native.listeners.has('widgetTap')).toBe(true));
+      if (issued) {
+        localStorage.setItem(issuedKey, JSON.stringify(issued.map((extra) => ({ id: reminderId, ...extra }))));
+      }
       return { fetch, sync, paths, device, auth, rebuild, reminders, queue };
     }
 
-    afterEach(() => setNavigator(null));
+    afterEach(() => {
+      setNavigator(null);
+      localStorage.removeItem(issuedKey);
+    });
 
     const done = (extra: unknown) =>
       native.listeners.get('localNotificationActionPerformed')?.({
         actionId: 'done',
-        notification: { id: 1, extra },
+        notification: { id: reminderId, extra },
       });
 
     it('adds one to the habit through PUT { count }, opens Today and confirms', async () => {
@@ -510,8 +518,26 @@ describe('DeviceSync', () => {
       expect(sync.nativeCheckIn.get()).toEqual({ name: 'Walk' });
     });
 
+    it('checks in a replayed "Done" only once, also when it comes back after Ember restarted', async () => {
+      const first = await setup();
+
+      done(today);
+      (await first.fetch.next('GET', '/api/habits')).respond(200, [{ ...twice, today: { ...twice.today, count: 0 } }]);
+      (await first.fetch.next('GET', '/api/routines')).respond(200, []);
+      (await first.fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, twice);
+      await vi.waitFor(() => expect(first.sync.nativeCheckIn.get()).toEqual({ name: 'Walk' }));
+
+      const restarted = await setup(null);
+      done(today);
+
+      await vi.waitFor(() => expect(restarted.paths).toEqual(['/today']));
+      const puts = [...first.fetch.all, ...restarted.fetch.all].filter((call) => call.method === 'PUT');
+      expect(puts).toHaveLength(1);
+      expect(restarted.sync.nativeCheckIn.get()).toBeNull();
+    });
+
     it('only opens Today for a "Done" this app never issued (forged by another app)', async () => {
-      const { fetch, sync, paths } = await setup(false);
+      const { fetch, sync, paths } = await setup([]);
 
       done(today);
 
@@ -610,7 +636,7 @@ describe('DeviceSync', () => {
       ['a routine reminder', { userId: 'u1', routineId: uid(1), date: '2026-11-01' }],
     ])('only opens Today for %s, writing nothing', async (_, extra) => {
       for (const source of ['reminder', 'widget'] as const) {
-        const { fetch, sync, paths } = await setup();
+        const { fetch, sync, paths } = await setup([extra]);
         send(source, extra);
 
         await vi.waitFor(() => expect(paths).toEqual(['/today']));
@@ -621,7 +647,7 @@ describe('DeviceSync', () => {
     });
 
     it('only opens Today for a habit the app does not know', async () => {
-      const { fetch, sync, paths } = await setup();
+      const { fetch, sync, paths } = await setup([{ ...today, habitId: uid(99) }]);
 
       done({ ...today, habitId: uid(99) });
       (await fetch.next('GET', '/api/habits')).respond(200, [twice]);

@@ -336,7 +336,7 @@ describe('TimerNotification', () => {
     it('is never accepted as a reminder’s Done', async () => {
       const extra = { userId: 'u1', habitId: uid(7), date: '2026-11-01', timer: true };
       localStorage.setItem('ember.reminderIssued', JSON.stringify([{ id: timerNotificationId, ...extra }]));
-      expect(reminders.wasIssued(timerNotificationId, extra)).toBe(false);
+      expect(reminders.takeIssued(timerNotificationId, extra)).toBe(false);
 
       const write = vi.fn();
       const api = { listHabits: async () => [{ id: uid(7), name: 'Walk', timesPerDay: 1, today: { date: '2026-11-01', count: 0 } }], setDayCount: write };

@@ -211,19 +211,25 @@ export class Reminders {
   }
 
   /**
-   * True when this app scheduled a notification with "Done" under `id` carrying exactly `extra` (recent days),
-   * so a notification action forged by another app through the exported activity is not acted on; never the habit timer's.
+   * True once for a notification with "Done" this app scheduled under `id` carrying exactly `extra` (recent days), which
+   * it then forgets (also across restarts), so neither a notification action forged by another app through the exported
+   * activity nor a tap Android replays when it restores Ember is acted on; never the habit timer's.
    */
-  wasIssued(id: unknown, extra: unknown): boolean {
+  takeIssued(id: unknown, extra: unknown): boolean {
     if (id === timerNotificationId || typeof extra !== 'object' || extra === null) return false;
     const { userId, habitId, date } = extra as Record<string, unknown>;
-    return readIssued().some(
-      (issued) =>
-        issued.id === id &&
-        issued.userId === userId &&
-        issued.habitId === habitId &&
-        issued.date === date,
+    const issued = readIssued();
+    const rest = issued.filter(
+      (entry) =>
+        entry.id !== id || entry.userId !== userId || entry.habitId !== habitId || entry.date !== date,
     );
+    if (rest.length === issued.length) return false;
+    try {
+      localStorage.setItem(issuedKey, JSON.stringify(rest));
+    } catch {
+      localStorage.removeItem(issuedKey);
+    }
+    return true;
   }
 
   /**
@@ -437,12 +443,14 @@ export class Reminders {
     });
     const planned = await digest(notifications);
     if (localStorage.getItem(plannedKey) === planned && (!live || (await this.stillPending(plugin, notifications)))) return;
-    const recent = addDays(today, -2);
+    const issuedAt = Date.now();
+    const issuedDay = localDate(issuedAt, timeZone);
+    const recent = addDays(issuedDay, -2);
     const issued = new Map<string, Issued>();
     for (const entry of [
-      ...readIssued().filter((entry) => entry.date >= recent && entry.date <= today),
+      ...readIssued().filter((entry) => entry.date >= recent && entry.date <= issuedDay),
       ...notifications
-        .filter((n) => n.actionTypeId)
+        .filter((n) => n.actionTypeId && n.schedule.at.getTime() > issuedAt)
         .map((n) => ({ id: n.id, ...(n.extra as Omit<Issued, 'id'>) })),
     ]) {
       issued.set(`${entry.id}|${entry.userId}|${entry.habitId}|${entry.date}`, entry);
