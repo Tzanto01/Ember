@@ -8,6 +8,7 @@ import { DeviceStore } from './device-store';
 import { Http } from './http';
 import { Reminders } from './native/reminders';
 import { TokenStore } from './native/token-store';
+import { weeklyCheerOn } from './native/weekly-cheer';
 import { setNavigator } from './navigation';
 import { OfflineQueue } from './offline-queue';
 import { requiresTwoFactor } from './problem';
@@ -470,6 +471,31 @@ describe('AuthService', () => {
       expect(auth.me.get()).toBeNull();
       expect(mock.all.map((c) => c.url)).toEqual(['/api/auth/login', '/api/auth/logout']);
       expect(navigate).toHaveBeenCalledWith('/login');
+    });
+
+    it('in the native build turns the weekly cheer off, so the next account on the phone starts without it', async () => {
+      const http = new Http({ native: true, apiBase: '' });
+      const device = new DeviceStore();
+      queue = new OfflineQueue(device);
+      const api = new ApiClient(http, queue);
+      const tokens = new TokenStore(http, memorySecureStore().store);
+      const plugin = {
+        getPending: async () => ({ notifications: [] }),
+        cancel: async () => undefined,
+        removeAllDeliveredNotifications: async () => undefined,
+      } as unknown as LocalNotificationsPlugin;
+      const reminders = new Reminders(api, device, async () => ({ LocalNotifications: plugin }));
+      const auth = new AuthService(api, queue, null, { tokens, reminders });
+      http.session = auth;
+      auth.setMe(me);
+      weeklyCheerOn.set(true);
+
+      const done = auth.logout();
+      (await mock.next('POST', '/api/auth/logout')).respond(204);
+
+      await expect(done).resolves.toBe(true);
+      expect(weeklyCheerOn.get()).toBe(false);
+      expect(localStorage.getItem('ember.weeklyCheer')).toBeNull();
     });
   });
 

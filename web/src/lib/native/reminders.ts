@@ -15,6 +15,7 @@ import { reminderNames } from './reminder-names';
 import { cachedPhone, forgetPhone, installId, phoneLabel, type ReminderPhone, rememberPhone } from './phone';
 import { localDate, type PlannedReminder, planReminders, type ReminderTarget, settled, timerNotificationId } from './reminder-plan';
 import { updaterAvailable } from './updater';
+import { weeklyCheerOn } from './weekly-cheer';
 import { capacitorWidget, type EmberWidgetPlugin, heldRows, widgetSnapshot } from './widget';
 
 /** Lock-screen text: names no habit (contract, web push rule). */
@@ -188,12 +189,14 @@ export class Reminders {
   }
 
   /**
-   * Cancels every scheduled reminder and the habit timer's notification, clears delivered ones and the widget, forgets this phone's cached destination
-   * and resets "Show habit names in reminders" (sign-out, session end, account deletion).
+   * Cancels every scheduled reminder and the habit timer's notification, clears delivered ones and the widget (which stops the
+   * weekly cheer), forgets this phone's cached destination and resets "Show habit names in reminders" and "Weekly cheer"
+   * (sign-out, session end, account deletion).
    */
   async clearAll(): Promise<void> {
     this.cleared++;
     reminderNames.set(false);
+    weeklyCheerOn.set(false);
     this.keyHandedOff = false;
     forgetPhone();
     localStorage.removeItem(issuedKey);
