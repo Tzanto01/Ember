@@ -10,7 +10,7 @@
 
 ## Status
 
-Checked against the code on 2026-11-30 (the commit that adds this line; the policy changes of the same day are in the worktree until the Stand date is settled). The beta.6 changes to the privacy policy (Stand 3 December 2026: export and backup format 3, the one-upload account move, the Discord link merge, the web minimum version) were checked against the code and legally reviewed on 2026-12-03. The texts describe the state after the current fix round. That round is on these branches and is not merged yet:
+Checked against the code on 2026-11-30 (the commit that adds this line; the policy changes of the same day are in the worktree until the Stand date is settled). The beta.6 changes to the privacy policy (Stand 3 December 2026: export and backup format 3, the one-upload account move, the Discord link merge, the web minimum version) were checked against the code and legally reviewed on 2026-12-03. A second change of the same day (the Discord reminder answer in both exports, the weekly cheer fetch from 9:00 once the phone is online, the answer time) was checked and reviewed the same day and keeps the Stand. The texts describe the state after the current fix round. That round is on these branches and is not merged yet:
 
 - `v2/fix-bot` (e566a28)
 - `v2/fix-api` (2fa0bb5)
