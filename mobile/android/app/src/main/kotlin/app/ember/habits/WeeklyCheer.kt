@@ -171,7 +171,7 @@ internal object WeeklyCheer {
             val key = WidgetKey.get(context) ?: return Outcome.DONE
             val apiBase = WidgetKey.apiBase(context) ?: return Outcome.DONE
             val answer = week(apiBase, key) ?: return Outcome.RETRY
-            val current = answer.optString("timeZone")
+            val current = if (answer.isNull("timeZone")) "" else answer.optString("timeZone")
             if (current.isNotEmpty() && current != zone) {
                 prefs.edit().putString(ZONE, current).commit()
                 if (isoDate(nextSend(WidgetStore.zone(current), now)) == target) return Outcome.DONE
