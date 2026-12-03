@@ -827,7 +827,7 @@ describe('HabitNewPage', () => {
     expect(screen.queryByText(/of 100 characters/)).toBeNull();
     fireEvent.change(name, { target: { value: 'a'.repeat(80) } });
     expect(screen.getByText('80 of 100 characters')).toBeInTheDocument();
-    expect(name).toHaveAccessibleDescription(expect.stringContaining('80 of 100 characters'));
+    expect(name).toHaveAccessibleDescription(/80 of 100 characters/);
   });
 
   it('creates a habit on set weekdays several times a day', async () => {

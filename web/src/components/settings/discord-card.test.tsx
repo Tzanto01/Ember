@@ -51,7 +51,7 @@ describe('DiscordCard', { timeout: 15_000 }, () => {
     wrong.respond(400, { status: 400, errors: { password: ['The password is not correct.'] } });
 
     await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
-    expect(field).toHaveAccessibleDescription(expect.stringContaining("That password doesn't match. Try again."));
+    expect(field).toHaveAccessibleDescription(/That password doesn't match\. Try again\./);
     expect(field).toHaveFocus();
     expect(loadPage).not.toHaveBeenCalled();
 
