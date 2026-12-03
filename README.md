@@ -81,7 +81,7 @@ Hard moments come first. Tap **I need a moment** on Today or on the sign-in page
 
 And on the other days: gentle habits.
 
-- 🔥 **Optional streaks.** New accounts start with streaks off. Turn them on in Settings under Habits & days, with Show streaks. Existing accounts keep theirs on. With streaks on, pick how many unlogged days a week a streak can carry before it resets, from 0 to 3. Set it with `/habit grace` in Discord or in Settings on the web.
+- 🔥 **Optional streaks.** New accounts start with streaks off. Turn them on in Settings under Habits & streaks, with Show streaks. Existing accounts keep theirs on. With streaks on, pick how many unlogged days a week a streak can carry before it resets, from 0 to 3. Set it with `/habit grace` in Discord or in Settings on the web.
 - 🌙 **Low days.** Mark a day as a low day. It covers all your habits: the streak neither breaks nor grows, and the day counts as kept in the 7 and 30 day views.
 - ✏️ **Open days and backfill.** Today and yesterday stay open. Older days can be filled in later: the last 14 days in Discord, and back to the habit's start on the web.
 - 📅 **Flexible schedules.** Daily, a weekly target of 1 to 6 times, specific weekdays, or up to 10 times a day for daily and weekday habits.
@@ -93,7 +93,7 @@ And on the other days: gentle habits.
 
 ## Themes
 
-Ember has four themes, each with a light and a dark version. Pick one in Settings under Appearance. The theme follows your account, and light or dark is set per device.
+Ember has four themes, each with a light and a dark version. Pick one in Settings under Look & feel. The theme follows your account, and light or dark is set per device.
 
 - 🕯️ **Hearthlight.** A candle-lit kitchen table: warm, soft, familiar. This is the default.
 - 📓 **Fieldnotes.** A pocket notebook: grounded, quiet, literary.
