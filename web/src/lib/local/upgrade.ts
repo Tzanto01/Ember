@@ -109,7 +109,7 @@ export class UpgradeService implements UpgradeApi {
       checkIns: data.logs.length,
       notes: data.notes.length + (data.habitNotes?.length ?? 0),
       moods: data.moods.length,
-      leftOut: { notes: out.notes.length + out.habitNotes.length, lowDays: out.lowDays.length },
+      leftOut: { notes: out.notes.length, habitNotes: out.habitNotes.length, lowDays: out.lowDays.length },
     };
   }
 

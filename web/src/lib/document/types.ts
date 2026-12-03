@@ -158,6 +158,8 @@ export interface AccountRecord {
   dmFailureCount: number;
   dmRemindersPausedAt: string | null;
   dmPauseNoticeSentAt: string | null;
+  discordReminders: boolean | null;
+  discordRemindersAskedAt: string | null;
   firesideEnabled: boolean;
   firesideName: string | null;
   firesideNotify: boolean;

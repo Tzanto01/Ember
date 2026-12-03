@@ -101,12 +101,14 @@ public sealed record HelpsRecord(string Encrypted);
 /// The account's state, for the user to read (GDPR Art. 15, decision D7); applying a document never reads it. <c>Email</c> is null for
 /// accounts created through Discord, <c>DiscordId</c> (a string) when no Discord account is linked and <c>CreatedAt</c> when unknown.
 /// <c>TwoFactorEnabled</c> only says whether two-step sign-in is on; its keys and recovery codes are never exported.
+/// <c>DiscordReminders</c> is the answer to whether reminders go to Discord (null: never answered) and <c>DiscordRemindersAskedAt</c>
+/// when Ember asked or the answer was first given.
 /// In the Discord export the email, Discord ID, creation time and the lists are null.
 /// </summary>
 public sealed record AccountRecord(
     string? Email, string? DiscordId, DateTime? CreatedAt, bool TwoFactorEnabled,
     DateTime? HealthDataConsentAt, string? ConsentPolicyVersion, DateOnly? ConsentPromptedOn, DateTime? ConsentWithdrawnAt,
-    int DmFailureCount, DateTime? DmRemindersPausedAt, DateTime? DmPauseNoticeSentAt,
+    int DmFailureCount, DateTime? DmRemindersPausedAt, DateTime? DmPauseNoticeSentAt, bool? DiscordReminders, DateTime? DiscordRemindersAskedAt,
     bool FiresideEnabled, string? FiresideName, bool FiresideNotify,
     List<PushSubscriptionRecord>? PushSubscriptions, List<PhoneRecord>? Phones, List<SessionRecord>? Sessions, List<FeedbackRecord>? Feedback);
 

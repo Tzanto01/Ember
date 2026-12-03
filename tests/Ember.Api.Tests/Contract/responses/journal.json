@@ -899,6 +899,8 @@
         "consentWithdrawnAt": "null",
         "createdAt": "datetime",
         "discordId": "null",
+        "discordReminders": "null",
+        "discordRemindersAskedAt": "null",
         "dmFailureCount": "integer",
         "dmPauseNoticeSentAt": "null",
         "dmRemindersPausedAt": "null",

@@ -544,18 +544,20 @@ describe('UpgradeService', () => {
     expect(finishUpgrade).not.toHaveBeenCalled();
   });
 
-  it('reports and leaves out notes and low days dated before the earliest habit start', async () => {
+  it('reports and leaves out notes and low days dated before the earliest habit start, and habit notes before their habit', async () => {
     await store.update((d) => ({
       ...d,
       lowDays: ['2026-09-25', '2026-10-05'],
       notes: [...d.notes, { date: '2026-09-20', text: 'Synthetic early note', mood: null }],
+      habitNotes: [...(d.habitNotes ?? []), { habitId: uid(1), date: '2026-09-28', text: 'Synthetic early habit note' }],
     }));
 
-    expect((await upgrade.summary())?.leftOut).toEqual({ notes: 1, lowDays: 1 });
+    expect((await upgrade.summary())?.leftOut).toEqual({ notes: 1, habitNotes: 1, lowDays: 1 });
     await upgrade.run();
 
     expect(server.imports[0]!.dayMarks).toEqual([{ date: '2026-10-05', kind: 'lowDay' }]);
     expect(server.imports[0]!.dayNotes!.map((n) => n.date)).toEqual(['2026-10-02', '2026-10-03']);
+    expect(server.imports[0]!.habitNotes!.map((n) => n.date)).toEqual(['2026-10-02']);
   });
 
   it('leaves early notes out of the private journal upload too', async () => {
@@ -579,7 +581,7 @@ describe('UpgradeService', () => {
       lowDays: ['2026-10-05'],
     }));
 
-    expect((await upgrade.summary())?.leftOut).toEqual({ notes: 2, lowDays: 1 });
+    expect((await upgrade.summary())?.leftOut).toEqual({ notes: 2, habitNotes: 0, lowDays: 1 });
   });
 
   it('keeps the recovery code on the device after the move until it is acknowledged', async () => {

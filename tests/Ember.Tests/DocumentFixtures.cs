@@ -36,6 +36,8 @@ internal static class DocumentFixtures
             TwoFactorEnabled = true,
             DmFailureCount = 3,
             DmRemindersPausedAt = new DateTime(2027, 1, 17, 9, 0, 0, DateTimeKind.Utc),
+            DiscordReminders = true,
+            DiscordRemindersAskedAt = new DateTime(2027, 1, 2, 18, 0, 0, DateTimeKind.Utc),
             HealthDataConsentAt = new DateTime(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc),
             ConsentPolicyVersion = "2026-10",
             ConsentPromptedOn = new DateOnly(2027, 1, 1),

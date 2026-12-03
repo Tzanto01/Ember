@@ -34,3 +34,30 @@ export function currentLegalStamps(): Record<string, LegalStamp> {
       }),
   );
 }
+
+/** `date` as a `**Stand:**` date in Europe/Berlin, for example `3. Dezember 2026`. */
+export function standOn(date: Date): string {
+  return new Intl.DateTimeFormat('de-DE', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Berlin',
+  }).format(date);
+}
+
+/**
+ * The texts that changed while keeping their stamped `Stand` date, unless that date is `today` (a second change on the day of
+ * the current Stand needs no new date). These must get a new Stand before they are stamped.
+ */
+export function undatedChanges(
+  stamped: Record<string, LegalStamp>,
+  current: Record<string, LegalStamp>,
+  today: string,
+): string[] {
+  return Object.entries(current)
+    .filter(([name, stamp]) => {
+      const old = stamped[name];
+      return old && old.hash !== stamp.hash && old.stand === stamp.stand && stamp.stand !== today;
+    })
+    .map(([name]) => name);
+}

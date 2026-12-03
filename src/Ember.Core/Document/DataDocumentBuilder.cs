@@ -123,6 +123,7 @@ public static class DataDocumentBuilder
             user.TwoFactorEnabled,
             Utc(user.HealthDataConsentAt), user.ConsentPolicyVersion, user.ConsentPromptedOn, Utc(user.ConsentWithdrawnAt),
             user.DmFailureCount, Utc(user.DmRemindersPausedAt), Utc(user.DmPauseNoticeSentAt),
+            user.DiscordReminders, Utc(user.DiscordRemindersAskedAt),
             user.FiresideEnabled, user.FiresideName, user.FiresideNotify,
             Exported<PushSubscription>(forDiscord)
                 ? user.PushSubscriptions.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)

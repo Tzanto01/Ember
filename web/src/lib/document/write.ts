@@ -22,6 +22,8 @@ export function noAccount(): AccountRecord {
     dmFailureCount: 0,
     dmRemindersPausedAt: null,
     dmPauseNoticeSentAt: null,
+    discordReminders: null,
+    discordRemindersAskedAt: null,
     firesideEnabled: false,
     firesideName: null,
     firesideNotify: false,

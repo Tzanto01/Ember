@@ -48,7 +48,7 @@ function summaryText(summary: UpgradeSummary): string {
  * gets the choice of another account or staying without one.
  */
 export default function KeepDataPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const me = useStore(auth.me);
   const summary = useQuery({ queryKey: ['upgrade-summary'], queryFn: () => upgrade.summary() });
@@ -199,12 +199,16 @@ export default function KeepDataPage() {
 
   const data = summary.data;
   const hasJournal = !!data && data.notes + data.moods > 0;
-  const leftOutNotes = data?.leftOut?.notes ? t('keepData.count.notes', { count: data.leftOut.notes }) : '';
-  const leftOutLowDays = data?.leftOut?.lowDays ? t('keepData.count.lowDays', { count: data.leftOut.lowDays }) : '';
-  const leftOut =
-    leftOutNotes && leftOutLowDays
-      ? t('keepData.leftOut.both', { first: leftOutNotes, second: leftOutLowDays })
-      : leftOutNotes || leftOutLowDays;
+  const leftOutItems = data?.leftOut
+    ? [
+        data.leftOut.notes ? t('keepData.count.notes', { count: data.leftOut.notes }) : '',
+        data.leftOut.habitNotes ? t('keepData.count.habitNotes', { count: data.leftOut.habitNotes }) : '',
+        data.leftOut.lowDays ? t('keepData.count.lowDays', { count: data.leftOut.lowDays }) : '',
+      ].filter(Boolean)
+    : [];
+  const leftOut = leftOutItems.length
+    ? new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(leftOutItems)
+    : '';
   return (
     <>
       <PageHeader title={t('keepData.title')} lede={t('keepData.lede')} />
