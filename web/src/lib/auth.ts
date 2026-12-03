@@ -3,6 +3,7 @@ import type { JournalApi } from './journal/types';
 import type { EmailCode, Me } from './models';
 import type { Reminders } from './native/reminders';
 import type { TokenStore } from './native/token-store';
+import { weeklyCheerOn } from './native/weekly-cheer';
 import { navigate } from './navigation';
 import type { OfflineQueue } from './offline-queue';
 import { asApiError } from './problem';
@@ -259,7 +260,7 @@ export class AuthService {
 
   /**
    * Forgets this device's state for the signed-in user: queued offline edits, the habit cache, the habit timer and the journal key,
-   * and in the native build the tokens and every scheduled reminder; shows the default theme again. Call before
+   * and in the native build the tokens, every scheduled reminder and the "Weekly cheer" setting; shows the default theme again. Call before
    * `clearSession()`. Never throws.
    */
   async wipeDevice(): Promise<void> {
@@ -270,6 +271,7 @@ export class AuthService {
     if (this.native) {
       await this.native.reminders.clearAll();
       await this.native.tokens.clear();
+      weeklyCheerOn.set(false);
     }
     if (userId) await this.queue.clear(userId);
     Object.keys(localStorage)

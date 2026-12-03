@@ -11,7 +11,7 @@ const key = 'ember.weeklyCheer';
 /**
  * Per-device setting "Weekly cheer" (Android app only), off by default and persisted in localStorage: on Sunday at
  * 9:00 in the account's zone (the Discord weekly summary's hour) the phone posts the "Last 7 days" card's text.
- * Reset by `Reminders.clearAll()`; `DeviceSync` hands it to the phone when it changes.
+ * Reset by `AuthService.wipeDevice()` (sign-out, account deletion); `DeviceSync` hands it to the phone when it changes.
  */
 export const weeklyCheerOn = new Store<boolean>(localStorage.getItem(key) === '1');
 
