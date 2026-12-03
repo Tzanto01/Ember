@@ -340,7 +340,7 @@ describe('TimerNotification', () => {
 
       const write = vi.fn();
       const api = { listHabits: async () => [{ id: uid(7), name: 'Walk', timesPerDay: 1, today: { date: '2026-11-01', count: 0 } }], setDayCount: write };
-      const tapped = new Reminders(api as unknown as ApiClient, {} as DeviceStore);
+      const tapped = new Reminders(api as unknown as ApiClient, {} as unknown as DeviceStore);
       await expect(tapped.checkIn('u1', 'Europe/Berlin', extra, {} as never)).resolves.toBeNull();
       expect(write).not.toHaveBeenCalled();
       localStorage.removeItem('ember.reminderIssued');
