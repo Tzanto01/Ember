@@ -225,15 +225,22 @@ internal object WeeklyCheer {
         }
     }
 
-    /** Posts the cheer in its own channel, opening Today on a tap; false when notifications are off. */
+    /**
+     * Posts the cheer in its own channel, opening Today on a tap; false when notifications are off. A locked screen
+     * shows only the channel's name, never the week's numbers.
+     */
     private fun post(context: Context, title: String, body: String): Boolean {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
+        val name = AppLanguage.localized(context).getString(R.string.weekly_cheer_channel)
         if (Build.VERSION.SDK_INT >= 26) {
-            val name = AppLanguage.localized(context).getString(R.string.weekly_cheer_channel)
             context.getSystemService(NotificationManager::class.java)
                 ?.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT))
         }
+        val locked = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_ember)
+            .setContentTitle(name)
+            .build()
         val open = Intent(context, MainActivity::class.java).setAction(TodayWidget.ACTION_OPEN_TODAY)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ember)
@@ -242,6 +249,8 @@ internal object WeeklyCheer {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(WidgetIntents.open(context, JOB_ID, open))
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(locked)
             .build()
         return try {
             manager.notify(TAG, NOTIFICATION_ID, notification)

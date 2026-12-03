@@ -1,5 +1,6 @@
 package app.ember.habits
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.content.Context
@@ -127,6 +128,20 @@ class WeeklyCheerTest {
         val posted = shadowOf(notifications.single())
         assertEquals("Last 7 days", posted.contentTitle)
         assertEquals("It's been a quiet week, and that's okay. 💙\nNo pressure. Progress happens at its own pace.", posted.bigText)
+    }
+
+    @Test
+    fun aLockedScreenShowsOnlyTheCheersNameNotTheWeek() {
+        signedIn()
+
+        runOnSunday(week(done = 3, possible = 7))
+
+        val posted = notifications.single()
+        assertEquals(Notification.VISIBILITY_PRIVATE, posted.visibility)
+        val locked = shadowOf(posted.publicVersion)
+        assertEquals("Weekly cheer", locked.contentTitle)
+        assertNull(locked.contentText)
+        assertNull(locked.bigText)
     }
 
     @Test
