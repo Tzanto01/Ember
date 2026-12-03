@@ -444,6 +444,7 @@
   "download.lede": "{{description}} Ember is in beta, so a few things may still change. Thanks for trying it early.",
   "download.android.button": "Download for Android",
   "download.android.meta": "Version {{version}}, about {{size}} MB, for Android 7 or newer.",
+  "download.android.metaNoSize": "Version {{version}}, for Android 7 or newer.",
   "download.android.step1": "Open the file once it has downloaded.",
   "download.android.step2": "When asked, allow “Install unknown apps” for your browser or messaging app.",
   "download.android.step3": "If Play Protect warns about an unknown developer, choose “Install anyway”. That's expected for a beta build.",
