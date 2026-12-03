@@ -6387,6 +6387,7 @@
       "WeeklyCheerDto": {
         "required": [
           "date",
+          "timeZone",
           "show",
           "totalDone",
           "totalPossible",
@@ -6398,6 +6399,9 @@
           "date": {
             "type": "string",
             "format": "date"
+          },
+          "timeZone": {
+            "type": "string"
           },
           "show": {
             "type": "boolean"

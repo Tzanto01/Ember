@@ -166,6 +166,30 @@ class WeeklyCheerTest {
     }
 
     @Test
+    fun anAccountThatMovedToAZoneWhereSundayNineIsStillAheadGetsItsCheerThere() {
+        signedIn()
+        val honolulu = "Pacific/Honolulu"
+
+        assertEquals(WeeklyCheer.Outcome.DONE, runOnSunday(week(date = "2026-11-28").put("timeZone", honolulu), now = sunday))
+        WeeklyCheer.schedule(context, sunday)
+
+        val there = at("2026-11-29 09:00", honolulu)
+        assertEquals(there - sunday, scheduler.getPendingJob(WeeklyCheer.JOB_ID)!!.minLatencyMillis)
+        assertTrue(notifications.isEmpty())
+        runOnSunday(week().put("timeZone", honolulu), now = there)
+        assertEquals(1, notifications.size)
+    }
+
+    @Test
+    fun anAccountThatMovedToAZoneWhereSundayNineHasPassedGetsItsCheerAtOnce() {
+        signedIn()
+
+        runOnSunday(week().put("timeZone", "Asia/Tokyo"))
+
+        assertEquals(1, notifications.size)
+    }
+
+    @Test
     fun aFailedFetchIsRetriedUntilTheSundayHasPassed() {
         signedIn()
 

@@ -53,8 +53,10 @@ public class WeeklyCheerApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         var response = await Get($"Widget {key}");
         var cheer = await response.ExpectJson();
 
-        cheer.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("date", "show", "totalDone", "totalPossible", "headline", "footer");
+        cheer.EnumerateObject().Select(p => p.Name).Should()
+            .BeEquivalentTo("date", "timeZone", "show", "totalDone", "totalPossible", "headline", "footer");
         cheer.GetProperty("date").GetString().Should().Be(Host.Today.Iso());
+        cheer.GetProperty("timeZone").GetString().Should().Be((await (await bearer.Get("/api/me")).ExpectJson()).GetProperty("timezone").GetString());
         cheer.GetProperty("show").GetBoolean().Should().BeTrue();
         (cheer.GetProperty("totalDone").GetInt32(), cheer.GetProperty("totalPossible").GetInt32()).Should().Be((1, 7));
         foreach (var field in new[] { "totalDone", "totalPossible", "headline", "footer" })

@@ -152,7 +152,8 @@ internal object WeeklyCheer {
     /**
      * The job's work: posts the cheer for the scheduled Sunday while it is still that Sunday in the stored zone and
      * none was posted for it. [Outcome.RETRY] when [week] (the fetch, given the API origin and key) failed in a way a
-     * later try may not (no answer, a 5xx, a 429).
+     * later try may not (no answer, a 5xx, a 429). With an account the answer's `timeZone` replaces a stored zone the
+     * account has since left; while that zone's send time on this Sunday is still ahead, the cheer waits for it.
      */
     fun run(
         context: Context,
@@ -170,6 +171,11 @@ internal object WeeklyCheer {
             val key = WidgetKey.get(context) ?: return Outcome.DONE
             val apiBase = WidgetKey.apiBase(context) ?: return Outcome.DONE
             val answer = week(apiBase, key) ?: return Outcome.RETRY
+            val current = answer.optString("timeZone")
+            if (current.isNotEmpty() && current != zone) {
+                prefs.edit().putString(ZONE, current).commit()
+                if (isoDate(nextSend(WidgetStore.zone(current), now)) == target) return Outcome.DONE
+            }
             if (answer.optString("date") != target || !answer.optBoolean("show")) return Outcome.DONE
             val localized = AppLanguage.localized(context)
             val body = body(

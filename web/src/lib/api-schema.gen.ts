@@ -5050,6 +5050,7 @@ export interface components {
         WeeklyCheerDto: {
             /** Format: date */
             date: string;
+            timeZone: string;
             show: boolean;
             /** Format: int32 */
             totalDone: number;
