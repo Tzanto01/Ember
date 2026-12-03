@@ -4,6 +4,8 @@ import android.content.Intent
 import app.ember.habits.TodayHost
 import app.ember.habits.uuid
 import com.capacitorjs.plugins.localnotifications.LocalNotificationManager
+import com.capacitorjs.plugins.localnotifications.NotificationStorage
+import com.getcapacitor.JSObject
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -78,9 +80,16 @@ class DayRemindersTest {
         assertEquals(setOf(32), pending(31, 32, 33))
     }
 
-    private fun doneTap(id: Int, action: String = DayReminders.DONE_ACTION) = Intent(Intent.ACTION_MAIN)
-        .putExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, id)
-        .putExtra(LocalNotificationManager.ACTION_INTENT_KEY, action)
+    /** A tap on reminder [id]'s [action] as the plugin's PendingIntent sends it, carrying the reminder it was built from. */
+    private fun doneTap(id: Int, action: String = DayReminders.DONE_ACTION) =
+        forgedTap(id, action, NotificationStorage(context).getSavedNotificationAsJSObject(id.toString())?.toString())
+
+    /** The same tap as another app can send it to the exported activity, carrying [notification] or nothing. */
+    private fun forgedTap(id: Int, action: String = DayReminders.DONE_ACTION, notification: String? = null) =
+        Intent(Intent.ACTION_MAIN)
+            .putExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, id)
+            .putExtra(LocalNotificationManager.ACTION_INTENT_KEY, action)
+            .apply { if (notification != null) putExtra(LocalNotificationManager.NOTIFICATION_OBJ_INTENT_KEY, notification) }
 
     @Test
     fun aDoneTapThatCompletesTheDayStopsThatHabitsOtherRemindersThatDay() {
@@ -106,5 +115,20 @@ class DayRemindersTest {
         DayReminders.doneTapped(context, doneTap(99))
 
         assertEquals(setOf(51, 52), pending(51, 52))
+    }
+
+    @Test
+    fun aDoneTapForgedWithoutTheRemindersOwnUserHabitAndDayStopsNothing() {
+        host.today(host.habit(5, "Walk"))
+        PluginReminders.schedule(context, 61, PluginReminders.habitExtra(5, host.today))
+        PluginReminders.schedule(context, 62, PluginReminders.habitExtra(5, host.today))
+        val guessed = JSObject().put("id", 61).put("extra", PluginReminders.habitExtra(5, host.today, userId = "user-2"))
+
+        DayReminders.doneTapped(context, forgedTap(61))
+        DayReminders.doneTapped(context, forgedTap(61, notification = guessed.toString()))
+        DayReminders.doneTapped(context, forgedTap(61, notification = "{\"id\":61}"))
+        DayReminders.doneTapped(context, forgedTap(61, notification = "not json"))
+
+        assertEquals(setOf(61, 62), pending(61, 62))
     }
 }

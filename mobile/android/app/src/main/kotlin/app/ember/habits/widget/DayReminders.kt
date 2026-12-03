@@ -9,6 +9,7 @@ import android.os.Build
 import com.capacitorjs.plugins.localnotifications.LocalNotificationManager
 import com.capacitorjs.plugins.localnotifications.NotificationStorage
 import com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -21,6 +22,9 @@ internal object DayReminders {
 
     /** The `actionId` of a habit reminder's "Done" button, as the app's `reminders.ts` registers it. */
     const val DONE_ACTION = "done"
+
+    /** The `extra` fields that tie a "Done" tap to the reminder it came from. */
+    private val ISSUED_KEYS = listOf("userId", "habitId", "date")
 
     /**
      * Clears the reminders of [userId] on [date] for [habitId] and for every habit today's snapshot
@@ -36,9 +40,11 @@ internal object DayReminders {
 
     /**
      * A reminder's "Done" tap, as the local-notifications plugin hands it to the app, before the app's JS checks it in:
-     * when it names a habit reminder the plugin still holds and today's snapshot row shows this tap completes that day,
-     * clears that day's reminders for the habit ([clear]), so they stop even when the app is closed before its check-in
-     * ends. A rebuild from the live habit list schedules them again when the check-in never landed.
+     * when it names a habit reminder the plugin still holds, carries that reminder's own `userId`, `habitId` and `date`
+     * (only the plugin's PendingIntent has them, so a tap forged through the exported activity is ignored, as the JS
+     * side's `wasIssued` does) and today's snapshot row shows this tap completes that day, clears that day's reminders
+     * for the habit ([clear]), so they stop even when the app is closed before its check-in ends. A rebuild from the
+     * live habit list schedules them again when the check-in never landed.
      */
     fun doneTapped(context: Context, intent: Intent) {
         try {
@@ -47,12 +53,16 @@ internal object DayReminders {
             if (id == Int.MIN_VALUE) return
             val extra = NotificationStorage(context).getSavedNotificationAsJSObject(id.toString())?.optJSONObject("extra") ?: return
             if (!extra.has("habitId") || extra.optBoolean("timer") || extra.optBoolean("letGo")) return
+            val carried = JSONObject(intent.getStringExtra(LocalNotificationManager.NOTIFICATION_OBJ_INTENT_KEY) ?: return)
+                .optJSONObject("extra") ?: return
+            if (ISSUED_KEYS.any { carried.opt(it)?.toString() != extra.opt(it)?.toString() }) return
             val userId = extra.optString("userId")
             val date = extra.optString("date")
             val habitId = RecordId.of(extra.opt("habitId")) ?: return
             val row = rows(context, userId, date).firstOrNull { RecordId.of(it.opt("id")) == habitId } ?: return
             if (row.optString("state") != "done" && row.optInt("count") + 1 < row.optInt("timesPerDay", 1)) return
             clear(context, userId, date, setOf(habitId))
+        } catch (e: JSONException) {
         } catch (e: RuntimeException) {
         }
     }
