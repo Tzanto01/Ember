@@ -91,7 +91,14 @@ Publishing a notice sends the whole `notices.json` document to `PUT https://beta
    ```
 
    When updating from a version with the feedback page, start the new container before Ember drops its feedback status columns, because the old container's summary reads them. Then re-run the new `ember_dashboard.sql`, which revokes the feedback grants.
-4. Checkout: `git clone --branch v2/next <Ember repo> ~/ember-ops`. Ops deploys from `v2/next`, the same line as the rest of Ember; CI builds and tests the ops projects there, so there is no separate ops branch.
+4. Checkout: `git clone --branch main <Ember repo> ~/ember-ops`. Ops follows `main`, the branch production Ember is deployed from. The dashboard reads production's `emberdb`, so its queries and `ember_dashboard.sql` must match the schema production runs, and a rollback re-runs the grants from the matching code. `v2/next` can hold ops changes for columns production does not have yet. CI builds and tests the ops projects on every branch, so there is no separate ops branch; an ops change reaches the dashboard with the next merge to `main`.
+
+   A checkout made from `v2/next` switches once, when a release is merged to `main` (the release runbook does it before the ops grants):
+
+   ```bash
+   cd ~/ember-ops && git status --short   # must print nothing
+   git fetch origin main && git switch -C main --track origin/main
+   ```
 5. Host status timer: it writes `~/.local/state/ember-ops/status.json` every minute (free space of every local disk, the newest nightly backup in `~/backups/postgres/daily` as `nightlyBackup` and the newest pre-deploy dump in `~/backups/ember` as `backup`, each name, time and size only, deployed SHAs, container states; it needs `jq`). The container reads only that folder, read-only.
 
    ```bash
@@ -106,7 +113,7 @@ From `~/ember-ops`:
 
 ```bash
 # start or update
-git fetch origin v2/next && git merge --ff-only FETCH_HEAD && BUILD_SHA=$(git rev-parse --short HEAD) docker compose -f ops/compose.yml up -d --build
+git fetch origin main && git merge --ff-only FETCH_HEAD && BUILD_SHA=$(git rev-parse --short HEAD) docker compose -f ops/compose.yml up -d --build
 # check
 docker ps --filter name=ember-ops
 docker inspect --format '{{.State.Health.Status}}' ember-ops   # healthy

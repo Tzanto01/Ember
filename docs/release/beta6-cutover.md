@@ -3,13 +3,14 @@
 Release: `0.10.0-beta.6`, versionCode `13`. Landing note: [docs/architecture/step-3-4-landing.md](../architecture/step-3-4-landing.md).
 Previous production release: `main` at `301876e3` (beta.5, versionCode `12`).
 
+Every command runs on the homeserver as `nico`, in Bash. The APK is built there too: it has the Android SDK, JDK 21 and the beta keystore.
+
 Placeholders:
 - `<release SHA>`: the commit to deploy. It must be the head of `origin/main` before the deploy (section 6).
-- `<hosting repo>`: the checkout of the hosting project on the homeserver.
-- `<homeserver>`: the SSH target for the homeserver.
+- `<hosting repo>`: the hosting project's checkout, `~/Workspace/personal/hosting`.
 
 Owners:
-- **Nico**: makes every go call and does the steps that need him (keystore, passwords, a physical phone, a browser).
+- **Nico**: makes every go call and does the steps that need him (a physical phone, a browser, the production deploy).
 - **Agent**: runs a step only after Nico's explicit go for that step.
 
 ## Changes from the landing note
@@ -17,30 +18,51 @@ Owners:
 The landing note's cutover order does not work on this server. This runbook changes it:
 
 1. Stop `ember`, `api` and `lookout-sender` before the backup. A dump taken first loses every write made before the stop, and a rollback would lose them too.
-2. Set the two minimum versions before the deploy. Hosting `INVENTORY.md` says the server `.env` enables the `api` profile (not re-checked here). If it does, the deploy starts `api`, and `api` reads the minimums when it starts.
+2. Set the two minimum versions before the deploy. The deploy starts every profile in the server `.env` (`COMPOSE_PROFILES`, checked in section 1), and `api` reads the minimums when it starts.
 3. The bot's compose service is named `ember`, not `bot`. Its container is `ember-ember-1`.
-4. `lookout-sender` also stops during the window. It is not in the landing note. It is in the `lookout` profile, which the deploy starts too.
+4. `lookout-sender` also stops during the window. It is not in the landing note. It is in the `lookout` profile, which the deploy starts when `COMPOSE_PROFILES` names it.
 5. The APK is built and uploaded before the window but published inside it, after the backup and before the deploy (2.6). A beta.6 app talks only to a beta.6 server: it sends UUID ids, and nothing checks the server's version. Published early, `latest.json` would offer beta.6 to beta.5 phones while the old server still runs. Inside the window the API is down, so an early updater just waits offline.
 6. The deploy's `docker compose up -d --build` starts `ember`, `api` and `lookout-sender` again. Section 8 checks them rather than starting them.
+7. `tools/ember-release.sh` does not stop anything. Sections 3 and 4 stop the writers and take the dump by hand, and section 6 checks that they are still stopped before it runs the script.
 
 ## 1. Preconditions and go/no-go
 
 Owner: Nico decides, an agent checks.
 
+- [ ] **No automatic production deploy.** The autodeploy timer runs every 2 minutes and deploys a new `origin/main` at once while `~/ember-autodeploy/production.enabled` exists, without the stop, the backup or the minimum versions. Check before the merge:
+  ```bash
+  test ! -e ~/ember-autodeploy/production.enabled && echo "flag absent"
+  ```
+  Expected: `flag absent`. If the flag exists, stop here and ask Nico. Do not remove it without his go.
 - [ ] **Release SHA.** `<release SHA>` is pushed and is the head of `origin/main`. Before the merge `origin/main` is `301876e3` (beta.5). Merging to `main` is Nico's call.
 - [ ] **CI green on `<release SHA>`.** Check:
   ```bash
-  gh run list --branch <branch> --limit 3 --json headSha,conclusion,status,workflowName
+  gh run list --repo Tzanto01/Ember --commit <release SHA> --json headSha,conclusion,status,workflowName
   ```
-  The `CI` run with `headSha` equal to `<release SHA>` must show `conclusion: success`.
+  The `CI` run must show `status: completed` and `conclusion: success`.
+- [ ] **Web version.** The web bundle reports the newest version in `web/public/release-notes.json` (`X-Ember-Client: web/<version>`), and section 5 sets `WEB_MIN_VERSION` to `0.10.0-beta.6`. If the newest entry were older, every beta.6 browser would get 426. Check:
+  ```bash
+  git -C ~/ember-autodeploy/src fetch -q origin main && git -C ~/ember-autodeploy/src show <release SHA>:web/public/release-notes.json | jq -r '.[0].version'
+  ```
+  Expected: `0.10.0-beta.6`.
+- [ ] **Guide answers checked.** A reviewer read every in-app guide answer against the diff since `301876e3` and the list of wrong answers is fixed (`AGENTS.md`, "In-app guide").
 - [ ] **Restore rehearsal (S7): done.** The owner reports that the S7 test passed on a production copy: migration 2.4 s, identical row counts, all id checks 0. It was not re-run for this runbook. The script is kept for reference: `ops/s7-rehearsal.sh [report path]` from the repo root on the homeserver. It creates and then drops `ember_s7`.
-- [ ] **APK built, checked and uploaded.** Sections 2.1 to 2.5 pass. Publishing (2.6) waits for the window.
-- [ ] **Ops checkout current.** `~/ember-ops` holds the release's `ops/sql/ember_dashboard.sql`. Run `cd ~/ember-ops && git status`, then `grep -c LegacyId ops/sql/ember_dashboard.sql` (expect at least 2 after the update). The ops README says this checkout follows `v2/next`. Confirm which branch it should follow after the merge.
-- [ ] **Go, per step.** Nico has said go for: the merge to `main`, the APK publish, the maintenance stop, the backup, the server `.env` edit, the deploy, the ops grants and the start.
+- [ ] **Compose profiles.** The deploy starts the profiles the server `.env` names. Print only that line:
+  ```bash
+  grep '^COMPOSE_PROFILES=' ~/ember/.env
+  ```
+  Expected: `COMPOSE_PROFILES=api,lookout`. With `api` only, the deploy does not start `lookout-sender`; section 8 starts it.
+- [ ] **APK built and checked.** Sections 2.1 to 2.5 pass. Publishing (2.6) waits for the window.
+- [ ] **Ops checkout clean.** `~/ember-ops` has no local changes. It follows `main` from this release on (`ops/README.md`, step 4 of the setup), and section 7 switches it.
+  ```bash
+  git -C ~/ember-ops status --short
+  ```
+  Expected: no output.
+- [ ] **Go, per step.** Nico has said go for: the merge to `main`, the APK publish, the maintenance stop, the backup, the server `.env` edit, the deploy, the ops update and grants, and the start.
 
 ## 2. Publish the beta.6 APK
 
-Owner: Nico builds and signs. The hosting thread publishes. Do not publish from the Ember checkout.
+Owner: Nico, or an agent under his go, builds and signs on the homeserver. The hosting thread publishes. Do not publish from the Ember checkout.
 
 Timing: 2.1 to 2.5 before the window. 2.6 and 2.7 inside it, after section 5 and before section 6. 2.8 after section 8.
 
@@ -56,71 +78,70 @@ mkdir -p ~/ember-cutover && curl -sS https://beta.ember-glow.app/download/latest
 
 Expected: `versionCode` 12, `versionName` `0.10.0-beta.5`.
 
-### 2.2 Set the APK size
+### 2.2 APK size on the download page
 
-Owner: Nico (or an agent in the release checkout).
-
-`web/src/lib/downloads.ts` holds `sizeMb` (now `4.5`). The value is part of the web bundle, so it must be right before the build:
-
-1. Build once (2.3) and measure the APK with `stat -c %s`.
-2. Set `sizeMb` to the size in MB, one decimal. Commit it. This is part of `<release SHA>`.
-3. Build again from the final commit and publish that APK.
+Nothing to set. The download page reads the version and size from the published `latest.json` when it opens (`web/src/lib/downloads.ts`), so one build is enough. Until 2.6 it shows beta.5's values, after 2.6 beta.6's.
 
 ### 2.3 Build the web bundle and the APK
 
-Owner: Nico, on his build machine. Needs the Android SDK, JDK 21 and the beta keystore.
+Owner: Nico, or an agent under his go, on the homeserver.
 
-Prerequisites:
-- `web/.env.mobile` is tracked in git. It must define `VITE_API_BASE` and `VITE_WEB_ORIGIN`. The vite config refuses a mobile build without them. Nobody has read its contents for this runbook. Check that it holds only public URLs.
-- Signing properties go in `~/.gradle/gradle.properties` (outside the repo) or in `ORG_GRADLE_PROJECT_<name>` variables:
-  - `emberUploadStoreFile`: path to the beta keystore.
-  - `emberUploadStorePasswordFile`: a file outside the repo, mode 600, holding the store password. It also supplies the key password.
-  - `emberUploadKeyAlias`: the beta key alias.
-- Use the same beta key as beta.5. Android refuses an update signed with another key.
+The beta key is the one beta.5 was signed with. Android refuses an update signed with another key. The signing properties are passed as `ORG_GRADLE_PROJECT_<name>` variables. They hold paths and the alias, never a password: Gradle reads the password from the file, and it also serves as the key password (`mobile/android/app/build.gradle`). Nobody prints the keystore or the password file.
+
+`web/.env.mobile` (tracked) sets `VITE_API_BASE` and `VITE_WEB_ORIGIN`. The vite config refuses a mobile build without them, and the publish script (2.6) refuses an APK whose bundle does not name `https://beta.ember-glow.app`.
+
+Build from a clean clone of `<release SHA>`, never from a working checkout:
 
 ```bash
-cd <release checkout>/web
-bun install --frozen-lockfile
-bun --bun run build:mobile
-bunx --bun cap sync android
+REL=$(mktemp -d ~/ember-apk-build.XXXX)
+git clone -q https://github.com/Tzanto01/Ember.git "$REL/src"
+git -C "$REL/src" checkout -q <release SHA>
 
-cd <release checkout>/mobile/android
-./gradlew --no-daemon assembleBetaRelease -PemberVersionCode=13 -PemberVersionName=0.10.0-beta.6
+cd "$REL/src/web"
+bun install --frozen-lockfile
+nice -n 15 bun --bun run build:mobile
+bun run cap:sync
+
+cd "$REL/src/mobile/android"
+ORG_GRADLE_PROJECT_emberUploadStoreFile="$HOME/.config/ember-signing/ember-beta.jks" \
+ORG_GRADLE_PROJECT_emberUploadStorePasswordFile="$HOME/.config/ember-signing/password" \
+ORG_GRADLE_PROJECT_emberUploadKeyAlias=ember-beta \
+nice -n 15 ./gradlew --no-daemon --max-workers=2 assembleBetaRelease -PemberVersionCode=13 -PemberVersionName=0.10.0-beta.6
+
+ls app/build/outputs/apk/beta/release/
+mkdir -p ~/ember-apk-staging
+cp app/build/outputs/apk/beta/release/app-beta-release.apk ~/ember-apk-staging/ember-beta-0.10.0-beta.6.apk
 ```
 
-Expected: the web build ends without error, and the Gradle build ends with `BUILD SUCCESSFUL`. The APK is under `mobile/android/app/build/outputs/apk/beta/release/`. Run `ls` there to get the file name.
+Expected: the web build ends without error, Gradle ends with `BUILD SUCCESSFUL`, and `ls` shows `app-beta-release.apk` (the Android Gradle plugin's default name for module `app`, flavor `beta`, type `release`; if `ls` shows another name, copy that file). A Gradle error "Release signing is not set up" names the missing property.
 
-The keystore and password properties are read from Gradle properties (section above), so keep them off the command line.
+After 2.4 passes, remove the build folder: `rm -rf "$REL"`.
 
-### 2.4 Check the APK before upload
+### 2.4 Check the APK
 
-Owner: Nico or an agent with the SDK.
+Owner: Nico or an agent (read-only).
 
 ```bash
 BT=$(ls -d "$HOME"/Android/Sdk/build-tools/* | sort -V | tail -1)
-APK=<path to the built beta APK>
+APK=~/ember-apk-staging/ember-beta-0.10.0-beta.6.apk
 "$BT/aapt2" dump badging "$APK" | head -1
-"$BT/apksigner" verify --print-certs "$APK"
+for f in "$APK" ~/preview/downloads/ember/ember-beta-0.10.0-beta.5.apk; do
+  "$BT/apksigner" verify --print-certs "$f" | grep 'certificate SHA-256 digest'
+done
 sha256sum "$APK"
 stat -c %s "$APK"
 ```
 
 Expected:
 - package `app.ember.habits`, `versionCode='13'`, `versionName='0.10.0-beta.6'`;
-- the signer SHA-256 equal to beta.5's (the publish script prints it; compare with `apksigner verify --print-certs` on the beta.5 file);
-- the size you wrote into `sizeMb`.
+- two identical `certificate SHA-256 digest` lines: beta.6 is signed with beta.5's key;
+- a SHA-256 and a size to compare in 2.7.
 
-### 2.5 Upload to the homeserver
+### 2.5 Staging copy
 
-Owner: Nico gives the go. An agent or Nico transfers the file.
+The build in 2.3 already put the APK at `~/ember-apk-staging/ember-beta-0.10.0-beta.6.apk`, outside the publish folder. Nothing to transfer.
 
-`scp` is blocked on the dev machine. Use the base64 transfer that `homeserver-deploy` uses (`Send-RemoteFile` in `Deploy.ps1`): send the file in chunks over ssh, then compare SHA-256 on both sides. Target path, outside the publish folder:
-
-```
-~/ember-apk-staging/ember-beta-0.10.0-beta.6.apk
-```
-
-Check: `sha256sum ~/ember-apk-staging/ember-beta-0.10.0-beta.6.apk` on the homeserver matches the local value from 2.4.
+Only if the APK was built on another machine: `scp` is blocked on the dev machine, so use the base64 transfer that `homeserver-deploy` uses (`Send-RemoteFile` in `Deploy.ps1`) to that path, then check that `sha256sum` matches on both sides.
 
 ### 2.6 Publish
 
@@ -198,7 +219,13 @@ sha256sum "$dump"
 docker exec -i homeserver-postgres pg_restore --list < "$dump" > /dev/null && echo "dump lists OK"
 ```
 
-Expected: a non-empty file, a SHA-256 to write in the cutover log, and `dump lists OK`. If the container has no stdin path for `pg_restore --list`, run it on the host with the same file.
+Expected: a non-empty file, a SHA-256 to write in the cutover log, and `dump lists OK`. If the `pg_restore --list` line fails although the file is non-empty, list it from inside the container instead:
+
+```bash
+docker cp "$dump" homeserver-postgres:/tmp/emberdb-check.dump
+docker exec homeserver-postgres pg_restore --list /tmp/emberdb-check.dump > /dev/null && echo "dump lists OK"
+docker exec homeserver-postgres rm -f /tmp/emberdb-check.dump
+```
 
 Keep the dump in `~/backups/ember-cutover/` until beta.7 ships. Do not keep it in `~/backups/ember/`: the config repo's `backup/server/pg_backup.sh` deletes `emberdb-*.dump` there after 35 days. Whether Proton Drive mirrors the new folder is not verified.
 
@@ -233,13 +260,23 @@ Why web too: a browser keeps running the beta.5 bundle that its service worker c
 
 ## 6. Deploy
 
-Owner: the hosting production route, run by Nico or an agent under go.
+Owner: Nico runs it. The hosting README says the auto-mode classifier refuses production deploys from an agent.
 
 ### 6.1 Production route (preferred)
 
-On the homeserver, in `<hosting repo>`:
+First check that the writers are still stopped. The script itself stops nothing, and a writer that came back would write after the dump.
 
 ```bash
+cd ~/ember
+docker compose --profile api --profile lookout ps --status running --services ember api lookout-sender
+```
+
+Expected: no output. If a service is listed, repeat section 3 and section 4 before going on.
+
+Then, in `<hosting repo>`:
+
+```bash
+cd ~/Workspace/personal/hosting
 tools/ember-release.sh <release SHA>
 ```
 
@@ -252,7 +289,9 @@ What the script does, in order:
 
 Expected last line: `production live on <short SHA>`. The log is `~/ember-autodeploy/logs/production-<short SHA>.log`.
 
-The script does not stop `api` or `ember`. Section 3 must already be done.
+The script and the autodeploy each take one more dump into `~/backups/ember/`. With the writers stopped they match the dump from section 4; the section 4 dump stays the one to restore. The shim runs the bot tests before it ships (`Tests` in `deploy.ps1`), so the window lasts at least as long as those tests.
+
+If the script fails, the writers stay stopped. Do not start them. Give Nico its output and the autodeploy log; he decides between a fix and re-run and section 10.
 
 ### 6.2 The shim, for reference
 
@@ -285,18 +324,32 @@ Expected: `20261130090000_UseUuidIds`, then `uuid`.
 
 The migrator's output is printed by `tools/ember-release.sh` (the container is `--rm`). Logs of the bot are in `docker logs ember-ember-1`. Whether EF logs "Applying migration" at the bot's log level is not verified. The history table is the reliable check.
 
-## 7. Ops grants
+## 7. Ops update and grants
 
-Owner: an agent under go, or Nico. Run from the ops checkout (the repo root that holds `ops/sql/ember_dashboard.sql`):
+Owner: an agent under go, or Nico.
+
+The ops checkout `~/ember-ops` follows `main` from this release on (`ops/README.md`). Until now it followed `v2/next`, so switch it once, then check that it is on the release:
+
+```bash
+cd ~/ember-ops
+git status --short
+git fetch origin main && git switch -C main --track origin/main
+git rev-parse HEAD
+grep -c LegacyId ops/sql/ember_dashboard.sql
+```
+
+Expected: `git status` prints nothing, `git rev-parse` prints `<release SHA>`, and the `grep` count is at least 2. On a later release only `git fetch origin main && git merge --ff-only FETCH_HEAD` is needed.
+
+Then the grants, then the container from the same code:
 
 ```bash
 cd ~/ember-ops
 DASH_PW="$(cat ~/.config/ember-ops/ember_dashboard)" docker exec -i -e DASH_PW homeserver-postgres psql -U finvarex -d emberdb -f - < ops/sql/ember_dashboard.sql
-docker restart ember-ops
+BUILD_SHA=$(git rev-parse --short HEAD) docker compose -f ops/compose.yml up -d --build
 docker inspect --format '{{.State.Health.Status}}' ember-ops
 ```
 
-Expected: the script prints one line and no error. The container health becomes `healthy` after its start period (about 30 seconds).
+Expected: the grant script prints one line and no error. The container health becomes `healthy` after its start period (about 30 seconds; repeat the last line until it does).
 
 Check that the dashboard role cannot read `LegacyId`:
 
@@ -357,6 +410,7 @@ Owner: Nico, except where noted. Run it on the production site, `https://beta.em
 | Widget on beta.6 | Check in from the home screen widget on the beta.6 APK | Nico, on the phone |
 | Old APK gets the update screen | Open the beta.5 app. It shows the update screen. Its offline edits are still there. The gate check in section 8 covers the server side. | Nico, on the phone |
 | Browser still on beta.5 | Open the site in a browser that has the beta.5 bundle. The next visit or refresh reloads it into beta.6 without the prompt. | Nico, in a browser |
+| Download page | Open `/download` in a desktop browser. It shows "Version 0.10.0-beta.6" and the size from `latest.json` in MB. | An agent or Nico |
 
 If any check fails, stop and go to section 10 only with Nico's go.
 
@@ -394,8 +448,9 @@ Read this before section 3.
    SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'emberdb';
    SQL
    ```
-   Then, with `<owner>` set to that name:
+   Then, with `<owner>` set to that name and `dump` set to the newest section 4 dump:
    ```bash
+   dump=$(ls -t ~/backups/ember-cutover/emberdb-*-pre-beta6.dump | head -1); echo "$dump"
    docker exec homeserver-postgres dropdb -U finvarex --force emberdb
    docker exec homeserver-postgres createdb -U finvarex -O <owner> emberdb
    docker cp "$dump" homeserver-postgres:/tmp/emberdb-restore.dump
@@ -403,7 +458,14 @@ Read this before section 3.
    docker exec homeserver-postgres rm -f /tmp/emberdb-restore.dump
    ```
    Expected: `pg_restore` exits 0. `LookoutDiagnostics` data stays empty (it was excluded from the dump). Check the restored rows with the same aggregate checks as S7.
-4. **Re-run the ops grants** from the checkout that matches the restored code, as in section 7. Then `docker restart ember-ops`.
+4. **Re-run the ops grants** from the code that matches the restored database, then rebuild the dashboard from it:
+   ```bash
+   cd ~/ember-ops
+   git switch --detach 301876e3
+   DASH_PW="$(cat ~/.config/ember-ops/ember_dashboard)" docker exec -i -e DASH_PW homeserver-postgres psql -U finvarex -d emberdb -f - < ops/sql/ember_dashboard.sql
+   BUILD_SHA=$(git rev-parse --short HEAD) docker compose -f ops/compose.yml up -d --build
+   ```
+   After the forward fix reaches `main`, `git switch main` and section 7 bring it back.
 5. **Redeploy `301876e3`.** Use the shim as in 6.2, with `<release SHA>` replaced by `301876e3`. Do not use `ember-release.sh` or the autodeploy timer for this (they refuse a rollback). Then record the live version:
    ```bash
    echo 301876e > ~/ember/DEPLOYED_SHA
@@ -437,11 +499,12 @@ Read this before section 3.
 
 ## Not verified in this runbook
 
-- The live server `.env`: whether `COMPOSE_PROFILES` contains `api` and `lookout`. Hosting `INVENTORY.md` says `api,lookout` in one place and `api` in another.
+- The live `COMPOSE_PROFILES` value. Hosting `INVENTORY.md` says `api,lookout` in one place and `api` in another; section 1 prints it.
 - That the dump's `pg_restore --list` works with stdin through `docker exec -i` (not run).
 - That the bot log shows "Applying migration" (the history table is used instead).
 - How the beta.5 server answers a UUID on an int route.
 - That `sh` exists in the `ember-api-1` image.
 - Whether Proton Drive mirrors `~/backups/ember-cutover/`.
-- The exact APK file name in the Gradle output folder.
-- The contents of `web/.env.mobile` (tracked in git; not read).
+- The APK file name `app-beta-release.apk`: the Gradle default, not built for this runbook; 2.3 lists the folder.
+- The contents of `web/.env.mobile` (tracked in git; not read). The publish script checks that the bundle names the production origin.
+- That `git switch -C main --track origin/main` in `~/ember-ops` keeps the `ops-status` timer working: its unit files are symlinks into the checkout and exist on `main` too.
