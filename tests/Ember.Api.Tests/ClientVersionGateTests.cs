@@ -22,9 +22,9 @@ public class ClientVersionGateTests(PostgresFixture postgres) : ApiTestBase(post
     }
 
     [DockerFact]
-    public async Task An_android_app_below_the_minimum_is_told_to_update_on_every_api_route_in_a_body_the_app_can_read()
+    public async Task An_android_app_below_the_minimum_is_told_to_update_on_data_routes_in_a_body_the_app_can_read()
     {
-        foreach (var url in new[] { "/api/me", "/api/habits", "/api/auth/antiforgery", "/api/no-such-route" })
+        foreach (var url in new[] { "/api/habits", "/api/me/today-order", "/api/no-such-route" })
         {
             var response = await Send(url, "android/0.10.0-beta.5", "https://localhost");
 
@@ -35,10 +35,22 @@ public class ClientVersionGateTests(PostgresFixture postgres) : ApiTestBase(post
     }
 
     [DockerFact]
+    public async Task An_old_android_app_still_reaches_sign_in_and_its_account_so_it_can_offer_the_in_app_update()
+    {
+        await (await Send("/api/me", "android/0.10.0-beta.5")).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
+        (await Send("/api/auth/antiforgery", "android/0.10.0-beta.5")).StatusCode.Should().NotBe(HttpStatusCode.UpgradeRequired);
+
+        var patch = new HttpRequestMessage(HttpMethod.Patch, "/api/me") { Content = new StringContent("{}") };
+        patch.Headers.Add("X-Ember-Client", "android/0.10.0-beta.5");
+        await (await Host.NewClient().Http.SendAsync(patch)).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+    }
+
+    [DockerFact]
     public async Task A_web_build_below_its_own_minimum_is_told_to_update_while_an_android_app_is_held_to_the_android_minimum()
     {
         await (await Send("/api/habits", "web/0.10.0-beta.5")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
-        await (await Send("/api/me", "android/0.10.0-beta.6")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+        await (await Send("/api/me", "web/0.10.0-beta.5")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+        await (await Send("/api/habits", "android/0.10.0-beta.6")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
         await (await Send("/api/me", "web/0.10.0-beta.6")).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
     }
 

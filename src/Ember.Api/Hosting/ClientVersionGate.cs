@@ -18,7 +18,9 @@ internal sealed class ClientVersionSettings
 /// Answers every <c>/api</c> request whose <see cref="AuthSessions.ClientHeader"/> names an Android app or web build below
 /// its platform's <see cref="ClientVersionSettings.MinVersion"/> with 426 <c>update_required</c>, before rate limits and
 /// authentication. Discord clients, requests without exactly one readable header or version, everything outside <c>/api</c>,
-/// and every request from a platform whose minimum is unset pass unchanged.
+/// and every request from a platform whose minimum is unset pass unchanged. An old Android app still reaches sign-in
+/// (<c>/api/auth</c>) and <c>GET /api/me</c>: apps before 0.10.0-beta.6 have no update screen and offer their in-app update
+/// only once signed in, so without these two they would show "can't be reached" and never offer the update.
 /// </summary>
 internal sealed class ClientVersionGate(RequestDelegate next, IOptionsMonitor<ClientVersionSettings> settings)
 {
@@ -41,15 +43,23 @@ internal sealed class ClientVersionGate(RequestDelegate next, IOptionsMonitor<Cl
     }
 
     public Task InvokeAsync(HttpContext http)
-        => _minimums.Count > 0 && http.Request.Path.StartsWithSegments("/api") && IsBelow(http.Request)
+        => _minimums.Count > 0 && http.Request.Path.StartsWithSegments("/api") && BelowPlatform(http.Request) is { } platform
+            && !ReachesUpdateOffer(platform, http.Request)
             ? Problems.UpdateRequired().ExecuteAsync(http)
             : next(http);
 
     private static AppVersion? ParseMinimum(string? value) => AppVersion.TryParse(value?.Trim(), out var version) ? version : null;
 
-    private bool IsBelow(HttpRequest request)
+    private static bool ReachesUpdateOffer(string platform, HttpRequest request)
+        => platform == "android"
+            && (request.Path.StartsWithSegments("/api/auth")
+                || (HttpMethods.IsGet(request.Method) && request.Path.Equals("/api/me", StringComparison.OrdinalIgnoreCase)));
+
+    private string? BelowPlatform(HttpRequest request)
         => request.Headers.TryGetValue(AuthSessions.ClientHeader, out var values) && values.Count == 1
             && AuthSessions.ParseClient(values[0]) is var (platform, version)
             && _minimums.TryGetValue(platform, out var minimum)
-            && AppVersion.TryParse(version, out var app) && app.CompareTo(minimum) < 0;
+            && AppVersion.TryParse(version, out var app) && app.CompareTo(minimum) < 0
+                ? platform
+                : null;
 }
