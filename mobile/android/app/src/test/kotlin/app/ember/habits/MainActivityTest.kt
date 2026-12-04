@@ -400,21 +400,39 @@ class MainActivityTest {
         val webView = app.get().bridge.webView
         app.pause().stop()
 
-        repeat(2) {
+        for ((i, readyAfterResumeMs) in listOf(250L, 20L).withIndex()) {
             shadowOf(webView).clearWasInvalidated()
-            app.restart().start().resume()
+            app.restart()
+            ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+            app.start().resume()
             shadowOf(Looper.getMainLooper()).idle()
-            assertTrue("redrawn on return ${it + 1}", shadowOf(webView).wasInvalidated())
+            assertTrue("redrawn on return ${i + 1}", shadowOf(webView).wasInvalidated())
 
-            ShadowSystemClock.advanceBy(Duration.ofMillis(450))
+            ShadowSystemClock.advanceBy(Duration.ofMillis(readyAfterResumeMs))
             shadowOf(webView).clearWasInvalidated()
             Shadow.extract<VisualStateWebView>(webView).ready()
             shadowOf(Looper.getMainLooper()).idle()
-            assertTrue("redrawn once ready on return ${it + 1}", shadowOf(webView).wasInvalidated())
+            assertTrue("redrawn once ready on return ${i + 1}", shadowOf(webView).wasInvalidated())
             app.pause().stop()
         }
 
-        assertEquals(List(2) { "resume_visual ms=450" }, events().filter { it.startsWith("resume_visual") })
+        assertEquals(listOf("resume_visual ms=450"), events().filter { it.startsWith("resume_visual") })
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aReturnsVisualStateArrivingAfterALaterReturnIsNotRecorded() {
+        val app = start(launcher()).start().resume().visible()
+        app.pause().stop()
+
+        app.restart().start().resume().pause().stop()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(5_000))
+        app.restart().start().resume()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(300))
+        Shadow.extract<VisualStateWebView>(app.get().bridge.webView).ready()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf("resume_visual ms=300"), events().filter { it.startsWith("resume_visual") })
     }
 
     @Test
