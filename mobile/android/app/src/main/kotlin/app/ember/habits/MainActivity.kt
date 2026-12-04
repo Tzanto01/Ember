@@ -39,6 +39,7 @@ class MainActivity : BridgeActivity() {
     private var createdAt = 0L
     private var pageLoaded = false
     private var committed = false
+    private var returns = 0
     private var touched = false
     private val launches by lazy { RecordFile.launches(applicationContext) }
 
@@ -132,12 +133,20 @@ class MainActivity : BridgeActivity() {
         }
     }
 
-    /** On every return from the background, nudges the WebView to redraw and records when its visual state was ready. */
+    /**
+     * On every return from the background, nudges the WebView to redraw and records when its visual state was ready,
+     * only when that took at least [SLOW_RETURN_MS] and no later return superseded it, so returns don't crowd the
+     * launch log.
+     */
     override fun onRestart() {
         super.onRestart()
         val returnedAt = SystemClock.elapsedRealtime()
+        val generation = ++returns
         val webView = bridge?.webView ?: return
-        nudgeRedraw(webView) { record(LaunchEvents.resumeVisual(SystemClock.elapsedRealtime() - returnedAt)) }
+        nudgeRedraw(webView) {
+            val ms = SystemClock.elapsedRealtime() - returnedAt
+            if (generation == returns && ms >= SLOW_RETURN_MS) record(LaunchEvents.resumeVisual(ms))
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -248,6 +257,7 @@ class MainActivity : BridgeActivity() {
     companion object {
         internal const val ACTION_OPEN_MOMENT = "app.ember.habits.OPEN_MOMENT"
         internal const val RENDERER_RETRY_WINDOW_MS = 30_000L
+        internal const val SLOW_RETURN_MS = 250L
         internal const val LOG_TAG = "EmberLaunch"
         private const val MAX_LOGGED_LENGTH = 120
 
