@@ -22,6 +22,7 @@ class LaunchEventsTest {
                 add(LaunchEvents.visualState(ms))
                 add(LaunchEvents.firstDraw(ms))
                 add(LaunchEvents.firstTouch(ms))
+                add(LaunchEvents.resumeVisual(ms))
             }
             for (crashed in listOf(true, false, null)) for (priority in listOf(0, 2, null, -1)) {
                 RendererThen.entries.forEach { add(LaunchEvents.rendererGone(crashed, priority, it)) }
@@ -56,6 +57,7 @@ class LaunchEventsTest {
             "visual_state( ms=$INT)?",
             "first_draw( ms=$INT)?",
             "first_touch( ms=$INT)?",
+            "resume_visual( ms=$INT)?",
             "renderer_gone( crashed=$BOOL)?( priority=$INT)?( then=(recreate|finish|none))?",
             "route_ignored( reason=(restoring|no_bridge|from_history|rejected))?",
             "destroy( finishing=$BOOL)?( config_change=$BOOL)?",
