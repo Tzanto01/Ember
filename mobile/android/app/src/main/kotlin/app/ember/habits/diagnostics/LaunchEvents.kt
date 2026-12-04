@@ -76,6 +76,8 @@ internal object LaunchEvents {
 
     fun firstTouch(ms: Long) = event("first_touch", "ms" to int(ms))
 
+    fun resumeVisual(ms: Long) = event("resume_visual", "ms" to int(ms))
+
     fun rendererGone(crashed: Boolean?, priority: Int?, then: RendererThen) = event(
         "renderer_gone",
         "crashed" to crashed?.toString(),
