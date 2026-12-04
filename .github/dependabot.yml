@@ -8,6 +8,11 @@ updates:
     target-branch: "v2/next"
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
     groups:
       efcore:
         patterns:
@@ -44,3 +49,6 @@ updates:
     target-branch: "v2/next"
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
