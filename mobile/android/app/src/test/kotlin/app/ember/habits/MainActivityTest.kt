@@ -48,7 +48,8 @@ import java.time.Duration
  * How launches reach the web app: a moment door on a cold start is the pending launch action, on a warm one an
  * `openMoment` event; a validated widget tap is a `widgetTap` event; replayed, restored and foreign launches do
  * nothing; a dead WebView renderer recreates the activity once and then gives up; the launch log names extras but
- * never their values; the WebView fills with Ember's background before content; the on-device launch log records the
+ * never their values; the WebView fills with Ember's background before content and is redrawn on every return to the
+ * foreground and every window focus gain; the on-device launch log records the
  * diagnostics vocabulary, including when the first page became visible, drew and was first touched. Runs the real Capacitor bridge, so the web app's side is a listener on the EmberWidget plugin.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -393,6 +394,61 @@ class MainActivityTest {
     }
 
     @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun everyReturnToTheForegroundRedrawsTheWebViewAndRecordsWhenItsStateIsReady() {
+        val app = start(launcher()).start().resume().visible()
+        val webView = app.get().bridge.webView
+        app.pause().stop()
+
+        for ((i, readyAfterResumeMs) in listOf(250L, 20L).withIndex()) {
+            shadowOf(webView).clearWasInvalidated()
+            app.restart()
+            ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+            app.start().resume()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue("redrawn on return ${i + 1}", shadowOf(webView).wasInvalidated())
+
+            ShadowSystemClock.advanceBy(Duration.ofMillis(readyAfterResumeMs))
+            shadowOf(webView).clearWasInvalidated()
+            Shadow.extract<VisualStateWebView>(webView).ready()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue("redrawn once ready on return ${i + 1}", shadowOf(webView).wasInvalidated())
+            app.pause().stop()
+        }
+
+        assertEquals(listOf("resume_visual ms=450"), events().filter { it.startsWith("resume_visual") })
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aReturnsVisualStateArrivingAfterALaterReturnIsNotRecorded() {
+        val app = start(launcher()).start().resume().visible()
+        app.pause().stop()
+
+        app.restart().start().resume().pause().stop()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(5_000))
+        app.restart().start().resume()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(300))
+        Shadow.extract<VisualStateWebView>(app.get().bridge.webView).ready()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf("resume_visual ms=300"), events().filter { it.startsWith("resume_visual") })
+    }
+
+    @Test
+    fun everyWindowFocusGainRedrawsTheWebView() {
+        val activity = start(launcher()).start().resume().visible().get()
+
+        repeat(2) {
+            activity.onWindowFocusChanged(false)
+            shadowOf(activity.bridge.webView).clearWasInvalidated()
+            activity.onWindowFocusChanged(true)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue("redrawn on focus ${it + 1}", shadowOf(activity.bridge.webView).wasInvalidated())
+        }
+    }
+
+    @Test
     fun theFirstTouchRecordsOnlyItsTimeAndOnlyOnce() {
         val activity = start(launcher()).start().resume().visible().get()
 
@@ -463,5 +519,9 @@ class VisualStateWebView : ShadowWebView() {
         pending.add(requestId to callback)
     }
 
-    fun ready() = pending.forEach { (id, callback) -> callback.onComplete(id) }
+    fun ready() {
+        val ready = pending.toList()
+        pending.clear()
+        ready.forEach { (id, callback) -> callback.onComplete(id) }
+    }
 }

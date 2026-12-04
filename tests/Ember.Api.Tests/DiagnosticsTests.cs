@@ -107,7 +107,9 @@ public class DiagnosticsVocabularyTests
     [InlineData("first_draw ms=0")]
     [InlineData("first_touch ms=3100")]
     [InlineData("first_touch")]
-    public void The_cold_start_presentation_events_are_accepted(string name) => ErrorsWithEvent(name).Should().BeEmpty();
+    [InlineData("resume_visual ms=450")]
+    [InlineData("resume_visual")]
+    public void The_presentation_events_are_accepted(string name) => ErrorsWithEvent(name).Should().BeEmpty();
 
     [Theory]
     [InlineData("first_paint ms=412")]
@@ -115,6 +117,8 @@ public class DiagnosticsVocabularyTests
     [InlineData("first_touch x=123 ms=3100")]
     [InlineData("first_touch ms=31.5")]
     [InlineData("visual_state ms=1234567890")]
+    [InlineData("resume_visual ms=450 x=1")]
+    [InlineData("resume_visual ms=-1")]
     public void Anything_else_about_them_is_refused(string name) => ErrorsWithEvent(name).Should().ContainKey("launches[0].event");
 }
 

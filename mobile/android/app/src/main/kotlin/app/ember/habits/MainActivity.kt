@@ -39,7 +39,7 @@ class MainActivity : BridgeActivity() {
     private var createdAt = 0L
     private var pageLoaded = false
     private var committed = false
-    private var focused = false
+    private var returns = 0
     private var touched = false
     private val launches by lazy { RecordFile.launches(applicationContext) }
 
@@ -95,14 +95,13 @@ class MainActivity : BridgeActivity() {
     }
 
     /**
-     * On the first page commit after create, asks [webView] to redraw now, again once its visual state is ready, and
-     * records when that state was ready and when the window first drew a frame after the commit, the nudged one
-     * included. Records are written after the frame, never inside its draw pass.
+     * On the first page commit after create, nudges [webView] to redraw ([nudgeRedraw]) and records when its visual
+     * state was ready and when the window first drew a frame after the commit, the nudged one included. Records are
+     * written after the frame, never inside its draw pass.
      */
     private fun presentFirstCommit(webView: WebView) {
         if (committed) return
         committed = true
-        webView.postInvalidate()
         webView.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {
                 private var drawn = false
@@ -118,19 +117,41 @@ class MainActivity : BridgeActivity() {
                 }
             },
         )
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)) {
-            WebViewCompat.postVisualStateCallback(webView, 0L) {
-                record(LaunchEvents.visualState(sinceCreate()))
-                webView.postInvalidate()
-            }
+        nudgeRedraw(webView) { record(LaunchEvents.visualState(sinceCreate())) }
+    }
+
+    /**
+     * Asks [webView] to redraw now and again once its visual state is ready, then runs [ready]. A WebView coming back
+     * to the foreground can otherwise show only its background until something else invalidates it.
+     */
+    private fun nudgeRedraw(webView: WebView, ready: () -> Unit) {
+        webView.postInvalidate()
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)) return
+        WebViewCompat.postVisualStateCallback(webView, 0L) {
+            ready()
+            webView.postInvalidate()
+        }
+    }
+
+    /**
+     * On every return from the background, nudges the WebView to redraw and records when its visual state was ready,
+     * only when that took at least [SLOW_RETURN_MS] and no later return superseded it, so returns don't crowd the
+     * launch log.
+     */
+    override fun onRestart() {
+        super.onRestart()
+        val returnedAt = SystemClock.elapsedRealtime()
+        val generation = ++returns
+        val webView = bridge?.webView ?: return
+        nudgeRedraw(webView) {
+            val ms = SystemClock.elapsedRealtime() - returnedAt
+            if (generation == returns && ms >= SLOW_RETURN_MS) record(LaunchEvents.resumeVisual(ms))
         }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus || focused) return
-        focused = true
-        bridge?.webView?.postInvalidate()
+        if (hasFocus) bridge?.webView?.postInvalidate()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -236,6 +257,7 @@ class MainActivity : BridgeActivity() {
     companion object {
         internal const val ACTION_OPEN_MOMENT = "app.ember.habits.OPEN_MOMENT"
         internal const val RENDERER_RETRY_WINDOW_MS = 30_000L
+        internal const val SLOW_RETURN_MS = 250L
         internal const val LOG_TAG = "EmberLaunch"
         private const val MAX_LOGGED_LENGTH = 120
 
