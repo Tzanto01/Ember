@@ -88,7 +88,7 @@ Owner: Nico, or an agent under his go, on the homeserver.
 
 The beta key is the one beta.5 was signed with. Android refuses an update signed with another key. The signing properties are passed as `ORG_GRADLE_PROJECT_<name>` variables. They hold paths and the alias, never a password: Gradle reads the password from the file, and it also serves as the key password (`mobile/android/app/build.gradle`). Nobody prints the keystore or the password file.
 
-`web/.env.mobile` (tracked) sets `VITE_API_BASE` and `VITE_WEB_ORIGIN`. The vite config refuses a mobile build without them, and the publish script (2.6) refuses an APK whose bundle does not name `https://beta.ember-glow.app`.
+`web/.env.mobile` (tracked) sets `VITE_API_BASE` and `VITE_WEB_ORIGIN` to the placeholder `https://ember.invalid`. The release build overrides both with `https://beta.ember-glow.app` from the environment, which Vite ranks above `.env` files. The publish script (2.6) refuses an APK whose bundle does not name `https://beta.ember-glow.app`.
 
 Build from a clean clone of `<release SHA>`, never from a working checkout:
 
@@ -99,7 +99,7 @@ git -C "$REL/src" checkout -q <release SHA>
 
 cd "$REL/src/web"
 bun install --frozen-lockfile
-nice -n 15 bun --bun run build:mobile
+VITE_API_BASE=https://beta.ember-glow.app VITE_WEB_ORIGIN=https://beta.ember-glow.app nice -n 15 bun --bun run build:mobile
 bun run cap:sync
 
 cd "$REL/src/mobile/android"
@@ -334,12 +334,12 @@ The ops checkout `~/ember-ops` follows `main` from this release on (`ops/README.
 ```bash
 cd ~/ember-ops
 git status --short
-git fetch origin main && git switch -C main --track origin/main
+git fetch https://github.com/Tzanto01/Ember.git main && git switch -C main FETCH_HEAD
 git rev-parse HEAD
-grep -c LegacyId ops/sql/ember_dashboard.sql
+grep -o LegacyId ops/sql/ember_dashboard.sql | wc -l
 ```
 
-Expected: `git status` prints nothing, `git rev-parse` prints `<release SHA>`, and the `grep` count is at least 2. On a later release only `git fetch origin main && git merge --ff-only FETCH_HEAD` is needed.
+Expected: `git status` prints nothing, `git rev-parse` prints `<release SHA>`, and the count is at least 2. The checkout's `origin` is the local main checkout, which can lag behind GitHub, so fetch from GitHub. On a later release only `git fetch https://github.com/Tzanto01/Ember.git main && git merge --ff-only FETCH_HEAD` is needed.
 
 Then the grants, then the container from the same code:
 
