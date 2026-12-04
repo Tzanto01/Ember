@@ -62,6 +62,7 @@ internal static partial class DiagnosticsValidation
         ["visual_state"] = [("ms", Int)],
         ["first_draw"] = [("ms", Int)],
         ["first_touch"] = [("ms", Int)],
+        ["resume_visual"] = [("ms", Int)],
         ["renderer_gone"] = [("crashed", Bool), ("priority", Int), ("then", OneOf("recreate", "finish", "none"))],
         ["route_ignored"] = [("reason", OneOf("restoring", "no_bridge", "from_history", "rejected"))],
         ["destroy"] = [("finishing", Bool), ("config_change", Bool)],
