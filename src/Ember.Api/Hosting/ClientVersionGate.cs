@@ -19,8 +19,9 @@ internal sealed class ClientVersionSettings
 /// its platform's <see cref="ClientVersionSettings.MinVersion"/> with 426 <c>update_required</c>, before rate limits and
 /// authentication. Discord clients, requests without exactly one readable header or version, everything outside <c>/api</c>,
 /// and every request from a platform whose minimum is unset pass unchanged. An old Android app still reaches sign-in
-/// (<c>/api/auth</c>) and <c>GET /api/me</c>: apps before 0.10.0-beta.6 have no update screen and offer their in-app update
-/// only once signed in, so without these two they would show "can't be reached" and never offer the update.
+/// (<c>/api/auth</c>), <c>GET /api/me</c> and <c>POST /api/me/consent</c> (it sends the server's current policy version):
+/// apps before 0.10.0-beta.6 have no update screen and offer their in-app update only inside the signed-in shell, past the
+/// consent step, so without these they would show "can't be reached" and never offer the update.
 /// </summary>
 internal sealed class ClientVersionGate(RequestDelegate next, IOptionsMonitor<ClientVersionSettings> settings)
 {
@@ -53,7 +54,8 @@ internal sealed class ClientVersionGate(RequestDelegate next, IOptionsMonitor<Cl
     private static bool ReachesUpdateOffer(string platform, HttpRequest request)
         => platform == "android"
             && (request.Path.StartsWithSegments("/api/auth")
-                || (HttpMethods.IsGet(request.Method) && request.Path.Equals("/api/me", StringComparison.OrdinalIgnoreCase)));
+                || (HttpMethods.IsGet(request.Method) && request.Path.Equals("/api/me", StringComparison.OrdinalIgnoreCase))
+                || (HttpMethods.IsPost(request.Method) && request.Path.Equals("/api/me/consent", StringComparison.OrdinalIgnoreCase)));
 
     private string? BelowPlatform(HttpRequest request)
         => request.Headers.TryGetValue(AuthSessions.ClientHeader, out var values) && values.Count == 1

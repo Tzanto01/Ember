@@ -40,9 +40,16 @@ public class ClientVersionGateTests(PostgresFixture postgres) : ApiTestBase(post
         await (await Send("/api/me", "android/0.10.0-beta.5")).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
         (await Send("/api/auth/antiforgery", "android/0.10.0-beta.5")).StatusCode.Should().NotBe(HttpStatusCode.UpgradeRequired);
 
-        var patch = new HttpRequestMessage(HttpMethod.Patch, "/api/me") { Content = new StringContent("{}") };
-        patch.Headers.Add("X-Ember-Client", "android/0.10.0-beta.5");
-        await (await Host.NewClient().Http.SendAsync(patch)).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+        (await SendOld(HttpMethod.Post, "/api/me/consent")).StatusCode.Should().NotBe(HttpStatusCode.UpgradeRequired);
+        await (await SendOld(HttpMethod.Post, "/api/me/consent/decline")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+        await (await SendOld(HttpMethod.Patch, "/api/me")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+    }
+
+    private Task<HttpResponseMessage> SendOld(HttpMethod method, string url)
+    {
+        var request = new HttpRequestMessage(method, url) { Content = new StringContent("{}") };
+        request.Headers.Add("X-Ember-Client", "android/0.10.0-beta.5");
+        return Host.NewClient().Http.SendAsync(request);
     }
 
     [DockerFact]
