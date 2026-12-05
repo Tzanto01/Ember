@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '@/test/test-utils';
@@ -54,10 +54,40 @@ describe('ConsentPage', () => {
     expect(screen.getByText(/your habit names, check-ins, low days, day notes, habit notes, moods, slips/)).toBeInTheDocument();
   });
 
+  it('asks one question, with the data, who sees it and how to withdraw in three visible points and the policy link outside the details', () => {
+    auth.setMe({ ...me, consent: notGiven });
+    renderPage('/consent', ConsentPage, '/consent');
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Is it okay if Ember saves your habits?' }),
+    ).toBeInTheDocument();
+    const points = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(points).toHaveLength(3);
+    expect(points[0]).toHaveTextContent(/habits, check-ins, notes and moods.*health/);
+    expect(points[1]).toHaveTextContent(/Cloudflare.*Discord.*operator has technical access/);
+    expect(points[2]).toHaveTextContent('withdraw your consent any time in Settings under “Privacy”');
+    const details = screen.getByText('What exactly Ember saves and who sees it').closest('details')!;
+    expect(details).not.toHaveAttribute('open');
+    expect(within(details).getByText(/^Ember saves your habit names/)).toBeInTheDocument();
+    expect(within(details).getByText(/^Ember stores it only to run your habit tracker/)).toBeInTheDocument();
+    const policy = screen.getByRole('link', { name: 'Read the privacy policy' });
+    expect(policy).toHaveAttribute('href', '/legal/privacy');
+    expect(details).not.toContainElement(policy);
+  });
+
+  it('keeps "Our privacy policy changed" as the heading and asks the question below it after a policy change', () => {
+    auth.setMe({ ...me, consent: { ...me.consent, policyVersion: '1', currentPolicyVersion: '2' } });
+    renderPage('/consent', ConsentPage, '/consent');
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Our privacy policy changed' })).toBeInTheDocument();
+    expect(screen.getByText('Is it okay if Ember saves your habits?')).toBeInTheDocument();
+  });
+
   it('falls back to /today for an off-site returnUrl', async () => {
     auth.setMe({ ...me, consent: notGiven });
     const router = renderPage('/consent', ConsentPage, '/consent?returnUrl=//evil.example');
-    expect(screen.getByRole('heading', { name: 'One quick question' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Is it okay if Ember saves your habits?' })).toBeInTheDocument();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('checkbox', { name: "I'm at least 16" }));

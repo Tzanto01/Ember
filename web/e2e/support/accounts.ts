@@ -31,7 +31,7 @@ export async function signUp(page: Page, email: string): Promise<void> {
 export async function confirmEmail(page: Page, email: string): Promise<void> {
   const link = await findOutboxLink(page.request, email, '/confirm-email?');
   await page.goto(link);
-  const consent = page.getByRole('heading', { name: 'One quick question' });
+  const consent = page.getByRole('heading', { name: 'Is it okay if Ember saves your habits?' });
   const password = page.getByLabel('Password', { exact: true });
   await expect(password.or(consent)).toBeVisible();
   if (await password.isVisible()) {

@@ -276,7 +276,7 @@ Pinned by `web/e2e/**` (plan amendment F8). Changing any of these needs a spec s
 | Login | | link | `Sign in with Discord` |
 | Login | | `role=alert` on wrong credentials | text matching `/match/i`; URL stays `/login`; no text matching `/session ended/i` |
 | Login | `/login?reason=deleted` | `role=status` | text matching `/deleted/i` |
-| Consent | `/consent` | heading | `One quick question` |
+| Consent | `/consent` | heading | `Is it okay if Ember saves your habits?` |
 | Consent | | button | `I agree` → URL `/today` |
 | Today | `/today` | heading | `Today` (exact) |
 | Today | | link (no habits) | `Create your first habit` |
