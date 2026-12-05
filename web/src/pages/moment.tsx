@@ -70,6 +70,7 @@ export default function MomentPage() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [draft, setDraft] = useState(false);
   const [asking, setAsking] = useState<ReflectExit | 'header' | null>(null);
+  if (!draft && asking) setAsking(null);
   const [breathRun, setBreathRun] = useState<{ step: string; status: BreathStatus }>();
   const helped = useStore(helps.items)?.slice(0, 3) ?? [];
   const voice = useVoiceGuide();

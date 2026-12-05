@@ -726,6 +726,19 @@ describe('MomentPage leaving a reflection with typed text', () => {
     expect(router.state.location.search).toBe('?returnUrl=/today');
   });
 
+  it('drops an open question once the text is cleared, so typing again keeps focus in the field', async () => {
+    const { user } = await reflectWithText();
+    await user.click(screen.getByRole('button', { name: 'Done for now' }));
+    const field = screen.getByRole('textbox', { name: /What set it off/ });
+
+    await user.clear(field);
+    await user.type(field, 'B');
+
+    expect(screen.queryByRole('group', { name: question })).toBeNull();
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('B');
+  });
+
   it('opens no question for a ctrl-click on a notice link', async () => {
     await reflectWithText({ encrypted: false });
 
