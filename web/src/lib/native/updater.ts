@@ -90,15 +90,6 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   }
 }
 
-/**
- * Reads `{apiBase}/download/latest.json` and returns a build newer than the installed one. Null outside the beta
- * app and whenever the manifest is missing, broken or invalid.
- */
-export async function findUpdate(): Promise<BetaUpdate | null> {
-  const result = await checkForUpdate();
-  return result.status === 'update' ? result.update : null;
-}
-
 /** The notes for `versionName` from the server's `{apiBase}/release-notes.json`; null when they are missing or unreachable. */
 export async function findReleaseNotes(versionName: string): Promise<LocalizedNotes | null> {
   try {
