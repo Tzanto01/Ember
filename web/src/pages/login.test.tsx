@@ -314,6 +314,20 @@ describe('LoginPage', () => {
     await waitFor(() => expect(retry.state.location.pathname).toBe('/history'));
   });
 
+  it('while Ember is being upgraded, shows the upgrade screen once with the moment door and no way to sign in or retry by hand', () => {
+    renderPage('/login', LoginPage, '/login?returnUrl=%2Fhistory&reason=maintenance');
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+    expect(screen.getAllByText('Ember carries on by itself as soon as the upgrade is done. Your habits are safe.')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for Ember to finish the upgrade');
+    expect(screen.getByRole('link', { name: 'I need a moment' })).toHaveAttribute('href', '/moment');
+    expect(screen.queryByRole('button', { name: 'Sign in instead' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.queryByText(/can't be reached/)).toBeNull();
+  });
+
   it('announces a deleted account as a status', () => {
     renderPage('/login', LoginPage, '/login?reason=deleted');
 

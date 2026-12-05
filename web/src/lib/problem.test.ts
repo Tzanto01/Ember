@@ -161,9 +161,32 @@ describe('toApiError', () => {
 
     expect(byHeader.status).toBe(0);
     expect(byType.status).toBe(0);
-    expect(problemToMessage(byType).message).toBe(network);
+    expect(byHeader.maintenance).toBe(true);
+    expect(byType.maintenance).toBe(true);
+    expect(problemToMessage(byType).message).toBe(
+      'Ember is being upgraded right now and will be back in a moment.',
+    );
+    expect(problemToMessage(byHeader).message).toBe(problemToMessage(byType).message);
     expect(plain.status).toBe(503);
+    expect(plain.maintenance).toBe(false);
     expect(problemToMessage(plain).message).not.toBe(network);
+  });
+
+  it('keeps a plain network failure and a non-fallback 503 out of the maintenance state', () => {
+    const network = err(0);
+
+    expect(network.maintenance).toBe(false);
+    expect(problemToMessage(network).message).toBe(
+      "Ember can't be reached right now. Check your connection and try again.",
+    );
+    expect(asApiError(new TypeError('Failed to fetch')).maintenance).toBe(false);
+  });
+
+  it('keeps Retry-After on the maintenance answer', () => {
+    const error = toApiError(503, { type: 'maintenance' }, new Headers({ 'Retry-After': '7' }));
+
+    expect(error.maintenance).toBe(true);
+    expect(error.retryAfterSeconds).toBe(7);
   });
 });
 

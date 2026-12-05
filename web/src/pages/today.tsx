@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Card, cardVariants } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
+import { UpgradeInProgress } from '@/components/upgrade-in-progress';
 import { isOffday } from '@/lib/calendar';
 import { type DayEdit, withDayEdit } from '@/lib/device-store';
 import { highlightMs } from '@/lib/guide/highlight';
@@ -45,7 +46,7 @@ import {
   type LocalDateString,
   type Routine,
 } from '@/lib/models';
-import { asApiError, problemToMessage } from '@/lib/problem';
+import { type ApiError, asApiError, problemToMessage } from '@/lib/problem';
 import { routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { loadFreshMe } from '@/components/today/fresh-me';
 import { api, auth, deviceSync } from '@/lib/services';
@@ -113,6 +114,10 @@ export default function TodayPage() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: todayKey, queryFn: loadToday, structuralSharing: false });
   const { data, refetch } = query;
+  const loadError = query.error ? asApiError(query.error) : null;
+  const [heldUpgrade, setHeldUpgrade] = useState<ApiError | null>(null);
+  const upgrading = data ? null : loadError ? (loadError.maintenance ? loadError : null) : heldUpgrade;
+  if (upgrading !== heldUpgrade) setHeldUpgrade(upgrading);
   const me = useStore(auth.me);
   const today: LocalDateString | null = me?.localToday ?? null;
   const showStreaks = me?.showStreaks !== false;
@@ -636,7 +641,15 @@ export default function TodayPage() {
       <div className={columns}>
         <div className="flex min-w-0 flex-col gap-6">
           {top}
-          {loadProblem ? (
+          {upgrading ? (
+            <UpgradeInProgress
+              withHeading
+              retry={refetch}
+              retryAfterSeconds={() =>
+                asApiError(queryClient.getQueryState(todayKey)?.error).retryAfterSeconds
+              }
+            />
+          ) : loadProblem ? (
             !loadProblem.handled && (
               <Notice tone="notice" heading={t('today.loadFailed')}>
                 <p>{problemToMessage(loadProblem).message}</p>

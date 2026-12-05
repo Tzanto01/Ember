@@ -25,8 +25,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input, PasswordInput } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Notice } from '@/components/ui/notice';
+import { UpgradeInProgress } from '@/components/upgrade-in-progress';
 import { env } from '@/lib/env';
-import { forgetUnreachable } from '@/lib/guards';
+import { forgetUnreachable, lastUnreachable } from '@/lib/guards';
 import { type DiscordCode, listenForDiscord, startDiscordSignIn } from '@/lib/native/discord';
 import { queryString } from '@/lib/navigation';
 import { asApiError, type FriendlyProblem, problemToMessage, requiresTwoFactor } from '@/lib/problem';
@@ -264,6 +265,23 @@ export default function LoginPage() {
         }}
         backLabel={pending || discordCode ? t('login.back') : t('login.backToSignIn')}
       />
+    );
+  }
+
+  if (reason === 'maintenance') {
+    return (
+      <>
+        <PageHeader title={t('maintenance.title')} lede={t('maintenance.body')} />
+        <UpgradeInProgress
+          retry={async () => {
+            forgetUnreachable();
+            await navigate(returnUrl, { replace: true });
+          }}
+          retryAfterSeconds={() => lastUnreachable()?.retryAfterSeconds ?? null}
+        />
+        <MaintenanceNotice />
+        <MomentDoor variant="quiet" />
+      </>
     );
   }
 

@@ -12,10 +12,17 @@ const offlineMeKey = 'ember.offlineMe';
 /** How long the signed-in guard trusts an unreachable API before asking it again. */
 export const unreachableMs = 30_000;
 let unreachableUntil = 0;
+let unreachableError: ApiError | null = null;
 
 /** Lets the signed-in guard ask the API again right away, for example once the browser is back online. */
 export function forgetUnreachable(): void {
   unreachableUntil = 0;
+  unreachableError = null;
+}
+
+/** The signed-in guard's last unreachable answer (a network failure or the maintenance answer), until {@link forgetUnreachable}. */
+export function lastUnreachable(): ApiError | null {
+  return unreachableError;
 }
 
 const writePaths = ['/today', '/history', '/habits', '/routines', '/moments'];
@@ -57,14 +64,14 @@ export function rememberedMe(now = new Date()): Me | null {
 /**
  * Signed-in route guard for `url` (path plus query): null lets the user through (loads `me` once).
  * Signed out → `/login?returnUrl=…` (forgetting the {@link rememberedMe}); API unreachable → the same with
- * `reason=offline`. While consent is withdrawn (export-only), Today, History, Habits, Routines and Moments go to
+ * `reason=offline`, or `reason=maintenance` while the maintenance fallback answers. While consent is withdrawn (export-only), Today, History, Habits, Routines and Moments go to
  * `/consent`. Offers the consent step
  * once per app session when consent is missing, which also covers the return from Discord sign-in. While device
  * data waits for the account (mode `upgrading`), sends the user to `/keep-data` (after the consent step).
  * Web build, API unreachable (status 0) with a {@link rememberedMe} from today: lets the user through on that cached
  * `me` (without marking it loaded, so the next navigation asks the server again) and leaves the consent step for later.
  * After the API was unreachable, the next {@link unreachableMs} of navigations take the offline path without asking
- * again (on the `me` already shown, else the remembered one).
+ * again (on the `me` already shown, else the remembered one), with the same answer ({@link lastUnreachable}).
  */
 export async function signedIn(
   url: string,
@@ -73,7 +80,7 @@ export async function signedIn(
 ): Promise<string | null> {
   const recentlyUnreachable = Date.now() < unreachableUntil;
   try {
-    if (recentlyUnreachable && !session.hasLoadedMe()) throw new ApiError(0, null);
+    if (recentlyUnreachable && !session.hasLoadedMe()) throw unreachableError ?? new ApiError(0, null);
     const me = await session.loadMe();
     if (!me) {
       rememberMe(null);
@@ -88,10 +95,17 @@ export async function signedIn(
     }
     return null;
   } catch (error) {
-    const unreachable = asApiError(error).status === 0;
-    if (unreachable && !recentlyUnreachable) unreachableUntil = Date.now() + unreachableMs;
+    const apiError = asApiError(error);
+    const unreachable = apiError.status === 0;
+    if (unreachable) {
+      if (!recentlyUnreachable) unreachableUntil = Date.now() + unreachableMs;
+      unreachableError = apiError;
+    }
     const cached = !env.native && unreachable ? (session.me.get() ?? rememberedMe()) : null;
-    if (!cached) return `/login?${queryString({ returnUrl: url, reason: 'offline' })}`;
+    if (!cached) {
+      const reason = apiError.maintenance ? 'maintenance' : 'offline';
+      return `/login?${queryString({ returnUrl: url, reason })}`;
+    }
     session.me.set(cached);
     if (cached.consent?.withdrawnAt && writePath(url)) return '/consent';
     return mode.get() === 'upgrading' && !url.startsWith('/keep-data') ? '/keep-data' : null;

@@ -1684,3 +1684,104 @@ describe('TodayPage routine row', () => {
     );
   });
 });
+
+describe('TodayPage while Ember is being upgraded', () => {
+  let f: FetchMock;
+  const upgrade = (retryAfter: number) => ({
+    status: 503,
+    body: { type: 'maintenance', title: 'Ember is resting', status: 503 },
+    headers: { 'X-Ember-Fallback': '1', 'Retry-After': String(retryAfter) },
+  });
+  const unplugged = { status: 0, body: null, headers: {} };
+  const healthy = (url: string) => {
+    if (url === '/api/me') return { status: 200, body: me, headers: {} };
+    if (url === '/api/habits') return { status: 200, body: [habit], headers: {} };
+    if (url === '/api/stats/weekly') return { status: 200, body: weekly, headers: {} };
+    return { status: 200, body: [], headers: {} };
+  };
+  const habitCalls = () => f.all.filter((call) => call.url === '/api/habits').length;
+  const apiCalls = () => f.all.filter((call) => call.url.startsWith('/api/')).length;
+
+  async function flush(ms = 0) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  async function serve(answer: (url: string) => { status: number; body: unknown; headers: Record<string, string> }) {
+    for (let round = 0; round < 6; round++) {
+      const open = f.pending.splice(0).filter((call) => call.url.startsWith('/api/'));
+      for (const call of open) {
+        const { status, body, headers } = answer(call.url);
+        if (status === 0) call.fail();
+        else call.respond(status, body, headers);
+      }
+      await flush();
+    }
+  }
+
+  beforeEach(() => {
+    f = mockFetch();
+    auth.setMe(me);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    auth.clearSession();
+    localMode.mode.set('account');
+  });
+
+  it('shows the upgrade panel instead of "can\'t be reached", retries after Retry-After without a tap, and shows the habits once the API answers', async () => {
+    renderToday();
+    await flush();
+    await serve(() => upgrade(7));
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+    expect(screen.queryByText(/can't be reached/)).toBeNull();
+    expect(screen.queryByText("Your habits didn't load")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByText('Loading your habits')).toBeNull();
+    const firstRun = habitCalls();
+    expect(firstRun).toBe(1);
+
+    const sent = apiCalls();
+    await flush(6_999);
+    expect(apiCalls()).toBe(sent);
+    await flush(1);
+    expect(apiCalls()).toBeGreaterThan(sent);
+    expect(screen.getByRole('heading', { level: 2, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+    expect(screen.queryByText(/Loading/)).toBeNull();
+    await serve(() => upgrade(7));
+    expect(habitCalls()).toBe(firstRun + 1);
+    expect(screen.getByRole('heading', { level: 2, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+    expect(screen.queryByText(/Loading/)).toBeNull();
+
+    const sentAgain = apiCalls();
+    await flush(6_999);
+    expect(apiCalls()).toBe(sentAgain);
+    await flush(1);
+    expect(apiCalls()).toBeGreaterThan(sentAgain);
+    await serve(healthy);
+    expect(habitCalls()).toBe(firstRun + 2);
+
+    expect(screen.getByRole('button', { name: 'Check in Walk for today' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeNull();
+  });
+
+  it('says "Your habits didn\'t load" with the network text once a maintenance answer is followed by a plain network failure', async () => {
+    renderToday();
+    await flush();
+    await serve(() => upgrade(5));
+    expect(screen.getByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+
+    await flush(5_000);
+    await serve(() => unplugged);
+
+    expect(screen.getByText("Your habits didn't load")).toBeInTheDocument();
+    expect(screen.getByText("Ember can't be reached right now. Check your connection and try again.")).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeNull();
+  });
+});

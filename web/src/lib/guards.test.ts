@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from './problem';
+import { ApiError, toApiError } from './problem';
 import type { AuthService } from './auth';
-import { forgetUnreachable, guest, rememberedMe, rememberMe, signedIn, unreachableMs } from './guards';
+import { env } from './env';
+import { forgetUnreachable, guest, lastUnreachable, rememberedMe, rememberMe, signedIn, unreachableMs } from './guards';
 import { type Me } from './models';
 import { Store } from './store';
 import { me } from '@/test/test-support';
@@ -147,6 +148,50 @@ describe('signedIn guard offline', () => {
 
     expect(await signedIn('/today', fakeSession(async () => null))).toBe('/login?returnUrl=%2Ftoday');
     expect(await signedIn('/today', fakeSession(offline))).toBe('/login?returnUrl=%2Ftoday&reason=offline');
+  });
+});
+
+describe('signedIn guard during maintenance', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    env.native = false;
+    localStorage.clear();
+    forgetUnreachable();
+  });
+  const upgrading = (retryAfter: number | null = null) => () =>
+    Promise.reject(toApiError(503, { type: 'maintenance' }, new Headers(retryAfter === null ? {} : { 'Retry-After': String(retryAfter) })));
+
+  it('sends a web visit without a remembered me to /login with reason=maintenance', async () => {
+    expect(await signedIn('/today', fakeSession(upgrading(7)))).toBe('/login?returnUrl=%2Ftoday&reason=maintenance');
+  });
+
+  it('sends a native cold start to /login with reason=maintenance', async () => {
+    env.native = true;
+
+    expect(await signedIn('/history', fakeSession(upgrading()))).toBe('/login?returnUrl=%2Fhistory&reason=maintenance');
+  });
+
+  it('keeps the maintenance reason, and its Retry-After, within the recently unreachable shortcut', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z'), toFake: ['Date'] });
+    const session = fakeSession(upgrading(7));
+
+    expect(await signedIn('/today', session)).toBe('/login?returnUrl=%2Ftoday&reason=maintenance');
+    expect(await signedIn('/today', session)).toBe('/login?returnUrl=%2Ftoday&reason=maintenance');
+    expect(session.loadMe).toHaveBeenCalledTimes(1);
+    expect(lastUnreachable()?.maintenance).toBe(true);
+    expect(lastUnreachable()?.retryAfterSeconds).toBe(7);
+  });
+
+  it('keeps reason=offline for a plain network failure and forgets the maintenance answer', async () => {
+    const session = fakeSession(upgrading(7));
+    await signedIn('/today', session);
+    forgetUnreachable();
+    expect(lastUnreachable()).toBeNull();
+
+    expect(await signedIn('/today', fakeSession(async () => Promise.reject(new ApiError(0, null))))).toBe(
+      '/login?returnUrl=%2Ftoday&reason=offline',
+    );
+    expect(lastUnreachable()?.maintenance).toBe(false);
   });
 });
 

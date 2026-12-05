@@ -78,7 +78,8 @@ async function requireSignedIn({ request }: LoaderFunctionArgs) {
 }
 
 async function requireGuest({ request }: LoaderFunctionArgs) {
-  if (new URL(request.url).searchParams.get('reason') === 'offline') return null;
+  const reason = new URL(request.url).searchParams.get('reason');
+  if (reason === 'offline' || reason === 'maintenance') return null;
   const target = await guest();
   return target ? redirect(target) : null;
 }

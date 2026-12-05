@@ -11,7 +11,7 @@ export class ApiError extends Error {
     /** HTTP status, 0 when the network failed or the maintenance fallback answered (see {@link isMaintenance}). */
     readonly status: number,
     readonly problem: ProblemDetails | null,
-    /** Seconds from `Retry-After` on 429, else null. */
+    /** Seconds from `Retry-After`, set on 429 and on the maintenance answer, else null. */
     readonly retryAfterSeconds: number | null = null,
     public handled = false,
   ) {
@@ -22,6 +22,11 @@ export class ApiError extends Error {
   /** The contract's problem `type` code, when present. */
   get type(): string | null {
     return this.problem?.type ?? null;
+  }
+
+  /** True for the maintenance fallback's answer: unreachable (status 0) because the server is being upgraded. */
+  get maintenance(): boolean {
+    return this.status === 0 && this.type === 'maintenance';
   }
 }
 
@@ -37,12 +42,16 @@ function isMaintenance(status: number, problem: ProblemDetails | null, headers?:
  * Converts a failed HTTP response into an `ApiError`.
  * `body` is the parsed JSON body or null; a non-object body carries no problem.
  * `Retry-After` is read from `headers` when present. The maintenance fallback's answer becomes status 0, the same
- * as a network failure, so every unreachable path (offline queue, device copies, offline sign-in) handles it.
+ * as a network failure, so every unreachable path (offline queue, device copies, offline sign-in) handles it; its
+ * problem always carries the type `maintenance` ({@link ApiError.maintenance}), even when only the header told.
  */
 export function toApiError(status: number, body: unknown, headers?: Headers | null): ApiError {
   const problem = body && typeof body === 'object' ? (body as ProblemDetails) : null;
   const retry = Number.parseInt(headers?.get('Retry-After') ?? '', 10);
-  return new ApiError(isMaintenance(status, problem, headers) ? 0 : status, problem, Number.isFinite(retry) ? retry : null);
+  const retryAfter = Number.isFinite(retry) ? retry : null;
+  if (isMaintenance(status, problem, headers))
+    return new ApiError(0, { ...problem, type: 'maintenance' }, retryAfter);
+  return new ApiError(status, problem, retryAfter);
 }
 
 /** Normalises anything thrown by an API call into an `ApiError`; a network failure, an abort or anything unknown becomes status 0. */
@@ -117,7 +126,7 @@ export function problemToMessage(
 
   switch (error.status) {
     case 0:
-      result.message = t('errors.network');
+      result.message = error.maintenance ? t('errors.maintenance') : t('errors.network');
       return result;
     case 400: {
       for (const [key, messages] of Object.entries(problem?.errors ?? {})) {

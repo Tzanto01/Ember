@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,13 +20,17 @@ describe('router guards', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.doUnmock('@/lib/env');
   });
 
-  async function visit(path: string) {
+  async function visit(path: string, before?: string) {
     const { routes } = await import('./router');
-    const router = createMemoryRouter(routes, { initialEntries: [path] });
+    const router = createMemoryRouter(routes, {
+      initialEntries: before ? [before, path] : [path],
+      initialIndex: before ? 1 : 0,
+    });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <RouterProvider router={router} />
@@ -111,6 +115,106 @@ describe('router guards', () => {
 
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
     expect(url(router)).toBe('/today');
+  });
+
+  describe('during an upgrade', () => {
+    const upgrade = (retryAfter: number) => ({
+      status: 503,
+      body: { type: 'maintenance', title: 'Ember is resting', status: 503 },
+      headers: { 'X-Ember-Fallback': '1', 'Retry-After': String(retryAfter) },
+    });
+    const meCalls = () => mock.all.filter((call) => call.url === '/api/me').length;
+
+    async function flush(ms = 0) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    }
+
+    async function serve(answer: (url: string) => { status: number; body?: unknown; headers?: Record<string, string> } | 'fail') {
+      for (let round = 0; round < 8; round++) {
+        const open = mock.pending.splice(0).filter((call) => call.url.startsWith('/api/'));
+        for (const call of open) {
+          const result = answer(call.url);
+          if (result === 'fail') call.fail();
+          else call.respond(result.status, result.body, result.headers);
+        }
+        await flush();
+      }
+    }
+
+    const signedInAnswers = (url: string) => {
+      if (url === '/api/me') return { status: 200, body: me };
+      if (url === '/api/stats/weekly') return { status: 200, body: { totalDone: 0, totalPossible: 0, headline: '', footer: '', habits: [] } };
+      return { status: 200, body: [] };
+    };
+
+    const title = 'Application upgrade in progress, please wait';
+
+    beforeEach(async () => {
+      await Promise.all([import('./pages/login'), import('./pages/today'), import('./pages/legal')]);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    it('shows the upgrade screen without a guest check, retries by itself without growing the history, and goes on to the return URL once the API answers', async () => {
+      const router = await visit('/today', '/legal/terms');
+      await flush();
+      await serve(() => upgrade(5));
+
+      expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+      expect(url(router)).toBe('/login?returnUrl=%2Ftoday&reason=maintenance');
+      expect(meCalls()).toBe(1);
+
+      await flush(4_999);
+      expect(meCalls()).toBe(1);
+      await flush(1);
+      expect(meCalls()).toBe(2);
+      await serve(() => upgrade(5));
+      expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+
+      await flush(5_000);
+      expect(meCalls()).toBe(3);
+      await serve(signedInAnswers);
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+      expect(url(router)).toBe('/today');
+      await act(async () => {
+        await router.navigate(-1);
+      });
+      await serve(signedInAnswers);
+      expect(url(router)).toBe('/today');
+      await act(async () => {
+        await router.navigate(-1);
+      });
+      await serve(signedInAnswers);
+      expect(url(router)).toBe('/legal/terms');
+    });
+
+    it('shows the normal sign-in form when the retry finds the user signed out', async () => {
+      const router = await visit('/today');
+      await flush();
+      await serve(() => upgrade(5));
+      expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+
+      await flush(5_000);
+      await serve(() => ({ status: 401 }));
+
+      expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+      expect(url(router)).toBe('/login?returnUrl=%2Ftoday');
+    });
+
+    it('shows the offline state when the retry fails as a plain network error', async () => {
+      const router = await visit('/today');
+      await flush();
+      await serve(() => upgrade(5));
+      expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+
+      await flush(5_000);
+      await serve(() => 'fail');
+
+      expect(screen.getByRole('heading', { name: "Ember can't be reached right now" })).toBeInTheDocument();
+      expect(url(router)).toBe('/login?returnUrl=%2Ftoday&reason=offline');
+    });
   });
 
   it('shows the landing page to a signed-out visitor at /', async () => {
