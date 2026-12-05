@@ -43,11 +43,12 @@ export function UpdateRequired() {
   return (
     <main
       id="main"
-      className="grid min-h-dvh place-items-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center"
+      tabIndex={-1}
+      className="grid min-h-dvh place-items-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center focus:outline-none"
     >
       <div className="flex max-w-[28rem] flex-col items-center gap-4">
         <FlameMark className="size-[48px]" />
-        <h1 ref={heading} tabIndex={-1} className="text-[1.75rem]">
+        <h1 ref={heading} tabIndex={-1} className="text-[1.75rem] focus:outline-none">
           {web ? t('updateRequired.webTitle') : t('updateRequired.title')}
         </h1>
         <p className="text-muted-foreground">
