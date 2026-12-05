@@ -59,12 +59,12 @@ describe('ConsentPage', () => {
     renderPage('/consent', ConsentPage, '/consent');
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Is it okay if Ember saves your habits?' }),
+      screen.getByRole('heading', { level: 1, name: 'Is it okay if Ember saves your habits, check-ins, notes and moods?' }),
     ).toBeInTheDocument();
     const points = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(points).toHaveLength(3);
-    expect(points[0]).toHaveTextContent(/habits, check-ins, notes and moods.*health/);
-    expect(points[1]).toHaveTextContent(/Cloudflare.*Discord.*operator has technical access/);
+    expect(points[0]).toHaveTextContent(/habits, check-ins, low days, slips with reasons, notes and moods can be health data/);
+    expect(points[1]).toHaveTextContent(/Cloudflare \(USA\).*Discord \(USA\).*operator \(Nico Wöllnitz\) has technical access/);
     expect(points[2]).toHaveTextContent('withdraw your consent any time in Settings under “Privacy”');
     const details = screen.getByText('What exactly Ember saves and who sees it').closest('details')!;
     expect(details).not.toHaveAttribute('open');
@@ -73,6 +73,7 @@ describe('ConsentPage', () => {
     const policy = screen.getByRole('link', { name: 'Read the privacy policy' });
     expect(policy).toHaveAttribute('href', '/legal/privacy');
     expect(details).not.toContainElement(policy);
+    expect(screen.getByText('By tapping “I agree” you explicitly consent to Ember saving this data.')).toBeVisible();
   });
 
   it('keeps "Our privacy policy changed" as the heading and asks the question below it after a policy change', () => {
@@ -81,13 +82,13 @@ describe('ConsentPage', () => {
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Our privacy policy changed' })).toBeInTheDocument();
-    expect(screen.getByText('Is it okay if Ember saves your habits?')).toBeInTheDocument();
+    expect(screen.getByText('Is it okay if Ember saves your habits, check-ins, notes and moods?')).toBeInTheDocument();
   });
 
   it('falls back to /today for an off-site returnUrl', async () => {
     auth.setMe({ ...me, consent: notGiven });
     const router = renderPage('/consent', ConsentPage, '/consent?returnUrl=//evil.example');
-    expect(screen.getByRole('heading', { name: 'Is it okay if Ember saves your habits?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Is it okay if Ember saves your habits, check-ins, notes and moods?' })).toBeInTheDocument();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('checkbox', { name: "I'm at least 16" }));

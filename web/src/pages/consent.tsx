@@ -206,6 +206,7 @@ export default function ConsentPage() {
             </p>
           )}
         </div>
+        <p className="hyphens-auto">{t('consent.explicit')}</p>
         <BusyButton
           type="button"
           block

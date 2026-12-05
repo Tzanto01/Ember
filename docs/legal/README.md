@@ -144,7 +144,7 @@ The inline `[PRÜFEN]` markers are gone. Each open point is a question below. Fi
 
 ## Open questions
 
-1. **Art. 9 consent basis and language.** The drafts rely on explicit consent (Art. 9(2)(a)) for habit names, check-ins, low days, day notes and moods. Get a ruling. The prompts are English ("I agree", "No thanks", web "One quick question", "Not now"). Decide whether German versions are needed.
+1. **Art. 9 consent basis and language.** The drafts rely on explicit consent (Art. 9(2)(a)) for habit names, check-ins, low days, day notes and moods. Get a ruling. The web and app prompt asks "Is it okay if Ember saves your habits, check-ins, notes and moods?" with "I agree" and "No thanks", in English and German ("Ich stimme zu", "Nein danke").
 2. **Existing users and "No thanks".** Check-ins on habits created before consent are not gated, and reminders keep running until the user answers. The bot pauses its prompt for 30 days after "No thanks". The web app asks again in the next session. Decide: may Ember keep processing existing health data without consent (the "decline-vs-processing" question)? Accept the text as written, stop processing until consent (code change), or time-box it?
 3. **Withdrawal equals deletion.** The only way to withdraw consent is to delete the account. Accept this, or add a withdraw-only action?
 4. **Minimum age.** The default in the texts is 16: Terms section 3, privacy section 10, and "Ember is for people 16 and older." on the signup and consent pages. Confirm it. Ember cannot verify age.
