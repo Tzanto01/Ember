@@ -19,8 +19,9 @@ export const playStoreUrl = 'https://play.google.com/store/apps/details?id=app.e
 /**
  * Full screen for an app below the server's minimum version (`Http.updateRequired`), with the heading focused. The Play
  * build links its store listing. The sideloaded beta offers the newer build through the shared beta install once its
- * manifest names one; until then it keeps checking ({@link useBetaUpdateChecks}), and says so, never sending anyone to a manual download. The web, whose server already serves the current build,
- * reloads into it ({@link reloadIntoCurrentBuild}).
+ * manifest names one; until then it keeps checking ({@link useBetaUpdateChecks}) and says so, never sending anyone to
+ * a manual download. The web, whose server already serves the current build, reloads into it
+ * ({@link reloadIntoCurrentBuild}).
  */
 export function UpdateRequired() {
   const { t } = useTranslation();
