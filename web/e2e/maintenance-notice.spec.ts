@@ -72,8 +72,9 @@ test('while the fallback answers the API, a signed-in user keeps the app, sees t
   await expect(page.getByText(/can't be reached/)).toHaveCount(0);
 
   const settledAt = Date.now();
-  const seen = apiRequests.length;
-  await expect.poll(() => apiRequests.length, { timeout: 15_000 }).toBeGreaterThan(seen);
+  const habitRequests = () => apiRequests.filter((path) => path === '/api/habits').length;
+  const seen = habitRequests();
+  await expect.poll(habitRequests, { timeout: 15_000 }).toBeGreaterThan(seen);
   expect(Date.now() - settledAt).toBeGreaterThan(3_500);
 
   await page.getByRole('link', { name: 'I need a moment' }).click();
@@ -90,7 +91,7 @@ test('while the fallback answers the API, a signed-in user keeps the app, sees t
   await expect(page.getByText(noticeText)).toHaveCount(0);
 });
 
-test('the "can\'t be reached" sign-in state shows the maintenance notice even after it was dismissed', async ({ page }) => {
+test('the sign-in upgrade state shows the maintenance notice even after it was dismissed, and retries by itself', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ember.dismissedNotices', JSON.stringify(['rest-synthetic'])));
   const { apiRequests } = await answerLikeTheFallback(page);
 
