@@ -25,12 +25,12 @@ Publish the APK (`latest.json`) before or together with the server deploy, never
    - `curl -sD -` on the staging `latest.json` shows `Cache-Control: no-cache`, `Access-Control-Allow-Origin: *`, versionCode 15 and an https `url` on the staging origin.
    - Download the APK at that `url` and compare its `sha256sum` and byte size with the manifest.
 
-4. **Device**, only after step 3 passes (the old app's banner checks on launch and on return, at most once an hour per process). On a device or emulator that is not the homeserver (an emulator on Nico's PC or a spare phone; never his daily phone, which has the release-signed app): install the old staging APK, or force-stop it if it was already installed, then sign in with a synthetic staging account and open it. Expect the in-app offer in the banner; tap "Update now"; Android's installer opens; the app reopens as beta.7 and Today loads. Record screenshots, and remove them after the check.
+4. **Device**, only after step 3 passes (the old app's banner checks on launch and on return, at most once an hour per process). On a device or emulator that is not the homeserver (an emulator on the maintainer's PC or a spare phone; never the maintainer's daily phone, which has the release-signed app): install the old staging APK, or force-stop it if it was already installed, then sign in with a synthetic staging account and open it. Expect the in-app offer in the banner; tap "Update now"; Android's installer opens; the app reopens as beta.7 and Today loads. Record screenshots, and remove them after the check.
 
 ## Part 2: production, right after the deploy, before announcing
 
 5. **Production manifest.** `curl -sD - https://beta.ember-glow.app/download/latest.json` shows `Cache-Control: no-cache` and the beta.7 versionCode and versionName. Download the APK at its `url` and compare its `sha256sum` and byte size with the manifest.
 
-6. **Real outgoing APK**, after step 5 passes. On a phone with the real outgoing release APK (Nico's), force-stop Ember first, then open it. It gets the in-app offer and installs beta.7. This is the only check with the real artifact.
+6. **Real outgoing APK**, after step 5 passes. On a phone with the real outgoing release APK (the maintainer's), force-stop Ember first, then open it. It gets the in-app offer and installs beta.7. This is the only check with the real artifact.
 
 7. **Native maintenance check** (the native half of the "upgrade in progress" screen). Before the release, Hosting confirms that the fallback Worker's CORS preflight allows `X-Ember-Client` (its Worker test lists it); without that, the app's preflight fails during a deploy and it shows "can't be reached" instead. During the deploy, the phone from step 6, opened cold, shows "Application upgrade in progress, please wait", not "Ember can't be reached".
