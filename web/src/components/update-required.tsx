@@ -19,7 +19,7 @@ export const playStoreUrl = 'https://play.google.com/store/apps/details?id=app.e
 /**
  * Full screen for an app below the server's minimum version (`Http.updateRequired`), with the heading focused. The Play
  * build links its store listing. The sideloaded beta offers the newer build through the shared beta install once its
- * manifest names one; until then it keeps checking ({@link useBetaUpdateChecks}), says so and links the download page. The web, whose server already serves the current build,
+ * manifest names one; until then it keeps checking ({@link useBetaUpdateChecks}), and says so, never sending anyone to a manual download. The web, whose server already serves the current build,
  * reloads into it ({@link reloadIntoCurrentBuild}).
  */
 export function UpdateRequired() {
@@ -72,17 +72,10 @@ export function UpdateRequired() {
             </a>
           </Button>
         ) : (
-          <>
-            <p role="status" className="flex items-center gap-2 text-muted-foreground">
-              <Spinner />
-              {checks === 'looking' ? t('updateRequired.looking') : t('updateRequired.retrying')}
-            </p>
-            <Button asChild>
-              <a href={`${env.webOrigin}/download`} target="_blank" rel="noopener">
-                {t('updateRequired.download')}
-              </a>
-            </Button>
-          </>
+          <p role="status" className="flex items-center gap-2 text-muted-foreground">
+            <Spinner />
+            {checks === 'looking' ? t('updateRequired.looking') : t('updateRequired.retrying')}
+          </p>
         )}
       </div>
     </main>

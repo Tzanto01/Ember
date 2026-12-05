@@ -541,7 +541,6 @@
   "updateRequired.title": "Bitte aktualisiere Ember",
   "updateRequired.body": "Diese Version von Ember ist zu alt, um sich mit deinem Konto abzugleichen. Nach dem Update machst du genau da weiter, wo du aufgehört hast. Deine Habits und alles, was auf diesem Handy gespeichert ist, sind sicher.",
   "updateRequired.store": "Google Play öffnen",
-  "updateRequired.download": "Neue Version holen",
   "updateRequired.looking": "Ember sucht nach der neuen Version…",
   "updateRequired.retrying": "Das Update ist gerade nicht erreichbar. Ember versucht es automatisch weiter.",
   "updateRequired.webTitle": "Eine neue Version von Ember ist bereit",

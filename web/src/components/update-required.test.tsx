@@ -198,6 +198,19 @@ describe('UpdateRequired', () => {
       await f.next('GET', manifestUrl);
     });
 
+    it('never sends the user to a manual download across failed checks', async () => {
+      const f = await openWithFailedCheck();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        "The update isn't reachable yet. Ember keeps trying by itself.",
+      );
+
+      await advance(60_000);
+      await act(async () => (await f.next('GET', manifestUrl)).respond(500));
+
+      expect(screen.queryByRole('link')).toBeNull();
+      expect(screen.getByRole('status')).toHaveTextContent('Ember keeps trying by itself.');
+    });
+
     it('continues an install that waited for the install permission when the user returns with it granted', async () => {
       const f = await openWithFailedCheck();
       await advance(60_000);
