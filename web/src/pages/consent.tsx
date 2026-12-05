@@ -26,9 +26,8 @@ const exportFormats: ExportFormat[] = ['json', 'csv'];
 /**
  * `/consent`: health-data consent for the current privacy policy version, asked as one question with three visible
  * points (the data, who sees it, how to withdraw), the policy link, and the full text behind a disclosure; then the
- * age confirmation. "No thanks"
- * declines (export-only state). While consent is withdrawn it shows the deletion date, the export and a way to delete
- * the account, above the re-consent.
+ * age confirmation. "No thanks" declines (export-only state). While consent is withdrawn it shows the deletion date,
+ * the export and a way to delete the account, above the re-consent.
  */
 export default function ConsentPage() {
   const { t } = useTranslation();
