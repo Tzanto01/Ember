@@ -64,7 +64,7 @@ describe('ConsentPage', () => {
     const points = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(points).toHaveLength(3);
     expect(points[0]).toHaveTextContent(/habits, check-ins, low days, slips with reasons, notes and moods can be health data/);
-    expect(points[1]).toHaveTextContent(/Cloudflare \(USA\).*Discord \(USA\).*operator \(Nico Wöllnitz\) has technical access/);
+    expect(points[1]).toHaveTextContent(/Cloudflare \(USA\).*Discord \(USA\).*operator \(Nico Pauly Wöllnitz\) has technical access/);
     expect(points[2]).toHaveTextContent('withdraw your consent any time in Settings under “Privacy”');
     const details = screen.getByText('What exactly Ember saves and who sees it').closest('details')!;
     expect(details).not.toHaveAttribute('open');

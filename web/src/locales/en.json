@@ -185,7 +185,7 @@
   "reset.incomplete.body": "This link looks incomplete. Open it again from the email, or ask for a new one.",
   "consent.title": "Is it okay if Ember saves your habits, check-ins, notes and moods?",
   "consent.points.data": "Your habits, check-ins, low days, slips with reasons, notes and moods can be health data, so Ember asks first.",
-  "consent.points.use": "Ember stores them only to run your habit tracker for you. They're never sold or used for ads. Cloudflare (USA) passes on the connection to Ember and sees the data unencrypted while doing so, Discord (USA) gets your reminders if you use it for them, and the operator (Nico Wöllnitz) has technical access to the server.",
+  "consent.points.use": "Ember stores them only to run your habit tracker for you. They're never sold or used for ads. Cloudflare (USA) passes on the connection to Ember and sees the data unencrypted while doing so, Discord (USA) gets your reminders if you use it for them, and the operator (Nico Pauly Wöllnitz) has technical access to the server.",
   "consent.points.withdraw": "You can withdraw your consent any time in Settings under “Privacy”.",
   "consent.details": "What exactly Ember saves and who sees it",
   "consent.changed": "Our privacy policy changed",
