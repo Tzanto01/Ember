@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BetaInstallAction, useBetaInstallText } from '@/components/beta-update';
+import {
+  BetaInstallAction,
+  useBetaInstallText,
+  useBetaUpdateChecks,
+} from '@/components/beta-update';
 import { FlameMark } from '@/components/flame-mark';
+import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { env } from '@/lib/env';
-import { betaUpdate, findUpdate, offerBetaUpdate, updaterAvailable } from '@/lib/native/updater';
+import { betaUpdate, updaterAvailable } from '@/lib/native/updater';
 import { reloadIntoCurrentBuild } from '@/lib/startup';
 import { useStore } from '@/lib/store';
 
@@ -14,7 +19,7 @@ export const playStoreUrl = 'https://play.google.com/store/apps/details?id=app.e
 /**
  * Full screen for an app below the server's minimum version (`Http.updateRequired`), with the heading focused. The Play
  * build links its store listing. The sideloaded beta offers the newer build through the shared beta install once its
- * manifest names one, and links the download page until then. The web, whose server already serves the current build,
+ * manifest names one; until then it keeps checking ({@link useBetaUpdateChecks}), says so and links the download page. The web, whose server already serves the current build,
  * reloads into it ({@link reloadIntoCurrentBuild}).
  */
 export function UpdateRequired() {
@@ -24,19 +29,9 @@ export function UpdateRequired() {
   const beta = updaterAvailable();
   const installText = useBetaInstallText(phase, update?.versionName ?? '');
   const [reloading, setReloading] = useState(false);
+  const checks = useBetaUpdateChecks({ check: !update, minGapMs: 10_000, everyMs: 60_000 });
 
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-
-  useEffect(() => {
-    if (!beta) return;
-    let active = true;
-    void findUpdate().then((found) => {
-      if (active && found) offerBetaUpdate(found);
-    });
-    return () => {
-      active = false;
-    };
-  }, [beta]);
 
   const web = !env.native;
   const store = env.native && !beta;
@@ -70,16 +65,24 @@ export function UpdateRequired() {
             {(phase === 'permission' || phase === 'failed') && <p role="status">{installText}</p>}
             <BetaInstallAction />
           </>
-        ) : (
+        ) : store ? (
           <Button asChild>
-            <a
-              href={store ? playStoreUrl : `${env.webOrigin}/download`}
-              target="_blank"
-              rel="noopener"
-            >
-              {store ? t('updateRequired.store') : t('updateRequired.download')}
+            <a href={playStoreUrl} target="_blank" rel="noopener">
+              {t('updateRequired.store')}
             </a>
           </Button>
+        ) : (
+          <>
+            <p role="status" className="flex items-center gap-2 text-muted-foreground">
+              <Spinner />
+              {checks === 'looking' ? t('updateRequired.looking') : t('updateRequired.retrying')}
+            </p>
+            <Button asChild>
+              <a href={`${env.webOrigin}/download`} target="_blank" rel="noopener">
+                {t('updateRequired.download')}
+              </a>
+            </Button>
+          </>
         )}
       </div>
     </main>

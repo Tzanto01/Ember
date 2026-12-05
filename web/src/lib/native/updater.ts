@@ -61,9 +61,11 @@ export type UpdateCheck =
   | { status: 'current'; versionName: string }
   | { status: 'error' };
 
+const manifestTimeoutMs = 15_000;
+
 /**
  * Reads `{apiBase}/download/latest.json` and compares it with the installed build. `error` outside the beta app and
- * whenever the manifest is unreachable, broken or invalid.
+ * whenever the manifest is unreachable (or doesn't answer within 15 s), broken or invalid.
  */
 export async function checkForUpdate(): Promise<UpdateCheck> {
   if (!updaterAvailable()) return { status: 'error' };
@@ -73,7 +75,10 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
     const info = await App.getInfo();
     const installed = Number(info.build);
     if (!Number.isSafeInteger(installed)) return { status: 'error' };
-    const response = await fetch(`${env.apiBase}/download/latest.json`, { cache: 'no-store' });
+    const response = await fetch(`${env.apiBase}/download/latest.json`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(manifestTimeoutMs),
+    });
     if (!response.ok) return { status: 'error' };
     const latest = parseManifest(await response.json(), origin, 0);
     if (!latest) return { status: 'error' };

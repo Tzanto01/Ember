@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
@@ -7,11 +7,12 @@ import { currentLanguage } from '@/lib/i18n';
 import {
   type BetaInstallPhase,
   betaUpdate,
+  checkForUpdate,
   findReleaseNotes,
-  findUpdate,
   installBetaUpdate,
   offerBetaUpdate,
   resumeBetaInstall,
+  type UpdateCheck,
   updaterAvailable,
 } from '@/lib/native/updater';
 import { type LocalizedNotes, notesIn } from '@/lib/release-notes';
@@ -57,6 +58,81 @@ export function BetaInstallAction() {
   );
 }
 
+/** What the beta manifest checks found so far: `looking` until the first check settles, then its latest result. */
+export type BetaCheckStatus = 'looking' | UpdateCheck['status'];
+
+/**
+ * Checks the beta manifest while `check` holds: on mount, when the app returns to the foreground and every `everyMs`
+ * while the page is visible, skipping a check that starts less than `minGapMs` after the last one or while one runs.
+ * Offers a newer build through the shared beta install. Every return to the foreground first continues an install
+ * that waited for the install permission, whatever `check` says. Does nothing outside the sideloaded beta app.
+ */
+export function useBetaUpdateChecks({
+  check,
+  minGapMs,
+  everyMs,
+}: {
+  check: boolean;
+  minGapMs: number;
+  everyMs?: number;
+}): BetaCheckStatus {
+  const [status, setStatus] = useState<BetaCheckStatus>('looking');
+  const checking = useRef(check);
+
+  useEffect(() => {
+    checking.current = check;
+  }, [check]);
+
+  useEffect(() => {
+    if (!updaterAvailable()) return;
+    let active = true;
+    let running = false;
+    let lastCheck = -Infinity;
+    let listener: { remove: () => Promise<void> } | undefined;
+
+    async function run() {
+      if (!checking.current || running || Date.now() - lastCheck < minGapMs) return;
+      running = true;
+      lastCheck = Date.now();
+      try {
+        const result = await checkForUpdate();
+        if (!active) return;
+        if (result.status === 'update') offerBetaUpdate(result.update);
+        setStatus(result.status);
+      } finally {
+        running = false;
+      }
+    }
+
+    async function resumed() {
+      await resumeBetaInstall();
+      await run();
+    }
+
+    void run();
+    const interval =
+      everyMs === undefined
+        ? undefined
+        : setInterval(() => {
+            if (document.visibilityState !== 'hidden') void run();
+          }, everyMs);
+    void import('@capacitor/app')
+      .then(({ App }) => App.addListener('resume', () => void resumed()))
+      .then((handle) => {
+        if (active) listener = handle;
+        else void handle.remove();
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      void listener?.remove();
+    };
+  }, [minGapMs, everyMs]);
+
+  return status;
+}
+
 /**
  * "Update available" banner for the sideloaded beta app; renders nothing on the web and in the Play build. Checks
  * the manifest on mount and when the app returns to the foreground (at most once an hour), and shows the shared
@@ -71,37 +147,7 @@ export function BetaUpdateBanner() {
   const notesId = useId();
   const text = useBetaInstallText(phase, update?.versionName ?? '');
 
-  useEffect(() => {
-    if (!updaterAvailable()) return;
-    let active = true;
-    let lastCheck = -Infinity;
-    let listener: { remove: () => Promise<void> } | undefined;
-
-    async function check() {
-      if (Date.now() - lastCheck < hour) return;
-      lastCheck = Date.now();
-      const found = await findUpdate();
-      if (active && found) offerBetaUpdate(found);
-    }
-
-    async function resumed() {
-      await resumeBetaInstall();
-      await check();
-    }
-
-    void check();
-    void import('@capacitor/app')
-      .then(({ App }) => App.addListener('resume', () => void resumed()))
-      .then((handle) => {
-        if (active) listener = handle;
-        else void handle.remove();
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-      void listener?.remove();
-    };
-  }, []);
+  useBetaUpdateChecks({ check: true, minGapMs: hour });
 
   const versionName = update?.versionName;
   useEffect(() => {

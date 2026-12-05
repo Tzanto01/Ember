@@ -60,6 +60,31 @@ describe('checkForUpdate', () => {
   });
 });
 
+describe('checkForUpdate timeout', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives up on a manifest request the server never answers and reports an error', async () => {
+    const timeout = new AbortController();
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, init: RequestInit = {}) =>
+        new Promise((_, reject) => {
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+    );
+    const result = checkForUpdate();
+
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(15000), { interval: 1 });
+    timeout.abort(new DOMException('timed out', 'TimeoutError'));
+
+    expect(await result).toEqual({ status: 'error' });
+  });
+});
+
 describe('installBetaUpdate', () => {
   it('starts one download when pressed twice', async () => {
     offerBetaUpdate(manifest);
