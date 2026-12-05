@@ -181,7 +181,11 @@ describe('UpgradeInProgress', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('runs nothing while the page is hidden, and the return runs it', async () => {
+  it.each([
+    ['on the web', false],
+    ['natively, even without a resume', true],
+  ])('runs nothing while the page is hidden, and the return runs it (%s)', async (_, isNative) => {
+    env.native = isNative;
     const { retry } = show({ seconds: () => 5 });
 
     setVisibility('hidden');

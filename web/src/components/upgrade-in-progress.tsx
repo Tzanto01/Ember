@@ -8,7 +8,7 @@ import { maintenanceRetryMs } from '@/lib/maintenance';
  * Shown while the maintenance fallback answers: "upgrade in progress" with a waiting status and no buttons, and the
  * only retry loop for it. Runs `retry` after {@link maintenanceRetryMs} of the latest `retryAfterSeconds()`, then
  * again after each run settles, one run at a time. A timer that fires while the page is hidden runs nothing; the
- * return to the app (`resume` natively, the page turning visible on the web) and `online` run at once. `withHeading`
+ * return to the app (the page turning visible, and `resume` natively) and `online` run at once. `withHeading`
  * adds the title and body for a screen that has no heading of its own for it.
  */
 export function UpgradeInProgress({
@@ -59,6 +59,7 @@ export function UpgradeInProgress({
 
     schedule();
     window.addEventListener('online', online);
+    document.addEventListener('visibilitychange', visible);
     if (env.native) {
       void import('@capacitor/app')
         .then(({ App }) => App.addListener('resume', () => void run()))
@@ -67,8 +68,6 @@ export function UpgradeInProgress({
           else void handle.remove();
         })
         .catch(() => undefined);
-    } else {
-      document.addEventListener('visibilitychange', visible);
     }
     return () => {
       active = false;
