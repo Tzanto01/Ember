@@ -5,7 +5,7 @@ import { useFocusHeadingOnChange } from '@/components/auth/use-field';
 import { type BreathStatus, BreathingPlayer } from '@/components/moment/breathing-player';
 import { IntensityScale } from '@/components/moment/intensity-scale';
 import { MomentHeader } from '@/components/moment/moment-header';
-import { Reflect } from '@/components/moment/reflect';
+import { Reflect, type ReflectExit } from '@/components/moment/reflect';
 import { TimerStep } from '@/components/moment/timer-step';
 import { VoiceSwitch } from '@/components/moment/voice-switch';
 import { Button } from '@/components/ui/button';
@@ -69,6 +69,7 @@ export default function MomentPage() {
   const [tried, setTried] = useState<Practice[]>([]);
   const [helpOpen, setHelpOpen] = useState(false);
   const [draft, setDraft] = useState(false);
+  const [asking, setAsking] = useState<ReflectExit | 'header' | null>(null);
   const [breathRun, setBreathRun] = useState<{ step: string; status: BreathStatus }>();
   const helped = useStore(helps.items)?.slice(0, 3) ?? [];
   const voice = useVoiceGuide();
@@ -380,6 +381,8 @@ export default function MomentPage() {
           used={inLanguage(practice)}
           onLeave={leave}
           onDraft={setDraft}
+          asking={asking === 'header' ? null : asking}
+          onAsk={setAsking}
         />
       );
       break;
@@ -392,6 +395,8 @@ export default function MomentPage() {
         open={helpOpen}
         onToggle={() => setHelpOpen((value) => !value)}
         draft={step.kind === 'reflect' && draft}
+        confirming={asking === 'header'}
+        onConfirm={(confirming) => setAsking(confirming ? 'header' : null)}
       />
       {body}
     </div>

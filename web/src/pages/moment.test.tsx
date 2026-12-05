@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { fakeJournal } from '@/test/fake-journal';
@@ -611,5 +611,129 @@ describe('MomentPage', () => {
         /\nWas brauchst du gerade\? Ruhe$/,
       );
     });
+  });
+});
+
+describe('MomentPage leaving a reflection with typed text', () => {
+  const question = 'Leave without saving this note?';
+  const confirm = () => screen.getByRole('group', { name: question });
+
+  afterEach(() => {
+    auth.me.set(null);
+    helps.items.set(null);
+    localMode.mode.set('account');
+    offlineQueue.pending.set(0);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  async function reflectWithText(journalPatch: Partial<typeof me.journal> = { encrypted: true }) {
+    auth.me.set({ ...me, journal: { ...me.journal, ...journalPatch } });
+    const opened = open(journalPatch.encrypted ? 'unlocked' : 'off');
+    const user = await quickToReflect();
+    await user.type(screen.getByRole('textbox', { name: /What set it off/ }), 'A long day');
+    return { ...opened, user };
+  }
+
+  it('asks before "Done for now" leaves and keeps the text and the page', async () => {
+    const { router, user } = await reflectWithText();
+
+    await user.click(screen.getByRole('button', { name: 'Done for now' }));
+
+    expect(confirm()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/moment');
+    expect(screen.getByRole('textbox', { name: /What set it off/ })).toHaveValue('A long day');
+  });
+
+  it('closes the question on "Keep writing" and puts focus back on "Done for now"', async () => {
+    const { user } = await reflectWithText();
+    await user.click(screen.getByRole('button', { name: 'Done for now' }));
+
+    await user.click(within(confirm()).getByRole('button', { name: 'Keep writing' }));
+
+    expect(screen.queryByRole('group', { name: question })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Done for now' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: /What set it off/ })).toHaveValue('A long day');
+  });
+
+  it('closes the question on Escape and puts focus back on "Done for now"', async () => {
+    const { user } = await reflectWithText();
+    await user.click(screen.getByRole('button', { name: 'Done for now' }));
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('group', { name: question })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Done for now' })).toHaveFocus();
+  });
+
+  it('leaves the page when "Leave" is chosen after "Done for now"', async () => {
+    const { router, user } = await reflectWithText();
+    await user.click(screen.getByRole('button', { name: 'Done for now' }));
+
+    await user.click(within(confirm()).getByRole('button', { name: 'Leave' }));
+
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('leaves at once with "Done for now" when nothing was typed', async () => {
+    auth.me.set({ ...me, journal: { ...me.journal, encrypted: true } });
+    const { router } = open('unlocked');
+    const user = await quickToReflect();
+
+    await user.click(screen.getByRole('button', { name: 'Done for now' }));
+
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('group', { name: question })).toBeNull();
+  });
+
+  it('shows one question when the header\'s "Leave" was open before "Done for now"', async () => {
+    const { user } = await reflectWithText();
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(screen.getAllByRole('group', { name: question })).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Done for now' }));
+
+    expect(screen.getAllByRole('group', { name: question })).toHaveLength(1);
+  });
+
+  it('asks before "Open Journal & reflections" leaves, then follows the link on "Leave"', async () => {
+    const { router, user } = await reflectWithText({ encrypted: false });
+
+    await user.click(screen.getByRole('link', { name: 'Open Journal & reflections' }));
+
+    expect(confirm()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/moment');
+    await user.click(within(confirm()).getByRole('button', { name: 'Leave' }));
+    expect(router.state.location.pathname).toBe('/settings/journal');
+  });
+
+  it('asks before "Review consent" leaves, then follows the link on "Leave"', async () => {
+    auth.me.set({
+      ...me,
+      journal: { ...me.journal, encrypted: true },
+      consent: { given: false, policyVersion: null, currentPolicyVersion: '1' } as typeof me.consent,
+    });
+    const { router } = open('unlocked');
+    const user = await quickToReflect();
+    await user.type(screen.getByRole('textbox', { name: /What do you need right now\?/ }), 'Rest');
+
+    await user.click(screen.getByRole('link', { name: 'Review consent' }));
+
+    expect(confirm()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/moment');
+    await user.click(within(confirm()).getByRole('button', { name: 'Leave' }));
+    expect(router.state.location.pathname).toBe('/consent');
+    expect(router.state.location.search).toBe('?returnUrl=/today');
+  });
+
+  it('opens no question for a ctrl-click on a notice link', async () => {
+    await reflectWithText({ encrypted: false });
+
+    const proceeded = fireEvent.click(screen.getByRole('link', { name: 'Open Journal & reflections' }), {
+      ctrlKey: true,
+    });
+
+    expect(proceeded).toBe(true);
+    expect(screen.queryByRole('group', { name: question })).toBeNull();
   });
 });

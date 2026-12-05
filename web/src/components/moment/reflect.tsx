@@ -1,6 +1,7 @@
-import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
+import { type MouseEvent, type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { BusyButton, TapLink } from '@/components/auth/busy-button';
 import { FiresideAsk } from '@/components/fireside/fireside-ask';
 import { FormField } from '@/components/form-field';
@@ -21,9 +22,18 @@ import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { CharactersLeft, maxReflectText } from './characters-left';
 import { IntensityScale } from './intensity-scale';
+import { LeaveDraftConfirm } from './leave-draft-confirm';
 import { ReflectQuestions } from './reflect-questions';
 
 const nothing = 'nothing';
+
+const linkTargets = { journal: '/settings/journal', consent: '/consent?returnUrl=/today' } as const;
+
+/** A way out of the reflection that asks first while there is unsaved text: "Done for now" or a notice link. */
+export type ReflectExit = 'done' | keyof typeof linkTargets;
+
+const plainPrimaryClick = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 type SaveCase = 'checking' | 'unlocked' | 'locked' | 'plain' | 'consent' | 'none';
 
@@ -71,7 +81,8 @@ function problemText(error: unknown): string {
  * Optional reflection at the end of a moment. Whether it can be saved is decided before any field shows: from memory,
  * or on a cold start with `me` not loaded yet by loading it once (which restores a remembered journal key). Only an
  * unlocked private journal saves, through `appendPrivate`. The draft survives every error; `onDraft` reports whether
- * there is unsaved text.
+ * there is unsaved text. While there is, "Done for now" and the notice links first ask inline below the control used
+ * (`asking`, opened and closed through `onAsk`).
  */
 export function Reflect({
   heading,
@@ -83,6 +94,8 @@ export function Reflect({
   used,
   onLeave,
   onDraft,
+  asking,
+  onAsk,
 }: {
   heading: string;
   startedAt: Date;
@@ -93,8 +106,11 @@ export function Reflect({
   used?: Practice;
   onLeave: () => void;
   onDraft?: (draft: boolean) => void;
+  asking: ReflectExit | null;
+  onAsk: (exit: ReflectExit | null) => void;
 }) {
   useTranslation();
+  const navigate = useNavigate();
   const id = useId();
   const saveCase = useSaveCase();
   const journal = useJournal();
@@ -109,6 +125,8 @@ export function Reflect({
   const [unlocked, setUnlocked] = useState(false);
   const savedRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLTextAreaElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
+  const linkRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (saved) savedRef.current?.focus();
@@ -158,16 +176,47 @@ export function Reflect({
     }
   }
 
-  const done = (
-    <div>
-      <Button
-        type="button"
-        variant={saveCase === 'unlocked' && !saved ? 'ghost' : 'default'}
-        onClick={onLeave}
+  function confirmFor(exit: ReflectExit) {
+    if (!draft || asking !== exit) return null;
+    return (
+      <LeaveDraftConfirm
+        opener={exit === 'done' ? doneRef : linkRef}
+        onClose={() => onAsk(null)}
+        onLeave={() => (exit === 'done' ? onLeave() : void navigate(linkTargets[exit]))}
+      />
+    );
+  }
+
+  function exitLink(exit: keyof typeof linkTargets, label: string) {
+    return (
+      <TapLink
+        ref={linkRef}
+        to={linkTargets[exit]}
+        onClick={(event) => {
+          if (!draft || !plainPrimaryClick(event)) return;
+          event.preventDefault();
+          onAsk(exit);
+        }}
       >
-        {momentCopy.done}
-      </Button>
-    </div>
+        {label}
+      </TapLink>
+    );
+  }
+
+  const done = (
+    <>
+      <div>
+        <Button
+          ref={doneRef}
+          type="button"
+          variant={saveCase === 'unlocked' && !saved ? 'ghost' : 'default'}
+          onClick={() => (draft ? onAsk('done') : onLeave())}
+        >
+          {momentCopy.done}
+        </Button>
+      </div>
+      {confirmFor('done')}
+    </>
   );
 
   return (
@@ -206,8 +255,7 @@ export function Reflect({
               <p>{momentCopy.savesPrivate}</p>
               {newPassphrase && (
                 <p>
-                  {momentCopy.newPassphraseLater}{' '}
-                  <TapLink to="/settings/journal">{momentCopy.openPrivacy}</TapLink>
+                  {momentCopy.newPassphraseLater} {exitLink('journal', momentCopy.openPrivacy)}
                 </p>
               )}
             </Notice>
@@ -226,15 +274,17 @@ export function Reflect({
           {saveCase === 'plain' && (
             <Notice>
               <p>{momentCopy.needsPrivate}</p>
-              <TapLink to="/settings/journal">{momentCopy.openPrivacy}</TapLink>
+              {exitLink('journal', momentCopy.openPrivacy)}
             </Notice>
           )}
           {saveCase === 'consent' && (
             <Notice>
               <p>{momentCopy.needsConsent}</p>
-              <TapLink to="/consent?returnUrl=/today">{momentCopy.openConsent}</TapLink>
+              {exitLink('consent', momentCopy.openConsent)}
             </Notice>
           )}
+          {confirmFor('journal')}
+          {confirmFor('consent')}
           {saveCase === 'none' && (
             <Notice>
               <p>{momentCopy.notSaved}</p>

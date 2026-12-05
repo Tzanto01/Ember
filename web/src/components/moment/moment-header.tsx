@@ -1,49 +1,38 @@
 import { LifeBuoy } from 'lucide-react';
-import { type KeyboardEvent, useId, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CrisisLines } from '@/components/moment/crisis-lines';
+import { LeaveDraftConfirm } from '@/components/moment/leave-draft-confirm';
 import { Button } from '@/components/ui/button';
 import { momentCopy } from '@/lib/moment/copy';
 
 /**
  * The moment flow's persistent header: Leave, and "Urgent help" opening the crisis lines in place. With an unsaved
- * `draft`, Leave first asks inline; Escape or "Keep writing" cancels.
+ * `draft`, Leave first asks inline (`confirming`, opened and closed through `onConfirm`); Escape or "Keep writing"
+ * cancels.
  */
 export function MomentHeader({
   onLeave,
   open,
   onToggle,
-  draft = false,
+  draft,
+  confirming,
+  onConfirm,
 }: {
   onLeave: () => void;
   open: boolean;
   onToggle: () => void;
-  draft?: boolean;
+  draft: boolean;
+  confirming: boolean;
+  onConfirm: (confirming: boolean) => void;
 }) {
   useTranslation();
   const panelId = useId();
-  const confirmId = useId();
   const leaveRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLDivElement>(null);
-  const [confirming, setConfirming] = useState(false);
 
   function leave(): void {
-    if (!draft) {
-      onLeave();
-      return;
-    }
-    flushSync(() => setConfirming(true));
-    confirmRef.current?.focus();
-  }
-
-  function keepWriting(): void {
-    flushSync(() => setConfirming(false));
-    leaveRef.current?.focus();
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === 'Escape') keepWriting();
+    if (draft) onConfirm(true);
+    else onLeave();
   }
 
   return (
@@ -64,24 +53,7 @@ export function MomentHeader({
         </Button>
       </div>
       {confirming && draft && (
-        <div
-          ref={confirmRef}
-          role="group"
-          aria-labelledby={`${confirmId}-question`}
-          tabIndex={-1}
-          onKeyDown={onKeyDown}
-          className="flex flex-col gap-3 rounded-lg border border-border p-4 focus:outline-none"
-        >
-          <p id={`${confirmId}-question`}>{momentCopy.leaveDraft}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" className="[overflow-wrap:anywhere]" onClick={keepWriting}>
-              {momentCopy.keepWriting}
-            </Button>
-            <Button type="button" variant="outline" onClick={onLeave}>
-              {momentCopy.leave}
-            </Button>
-          </div>
-        </div>
+        <LeaveDraftConfirm opener={leaveRef} onClose={() => onConfirm(false)} onLeave={onLeave} />
       )}
       <div id={panelId} hidden={!open} className="rounded-lg border border-border p-4">
         {open && <CrisisLines />}
