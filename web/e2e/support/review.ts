@@ -12,6 +12,8 @@ import type { Page } from '@playwright/test';
  * a pseudo-element (no child box or line of text leaves it, e.g. the History day-run connector).
  * Not reported as a clipped graphic: the shells' decorative background scene (`.ember-scene`), which bleeds past the
  * viewport by design.
+ * Not measured at all: content that is not rendered, such as the inside of a closed `<details>` (the browser keeps
+ * its boxes, but `checkVisibility()` is false), `display: none` or `content-visibility: hidden`.
  *
  * By default a state is measured at 360 and 1280 px in light mode. `REVIEW_FULL=1` measures the whole matrix (eight
  * widths, light and dark, calm mode on and off, 200 percent root text at 360 and 1280, the other three themes at
@@ -118,7 +120,7 @@ function reviewMeasure(): string[] {
   const snippet = (element: Element) =>
     `"${(element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)}"`;
   const visible = (element: Element): boolean => {
-    if (element.getClientRects().length === 0) return false;
+    if (!element.checkVisibility()) return false;
     const style = getComputedStyle(element);
     if (style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
     const box = element.getBoundingClientRect();
@@ -381,7 +383,7 @@ function sidewaysMeasure(): string[] {
     if (element.closest('svg, [aria-hidden="true"], [hidden], .sr-only')) continue;
     if (!element.textContent?.trim()) continue;
     if (['INPUT', 'TEXTAREA', 'SELECT', 'OPTION'].includes(element.tagName)) continue;
-    if (element.getClientRects().length === 0) continue;
+    if (!element.checkVisibility()) continue;
     const style = getComputedStyle(element);
     if (style.visibility === 'hidden' || style.display === 'contents') continue;
     const box = element.getBoundingClientRect();
