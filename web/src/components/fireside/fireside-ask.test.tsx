@@ -84,7 +84,9 @@ describe('FiresideAsk (end of a moment)', () => {
     await user.click(screen.getByRole('button', { name: 'Let them know' }));
     (await fetch.next('PUT', '/api/fireside/ask')).respond(500);
 
-    expect(await screen.findByText(/That didn't go through just now/)).toBeInTheDocument();
+    expect(
+      await screen.findByText("That didn't go through just now. You can turn it on later under Fireside."),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Not this time' })).toBeEnabled();
   });
