@@ -56,6 +56,13 @@ export interface HabitRowProps {
 /** The DOM id of a habit's Today row. */
 export const habitRowId = (habitId: string) => `habit-row-${habitId}`;
 
+/**
+ * The look of a done Today card (habit or routine): a faint done tint and a straight accent bar on its leading edge, kept
+ * clear of the rounded corners. The card does not clip, so the check button's glow reward can reach past it.
+ */
+export const doneCardClass =
+  'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:top-[var(--radius-xl)] after:bottom-[var(--radius-xl)] after:left-0 after:w-[3px] after:rounded-e-full after:bg-done';
+
 function Progress({
   habit,
   roll,
@@ -104,10 +111,11 @@ function Progress({
 }
 
 /**
- * One Today habit card: name, meta line, Edit icon link, and the CheckButton (or a static day slot when not
- * checkable), with the {@link TimerControl} and the habit's {@link HabitPictureControl} under them or, from `sm`,
- * beside the check button. Multi-count habits show "2 of 3 today" and a "take one off" button once started; a rest day says so,
- * and a Not for today row always says why it is there.
+ * One Today habit card in two rows: the name with the Edit icon link and menu across the top, then the meta line beside
+ * the CheckButton (or a static day slot when not checkable), with the {@link TimerControl} and the habit's
+ * {@link HabitPictureControl} under them or, from `sm`, between the meta line and the check button. Multi-count habits
+ * show "2 of 3 today" and a "take one off" button once started (its slot is kept before that); a rest day says so, and
+ * a Not for today row always says why it is there.
  */
 export function HabitRow({
   habit,
@@ -199,8 +207,7 @@ export function HabitRow({
       <Card
         className={cn(
           'relative isolate grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-3 gap-y-0 py-3 sm:has-[[data-timer]]:grid-cols-[minmax(0,1fr)_auto_56px] sm:has-[[data-picture-beside]]:grid-cols-[minmax(0,1fr)_auto_56px] md:py-3',
-          done &&
-            'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_var(--done)]',
+          done && doneCardClass,
           reward === 'fill' && 'ember-row-fill',
           highlight && highlightRing,
           'motion-safe:transition-shadow motion-safe:duration-300',
@@ -212,14 +219,14 @@ export function HabitRow({
             className="absolute top-1/2 left-1 size-[16px] -translate-y-1/2 text-muted-foreground"
           />
         )}
-        <div className="flex min-w-0 flex-col">
-          <Heading className="text-[1.125rem] break-words">{habit.name}</Heading>
-          <div className="flex items-center justify-between gap-2">
-            <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
-              {meta}
-            </p>
-            <div className="flex shrink-0">
-              {multi && count > 0 && onUndoOne && (
+        <div className="col-span-full flex items-center gap-2">
+          <Heading className="min-w-0 flex-1 text-[1.125rem] leading-[1.2] break-words">
+            {habit.name}
+          </Heading>
+          <div className="flex shrink-0">
+            {multi &&
+              onUndoOne &&
+              (count > 0 ? (
                 <Button
                   variant="ghost"
                   size="icon"
@@ -230,19 +237,23 @@ export function HabitRow({
                 >
                   <Minus aria-hidden />
                 </Button>
-              )}
-              <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-                <Link
-                  to={`/habits/${habit.id}/edit`}
-                  aria-label={t('today.edit', { name: habit.name })}
-                >
-                  <Pencil aria-hidden />
-                </Link>
-              </Button>
-              {menu}
-            </div>
+              ) : (
+                <span aria-hidden="true" className="size-[44px]" />
+              ))}
+            <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
+              <Link
+                to={`/habits/${habit.id}/edit`}
+                aria-label={t('today.edit', { name: habit.name })}
+              >
+                <Pencil aria-hidden />
+              </Link>
+            </Button>
+            {menu}
           </div>
         </div>
+        <p className="flex min-h-[26px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
+          {meta}
+        </p>
         {checkable ? (
           <CheckButton
             id={checkButtonId(habit.id)}

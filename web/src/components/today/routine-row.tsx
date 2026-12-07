@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import type { Habit, LocalDateString } from '@/lib/models';
 import { memberSettled } from '@/lib/native/reminder-plan';
 import { cn } from '@/lib/utils';
+import { doneCardClass } from './habit-row';
 
 export interface RoutineRowProps {
   routineId: string;
@@ -89,12 +90,14 @@ export function RoutineRow({
       className={cn(
         'relative isolate grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-3 gap-y-0 py-3 md:py-3',
         '[@media(hover:hover)]:has-[[aria-controls]:hover]:bg-[color-mix(in_oklch,var(--accent)_45%,var(--card))]',
-        done &&
-          'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_var(--done)]',
+        done && doneCardClass,
       )}
     >
-      <div className="flex min-w-0 flex-col">
-        <h3 id={routineHeadingId(routineId)} className="text-[1.125rem] break-words">
+      <div className="col-span-full flex items-center gap-2">
+        <h3
+          id={routineHeadingId(routineId)}
+          className="min-w-0 flex-1 text-[1.125rem] leading-[1.2] break-words"
+        >
           <button
             type="button"
             aria-expanded={open}
@@ -106,26 +109,24 @@ export function RoutineRow({
             {name}
           </button>
         </h3>
-        <div className="flex items-center justify-between gap-2">
-          <p
-            id={progressId}
-            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]"
-          >
-            {meta}
-          </p>
-          <div className="relative z-10 flex shrink-0">
-            <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-              <Link
-                to={`/routines/${routineId}/edit`}
-                aria-label={t('today.edit', { name: title })}
-              >
-                <Pencil aria-hidden />
-              </Link>
-            </Button>
-            {menu}
-          </div>
+        <div className="relative z-10 flex shrink-0">
+          <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
+            <Link
+              to={`/routines/${routineId}/edit`}
+              aria-label={t('today.edit', { name: title })}
+            >
+              <Pencil aria-hidden />
+            </Link>
+          </Button>
+          {menu}
         </div>
       </div>
+      <p
+        id={progressId}
+        className="flex min-h-[26px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]"
+      >
+        {meta}
+      </p>
       <span
         aria-hidden="true"
         className="pointer-events-none flex size-[56px] items-center justify-center text-muted-foreground"

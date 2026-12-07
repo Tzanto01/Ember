@@ -74,7 +74,7 @@ export function MadeItButton({ habit, state }: { habit: LetGoHabit; state: MadeI
   const Icon = state.pressed ? CircleCheck : Circle;
   return (
     <Button
-      variant="outline"
+      variant="secondary"
       aria-pressed={state.pressed}
       aria-label={t('letgo.madeItName', { name: habit.name })}
       aria-disabled={state.busy || undefined}

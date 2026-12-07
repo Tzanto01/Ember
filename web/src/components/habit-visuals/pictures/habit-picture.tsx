@@ -49,7 +49,7 @@ export function HabitPictureControl({
       className={cn(
         'col-span-full flex min-w-0 pt-2',
         beside &&
-          'sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:max-w-[18rem] sm:justify-end sm:pt-0',
+          'sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:max-w-[18rem] sm:justify-end sm:pt-0',
       )}
     >
       <Picture

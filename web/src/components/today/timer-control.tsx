@@ -137,7 +137,7 @@ export function TimerControl({ habit, startable, onAnnounce }: TimerControlProps
       onBlur={(event: FocusEvent) => {
         if (event.target.isConnected) focused.current = false;
       }}
-      className="col-span-2 flex min-w-0 flex-col sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:max-w-[16rem] sm:items-end"
+      className="col-span-2 flex min-w-0 flex-col sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:max-w-[16rem] sm:items-end"
     >
       {going ? (
         <>
