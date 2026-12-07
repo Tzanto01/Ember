@@ -34,7 +34,7 @@ import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UpgradeInProgress } from '@/components/upgrade-in-progress';
 import { isOffday } from '@/lib/calendar';
-import { type DayEdit, withDayEdit } from '@/lib/device-store';
+import { checkedIn, type DayEdit, reachedTarget, withDayEdit } from '@/lib/device-store';
 import { highlightMs } from '@/lib/guide/highlight';
 import { clampCount } from '@/lib/habit-visuals/progress';
 import { addDays, formatDate } from '@/lib/local-date';
@@ -417,9 +417,8 @@ export default function TodayPage() {
     }
   }
 
-  const doneCount = data?.habits.filter((h) => h.today.state === 'done').length ?? 0;
-  const checkedInCount =
-    data?.habits.filter((h) => h.today.state === 'done' || h.today.state === 'partial').length ?? 0;
+  const doneCount = data?.habits.filter(reachedTarget).length ?? 0;
+  const checkedInCount = data?.habits.filter((h) => checkedIn(h.today)).length ?? 0;
   const lowDay = data?.lowDayToday === true;
   const allDone =
     doneCount > 0 &&

@@ -62,8 +62,14 @@ export function withDayEdit(habit: Habit, edit: QueueEdit, lowDay = habit.today.
   return { ...next, stats: { ...next.stats, week: { ...week, done: week.done + delta } } };
 }
 
-function checkedIn(day: DayEntry): boolean {
+/** True when the day has a check-in, whatever state covers it (a low day or a pause keeps the count). */
+export function checkedIn(day: DayEntry): boolean {
   return day.count > 0 || day.state === 'done';
+}
+
+/** True when the habit reached today's target: done, or its count at `timesPerDay` under a low day or a pause. */
+export function reachedTarget(habit: Habit): boolean {
+  return habit.today.state === 'done' || habit.today.count >= habit.timesPerDay;
 }
 
 function withTodayEdit(habit: Habit, edit: QueueEdit, lowDay: boolean): Habit {
