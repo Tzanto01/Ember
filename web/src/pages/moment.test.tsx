@@ -666,6 +666,23 @@ describe('MomentPage leaving a reflection with typed text', () => {
     expect(screen.getByRole('button', { name: 'Done for now' })).toHaveFocus();
   });
 
+  it('moves focus back to the open question when its way out is used again', async () => {
+    const { user } = await reflectWithText();
+    const done = screen.getByRole('button', { name: 'Done for now' });
+    await user.click(done);
+    done.focus();
+
+    await user.click(done);
+    expect(confirm()).toHaveFocus();
+
+    const [headerLeave] = screen.getAllByRole('button', { name: 'Leave' });
+    await user.click(headerLeave!);
+    headerLeave!.focus();
+
+    await user.click(headerLeave!);
+    expect(confirm()).toHaveFocus();
+  });
+
   it('leaves the page when "Leave" is chosen after "Done for now"', async () => {
     const { router, user } = await reflectWithText();
     await user.click(screen.getByRole('button', { name: 'Done for now' }));

@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button';
 import { momentCopy } from '@/lib/moment/copy';
 
 /**
- * Inline "Leave without saving this note?" group, focused when it opens. Escape and "Keep writing" close it
- * (`onClose`) and return focus to `opener`, the control that opened it; "Leave" calls `onLeave`.
+ * Inline "Leave without saving this note?" group, focused when it opens and again whenever `opener`, the control that
+ * opened it, is used while it is open. Escape and "Keep writing" close it (`onClose`) and return focus to `opener`;
+ * "Leave" calls `onLeave`.
  */
 export function LeaveDraftConfirm({
   opener,
@@ -21,7 +22,13 @@ export function LeaveDraftConfirm({
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
 
-  useEffect(() => group.current?.focus(), []);
+  useEffect(() => {
+    const control = opener.current;
+    const refocus = () => group.current?.focus();
+    refocus();
+    control?.addEventListener('click', refocus);
+    return () => control?.removeEventListener('click', refocus);
+  }, [opener]);
 
   function keepWriting(): void {
     flushSync(onClose);
