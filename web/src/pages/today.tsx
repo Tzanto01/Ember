@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
 import { EmptyState } from '@/components/empty-state';
+import { Campfire } from '@/components/fire/campfire';
 import { useReminderReach, useReminderSettingsHash } from '@/components/habits/reminder-reach';
 import { FiresideToday } from '@/components/fireside/fireside-today';
 import { showsPicture } from '@/components/habit-visuals/pictures/habit-picture';
@@ -26,7 +27,7 @@ import { ListMenu, RowMenu } from '@/components/today/row-menu';
 import { useReorder } from '@/components/today/use-reorder';
 import { HearthIllustration } from '@/components/today/hearth-illustration';
 import { readReward, type RewardKeyword } from '@/components/today/reward';
-import { TodaysEmber } from '@/components/today/todays-ember';
+import { EmberLine, TodaysEmber, useEmberFire } from '@/components/today/todays-ember';
 import { WhatsNewCard } from '@/components/today/whats-new-card';
 import { Button } from '@/components/ui/button';
 import { Card, cardVariants } from '@/components/ui/card';
@@ -440,15 +441,8 @@ export default function TodayPage() {
     !!oldestStart &&
     oldestStart <= addDays(today, -7);
   const remindersUnheard = reach === 'none' && !!data?.habits.some((h) => h.reminderTime);
-  const ember = (className: string) => (
-    <TodaysEmber
-      count={checkedInCount}
-      lowDay={lowDay}
-      allDone={allDone}
-      stepping={rewards.size > 0}
-      className={className}
-    />
-  );
+  const ember = { count: checkedInCount, lowDay, allDone, stepping: rewards.size > 0 };
+  const headerFire = useEmberFire(ember);
   const hasHabits = !!data && data.habits.length > 0;
   const planDate = today ?? data?.habits[0]?.today.date ?? data?.letGo[0]?.today.date ?? '';
   const plan = data
@@ -890,7 +884,9 @@ export default function TodayPage() {
           </div>
         </div>
         <div className="flex flex-col gap-6">
-          <Card className="hidden lg:flex">{ember('')}</Card>
+          <Card className="hidden lg:flex">
+            <TodaysEmber {...ember} />
+          </Card>
           {showWeekly && data.weekly && (
             <section aria-labelledby="weekly-heading" className={cardVariants()}>
               <h2 id="weekly-heading" className="text-[1.375rem]">
@@ -917,12 +913,30 @@ export default function TodayPage() {
         title={t('today.title')}
         lede={
           today ? (
-            <span className="sm:whitespace-nowrap">
-              {formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}
-            </span>
+            <>
+              <span className="sm:whitespace-nowrap">
+                {formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}
+              </span>
+              {(hasHabits || query.isPending) && (
+                <span
+                  aria-hidden={hasHabits ? undefined : true}
+                  className="block min-h-[2.75em] text-[0.875rem] leading-snug lg:hidden"
+                >
+                  {hasHabits && <EmberLine {...ember} />}
+                </span>
+              )}
+            </>
           ) : undefined
         }
-        aside={hasHabits ? ember('lg:hidden') : undefined}
+        aside={
+          hasHabits ? (
+            <Campfire
+              state={headerFire.state}
+              flare={headerFire.flare}
+              className="size-[64px] shrink-0 lg:hidden"
+            />
+          ) : undefined
+        }
       />
       {body}
     </div>
