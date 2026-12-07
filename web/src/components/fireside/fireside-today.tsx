@@ -23,13 +23,14 @@ export function FiresideToday() {
   const { data } = useFireside();
   const [sendTo, setSendTo] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const focusAfter = useRef<'next' | 'past' | null>(null);
+  const focusAfter = useRef<{ after: 'next' | 'past'; dismissed: number } | null>(null);
   const okay = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
-    const after = focusAfter.current;
-    if (!after) return;
+    const pending = focusAfter.current;
+    if (!pending || data?.warmth[0]?.id === pending.dismissed) return;
     focusAfter.current = null;
+    const { after } = pending;
     const target =
       (after === 'next' && okay.current) ||
       document.getElementById('for-today-heading') ||
@@ -44,13 +45,17 @@ export function FiresideToday() {
   const more = data.warmth.length - 1;
 
   function okayClicked(ids: number[]): void {
-    focusAfter.current = ids.length < (data?.warmth.length ?? 0) ? 'next' : 'past';
+    focusAfter.current = { after: ids.length < (data?.warmth.length ?? 0) ? 'next' : 'past', dismissed: ids[0] };
     dismiss(ids);
   }
 
   function dismiss(ids: number[]): void {
     patchFireside(queryClient, (old) => ({ ...old, warmth: old.warmth.filter((w) => !ids.includes(w.id)) }));
-    for (const id of ids) firesideApi.dismiss(id).catch(() => queryClient.invalidateQueries({ queryKey: firesideKey }));
+    for (const id of ids)
+      firesideApi.dismiss(id).catch(() => {
+        focusAfter.current = null;
+        return queryClient.invalidateQueries({ queryKey: firesideKey });
+      });
   }
 
   return (
