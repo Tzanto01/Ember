@@ -25,6 +25,7 @@ export function FiresideToday() {
   const [announcement, setAnnouncement] = useState('');
   const focusAfter = useRef<{ after: 'next' | 'past'; dismissed: number } | null>(null);
   const okay = useRef<HTMLButtonElement>(null);
+  const dismissals = useRef({ open: 0, reload: false });
 
   useLayoutEffect(() => {
     const pending = focusAfter.current;
@@ -51,16 +52,23 @@ export function FiresideToday() {
 
   /** Hides `ids` at once; a reload under way is dropped and fetched again once every dismissal has settled. */
   function dismiss(ids: number[]): void {
-    const refetching = queryClient.isFetching({ queryKey: firesideKey }) > 0;
+    if (queryClient.isFetching({ queryKey: firesideKey }) > 0) dismissals.current.reload = true;
     void queryClient.cancelQueries({ queryKey: firesideKey });
     patchFireside(queryClient, (old) => ({
       ...old,
       warmth: old.warmth.filter((w) => !ids.includes(w.id)),
     }));
+    dismissals.current.open++;
     void Promise.allSettled(ids.map((id) => firesideApi.dismiss(id))).then((results) => {
-      const failed = results.some((r) => r.status === 'rejected');
-      if (failed) focusAfter.current = null;
-      if (failed || refetching) void queryClient.invalidateQueries({ queryKey: firesideKey });
+      const pending = dismissals.current;
+      pending.open--;
+      if (results.some((r) => r.status === 'rejected')) {
+        focusAfter.current = null;
+        pending.reload = true;
+      }
+      if (pending.open > 0 || !pending.reload) return;
+      pending.reload = false;
+      void queryClient.invalidateQueries({ queryKey: firesideKey });
     });
   }
 

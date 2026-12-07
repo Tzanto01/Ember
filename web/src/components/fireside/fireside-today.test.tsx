@@ -192,6 +192,30 @@ describe('FiresideToday', () => {
     expect(screen.queryByTestId('fireside-warmth')).toBeNull();
   });
 
+  it('reloads only after every dismissal started during a reload has settled', async () => {
+    const user = userEvent.setup();
+    const both = () => fireside({ friends, warmth: [warmth(5, 7, 'Mara'), warmth(6, 8, 'Lio')] });
+    const fetch = await open(both());
+    await user.click(within(await banner()).getByRole('button', { name: 'Send some back' }));
+    await user.click(await screen.findByRole('button', { name: 'Send' }));
+    (await fetch.next('POST', '/api/fireside/friends/7/warmth')).respond(204);
+    const reload = await fetch.next('GET', '/api/fireside');
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
+
+    await user.click(screen.getByRole('button', { name: 'Okay, from Mara' }));
+    reload.respond(200, both());
+    await user.click(await screen.findByRole('button', { name: 'Okay, from Lio' }));
+    (await fetch.next('POST', '/api/fireside/warmth/5/dismiss')).respond(204);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    for (const early of fetch.pending.filter((c) => c.method === 'GET'))
+      early.respond(200, fireside({ friends, warmth: [warmth(6, 8, 'Lio')] }));
+    (await fetch.next('POST', '/api/fireside/warmth/6/dismiss')).respond(204);
+    (await fetch.next('GET', '/api/fireside')).respond(200, fireside({ friends }));
+
+    await waitFor(() => expect(fetch.pending).toEqual([]));
+    expect(screen.queryByTestId('fireside-warmth')).toBeNull();
+  });
+
   it('offers no "Send some back" on the next banner when that friend cannot be sent warmth', async () => {
     const user = userEvent.setup();
     const fetch = await open(threeWarmth());
