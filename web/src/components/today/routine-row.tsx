@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import type { Habit, LocalDateString } from '@/lib/models';
 import { memberSettled } from '@/lib/native/reminder-plan';
 import { cn } from '@/lib/utils';
+import { doneCardClass } from './habit-row';
 
 export interface RoutineRowProps {
   routineId: string;
@@ -89,8 +90,7 @@ export function RoutineRow({
       className={cn(
         'relative isolate grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-3 gap-y-0 py-3 md:py-3',
         '[@media(hover:hover)]:has-[[aria-controls]:hover]:bg-[color-mix(in_oklch,var(--accent)_45%,var(--card))]',
-        done &&
-          'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_var(--done)]',
+        done && doneCardClass,
       )}
     >
       <div className="flex min-w-0 flex-col">

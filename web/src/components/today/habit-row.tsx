@@ -56,6 +56,10 @@ export interface HabitRowProps {
 /** The DOM id of a habit's Today row. */
 export const habitRowId = (habitId: string) => `habit-row-${habitId}`;
 
+/** The look of a done Today card (habit or routine): a faint done tint and an accent bar on its leading edge. */
+export const doneCardClass =
+  'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_var(--done)]';
+
 function Progress({
   habit,
   roll,
@@ -199,8 +203,7 @@ export function HabitRow({
       <Card
         className={cn(
           'relative isolate grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-3 gap-y-0 py-3 sm:has-[[data-timer]]:grid-cols-[minmax(0,1fr)_auto_56px] sm:has-[[data-picture-beside]]:grid-cols-[minmax(0,1fr)_auto_56px] md:py-3',
-          done &&
-            'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_var(--done)]',
+          done && doneCardClass,
           reward === 'fill' && 'ember-row-fill',
           highlight && highlightRing,
           'motion-safe:transition-shadow motion-safe:duration-300',
