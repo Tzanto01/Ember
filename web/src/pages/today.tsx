@@ -534,7 +534,11 @@ export default function TodayPage() {
       }
     />
   );
-  const toggleRoutine = (id: string, open: boolean) => {
+  const endRewards = (habits: Habit[]) => {
+    for (const habit of habits) if (rewards.has(habit.id)) setReward(habit.id, null);
+  };
+  const toggleRoutine = (id: string, open: boolean, habits: Habit[]) => {
+    if (!open) endRewards(habits);
     rememberRoutineOpen(id, open);
     setRoutinesOpen((current) => {
       const next = new Set(current);
@@ -561,7 +565,7 @@ export default function TodayPage() {
             date={planDate}
             lowDay={lowDay}
             open={open}
-            onToggle={() => toggleRoutine(routine.id, !open)}
+            onToggle={() => toggleRoutine(routine.id, !open, item.habits)}
             controls={membersId}
             menu={
               <RowMenu name={title} move={sectionMove(0, keys, item.key, title)} onNote={null} />
@@ -805,6 +809,7 @@ export default function TodayPage() {
                   aria-expanded={laterOpen}
                   aria-controls="not-today-list"
                   onClick={() => {
+                    if (laterOpen) endRewards(plan.notToday.map((item) => item.habit));
                     rememberNotTodayOpen(!laterOpen);
                     setLaterOpen(!laterOpen);
                   }}
