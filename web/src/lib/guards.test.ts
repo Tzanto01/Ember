@@ -13,6 +13,7 @@ function fakeSession(load: () => Promise<Me | null>, consentNeeded = false) {
     me: new Store<Me | null>(null),
     loadMe: vi.fn(load),
     hasLoadedMe: vi.fn(() => false),
+    knownSignedOut: vi.fn(() => false),
     takeConsentPrompt: () => {
       if (prompted) return false;
       prompted = true;
@@ -180,6 +181,16 @@ describe('signedIn guard during maintenance', () => {
     expect(session.loadMe).toHaveBeenCalledTimes(1);
     expect(lastUnreachable()?.maintenance).toBe(true);
     expect(lastUnreachable()?.retryAfterSeconds).toBe(7);
+  });
+
+  it('sends a user signed out after the maintenance answer to sign in, not back to the upgrade wait', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z'), toFake: ['Date'] });
+    const session = fakeSession(upgrading(7));
+    expect(await signedIn('/today', session)).toBe('/login?returnUrl=%2Ftoday&reason=maintenance');
+
+    vi.mocked(session.loadMe).mockResolvedValue(null);
+    vi.mocked(session.knownSignedOut).mockReturnValue(true);
+    expect(await signedIn('/today', session)).toBe('/login?returnUrl=%2Ftoday');
   });
 
   it('keeps reason=offline for a plain network failure and forgets the maintenance answer', async () => {

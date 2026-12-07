@@ -71,7 +71,8 @@ export function rememberedMe(now = new Date()): Me | null {
  * Web build, API unreachable (status 0) with a {@link rememberedMe} from today: lets the user through on that cached
  * `me` (without marking it loaded, so the next navigation asks the server again) and leaves the consent step for later.
  * After the API was unreachable, the next {@link unreachableMs} of navigations take the offline path without asking
- * again (on the `me` already shown, else the remembered one), with the same answer ({@link lastUnreachable}).
+ * again (on the `me` already shown, else the remembered one), with the same answer ({@link lastUnreachable}), unless the
+ * user is known to be signed out since.
  */
 export async function signedIn(
   url: string,
@@ -80,7 +81,9 @@ export async function signedIn(
 ): Promise<string | null> {
   const recentlyUnreachable = Date.now() < unreachableUntil;
   try {
-    if (recentlyUnreachable && !session.hasLoadedMe()) throw unreachableError ?? new ApiError(0, null);
+    if (recentlyUnreachable && !session.hasLoadedMe() && !session.knownSignedOut()) {
+      throw unreachableError ?? new ApiError(0, null);
+    }
     const me = await session.loadMe();
     if (!me) {
       rememberMe(null);
