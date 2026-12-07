@@ -114,7 +114,7 @@ describe('FiresideToday', () => {
 
     expect(await screen.findByRole('heading', { name: 'Lio sent you warmth' })).toBeInTheDocument();
     expect(screen.getAllByTestId('fireside-warmth')).toHaveLength(1);
-    expect(screen.getByText('1 more waiting')).toBeInTheDocument();
+    expect(screen.getByText('One more waiting')).toBeInTheDocument();
     expect(fetch.pending).toEqual([]);
   });
 
