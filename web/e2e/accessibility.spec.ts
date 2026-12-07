@@ -31,6 +31,7 @@ async function visit(
   await page.goto(path);
   await expect(page.getByRole('heading', { name: ready }).first()).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await scan(page, path, found);
 }
 
