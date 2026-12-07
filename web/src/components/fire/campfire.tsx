@@ -65,13 +65,13 @@ function Log({ transform, teepee = false }: { transform: string; teepee?: boolea
  * coal bed, and flame tongues by `state` (none for `embers` and `banked`, three for `kindled`, five and sparks for `full`).
  * Decorative and hidden in calm mode. The root is the `<svg>` itself, so a parent can size it as its direct child.
  * Each tongue, the coals and the glow move on their own CSS loops (only without a reduced-motion request); each new
- * `flare` value plays one flare of the flame from its base.
+ * `flare` value plays one flare of the flame from its base. Nothing moves in forced colours.
  */
 export function Campfire({ state, flare, glow = true, className }: CampfireProps) {
   const glowId = useSvgId();
   const [scope, animate] = useAnimate<SVGSVGElement>();
   useEffect(() => {
-    if (!flare) return;
+    if (!flare || window.matchMedia?.('(forced-colors: active)').matches) return;
     const duration = themeSeconds('--ember-dur-slow', 0.42);
     void animate(
       '.fire-flame',

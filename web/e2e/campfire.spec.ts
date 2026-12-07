@@ -108,6 +108,34 @@ test.describe('Campfire motion', () => {
     await expect(fire(page)).toHaveAttribute('data-fire-state', 'full');
   }
 
+  /**
+   * Opens Today, checks in all but the last habit, then records how the fire moves while the last check-in brings it to
+   * full: inline style writes on any part of it (motion's main-thread flare) and script animations still on it.
+   */
+  async function finishWatchingFire(
+    page: Page,
+  ): Promise<{ styleWrites: number; scripted: number }> {
+    await openToday(page);
+    for (const name of habits.slice(0, -1)) await checkIn(page, name);
+    await fire(page).evaluate((root) => {
+      const seen = { styleWrites: 0 };
+      new MutationObserver((records) => {
+        seen.styleWrites += records.length;
+      }).observe(root, { subtree: true, attributes: true, attributeFilter: ['style'] });
+      Object.assign(window, { fireSeen: seen });
+    });
+    await checkIn(page, habits[habits.length - 1]);
+    await expect(fire(page)).toHaveAttribute('data-fire-state', 'full');
+    await page.waitForTimeout(300);
+    return fire(page).evaluate((root) => ({
+      styleWrites: (window as unknown as { fireSeen: { styleWrites: number } }).fireSeen
+        .styleWrites,
+      scripted: root
+        .getAnimations({ subtree: true })
+        .filter((animation) => !(animation instanceof CSSAnimation)).length,
+    }));
+  }
+
   test.describe('with reduced motion', () => {
     test.use({ reducedMotion: 'reduce' });
 
@@ -125,12 +153,17 @@ test.describe('Campfire motion', () => {
       expect((await animationNames(page)).some((name) => name !== 'none')).toBe(true);
     });
 
-    test('runs no animation on the full fire in forced colours', async ({ page }) => {
-      await openFull(page);
-      await page.emulateMedia({ forcedColors: 'active' });
-      await expect
-        .poll(async () => (await animationNames(page)).filter((name) => name !== 'none'))
-        .toEqual([]);
+    test('flares the fire on the check-in that makes it full', async ({ page }) => {
+      expect((await finishWatchingFire(page)).styleWrites).toBeGreaterThan(0);
+    });
+
+    test.describe('in forced colours', () => {
+      test.use({ forcedColors: 'active' });
+
+      test('neither flares nor animates the fire', async ({ page }) => {
+        expect(await finishWatchingFire(page)).toEqual({ styleWrites: 0, scripted: 0 });
+        expect((await animationNames(page)).filter((name) => name !== 'none')).toEqual([]);
+      });
     });
   });
 });
