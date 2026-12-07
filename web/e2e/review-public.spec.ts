@@ -198,6 +198,10 @@ for (const { code, locale, strings } of languages) {
       await signUpAndConfirmLocalized(page, tr);
       await expect(page.locator('html')).toHaveAttribute('lang', code);
       await capture(page, '/consent', 'before consent', code, found);
+      const details = page.locator('details').filter({ hasText: tr('consent.details') });
+      await details.locator('summary').click();
+      await expect(details.getByText(tr('consent.what'))).toBeVisible();
+      await capture(page, '/consent', 'before consent details open', code, found);
       await page.goto('/moment');
       await expect(heading(page, tr('moment.catch.heading'))).toBeVisible();
       await walkToReflect(page);
