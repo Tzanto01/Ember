@@ -172,6 +172,26 @@ describe('FiresideToday', () => {
     expect(call.body).toEqual({ message: 'thinking' });
   });
 
+  it('keeps a warmth dismissed while the list was reloading after "Send some back" gone', async () => {
+    const user = userEvent.setup();
+    const fetch = await open(fireside({ warmth: [warmth(5, 7, 'Mara')] }));
+    await user.click(within(await banner()).getByRole('button', { name: 'Send some back' }));
+    await user.click(await screen.findByRole('button', { name: 'Send' }));
+    (await fetch.next('POST', '/api/fireside/friends/7/warmth')).respond(204);
+    const reload = await fetch.next('GET', '/api/fireside');
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
+
+    await user.click(screen.getByRole('button', { name: 'Okay, from Mara' }));
+    reload.respond(200, fireside({ warmth: [warmth(5, 7, 'Mara')] }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.queryByTestId('fireside-warmth')).toBeNull();
+
+    (await fetch.next('POST', '/api/fireside/warmth/5/dismiss')).respond(204);
+    (await fetch.next('GET', '/api/fireside')).respond(200, fireside());
+    await waitFor(() => expect(fetch.pending).toEqual([]));
+    expect(screen.queryByTestId('fireside-warmth')).toBeNull();
+  });
+
   it('offers no "Send some back" on the next banner when that friend cannot be sent warmth', async () => {
     const user = userEvent.setup();
     const fetch = await open(threeWarmth());

@@ -49,13 +49,19 @@ export function FiresideToday() {
     dismiss(ids);
   }
 
+  /** Hides `ids` at once; a reload under way is dropped and fetched again once every dismissal has settled. */
   function dismiss(ids: number[]): void {
-    patchFireside(queryClient, (old) => ({ ...old, warmth: old.warmth.filter((w) => !ids.includes(w.id)) }));
-    for (const id of ids)
-      firesideApi.dismiss(id).catch(() => {
-        focusAfter.current = null;
-        return queryClient.invalidateQueries({ queryKey: firesideKey });
-      });
+    const refetching = queryClient.isFetching({ queryKey: firesideKey }) > 0;
+    void queryClient.cancelQueries({ queryKey: firesideKey });
+    patchFireside(queryClient, (old) => ({
+      ...old,
+      warmth: old.warmth.filter((w) => !ids.includes(w.id)),
+    }));
+    void Promise.allSettled(ids.map((id) => firesideApi.dismiss(id))).then((results) => {
+      const failed = results.some((r) => r.status === 'rejected');
+      if (failed) focusAfter.current = null;
+      if (failed || refetching) void queryClient.invalidateQueries({ queryKey: firesideKey });
+    });
   }
 
   return (
