@@ -157,6 +157,20 @@ test.describe('Campfire motion', () => {
       expect((await finishWatchingFire(page)).styleWrites).toBeGreaterThan(0);
     });
 
+    test('draws no burst sparks once a quick undo takes the fire out of full', async ({ page }) => {
+      await openToday(page);
+      for (const name of habits) await checkIn(page, name);
+      await expect(fire(page)).toHaveAttribute('data-fire-state', 'full');
+
+      const last = checkButton(page, habits[habits.length - 1]);
+      await last.click();
+      await expect(last).toHaveAttribute('aria-pressed', 'false');
+      await expect(fire(page)).toHaveAttribute('data-fire-state', 'kindled');
+      await expect(fire(page).locator('.fire-burst circle').filter({ visible: true })).toHaveCount(
+        0,
+      );
+    });
+
     test.describe('in forced colours', () => {
       test.use({ forcedColors: 'active' });
 

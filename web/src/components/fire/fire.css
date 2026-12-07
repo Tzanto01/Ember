@@ -164,7 +164,7 @@
   transform: none;
 }
 .fire:is([data-fire-state='embers'], [data-fire-state='banked']) .fire-flame,
-.fire:not([data-fire-state='full']) :is(.fire-side, .fire-sparks) {
+.fire:not([data-fire-state='full']) :is(.fire-side, .fire-sparks, .fire-burst) {
   display: none;
 }
 .fire-pool {
