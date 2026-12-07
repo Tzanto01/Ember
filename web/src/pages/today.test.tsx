@@ -326,7 +326,7 @@ describe('TodayPage', () => {
 
     await waitFor(() => expect(screen.getAllByText('Resting today').length).toBeGreaterThan(0));
     expect(await checkButton()).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByText('1 checked in today')).toBeNull();
+    expect(screen.queryByText(/^1 checked in today/)).toBeNull();
   });
 
   it('scrolls to and rings the habit a reminder tap opened, then drops it from the URL', async () => {
