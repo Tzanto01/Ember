@@ -1641,9 +1641,7 @@ describe('TodayPage routine row', () => {
     ]);
     (await f.next('GET', '/api/stats/weekly')).respond(200, weekly);
     (await f.next('GET', '/api/routines')).respond(200, [morning([1, 2])]);
-    expect(await toggle()).toHaveAccessibleDescription(
-      'Low day, resting. Checking in is still welcome.',
-    );
+    expect(await toggle()).toHaveAccessibleDescription('Resting');
   });
 
   it('opens and closes with a tap or the keyboard, and the members it controls show only while open', async () => {
