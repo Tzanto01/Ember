@@ -1,11 +1,31 @@
+import { useAnimate } from 'motion/react';
+import { useEffect } from 'react';
 import { useSvgId } from '@/components/habit-visuals/pictures/shared';
+import { themeSeconds } from '@/components/today/reward';
 import { cn } from '@/lib/utils';
 import { ash, bed, coal, flame, log, stone } from './art';
 import type { FireState } from './fire-state';
 import './fire.css';
 
+/**
+ * One flare of the flame. A new value plays it once: `n` counts flares, `burst` sends three sparks from the tip (only
+ * when the fire enters `full`), `grow` raises the flame from its base (when it had no flame before).
+ */
+export interface Flare {
+  n: number;
+  burst: boolean;
+  grow: boolean;
+}
+
+const burst: readonly (readonly [x: number, y: number])[] = [
+  [-6, -16],
+  [1, -21],
+  [6, -15],
+];
+
 export interface CampfireProps {
   state: FireState;
+  flare?: Flare;
   /** A soft radial light behind the fire; off where the page draws its own (the moment). */
   glow?: boolean;
   /** Sizes the square drawing, for example `size-[64px]`. */
@@ -44,11 +64,32 @@ function Log({ transform, teepee = false }: { transform: string; teepee?: boolea
  * The app's campfire, the marketing site's fire drawn as one square SVG: a stone ring with teepee and lying logs over a
  * coal bed, and flame tongues by `state` (none for `embers` and `banked`, three for `kindled`, five and sparks for `full`).
  * Decorative and hidden in calm mode. The root is the `<svg>` itself, so a parent can size it as its direct child.
+ * Each tongue, the coals and the glow move on their own CSS loops (only without a reduced-motion request); each new
+ * `flare` value plays one flare of the flame from its base.
  */
-export function Campfire({ state, glow = true, className }: CampfireProps) {
+export function Campfire({ state, flare, glow = true, className }: CampfireProps) {
   const glowId = useSvgId();
+  const [scope, animate] = useAnimate<SVGSVGElement>();
+  useEffect(() => {
+    if (!flare) return;
+    const duration = themeSeconds('--ember-dur-slow', 0.42);
+    void animate(
+      '.fire-flame',
+      { scale: [flare.grow ? 0 : 1, 1.1, 1] },
+      { duration, ease: 'easeOut' },
+    );
+    if (!flare.burst) return;
+    burst.forEach(([x, y], i) => {
+      void animate(
+        `.fire-burst circle:nth-child(${String(i + 1)})`,
+        { opacity: [1, 1, 0], x: [0, x], y: [0, y] },
+        { duration: duration * 2.4, delay: duration * 0.4 + i * 0.07, ease: 'easeOut' },
+      );
+    });
+  }, [flare, animate]);
   return (
     <svg
+      ref={scope}
       viewBox="-43 -77 86 86"
       aria-hidden="true"
       focusable="false"
@@ -93,15 +134,24 @@ export function Campfire({ state, glow = true, className }: CampfireProps) {
           <g transform="translate(-32 -60)">
             <path className="fire-back" d={flame.back} />
             <g transform="translate(-5 2)">
-              <path className="fire-side" d={flame.sideLeft} />
+              <path className="fire-side fire-side--left" d={flame.sideLeft} />
             </g>
             <g transform="translate(5 2)">
-              <path className="fire-side" d={flame.sideRight} />
+              <path className="fire-side fire-side--right" d={flame.sideRight} />
             </g>
             <path className="fire-outer" d={flame.outer} />
             <path className="fire-core" d={flame.core} />
           </g>
         </g>
+      </g>
+      <g className="fire-sparks">
+        <circle className="fire-spark" cx="-1.5" cy="-55" r="1.1" />
+        <circle className="fire-spark fire-spark--late" cx="1.5" cy="-53" r="0.9" />
+      </g>
+      <g className="fire-burst">
+        {burst.map(([x]) => (
+          <circle key={x} cx="0" cy="-55" r="1.2" />
+        ))}
       </g>
     </svg>
   );

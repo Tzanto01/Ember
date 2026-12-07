@@ -142,8 +142,12 @@
 .fire-pool {
   opacity: 0.6;
 }
-.fire-burst circle {
+.fire :is(.fire-spark, .fire-burst circle) {
+  fill: var(--flame);
   opacity: 0;
+}
+.dark .fire :is(.fire-spark, .fire-burst circle) {
+  fill: var(--flame-core);
 }
 
 .fire[data-fire-state='embers'] {
@@ -167,4 +171,155 @@
 }
 .fire[data-fire-state='banked'] .fire-crack {
   stroke: color-mix(in oklab, var(--flame) 55%, var(--m-bark));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fire .fire-coal {
+    animation: fire-coal 4.3s ease-in-out -1.7s infinite alternate;
+  }
+  .fire[data-fire-state='banked'] .fire-coal {
+    animation-duration: 7s;
+  }
+  .fire:is([data-fire-state='embers'], [data-fire-state='banked']) .fire-glow {
+    animation: fire-breathe 5.6s ease-in-out -2.2s infinite alternate;
+  }
+  .fire[data-fire-state='banked'] .fire-glow {
+    animation-duration: 7.6s;
+  }
+  .fire:is([data-fire-state='kindled'], [data-fire-state='full']) .fire-back {
+    animation: fire-lick-b 3.7s linear -1.3s infinite;
+  }
+  .fire:is([data-fire-state='kindled'], [data-fire-state='full']) .fire-outer {
+    animation: fire-lick-a 2.9s linear -0.6s infinite;
+  }
+  .fire:is([data-fire-state='kindled'], [data-fire-state='full']) .fire-core {
+    animation: fire-lick-c 2.3s linear -1.9s infinite;
+  }
+  .fire[data-fire-state='full'] .fire-side--left {
+    animation: fire-lick-c 4.3s linear -2.6s infinite reverse;
+  }
+  .fire[data-fire-state='full'] .fire-side--right {
+    animation: fire-lick-b 5.1s linear -0.9s infinite reverse;
+  }
+  .fire[data-fire-state='full'] .fire-spark {
+    animation: fire-spark 2.7s ease-out -0.4s infinite;
+  }
+  .fire[data-fire-state='full'] .fire-spark--late {
+    animation-duration: 3.9s;
+    animation-delay: -2.3s;
+  }
+}
+
+[data-motion='off'] .fire * {
+  animation: none !important;
+}
+
+@media (forced-colors: active) {
+  .fire * {
+    animation: none !important;
+  }
+}
+
+@keyframes fire-coal {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.75;
+  }
+}
+
+@keyframes fire-breathe {
+  from {
+    transform: scale(0.95);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes fire-lick-a {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  14% {
+    transform: scale(0.99, 1.02) skewX(-0.6deg);
+  }
+  31% {
+    transform: scale(1.01, 0.985) skewX(0.4deg);
+  }
+  47% {
+    transform: scale(0.985, 1.03) skewX(0.9deg);
+  }
+  63% {
+    transform: scale(1.015, 0.99) skewX(-0.3deg);
+  }
+  79% {
+    transform: scale(0.995, 1.025) skewX(-0.9deg);
+  }
+  91% {
+    transform: scale(1.005, 0.995) skewX(0.2deg);
+  }
+}
+
+@keyframes fire-lick-b {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1, 1);
+  }
+  17% {
+    transform: rotate(0.7deg) scale(0.99, 1.025);
+  }
+  36% {
+    transform: rotate(-0.4deg) scale(1.01, 0.99);
+  }
+  52% {
+    transform: rotate(-1deg) scale(0.99, 1.03);
+  }
+  69% {
+    transform: rotate(0.3deg) scale(1.01, 0.985);
+  }
+  86% {
+    transform: rotate(0.9deg) scale(0.995, 1.015);
+  }
+}
+
+@keyframes fire-lick-c {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  11% {
+    transform: scale(1.02, 0.98) skewX(0.5deg);
+  }
+  27% {
+    transform: scale(0.98, 1.03) skewX(-0.7deg);
+  }
+  44% {
+    transform: scale(1.01, 0.99) skewX(0.2deg);
+  }
+  58% {
+    transform: scale(0.99, 1.02) skewX(1deg);
+  }
+  76% {
+    transform: scale(1.015, 0.985) skewX(-0.4deg);
+  }
+  88% {
+    transform: scale(0.985, 1.02) skewX(-0.8deg);
+  }
+}
+
+@keyframes fire-spark {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2px, -16px);
+  }
 }
