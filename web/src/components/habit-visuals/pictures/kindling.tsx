@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { flame } from '@/components/fire/art';
 import {
   PictureButton,
   type PictureProps,
@@ -22,14 +23,10 @@ function KindlingDrawing({ count, target }: { count: number; target: number }) {
         className="picture-move picture-grow"
         style={{ transform: `scale(${0.35 + (0.65 * count) / target})` }}
       >
-        <path
-          d="M70 20C84 44 104 58 100 86C97 106 84 116 70 116S43 106 40 86C37 62 58 52 70 20z"
-          fill="var(--flame)"
-        />
-        <path
-          d="M70 60C78 74 88 82 86 96C84 106 78 112 70 112S56 106 54 96C52 84 64 76 70 60z"
-          fill="var(--flame-core)"
-        />
+        <g transform="translate(8.56 12.32) scale(1.92)">
+          <path d={flame.outer} fill="var(--flame)" />
+          <path d={flame.core} fill="var(--flame-core)" />
+        </g>
       </g>
       {logs.map(([x, y, width, turn], i) => (
         <g key={i} transform={`rotate(${turn} 70 ${y + 6})`}>
