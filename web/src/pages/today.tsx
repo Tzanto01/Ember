@@ -165,6 +165,7 @@ export default function TodayPage() {
   const [noteOpen, setNoteOpen] = useState(false);
   const playing = useRef(new Set<string>());
   const pendingNote = useRef<{ id: string; name: string } | null>(null);
+  const noteOffer = useRef(0);
   const orderSeq = useRef(0);
   const orderChain = useRef<Promise<unknown>>(Promise.resolve());
   const ordersSaving = useRef(0);
@@ -281,6 +282,7 @@ export default function TodayPage() {
     setProblem(null);
     setReward(habit.id, checkIn ? readReward(reduceMotion) : null);
     if (!checkIn) dropPendingNote(habit.id);
+    const offer = checkIn && reaches ? ++noteOffer.current : null;
     const refetching = queryClient.isFetching({ queryKey: todayKey }) > 0;
     await queryClient.cancelQueries({ queryKey: todayKey });
     updateHabit(habit.id, () => optimistic);
@@ -292,7 +294,7 @@ export default function TodayPage() {
             ? await api.setDay(habit.id, habit.today.date, true)
             : await api.clearDay(habit.id, habit.today.date);
       updateHabit(habit.id, () => updated);
-      if (checkIn && reaches && auth.me.get()?.offerHabitNote) {
+      if (offer === noteOffer.current && auth.me.get()?.offerHabitNote) {
         pendingNote.current = playing.current.has(habit.id) ? habit : null;
         if (!pendingNote.current) openNote(habit, true);
       }
@@ -336,10 +338,13 @@ export default function TodayPage() {
 
   /**
    * Opens the note sheet for `habit`. After a check-in it comes from `toggle` (or the end of that habit's reward); a
-   * note opened from a row menu cancels any note still waiting for its reward.
+   * note opened from a row menu cancels any note still waiting for its save or its reward.
    */
   function openNote(habit: { id: string; name: string }, afterCheckIn = false) {
-    if (!afterCheckIn) pendingNote.current = null;
+    if (!afterCheckIn) {
+      pendingNote.current = null;
+      noteOffer.current++;
+    }
     setNote((current) => ({
       habit: { id: habit.id, name: habit.name },
       afterCheckIn,

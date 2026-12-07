@@ -2149,6 +2149,46 @@ describe('TodayPage note offer after the reward', () => {
     expect(screen.queryByRole('dialog', { name: 'Walk' })).toBeNull();
   });
 
+  it('keeps a note started by hand while another check-in is still saving', async () => {
+    await load([habit, water]);
+
+    const walkButton = await checkButton();
+    await userEvent.click(walkButton);
+    const save = await f.next('PUT', day);
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Water' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Note' }));
+    (await f.next('GET', `/api/habit-notes?from=2026-09-02&to=2026-11-01&habitId=${uid(2)}`)).respond(200, []);
+    expect(await screen.findByRole('dialog', { name: 'Water' })).toBeInTheDocument();
+
+    save.respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+    rewardEnds(walkButton);
+
+    expect(screen.getByRole('dialog', { name: 'Water' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Walk' })).toBeNull();
+  });
+
+  it('offers the note for the latest check-in when the saves return out of order', async () => {
+    const read: Habit = { ...habit, id: uid(3), name: 'Read' };
+    await load([habit, read]);
+
+    const walkButton = await checkButton();
+    const readButton = screen.getByRole('button', { name: /^Check in Read for today/ });
+    await userEvent.click(walkButton);
+    const walkSave = await f.next('PUT', day);
+    await userEvent.click(readButton);
+    (await f.next('PUT', dayOf(3))).respond(200, { ...read, today: doneHabit.today });
+    expect(await screen.findByText('Read: checked in for today.')).toBeInTheDocument();
+    walkSave.respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+
+    rewardEnds(walkButton);
+    rewardEnds(readButton);
+
+    expect(await screen.findByRole('dialog', { name: 'Read' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Walk' })).toBeNull();
+  });
+
   it('opens the offered sheet when the routine holding the habit is collapsed (guard: its reward cannot end while hidden)', async () => {
     const member: Habit = { ...habit, name: 'Stretch' };
     const routine: Routine = {
