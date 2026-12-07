@@ -163,6 +163,8 @@ export default function TodayPage() {
     session: number;
   } | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
+  const playing = useRef(new Set<string>());
+  const pendingNote = useRef<{ id: string; name: string } | null>(null);
   const orderSeq = useRef(0);
   const orderChain = useRef<Promise<unknown>>(Promise.resolve());
   const ordersSaving = useRef(0);
@@ -235,13 +237,23 @@ export default function TodayPage() {
       else next.delete(id);
       return next;
     });
-  const setReward = (id: string, reward: RewardKeyword | null) =>
+  const setReward = (id: string, reward: RewardKeyword | null) => {
+    if (reward) playing.current.add(id);
+    else playing.current.delete(id);
     setRewards((map) => {
       const next = new Map(map);
       if (reward) next.set(id, reward);
       else next.delete(id);
       return next;
     });
+  };
+  const rewardEnded = (id: string) => {
+    setReward(id, null);
+    const pending = pendingNote.current;
+    if (pending?.id !== id) return;
+    pendingNote.current = null;
+    openNote(pending, true);
+  };
 
   /**
    * Saves a check-in change: without `to` the check button's toggle, else today's count set to `to` (clamped to 0 to
@@ -268,6 +280,7 @@ export default function TodayPage() {
     mark(habit.id, true);
     setProblem(null);
     setReward(habit.id, checkIn ? readReward(reduceMotion) : null);
+    if (!checkIn) dropPendingNote(habit.id);
     const refetching = queryClient.isFetching({ queryKey: todayKey }) > 0;
     await queryClient.cancelQueries({ queryKey: todayKey });
     updateHabit(habit.id, () => optimistic);
@@ -279,7 +292,10 @@ export default function TodayPage() {
             ? await api.setDay(habit.id, habit.today.date, true)
             : await api.clearDay(habit.id, habit.today.date);
       updateHabit(habit.id, () => updated);
-      if (checkIn && reaches && auth.me.get()?.offerHabitNote) openNote(habit, true);
+      if (checkIn && reaches && auth.me.get()?.offerHabitNote) {
+        pendingNote.current = playing.current.has(habit.id) ? habit : null;
+        if (!pendingNote.current) openNote(habit, true);
+      }
       if (!showsPicture(habit))
         setAnnouncement(
           nextCount === null
@@ -297,6 +313,7 @@ export default function TodayPage() {
     } catch (error) {
       updateHabit(habit.id, (current) => (current === optimistic ? habit : current));
       setReward(habit.id, null);
+      dropPendingNote(habit.id);
       const apiError = asApiError(error);
       if (!apiError.handled) {
         setProblem({
@@ -313,7 +330,16 @@ export default function TodayPage() {
     }
   }
 
+  function dropPendingNote(habitId: string) {
+    if (pendingNote.current?.id === habitId) pendingNote.current = null;
+  }
+
+  /**
+   * Opens the note sheet for `habit`. After a check-in it comes from `toggle` (or the end of that habit's reward); a
+   * note opened from a row menu cancels any note still waiting for its reward.
+   */
   function openNote(habit: { id: string; name: string }, afterCheckIn = false) {
+    if (!afterCheckIn) pendingNote.current = null;
     setNote((current) => ({
       habit: { id: habit.id, name: habit.name },
       afterCheckIn,
@@ -522,7 +548,7 @@ export default function TodayPage() {
         void toggle(habit, current - 1, current === 1);
       }}
       onSetCount={(count) => void toggle(habit, count)}
-      onRewardEnd={() => setReward(habit.id, null)}
+      onRewardEnd={() => rewardEnded(habit.id)}
       menu={extras.menu}
       onAnnounce={setAnnouncement}
       notToday={extras.notToday}
@@ -535,7 +561,7 @@ export default function TodayPage() {
     />
   );
   const endRewards = (habits: Habit[]) => {
-    for (const habit of habits) if (rewards.has(habit.id)) setReward(habit.id, null);
+    for (const habit of habits) if (playing.current.has(habit.id)) rewardEnded(habit.id);
   };
   const toggleRoutine = (id: string, open: boolean, habits: Habit[]) => {
     if (!open) endRewards(habits);
