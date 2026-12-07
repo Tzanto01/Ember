@@ -67,11 +67,16 @@ function routineData() {
   );
 }
 
-async function openLocalToday(page: Page, data?: object, language: Language = 'en'): Promise<void> {
+async function openLocalToday(
+  page: Page,
+  data?: object,
+  language: Language = 'en',
+  now = visualNow,
+): Promise<void> {
   if (language === 'de') {
     await page.addInitScript(() => localStorage.setItem('ember.language', 'de'));
   }
-  await page.clock.setFixedTime(visualNow);
+  await page.clock.setFixedTime(now);
   await seedLocalMode(page, data);
   await page.goto('/today');
   await expect(page.getByRole('heading', { level: 1, name: text[language].today })).toBeVisible();
@@ -221,6 +226,23 @@ test.describe('Today layout: header and ember', () => {
     await settled(page);
     expect(await measure(page)).toEqual(start);
   });
+
+  for (const [language, now] of [
+    ['en', '2026-09-30T12:00:00Z'],
+    ['de', '2026-09-24T12:00:00Z'],
+  ] as const) {
+    test(`guard, ${language} 320px Tidepool: the longest date stays on one line beside the fire`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 915 });
+      await page.addInitScript(() => localStorage.setItem('ember.theme', 'tidepool'));
+      await openLocalToday(page, undefined, language, now);
+
+      await expect(header(page).locator('svg[data-fire-state]')).toBeVisible();
+      const date = header(page).locator('p > span').first();
+      expect(await lineCount(date)).toBe(1);
+    });
+  }
 });
 
 test.describe('Today layout: streak pill and heading in a routine', () => {
