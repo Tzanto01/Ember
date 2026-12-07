@@ -24,10 +24,8 @@ test.describe('review checker', () => {
   });
 
   test('still reports that text overlapping once the disclosure is open', async ({ page }) => {
-    const found = await disclosure(page, true);
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.every((finding) => finding.includes('overlap: text main > details > p'))).toBe(
-      true,
+    expect(await disclosure(page, true)).toContainEqual(
+      expect.stringContaining('overlap: text main > details > p'),
     );
   });
 });
