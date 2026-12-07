@@ -727,7 +727,7 @@ export default function TodayPage() {
           )}
           {plan && hasHabits && (
             <section aria-labelledby="for-today-heading" className="flex flex-col gap-3">
-              <div className="flex min-h-[44px] items-center justify-between gap-2">
+              <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
                 <h2
                   id="for-today-heading"
                   tabIndex={-1}
@@ -735,14 +735,22 @@ export default function TodayPage() {
                 >
                   {t('today.forToday')}
                 </h2>
-                {order && (
-                  <ListMenu
-                    onSortByTime={() => {
-                      focusAfter.current = 'for-today-heading';
-                      saveOrder(null, t('today.order.byTime'));
-                    }}
-                  />
-                )}
+                <div className="ms-auto flex shrink-0 items-center gap-1">
+                  <Button asChild variant="outline" className="px-3">
+                    <Link to="/habits/new">
+                      <Plus aria-hidden />
+                      {t('today.newHabit')}
+                    </Link>
+                  </Button>
+                  {order && (
+                    <ListMenu
+                      onSortByTime={() => {
+                        focusAfter.current = 'for-today-heading';
+                        saveOrder(null, t('today.order.byTime'));
+                      }}
+                    />
+                  )}
+                </div>
               </div>
               {plan.today.length ? (
                 <ul role="list" className={listClass} {...reorder.listProps('today', sections[0])}>
@@ -871,12 +879,14 @@ export default function TodayPage() {
           )}
           <TipSlot place="below" habits={data.habits} routines={data.routines} />
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
-            <Button asChild variant="secondary" className="w-full lg:w-auto">
-              <Link to="/habits/new">
-                <Plus aria-hidden />
-                {t('today.newHabit')}
-              </Link>
-            </Button>
+            {!hasHabits && (
+              <Button asChild variant="secondary" className="w-full lg:w-auto">
+                <Link to="/habits/new">
+                  <Plus aria-hidden />
+                  {t('today.newHabit')}
+                </Link>
+              </Button>
+            )}
             <Button asChild variant="ghost" className="w-full lg:w-auto">
               <Link to="/routines">
                 <ListOrdered aria-hidden />
