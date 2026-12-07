@@ -3,16 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '@/lib/env';
 import { UpgradeInProgress } from './upgrade-in-progress';
 
-const native = vi.hoisted(() => ({ resume: null as (() => void) | null, removed: 0 }));
+const native = vi.hoisted(() => ({ resume: null as (() => void) | null, listening: new Set<() => void>() }));
 
 vi.mock('@capacitor/app', () => ({
   App: {
     addListener: async (event: string, listener: () => void) => {
       if (event === 'resume') native.resume = listener;
+      native.listening.add(listener);
       return {
         remove: async () => {
-          native.removed += 1;
-          native.resume = null;
+          native.listening.delete(listener);
+          if (native.resume === listener) native.resume = null;
         },
       };
     },
@@ -46,7 +47,7 @@ describe('UpgradeInProgress', () => {
     vi.useRealTimers();
     env.native = false;
     native.resume = null;
-    native.removed = 0;
+    native.listening.clear();
     Reflect.deleteProperty(document, 'visibilityState');
   });
 
@@ -200,7 +201,8 @@ describe('UpgradeInProgress', () => {
   it('stops everything on unmount', async () => {
     env.native = true;
     const { retry, unmount } = show({ seconds: () => 5 });
-    await advance(0);
+    await vi.waitFor(() => expect(native.resume).not.toBeNull(), { interval: 1 });
+    const resume = native.resume!;
 
     unmount();
     await advance(60_000);
@@ -208,6 +210,6 @@ describe('UpgradeInProgress', () => {
     await fire(document, 'visibilitychange');
 
     expect(retry).not.toHaveBeenCalled();
-    expect(native.resume).toBeNull();
+    expect(native.listening.has(resume)).toBe(false);
   });
 });

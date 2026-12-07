@@ -112,15 +112,8 @@ describe('UpdateRequired', () => {
       return f;
     }
 
-    async function returnToApp({ required = true } = {}) {
-      await vi
-        .waitFor(() => expect(native.resume).not.toBeNull(), {
-          interval: 1,
-          timeout: required ? 1000 : 200,
-        })
-        .catch((error: unknown) => {
-          if (required) throw error;
-        });
+    async function returnToApp() {
+      await vi.waitFor(() => expect(native.resume).not.toBeNull(), { interval: 1 });
       await act(async () => native.resume?.());
     }
 
@@ -153,7 +146,7 @@ describe('UpdateRequired', () => {
       await act(async () => (await f.next('GET', manifestUrl)).respond(200, newer));
 
       await advance(120_000);
-      await returnToApp({ required: false });
+      await returnToApp();
       await settle();
 
       expect(f.all).toHaveLength(1);
@@ -163,7 +156,7 @@ describe('UpdateRequired', () => {
       const f = await openWithFailedCheck();
 
       await advance(5_000);
-      await returnToApp({ required: false });
+      await returnToApp();
       await settle();
 
       expect(f.all).toHaveLength(1);
