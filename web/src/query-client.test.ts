@@ -50,6 +50,15 @@ describe('createQueryClient', () => {
     expect(failing).toHaveBeenCalledTimes(3);
   });
 
+  it('never retries the maintenance answer, so the upgrade screen sends one request per wait', async () => {
+    const client = createQueryClient();
+    const upgrading = vi.fn(() => Promise.reject(new ApiError(0, { type: 'maintenance' }, 20)));
+
+    await expect(client.query({ queryKey: ['today'], queryFn: upgrading, retryDelay: 0 })).rejects.toBeInstanceOf(ApiError);
+
+    expect(upgrading).toHaveBeenCalledTimes(1);
+  });
+
   it('refetches Today, History and Year when the window is focused again, but not other screens', async () => {
     const client = createQueryClient();
     client.mount();
