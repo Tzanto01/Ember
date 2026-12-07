@@ -46,35 +46,39 @@ function LetGoRow({ habit, extras }: { habit: LetGoHabit; extras?: LetGoRowExtra
 
   return (
     <li data-reorder-key={extras?.reorderKey} className={extras?.className}>
-      <Card className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 md:py-3">
-        <div className="flex min-w-0 grow basis-32 flex-col">
-          <h3 className="text-[1.125rem] break-words">{habit.name}</h3>
-          <p className="text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
-            {paused ? (
-              <span className="inline-flex items-start gap-1.5">
-                <Pause aria-hidden className="mt-[3px] size-[14px] shrink-0" />
-                {habit.pausedUntil
-                  ? t('today.pausedUntil', { date: formatDate(habit.pausedUntil, shortDate) })
-                  : t('today.paused')}
-              </span>
-            ) : notStarted ? (
-              t('today.starts', { date: formatDate(habit.startDate, shortDate) })
-            ) : (
-              daysFreeText(habit.stats.daysFree)
-            )}
-          </p>
+      <Card className="gap-2 py-3 md:py-3">
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h3 className="text-[1.125rem] break-words">{habit.name}</h3>
+            <p className="text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
+              {paused ? (
+                <span className="inline-flex items-start gap-1.5">
+                  <Pause aria-hidden className="mt-[3px] size-[14px] shrink-0" />
+                  {habit.pausedUntil
+                    ? t('today.pausedUntil', { date: formatDate(habit.pausedUntil, shortDate) })
+                    : t('today.paused')}
+                </span>
+              ) : notStarted ? (
+                t('today.starts', { date: formatDate(habit.startDate, shortDate) })
+              ) : (
+                daysFreeText(habit.stats.daysFree)
+              )}
+            </p>
+          </div>
+          <div className="flex shrink-0">
+            <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
+              <Link to={`/habits/${habit.id}/edit`} aria-label={t('today.edit', { name: habit.name })}>
+                <Pencil aria-hidden />
+              </Link>
+            </Button>
+            {extras?.menu}
+          </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-            <Link to={`/habits/${habit.id}/edit`} aria-label={t('today.edit', { name: habit.name })}>
-              <Pencil aria-hidden />
-            </Link>
-          </Button>
-          {extras?.menu}
-          {free && <MadeItButton habit={habit} state={madeIt} />}
-          {!paused && !notStarted && (
+        {!paused && !notStarted && (
+          <div className="flex flex-wrap gap-2 whitespace-nowrap">
+            {free && <MadeItButton habit={habit} state={madeIt} />}
             <Button
-              variant="secondary"
+              variant="outline"
               aria-label={t('letgo.slippedName', { name: habit.name })}
               onClick={() => {
                 setSession((n) => n + 1);
@@ -84,8 +88,8 @@ function LetGoRow({ habit, extras }: { habit: LetGoHabit; extras?: LetGoRowExtra
               <Feather aria-hidden />
               {t('letgo.slipped')}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
         <MadeItFeedback habit={habit} state={madeIt} />
       </Card>
       <SlipSheet key={session} habit={habit} open={open} onOpenChange={setOpen} onChange={update} />
