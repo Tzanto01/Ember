@@ -422,12 +422,13 @@ export default function TodayPage() {
   const lowDay = data?.lowDayToday === true;
   const allDone =
     doneCount > 0 &&
-    !!data?.habits.every(
-      (h) =>
-        ['done', 'offday', 'lowday', 'paused', 'beforestart'].includes(h.today.state) ||
-        h.pausedToday ||
-        (h.frequency === 'weekly' && h.today.state === 'pending'),
-    );
+    (lowDay ||
+      !!data?.habits.every(
+        (h) =>
+          ['done', 'offday', 'lowday', 'paused', 'beforestart'].includes(h.today.state) ||
+          h.pausedToday ||
+          (h.frequency === 'weekly' && h.today.state === 'pending'),
+      ));
   const oldestStart = data?.habits.reduce<LocalDateString | null>(
     (min, h) => (min === null || h.startDate < min ? h.startDate : min),
     null,

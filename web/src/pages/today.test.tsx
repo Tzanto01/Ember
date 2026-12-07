@@ -282,6 +282,31 @@ describe('TodayPage', () => {
     expect(screen.getAllByText(/That's everything for today\./).length).toBeGreaterThan(0);
   });
 
+  it('keeps a low day everything for today while a check-in on a multi-count habit is still saving', async () => {
+    const walked = {
+      ...habit,
+      today: { ...habit.today, state: 'lowday' as const, completed: true, count: 1 },
+    };
+    const water = {
+      ...habit,
+      id: uid(2),
+      name: 'Water',
+      timesPerDay: 3,
+      today: { ...habit.today, state: 'lowday' as const, completed: null, count: 0 },
+    };
+    renderToday();
+    await answerLoad(f, [walked, water], { lowDays: ['2026-11-01'] });
+    expect((await screen.findAllByText(/That's everything for today\./)).length).toBeGreaterThan(0);
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Check in Water for today/ }));
+    const put = await f.next('PUT', `/api/habits/${uid(2)}/days/2026-11-01`);
+
+    expect(screen.getAllByText(/^2 checked in today/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/That's everything for today\./).length).toBeGreaterThan(0);
+    put.respond(200, { ...water, today: { ...water.today, count: 1 } });
+    expect(await screen.findByText('Water: 1 of 3 for today.')).toBeInTheDocument();
+  });
+
   it('keeps a low-day check-in pressed and clears it with a second tap', async () => {
     const walked = {
       ...habit,
