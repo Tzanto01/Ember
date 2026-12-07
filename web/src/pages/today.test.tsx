@@ -2172,4 +2172,28 @@ describe('TodayPage note offer after the reward', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Stretch' })).toBeInTheDocument();
   });
+
+  it('opens the offered sheet when Not for today is closed over the habit (guard: its reward cannot end while hidden)', async () => {
+    const paused: Habit = {
+      ...habit,
+      name: 'Read',
+      pausedToday: true,
+      pausedUntil: '2026-11-08',
+      today: { ...habit.today, state: 'paused' },
+    };
+    localStorage.removeItem('ember.notTodayOpen');
+    await load([paused]);
+    const toggle = await screen.findByRole('button', { name: 'Not for today · 1' });
+    await userEvent.click(toggle);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in Read for today' }));
+    (await f.next('PUT', day)).respond(200, { ...paused, today: { ...paused.today, state: 'done', completed: true } });
+    expect(await screen.findByText('Read: checked in for today.')).toBeInTheDocument();
+    noDialog();
+
+    fireEvent.click(toggle);
+
+    expect(await screen.findByRole('dialog', { name: 'Read' })).toBeInTheDocument();
+    localStorage.removeItem('ember.notTodayOpen');
+  });
 });
