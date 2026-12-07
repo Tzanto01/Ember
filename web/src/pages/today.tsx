@@ -251,7 +251,7 @@ export default function TodayPage() {
     const target = habit.timesPerDay;
     const multi = target > 1;
     const current = Math.min(habit.today.count, target);
-    const done = habit.today.state === 'done';
+    const done = reachedTarget(habit);
     const set = to === undefined ? null : clampCount(to, target);
     if (set !== null && set === (done && !multi ? 1 : current)) return;
     inFlight.current.add(habit.id);

@@ -8,6 +8,7 @@ import { habitCadence } from '@/components/habits/habit-fields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { reachedTarget } from '@/lib/device-store';
 import { highlightRing } from '@/lib/guide/highlight';
 import { formatDate } from '@/lib/local-date';
 import type { Habit } from '@/lib/models';
@@ -132,8 +133,7 @@ export function HabitRow({
   const paused = state === 'paused' || habit.pausedToday;
   const notStarted = !paused && state === 'beforestart';
   const checkable = (!paused || checkInPaused) && !notStarted;
-  const done =
-    checkable && (state === 'done' || (paused && habit.today.count >= habit.timesPerDay));
+  const done = checkable && reachedTarget(habit);
   const roll = reward !== null;
   const target = habit.timesPerDay;
   const count = Math.min(habit.today.count, target);
