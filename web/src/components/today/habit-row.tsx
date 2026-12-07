@@ -251,7 +251,7 @@ export function HabitRow({
             {menu}
           </div>
         </div>
-        <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="flex min-h-[26px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
           {meta}
         </p>
         {checkable ? (
