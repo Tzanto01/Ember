@@ -962,7 +962,7 @@
   "today.starts": "Startet am {{date}}.",
   "today.restDay": "Ruhetag, nichts geplant. Abhaken ist trotzdem willkommen.",
   "today.restDayCheckedIn": "Ruhetag, und du hast trotzdem abgehakt.",
-  "today.lowDayRow": "Tief, Zeit zum Ausruhen. Abhaken ist trotzdem willkommen.",
+  "today.lowDayRow": "Heute ist Ruhe",
   "today.doneToday": "Heute erledigt",
   "today.countToday": "{{n}} von {{target}} erledigt",
   "today.undoOne": "Einen Check-in von {{name}} zurücknehmen",
