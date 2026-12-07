@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AddFriend } from '@/components/fireside/add-friend';
+import { FiresideAskSwitch } from '@/components/fireside/ask-switch';
 import { FiresideGate } from '@/components/fireside/fireside-gate';
 import { FriendList, FriendNotices } from '@/components/fireside/friends';
 import { SendSheet } from '@/components/fireside/send-sheet';
@@ -48,6 +49,7 @@ function FiresideScreen({ fireside }: { fireside: Fireside }) {
       <PageHeader title={t('fireside.title')} />
       <LiveRegion message={announcement} />
       <FriendNotices friends={fireside.friends} onAnnounce={announce} />
+      {fireside.friends.length > 0 && <FiresideAskSwitch fireside={fireside} />}
       <section aria-labelledby="fireside-friends-heading" className="flex flex-col gap-3">
         <h2 id="fireside-friends-heading" className="sr-only">
           {t('fireside.friends.title')}
@@ -85,7 +87,10 @@ function FiresideScreen({ fireside }: { fireside: Fireside }) {
   );
 }
 
-/** `/fireside`: notices, friends with Send warmth, add a friend with a code, and the notifications switch. */
+/**
+ * `/fireside`: notices, the "Could use some warmth today" switch once there is a friend, friends with Send warmth, add a
+ * friend with a code, and the notifications switch.
+ */
 export default function FiresidePage() {
   return <FiresideGate>{(fireside) => <FiresideScreen fireside={fireside} />}</FiresideGate>;
 }

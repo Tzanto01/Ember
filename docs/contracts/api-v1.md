@@ -776,7 +776,7 @@ Approved storyboard (Nico, 2026-11-18): https://claude.ai/artifact/JUckrvBQmSZSq
 - Check-in flame: "Togglable per user": per friend, what that friend sees; off by default.
 - Limits: "One per friend per day seems good as a default, if someone puts a "Need warmth" after, you should be able to send another one though. 20 friends seems okay."
 - Name changes: "keep a little notice saying "Lena has changed their name to LenaABC" or something whenever someone changes their name."
-- Asking for warmth: after a moment (and from Today), a user can show "Could use some warmth today" to all friends until their local midnight. Friends never learn why.
+- Asking for warmth: after a moment (and from the Fireside page), a user can show "Could use some warmth today" to all friends until their local midnight. Friends never learn why.
 - Muting a friend hides their warmth; they are not told. Off by default everywhere: Fireside itself, notifications, the flame.
 - Fireside needs an account; hidden in no-account mode.
 
@@ -801,14 +801,14 @@ Approved storyboard (Nico, 2026-11-18): https://claude.ai/artifact/JUckrvBQmSZSq
 - `POST /api/fireside/warmth/{id}/dismiss` → 204.
 - `PUT /api/fireside/ask` → 200 `{ askingUntil }` (end of the caller's local day, UTC). `DELETE /api/fireside/ask` → 204.
 - `checkedInToday` = the friend has at least one completed check-in today in the friend's local date (build habits only).
-- Notifications (only when the receiver's `notify` is on): new warmth and "joined your fireside" go to the receiver's existing reminder destinations: web push and Discord DM (Discord DM: embed with the message and the sender's name, buttons "Send some back" (opens a message picker) and "Okay" (dismisses that warmth like `POST /api/fireside/warmth/{id}/dismiss`, so its card leaves Today, and removes the buttons, like closed reminders; only the receiver's own warmth is dismissed, any other click just removes the buttons)). The Android app has no server push: it shows warmth when opened, and the Fireside page says so on Android. Never notify about removals, mutes, asks or renames.
+- Notifications (only when the receiver's `notify` is on): new warmth and "joined your fireside" go to the receiver's existing reminder destinations: web push and Discord DM (Discord DM: embed with the message and the sender's name, buttons "Send some back" (opens a message picker) and "Okay" (dismisses that warmth like `POST /api/fireside/warmth/{id}/dismiss`, so its banner leaves Today, and removes the buttons, like closed reminders; only the receiver's own warmth is dismissed, any other click just removes the buttons)). The Android app has no server push: it shows warmth when opened, and the Fireside page says so on Android. Never notify about removals, mutes, asks or renames.
 
 ### Clients
 
 - Settings › People: the Fireside card (screen 1) with "Use Fireside" and the name field. Turning off confirms first.
 - Nav: a Fireside item appears only while Fireside is on.
-- Fireside page (screens 2 to 4, 9): your code with "New code" and the remaining minutes, "Got a code from someone?" field, friends list with Send warmth / Sent today, the rename notice ("Lena has changed their name to LenaABC", Okay), the joined notice (screen 3), the notifications switch, per-friend page (what they see, mute, remove).
-- Send sheet (screen 5), warmth card on Today (screen 6, "Send some back" and "Okay"), the ask step at the end of a moment and an ask/stop-asking control on Today (screen 7).
+- Fireside page (screens 2 to 4, 9): your code with "New code" and the remaining minutes, "Got a code from someone?" field, friends list with Send warmth / Sent today, the rename notice ("Lena has changed their name to LenaABC", Okay), the joined notice (screen 3), the "Could use some warmth today" switch (shown with a friend), the notifications switch, per-friend page (what they see, mute, remove).
+- Send sheet (screen 5), warmth banner on Today (screen 6, one at a time, "Send some back" and "Okay"), the ask step at the end of a moment and the ask/stop-asking switch on the Fireside page (screen 7).
 - Discord: `/fireside code`, `/fireside join <code>`, `/fireside send` (pick a friend and a message with select menus), the DM delivery above. Turning Fireside on and choosing the name happen on the web or in the app; the bot says so when Fireside is off.
 - Guide: new answers for what Fireside is, what friends see, and how codes work; restamp per AGENTS.md.
 
