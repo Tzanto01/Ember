@@ -2189,6 +2189,24 @@ describe('TodayPage note offer after the reward', () => {
     expect(screen.queryByRole('dialog', { name: 'Walk' })).toBeNull();
   });
 
+  it('still offers the note for a check-in when a later one fails to save', async () => {
+    const read: Habit = { ...habit, id: uid(3), name: 'Read' };
+    await load([habit, read]);
+
+    const walkButton = await checkButton();
+    await userEvent.click(walkButton);
+    const walkSave = await f.next('PUT', day);
+    await userEvent.click(screen.getByRole('button', { name: /^Check in Read for today/ }));
+    (await f.next('PUT', dayOf(3))).respond(500);
+    expect(await screen.findByText("Your check-in for Read didn't save")).toBeInTheDocument();
+    walkSave.respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+
+    rewardEnds(walkButton);
+
+    expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
+  });
+
   it('opens the offered sheet when the routine holding the habit is collapsed (guard: its reward cannot end while hidden)', async () => {
     const member: Habit = { ...habit, name: 'Stretch' };
     const routine: Routine = {

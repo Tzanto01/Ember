@@ -282,6 +282,7 @@ export default function TodayPage() {
     setProblem(null);
     setReward(habit.id, checkIn ? readReward(reduceMotion) : null);
     if (!checkIn) dropPendingNote(habit.id);
+    const offeredBefore = noteOffer.current;
     const offer = checkIn && reaches ? ++noteOffer.current : null;
     const refetching = queryClient.isFetching({ queryKey: todayKey }) > 0;
     await queryClient.cancelQueries({ queryKey: todayKey });
@@ -316,6 +317,7 @@ export default function TodayPage() {
       updateHabit(habit.id, (current) => (current === optimistic ? habit : current));
       setReward(habit.id, null);
       dropPendingNote(habit.id);
+      if (offer === noteOffer.current) noteOffer.current = offeredBefore;
       const apiError = asApiError(error);
       if (!apiError.handled) {
         setProblem({
