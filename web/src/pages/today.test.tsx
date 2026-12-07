@@ -57,11 +57,18 @@ async function answerLoad(
     stats = weekly,
     routines = [],
     account = {},
-  }: { localToday?: string; stats?: WeeklyStats; routines?: Routine[]; account?: Partial<Me> } = {},
+    lowDays = [],
+  }: {
+    localToday?: string;
+    stats?: WeeklyStats;
+    routines?: Routine[];
+    account?: Partial<Me>;
+    lowDays?: string[];
+  } = {},
 ) {
   (await f.next('GET', '/api/me')).respond(200, { ...me, localToday, ...account });
   (await f.next('GET', '/api/habits')).respond(200, habits);
-  (await f.next('GET', `/api/low-days?from=${localToday}&to=${localToday}`)).respond(200, []);
+  (await f.next('GET', `/api/low-days?from=${localToday}&to=${localToday}`)).respond(200, lowDays);
   (await f.next('GET', '/api/stats/weekly')).respond(200, stats);
   (await f.next('GET', '/api/routines')).respond(200, routines);
 }
@@ -241,6 +248,60 @@ describe('TodayPage', () => {
 
     expect((await screen.findAllByText('1 checked in today')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Nothing checked in yet today')).toBeNull();
+  });
+
+  it('counts a checked-in habit on a low day even though its day state is lowday', async () => {
+    const walked = {
+      ...habit,
+      today: { ...habit.today, state: 'lowday' as const, completed: true, count: 1 },
+    };
+    renderToday();
+    await answerLoad(f, [walked], { lowDays: ['2026-11-01'] });
+
+    expect((await screen.findAllByText(/^1 checked in today/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/That's everything for today\./).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Resting today')).toBeNull();
+  });
+
+  it('calls a low day everything for today once one habit reached its target, even with another partial', async () => {
+    const walked = {
+      ...habit,
+      today: { ...habit.today, state: 'lowday' as const, completed: true, count: 1 },
+    };
+    const water = {
+      ...habit,
+      id: uid(2),
+      name: 'Water',
+      timesPerDay: 3,
+      today: { ...habit.today, state: 'lowday' as const, completed: null, count: 1 },
+    };
+    renderToday();
+    await answerLoad(f, [walked, water], { lowDays: ['2026-11-01'] });
+
+    expect((await screen.findAllByText(/^2 checked in today/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/That's everything for today\./).length).toBeGreaterThan(0);
+  });
+
+  it('keeps a low-day check-in pressed and clears it with a second tap', async () => {
+    const walked = {
+      ...habit,
+      today: { ...habit.today, state: 'lowday' as const, completed: true, count: 1 },
+    };
+    renderToday();
+    await answerLoad(f, [walked], { lowDays: ['2026-11-01'] });
+
+    const button = await checkButton();
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(button);
+    (await f.next('DELETE', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, {
+      ...walked,
+      today: { ...walked.today, completed: null, count: 0 },
+    });
+
+    await waitFor(() => expect(screen.getAllByText('Resting today').length).toBeGreaterThan(0));
+    expect(await checkButton()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('1 checked in today')).toBeNull();
   });
 
   it('scrolls to and rings the habit a reminder tap opened, then drops it from the URL', async () => {
