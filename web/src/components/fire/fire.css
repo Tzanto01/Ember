@@ -15,6 +15,27 @@
   --m-stone: color-mix(in oklab, var(--foreground) 32%, var(--muted));
   --glow-in: 0.55;
   --glow-mid: 0.22;
+  --fire-edge: color-mix(in oklab, var(--flame) 68%, var(--foreground));
+}
+
+:root[data-theme='fieldnotes'] .fire {
+  --ln: var(--foreground);
+  --lw: 1;
+  --kc: var(--foreground);
+}
+:root[data-theme='fieldnotes'].dark .fire {
+  --ln: color-mix(in oklab, var(--foreground) 60%, var(--card));
+  --kc: color-mix(in oklab, var(--foreground) 60%, var(--card));
+}
+:root[data-theme='marigold'] .fire {
+  --ln: var(--border);
+  --lw: 1.4;
+  --po: stroke;
+  --kc: var(--border);
+}
+:root[data-theme='marigold'].dark .fire {
+  --ln: oklch(0.08 0.01 70);
+  --kc: oklch(0.08 0.01 70);
 }
 
 .dark .fire {
@@ -93,6 +114,13 @@
 }
 .fire-outer {
   fill: var(--flame);
+}
+.fire :is(.fire-outer, .fire-side) {
+  stroke: var(--ln, var(--fire-edge));
+  stroke-width: var(--lw, 1.5);
+}
+.dark .fire :is(.fire-outer, .fire-side) {
+  stroke: var(--ln, none);
 }
 .fire-core {
   fill: var(--flame-core);

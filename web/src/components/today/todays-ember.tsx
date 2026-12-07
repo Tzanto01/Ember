@@ -17,6 +17,8 @@ export interface TodaysEmberProps {
   className?: string;
 }
 
+const line = 'relative top-[5.5px] text-[0.875rem] leading-snug';
+
 interface Seen {
   count: number;
   allDone: boolean;
@@ -51,7 +53,7 @@ export function TodaysEmber({ count, lowDay, allDone = false, stepping, classNam
     <div className={cn('flex items-center gap-3', className)}>
       <Campfire state={state} flare={seen.flare} className="size-[64px] shrink-0" />
       {count > 0 ? (
-        <p className="text-[0.875rem] leading-snug">
+        <p className={line}>
           {t('today.ember.count', { n: count })}
           {allDone && (
             <>
@@ -61,12 +63,12 @@ export function TodaysEmber({ count, lowDay, allDone = false, stepping, classNam
           )}
         </p>
       ) : lowDay ? (
-        <p className="flex items-center gap-1.5 text-[0.875rem] leading-snug">
+        <p className={cn('flex items-center gap-1.5', line)}>
           <Moon aria-hidden className="size-[16px] shrink-0" />
           {t('today.ember.resting')}
         </p>
       ) : (
-        <p className="text-[0.875rem] leading-snug">{t('today.ember.none')}</p>
+        <p className={line}>{t('today.ember.none')}</p>
       )}
     </div>
   );
