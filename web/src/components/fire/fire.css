@@ -1,0 +1,170 @@
+.fire {
+  --sh: color-mix(in oklab, var(--chart-2) 45%, var(--foreground));
+  --lit: var(--flame);
+  --moon: var(--card);
+  --m-wood: color-mix(
+    in oklab,
+    var(--flame) 45%,
+    color-mix(in oklab, var(--foreground) 42%, var(--card))
+  );
+  --m-bark: color-mix(
+    in oklab,
+    var(--flame) 24%,
+    color-mix(in oklab, var(--foreground) 58%, var(--card))
+  );
+  --m-stone: color-mix(in oklab, var(--foreground) 32%, var(--muted));
+  --glow-in: 0.55;
+  --glow-mid: 0.22;
+}
+
+.dark .fire {
+  --sh: oklch(0.12 0.02 270);
+  --moon: color-mix(in oklab, var(--foreground) 75%, var(--chart-2));
+  --m-wood: color-mix(in oklab, var(--flame) 34%, var(--background));
+  --m-bark: color-mix(in oklab, var(--flame) 17%, var(--background));
+  --m-stone: color-mix(in oklab, var(--foreground) 22%, var(--background));
+}
+
+.fire-stone {
+  --c: var(--m-stone);
+}
+.fire-bark {
+  --c: var(--m-bark);
+}
+.fire-wood {
+  --c: var(--m-wood);
+}
+
+.fire
+  :is(
+    .fire-body,
+    .fire-shade,
+    .fire-lit,
+    .fire-rim,
+    .fire-coal,
+    .fire-back,
+    .fire-side,
+    .fire-outer
+  ) {
+  stroke: var(--ln, none);
+  stroke-width: var(--lw, 0);
+  stroke-linejoin: round;
+  paint-order: var(--po, normal);
+  vector-effect: non-scaling-stroke;
+}
+.fire-body {
+  fill: var(--c);
+}
+.fire-shade {
+  fill: color-mix(in oklab, var(--c) 62%, var(--sh));
+}
+.fire-lit {
+  fill: color-mix(in oklab, var(--c) 45%, var(--lit));
+}
+.fire-rim {
+  fill: color-mix(in oklab, var(--c) 78%, var(--moon));
+}
+.fire :is(.fire-grain, .fire-crack) {
+  fill: none;
+  stroke-linecap: round;
+}
+.fire-grain {
+  stroke: var(--kc, color-mix(in oklab, var(--c) 50%, var(--sh)));
+  stroke-width: 0.8;
+}
+.fire-char {
+  fill: color-mix(in oklab, var(--chart-1) 25%, oklch(0.18 0.012 50));
+}
+.fire-crack {
+  stroke: var(--flame);
+  stroke-width: 0.9;
+}
+.fire-coal {
+  fill: color-mix(in oklab, var(--flame) 70%, var(--chart-1));
+}
+.fire-ash {
+  fill: color-mix(in oklab, var(--sh) 30%, transparent);
+}
+.fire-back {
+  fill: color-mix(in oklab, var(--flame) 68%, var(--chart-1));
+}
+.fire-side {
+  fill: color-mix(in oklab, var(--flame-core) 55%, var(--flame));
+}
+.fire-outer {
+  fill: var(--flame);
+}
+.fire-core {
+  fill: var(--flame-core);
+}
+
+.fire-glow-in {
+  stop-color: var(--flame-core);
+  stop-opacity: var(--glow-in);
+}
+.fire-glow-mid {
+  stop-color: var(--flame);
+  stop-opacity: var(--glow-mid);
+}
+.fire-glow-out {
+  stop-color: var(--flame);
+  stop-opacity: 0;
+}
+
+.fire
+  :is(
+    .fire-flame,
+    .fire-size,
+    .fire-back,
+    .fire-side,
+    .fire-outer,
+    .fire-core,
+    .fire-glow,
+    .fire-spark
+  ) {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.fire .fire-glow {
+  transform-origin: 50% 50%;
+}
+
+.fire-size {
+  transform: scale(0.85);
+}
+.fire[data-fire-state='full'] .fire-size {
+  transform: none;
+}
+.fire:is([data-fire-state='embers'], [data-fire-state='banked']) .fire-flame,
+.fire:not([data-fire-state='full']) :is(.fire-side, .fire-sparks) {
+  display: none;
+}
+.fire-pool {
+  opacity: 0.6;
+}
+.fire-burst circle {
+  opacity: 0;
+}
+
+.fire[data-fire-state='embers'] {
+  --glow-in: 0.4;
+  --glow-mid: 0.14;
+}
+.fire[data-fire-state='full'] {
+  --glow-in: 0.7;
+  --glow-mid: 0.3;
+}
+.fire[data-fire-state='banked'] {
+  --lit: color-mix(in oklab, var(--flame) 40%, var(--m-stone));
+  --glow-in: 0.18;
+  --glow-mid: 0.06;
+}
+.fire[data-fire-state='banked'] .fire-teepee {
+  display: none;
+}
+.fire[data-fire-state='banked'] .fire-coal {
+  fill: color-mix(in oklab, var(--flame) 35%, var(--m-stone));
+}
+.fire[data-fire-state='banked'] .fire-crack {
+  stroke: color-mix(in oklab, var(--flame) 55%, var(--m-bark));
+}
