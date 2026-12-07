@@ -690,7 +690,10 @@ export default function TodayPage() {
                 {t('today.loading')}
               </span>
               {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-[88px] rounded-xl" />
+                <Skeleton
+                  key={i}
+                  className="h-[calc(100px+var(--spacing)*6+var(--border-width)*2)] rounded-xl"
+                />
               ))}
             </div>
           )}
