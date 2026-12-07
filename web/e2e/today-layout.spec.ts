@@ -265,11 +265,10 @@ test.describe('Today layout: streak pill and heading in a routine', () => {
           row.getByRole('heading', { name: 'Morning stretches', exact: true }),
         );
         expect(heading.width).toBeGreaterThanOrEqual(floor);
-        for (const action of await row
-          .getByRole('link')
-          .or(row.locator('button:not([aria-pressed])'))
-          .all()) {
-          if (!(await action.isVisible())) continue;
+        const actions = row.getByRole('link').or(row.locator('button:not([aria-pressed])'));
+        await expect(actions).toHaveCount(3);
+        for (const action of await actions.all()) {
+          await expect(action).toBeVisible();
           expect(overlaps(heading, await box(action)), 'an action sits on the heading').toBe(false);
         }
       });
