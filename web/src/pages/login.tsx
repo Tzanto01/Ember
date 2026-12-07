@@ -173,7 +173,8 @@ export default function LoginPage() {
   const [discordCode, setDiscordCode] = useState<DiscordCode | null>(null);
   const [discordError, setDiscordError] = useState(false);
   const onDiscord = useRef<(result: DiscordCode | 'error') => void>(() => undefined);
-  useFocusHeadingOnChange(offlineForm);
+  const view = reason === 'maintenance' || (reason === 'offline' && !offlineForm) ? reason : 'form';
+  useFocusHeadingOnChange(view);
 
   useEffect(() => {
     onDiscord.current = (result) => {

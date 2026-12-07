@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -312,6 +312,17 @@ describe('LoginPage', () => {
     const retry = renderPage('/login', LoginPage, '/login?returnUrl=%2Fhistory&reason=offline');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(retry.state.location.pathname).toBe('/history'));
+  });
+
+  it('moves focus to the new heading when the wait switches between can\'t be reached and the upgrade screen', async () => {
+    const router = renderPage('/login', LoginPage, '/login?returnUrl=%2Fhistory&reason=offline');
+    screen.getByRole('button', { name: 'Try again' }).focus();
+
+    await act(() => router.navigate('/login?returnUrl=%2Fhistory&reason=maintenance', { replace: true }));
+    expect(screen.getByRole('heading', { name: 'Application upgrade in progress, please wait' })).toHaveFocus();
+
+    await act(() => router.navigate('/login?returnUrl=%2Fhistory&reason=offline', { replace: true }));
+    expect(screen.getByRole('heading', { name: "Ember can't be reached right now" })).toHaveFocus();
   });
 
   it('while Ember is being upgraded, shows the upgrade screen once with the moment door and no way to sign in or retry by hand', () => {
