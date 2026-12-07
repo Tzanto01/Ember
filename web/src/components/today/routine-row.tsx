@@ -93,8 +93,11 @@ export function RoutineRow({
         done && doneCardClass,
       )}
     >
-      <div className="flex min-w-0 flex-col">
-        <h3 id={routineHeadingId(routineId)} className="text-[1.125rem] break-words">
+      <div className="col-span-full flex items-center gap-2">
+        <h3
+          id={routineHeadingId(routineId)}
+          className="min-w-0 flex-1 text-[1.125rem] leading-[1.2] break-words"
+        >
           <button
             type="button"
             aria-expanded={open}
@@ -106,26 +109,24 @@ export function RoutineRow({
             {name}
           </button>
         </h3>
-        <div className="flex items-center justify-between gap-2">
-          <p
-            id={progressId}
-            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]"
-          >
-            {meta}
-          </p>
-          <div className="relative z-10 flex shrink-0">
-            <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-              <Link
-                to={`/routines/${routineId}/edit`}
-                aria-label={t('today.edit', { name: title })}
-              >
-                <Pencil aria-hidden />
-              </Link>
-            </Button>
-            {menu}
-          </div>
+        <div className="relative z-10 flex shrink-0">
+          <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
+            <Link
+              to={`/routines/${routineId}/edit`}
+              aria-label={t('today.edit', { name: title })}
+            >
+              <Pencil aria-hidden />
+            </Link>
+          </Button>
+          {menu}
         </div>
       </div>
+      <p
+        id={progressId}
+        className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]"
+      >
+        {meta}
+      </p>
       <span
         aria-hidden="true"
         className="pointer-events-none flex size-[56px] items-center justify-center text-muted-foreground"
