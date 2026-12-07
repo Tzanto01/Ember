@@ -115,9 +115,6 @@ export function FiresideToday() {
               </Button>
             </div>
           )}
-          <p className="col-start-2 col-end-4 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
-            {t('fireside.warmth.quiet', { name: shown.name })}
-          </p>
           {more > 0 && (
             <div className="col-start-2 col-end-4 flex flex-wrap items-center justify-between gap-x-2">
               <p className="text-[0.875rem] text-muted-foreground">{t('fireside.warmth.more', { count: more })}</p>

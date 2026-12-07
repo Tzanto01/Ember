@@ -1940,7 +1940,6 @@
   "fireside.warmth.okayAll": "Okay to all",
   "fireside.warmth.more_one": "One more waiting",
   "fireside.warmth.more_other": "{{count}} more waiting",
-  "fireside.warmth.quiet": "{{name}} isn't told when you read this.",
   "fireside.ask.title": "Let your fireside know you could use some warmth?",
   "fireside.ask.names_one": "{{names}} will see “Could use some warmth today” next to your name until midnight. They won't see why, or anything about this moment.",
   "fireside.ask.names_other": "{{names}} will see “Could use some warmth today” next to your name until midnight. They won't see why, or anything about this moment.",
