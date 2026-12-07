@@ -56,9 +56,12 @@ export interface HabitRowProps {
 /** The DOM id of a habit's Today row. */
 export const habitRowId = (habitId: string) => `habit-row-${habitId}`;
 
-/** The look of a done Today card (habit or routine): a faint done tint and an accent bar on its leading edge. */
+/**
+ * The look of a done Today card (habit or routine): a faint done tint and a straight accent bar on its leading edge, kept
+ * clear of the rounded corners. The card does not clip, so the check button's glow reward can reach past it.
+ */
 export const doneCardClass =
-  'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_3px_0_0_var(--done)]';
+  'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:top-[var(--radius-xl)] after:bottom-[var(--radius-xl)] after:left-0 after:w-[3px] after:rounded-e-full after:bg-done';
 
 function Progress({
   habit,
