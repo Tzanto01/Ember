@@ -607,7 +607,10 @@ export default function TodayPage() {
 
   const top = (
     <>
-      <MomentDoor variant="today" />
+      <div className="flex flex-col gap-3">
+        <MomentDoor variant="today" />
+        <FiresideToday />
+      </div>
       <LiveRegion message={announcement} />
       {problem && (
         <Notice tone="notice" heading={problem.heading}>
@@ -615,7 +618,6 @@ export default function TodayPage() {
         </Notice>
       )}
       <DeviceNotices />
-      <FiresideToday />
       <WhatsNewCard />
       <TipSlot
         place="top"
