@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnyHabit, Habit, Me, ReminderDestination, Routine, WeeklyStats } from '@/lib/models';
+import type { Fireside } from '@/lib/fireside';
 import { findGuideTarget } from '@/lib/guide/highlight';
 import { auth, backup, deviceSync, localMode } from '@/lib/services';
 import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
@@ -1867,5 +1868,308 @@ describe('TodayPage while Ember is being upgraded', () => {
     expect(screen.getByText("Your habits didn't load")).toBeInTheDocument();
     expect(screen.getByText("Ember can't be reached right now. Check your connection and try again.")).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeNull();
+  });
+});
+
+describe('TodayPage moment door', () => {
+  let f: FetchMock;
+
+  beforeEach(() => {
+    f = mockFetch();
+    auth.setMe(me);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    auth.clearSession();
+  });
+
+  it('links to the moment and carries the guide target the "Show me" help points at', async () => {
+    renderToday();
+    await answerLoad(f, [habit]);
+    await checkButton();
+
+    const door = screen.getByRole('link', { name: /^I need a moment/ });
+    expect(door).toHaveAttribute('href', '/moment');
+    expect(door).toHaveAttribute('data-guide', 'moment');
+    expect(findGuideTarget('moment')).toBe(door);
+  });
+
+  it('is named by its label alone, without a line of explanation in the name', async () => {
+    renderToday();
+    await answerLoad(f, [habit]);
+    await checkButton();
+
+    expect(screen.getByRole('link', { name: 'I need a moment' })).toBeInTheDocument();
+  });
+});
+
+describe('TodayPage New habit link', () => {
+  let f: FetchMock;
+
+  beforeEach(() => {
+    f = mockFetch();
+    auth.setMe(me);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    auth.clearSession();
+  });
+
+  it('sits in the For today section header and is the only New habit link', async () => {
+    renderToday();
+    await answerLoad(f, [habit]);
+
+    const section = (await screen.findByRole('heading', { name: 'For today' })).closest('section')!;
+    expect(within(section).getByRole('link', { name: 'New habit' })).toHaveAttribute(
+      'href',
+      '/habits/new',
+    );
+    expect(screen.getAllByRole('link', { name: 'New habit' })).toHaveLength(1);
+  });
+
+  it('is still there, once, for someone with only a let-go habit (guard: no For today section)', async () => {
+    renderToday();
+    await answerLoad(f, [letGoHabit]);
+
+    expect(await screen.findByRole('heading', { name: 'Letting go' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'For today' })).toBeNull();
+    const links = screen.getAllByRole('link', { name: 'New habit' });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', '/habits/new');
+  });
+});
+
+describe('TodayPage warmth banner focus', () => {
+  let f: FetchMock;
+  const mara = {
+    id: 7,
+    name: 'Mara',
+    asking: false,
+    checkedInToday: null,
+    muted: false,
+    shareFlame: false,
+    renamedFrom: null,
+    joinedViaMyCode: false,
+    canSendWarmth: true,
+  };
+  const waiting = (count: number): Fireside => ({
+    enabled: true,
+    name: 'Nia',
+    notify: false,
+    askingUntil: null,
+    code: null,
+    friends: [mara],
+    warmth: Array.from({ length: count }, (_, i) => ({
+      id: 5 + i,
+      friendId: 7,
+      name: 'Mara',
+      message: 'proud' as const,
+      sentAt: '2026-11-01T08:00:00Z',
+    })),
+    consentVersion: '2026-11',
+    consentGiven: true,
+  });
+
+  beforeEach(() => {
+    f = mockFetch();
+    auth.setMe(me);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    auth.clearSession();
+  });
+
+  it('puts focus on For today after the last warmth is dismissed with Okay', async () => {
+    renderToday();
+    await answerLoad(f, [habit]);
+    (await f.next('GET', '/api/fireside')).respond(200, waiting(1));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Okay, from Mara' }));
+    (await f.next('POST', '/api/fireside/warmth/5/dismiss')).respond(204);
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'For today' })).toHaveFocus());
+  });
+
+  it('puts focus on For today after Okay to all, with one dismiss per warmth', async () => {
+    renderToday();
+    await answerLoad(f, [habit]);
+    (await f.next('GET', '/api/fireside')).respond(200, waiting(4));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Okay to all' }));
+    for (const id of [5, 6, 7, 8]) {
+      (await f.next('POST', `/api/fireside/warmth/${id}/dismiss`)).respond(204);
+    }
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'For today' })).toHaveFocus());
+  });
+
+  it('puts focus on the page heading when there is no For today section', async () => {
+    renderToday();
+    await answerLoad(f, [letGoHabit]);
+    (await f.next('GET', '/api/fireside')).respond(200, waiting(1));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Okay, from Mara' }));
+    (await f.next('POST', '/api/fireside/warmth/5/dismiss')).respond(204);
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toHaveFocus());
+  });
+});
+
+describe('TodayPage note offer after the reward', () => {
+  let f: FetchMock;
+  const day = `/api/habits/${uid(1)}/days/2026-11-01`;
+  const dayOf = (id: number) => `/api/habits/${uid(id)}/days/2026-11-01`;
+  const water: Habit = {
+    ...habit,
+    id: uid(2),
+    name: 'Water',
+    timesPerDay: 3,
+  };
+  const waterAt = (count: number): Habit => ({
+    ...water,
+    today: { ...water.today, state: count > 0 ? 'partial' : 'pending', count },
+  });
+  const rewardEnds = (button: HTMLElement) =>
+    fireEvent(button, new Event('webkitAnimationEnd', { bubbles: true }));
+  const noDialog = () => expect(screen.queryByRole('dialog')).toBeNull();
+
+  async function load(habits: AnyHabit[], routines: Routine[] = []) {
+    auth.setMe({ ...me, offerHabitNote: true });
+    renderToday();
+    await answerLoad(f, habits, { account: { offerHabitNote: true }, routines });
+  }
+
+  beforeEach(() => {
+    f = mockFetch();
+    auth.setMe(me);
+    document.documentElement.style.setProperty('--ember-reward', 'glow');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    auth.clearSession();
+    document.documentElement.style.removeProperty('--ember-reward');
+  });
+
+  it('waits for the check-in reward to end before opening the sheet', async () => {
+    await load([habit]);
+
+    await userEvent.click(await checkButton());
+    (await f.next('PUT', day)).respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+    noDialog();
+
+    rewardEnds(await checkButton());
+    expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
+  });
+
+  it('opens the sheet when the save returns if the reward already ended', async () => {
+    await load([habit]);
+
+    await userEvent.click(await checkButton());
+    rewardEnds(await checkButton());
+    noDialog();
+    (await f.next('PUT', day)).respond(200, doneHabit);
+
+    expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
+  });
+
+  it('drops the offer when the check-in is undone before the reward ends', async () => {
+    await load([habit]);
+
+    await userEvent.click(await checkButton());
+    (await f.next('PUT', day)).respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+    noDialog();
+
+    await userEvent.click(await checkButton());
+    (await f.next('DELETE', day)).respond(200, habit);
+    expect(await screen.findByText('Walk: check-in cleared.')).toBeInTheDocument();
+    rewardEnds(await checkButton());
+
+    noDialog();
+  });
+
+  it('offers nothing when the save fails, also after the reward ends (guard: nothing is pending after a failed save)', async () => {
+    await load([habit]);
+
+    await userEvent.click(await checkButton());
+    (await f.next('PUT', day)).respond(500);
+    expect(await screen.findByText("Your check-in for Walk didn't save")).toBeInTheDocument();
+    rewardEnds(await checkButton());
+
+    noDialog();
+  });
+
+  it("keeps one habit's pending offer when another habit's check-in is taken back", async () => {
+    await load([habit, water]);
+
+    await userEvent.click(await checkButton());
+    (await f.next('PUT', day)).respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+    noDialog();
+
+    const walkButton = await checkButton();
+    await userEvent.click(screen.getByRole('button', { name: /^Check in Water for today/ }));
+    const first = await f.next('PUT', dayOf(2));
+    expect(first.body).toEqual({ count: 1 });
+    first.respond(200, waterAt(1));
+    expect(await screen.findByText('Water: 1 of 3 for today.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Take one check-in off Water' }));
+    const back = await f.next('PUT', dayOf(2));
+    expect(back.body).toEqual({ count: 0 });
+    back.respond(200, waterAt(0));
+    expect(await screen.findByText('Water: check-ins cleared for today.')).toBeInTheDocument();
+    noDialog();
+
+    rewardEnds(walkButton);
+    expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
+  });
+
+  it("cancels another habit's pending offer when a note is started by hand", async () => {
+    await load([habit, water]);
+
+    await userEvent.click(await checkButton());
+    (await f.next('PUT', day)).respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+    noDialog();
+
+    const walkButton = await checkButton();
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Water' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Note' }));
+    (await f.next('GET', `/api/habit-notes?from=2026-09-02&to=2026-11-01&habitId=${uid(2)}`)).respond(200, []);
+    expect(await screen.findByRole('dialog', { name: 'Water' })).toBeInTheDocument();
+
+    rewardEnds(walkButton);
+
+    expect(screen.getByRole('dialog', { name: 'Water' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Walk' })).toBeNull();
+  });
+
+  it('opens the offered sheet when the routine holding the habit is collapsed (guard: its reward cannot end while hidden)', async () => {
+    const member: Habit = { ...habit, name: 'Stretch' };
+    const routine: Routine = {
+      id: uid(5),
+      name: 'Morning',
+      reminderTime: null,
+      reminderChannels: [],
+      habitIds: [member.id],
+      reminderExclusions: [],
+      serverReminders: false,
+    };
+    await load([member], [routine]);
+    const toggle = await screen.findByRole('button', { name: 'Morning' });
+    if (toggle.getAttribute('aria-expanded') !== 'true') await userEvent.click(toggle);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in Stretch for today' }));
+    (await f.next('PUT', day)).respond(200, { ...member, today: { ...member.today, state: 'done', completed: true } });
+    expect(await screen.findByText('Stretch: checked in for today.')).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(await screen.findByRole('dialog', { name: 'Stretch' })).toBeInTheDocument();
   });
 });
