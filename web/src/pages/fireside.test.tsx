@@ -201,6 +201,36 @@ describe('FiresidePage', { timeout: 15_000 }, () => {
     });
   });
 
+  describe('ask switch', () => {
+    const asking = () => screen.findByRole('switch', { name: 'Could use some warmth today' });
+
+    it('asks for warmth with PUT /api/fireside/ask and stops with DELETE', async () => {
+      const user = userEvent.setup();
+      const { fetch } = await open(fireside({ friends: [friend()] }));
+      const toggle = await asking();
+      expect(within(screen.getByTestId('fireside-ask-switch')).getByRole('switch')).toBe(toggle);
+      expect(toggle).not.toBeChecked();
+
+      await user.click(toggle);
+      (await fetch.next('PUT', '/api/fireside/ask')).respond(200, {
+        askingUntil: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      await waitFor(() => expect(toggle).toBeChecked());
+
+      await user.click(toggle);
+      (await fetch.next('DELETE', '/api/fireside/ask')).respond(204);
+      await waitFor(() => expect(toggle).not.toBeChecked());
+    });
+
+    it('is not shown while there are no friends', async () => {
+      await open(fireside({ friends: [] }));
+
+      expect(await screen.findByRole('heading', { name: 'Add a friend' })).toBeInTheDocument();
+      expect(screen.queryByRole('switch', { name: 'Could use some warmth today' })).toBeNull();
+      expect(screen.queryByTestId('fireside-ask-switch')).toBeNull();
+    });
+  });
+
   it('turns notifications on with the switch', async () => {
     const user = userEvent.setup();
     const { fetch } = await open(fireside());
