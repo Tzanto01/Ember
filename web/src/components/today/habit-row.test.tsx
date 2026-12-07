@@ -108,7 +108,8 @@ describe('HabitRow meta line', () => {
   it('shows the low-day line on a low day and still allows checking in', () => {
     const row = show({ today: { ...habit.today, state: 'lowday' } });
 
-    expect(row).toHaveTextContent('Low day, resting. Checking in is still welcome.');
+    expect(row).toHaveTextContent('Resting');
+    expect(row).not.toHaveTextContent('Checking in is still welcome');
     expect(checkButton()).not.toBeNull();
   });
 });

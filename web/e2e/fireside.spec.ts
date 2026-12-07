@@ -97,10 +97,19 @@ test.describe.serial('Fireside', () => {
     const card = b.page.getByTestId('fireside-warmth');
     await expect(card).toContainText(`${names.a} sent you warmth`);
     await expect(card).toContainText('Proud of you');
+    const dismissed = b.page.waitForResponse(
+      (response) => /\/api\/fireside\/warmth\/\d+\/dismiss$/.test(response.url()) && response.request().method() === 'POST',
+    );
     await card.getByRole('button', { name: `Okay, from ${names.a}` }).click();
+    expect((await dismissed).status()).toBe(204);
     await expect(card).toHaveCount(0);
-    await b.page.reload();
-    await expect(b.page.getByTestId('fireside-ask-today')).toBeVisible();
+    const [reloaded] = await Promise.all([
+      b.page.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/api/fireside' && response.request().method() === 'GET',
+      ),
+      b.page.reload(),
+    ]);
+    expect(((await reloaded.json()) as { warmth: unknown[] }).warmth).toHaveLength(0);
     await expect(b.page.getByTestId('fireside-warmth')).toHaveCount(0);
   });
 
@@ -109,9 +118,10 @@ test.describe.serial('Fireside', () => {
     await expect(friend(a.page, names.b)).toContainText('Sent today');
     await expect(a.page.getByRole('button', { name: `Send warmth to ${names.b}` })).toHaveCount(0);
 
-    await b.page.goto('/today');
-    await b.page.locator('#fireside-asking').click();
-    await expect(b.page.locator('#fireside-asking')).toBeChecked();
+    await b.page.goto('/fireside');
+    const askSwitch = b.page.getByTestId('fireside-ask-switch').locator('#fireside-asking');
+    await askSwitch.click();
+    await expect(askSwitch).toBeChecked();
 
     await a.page.reload();
     await expect(friend(a.page, names.b)).toContainText('Could use some warmth today');
