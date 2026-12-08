@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlameMark } from '@/components/flame-mark';
@@ -92,13 +91,12 @@ export function FiresideToday() {
           <Button
             ref={okay}
             variant="ghost"
-            size="icon"
-            className="-me-2 -mt-1"
+            className="self-start"
             aria-label={t('fireside.warmth.okayName', { name: shown.name })}
             aria-describedby={`warmth-message-${shown.id}`}
             onClick={() => okayClicked([shown.id])}
           >
-            <X aria-hidden />
+            {t('fireside.okay')}
           </Button>
           {from?.canSendWarmth && (
             <div className="col-start-2 col-end-4 flex">
