@@ -45,6 +45,7 @@ describe('habitsCache', () => {
     cache.save('/api/habits', [habit]);
     cache.save('/api/routines', [morning]);
     expect(store.saveHabits).toHaveBeenCalledTimes(1);
+    expect(store.saveHabits).toHaveBeenCalledWith({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: undefined });
     await vi.waitFor(() => expect(store.saveRoutines).toHaveBeenCalledWith(me.id, [morning]));
     expect(await cache.load('/api/habits')).toEqual([habit]);
     expect(await cache.load('/api/routines')).toEqual([morning]);
@@ -52,10 +53,25 @@ describe('habitsCache', () => {
 
   it('serves nothing from another day or without a signed-in user', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-02T12:00:00Z'), toFake: ['Date'] });
-    const store = fakeStore({ userId: me.id, timeZone: me.timezone, habits: [habit] });
+    const store = fakeStore({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
 
     expect(await habitsCache(store, () => me).load('/api/habits')).toBeUndefined();
+    expect(await habitsCache(store, () => me).load('/api/routines')).toBeUndefined();
     expect(await habitsCache(store, () => null).load('/api/habits')).toBeUndefined();
+    expect(await habitsCache(store, () => null).load('/api/routines')).toBeUndefined();
+  });
+
+  it("never saves one user's routines with another user's habit list", async () => {
+    const other: Me = { ...me, id: uid(9) };
+    let user: Me = me;
+    const store = fakeStore(null);
+    const cache = habitsCache(store, () => user);
+
+    cache.save('/api/routines', [morning]);
+    user = other;
+    cache.save('/api/habits', [habit]);
+
+    expect(store.saveHabits).toHaveBeenCalledWith({ userId: other.id, timeZone: other.timezone, habits: [habit], routines: undefined });
   });
 
   it('deletes a save that lands after the user changed', async () => {
