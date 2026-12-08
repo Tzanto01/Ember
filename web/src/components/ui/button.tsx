@@ -12,7 +12,7 @@ export const buttonVariants = cva(
           'bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary)_88%,var(--foreground))]',
         secondary:
           'border-[length:max(1px,var(--border-width))] border-input bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary)_85%,var(--foreground))]',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
+        ghost: '',
         link: 'text-primary underline underline-offset-4 hover:decoration-2',
         destructive:
           'bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklch,var(--destructive)_88%,var(--foreground))]',
@@ -35,6 +35,13 @@ export const buttonVariants = cva(
         className:
           'px-[calc(1rem-max(1px,var(--border-width)))] py-[calc(0.5rem-max(1px,var(--border-width)))]',
       },
+      { variant: 'ghost', size: 'icon', className: 'hover:bg-accent hover:text-accent-foreground' },
+      {
+        variant: 'ghost',
+        size: 'default',
+        className:
+          'bg-[color-mix(in_oklch,currentColor_10%,transparent)] hover:bg-[color-mix(in_oklch,currentColor_16%,transparent)]',
+      },
     ],
     defaultVariants: { variant: 'default', size: 'default', block: false },
   },
@@ -49,6 +56,8 @@ export type ButtonProps = ComponentProps<'button'> &
 /**
  * shadcn Button. Variants `default` (primary), `secondary`, `ghost`, `link`, `destructive` (honey notice family)
  * and `outline`; sizes `default` (44 px min height) and `icon` (44 × 44); `block` for full width.
+ * A `ghost` icon button is bare until hovered; a `ghost` text button rests on a light wash of its own text colour,
+ * so it reads as a button on touch screens too.
  * While `aria-disabled` is true, clicks are swallowed (and a submit button does not submit), so a busy action
  * can't run twice while the button stays focusable.
  */
