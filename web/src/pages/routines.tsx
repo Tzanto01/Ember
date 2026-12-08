@@ -197,7 +197,7 @@ export default function RoutinesPage() {
   }
 
   return (
-    <div className="flex max-w-[40rem] flex-col gap-6 2xl:mx-auto 2xl:w-full">
+    <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-6">
       <BackLink to="/today" label={t('title.today')} name={t('habitEdit.backToToday')} />
       <PageHeader
         title={t('routines.title')}

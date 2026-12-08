@@ -51,7 +51,7 @@ export default function RoutineEditPage() {
     );
   } else if (loaded && routines.data && habits.data) {
     content = (
-      <div className="flex max-w-[40rem] flex-col gap-6 2xl:mx-auto 2xl:w-full">
+      <div className="flex max-w-[40rem] flex-col gap-6">
         <RoutineDetails key={routine?.id ?? 'new'} routine={routine} habits={habits.data} routines={routines.data} />
         {routine && (
           <RemindersSection
@@ -85,7 +85,7 @@ export default function RoutineEditPage() {
     );
   } else {
     content = (
-      <div className="flex max-w-[40rem] flex-col gap-6 2xl:mx-auto 2xl:w-full">
+      <div className="flex max-w-[40rem] flex-col gap-6">
         <p role="status" className="sr-only">
           {t('routine.loading')}
         </p>
@@ -95,7 +95,7 @@ export default function RoutineEditPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 2xl:mx-auto 2xl:w-full 2xl:max-w-[40rem]">
+    <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-6">
       <BackLink to="/routines" label={t('title.routines')} name={t('routine.back')} />
       <PageHeader
         title={creating ? t('routine.newTitle') : t('routine.editTitle')}

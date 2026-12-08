@@ -45,7 +45,7 @@ function FiresideScreen({ fireside }: { fireside: Fireside }) {
   }
 
   return (
-    <div className="flex max-w-[40rem] flex-col gap-6" data-testid="fireside-page">
+    <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-6" data-testid="fireside-page">
       <PageHeader title={t('fireside.title')} />
       <LiveRegion message={announcement} />
       <FriendNotices friends={fireside.friends} onAnnounce={announce} />

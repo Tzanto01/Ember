@@ -19,7 +19,7 @@ export function FiresideGate({ children }: { children: (fireside: Fireside) => R
   if (!available || data?.enabled === false) return <Navigate to="/settings/people" replace />;
   if (data) return children(data);
   return (
-    <div className="flex max-w-[40rem] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-6">
       <PageHeader title={t('fireside.title')} />
       {isError && !isFetching ? (
         <Notice tone="notice">

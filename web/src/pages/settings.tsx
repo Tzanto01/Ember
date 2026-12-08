@@ -552,7 +552,7 @@ export default function SettingsPage() {
 
   if (!current) {
     return (
-      <div className="flex max-w-[40rem] flex-col gap-6 2xl:mx-auto 2xl:w-full">
+      <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-6">
         <PageHeader title={t('title.settings')} />
         {notice}
         <nav aria-label={t('settings.groupsLabel')} className="flex flex-col gap-6">
@@ -603,7 +603,7 @@ export default function SettingsPage() {
 
   return (
     <SettingsStatusProvider status={status}>
-      <div className={cn('flex flex-col gap-6', wide && 'grid grid-cols-[14rem_minmax(0,40rem)] items-start gap-8 2xl:mx-auto')}>
+      <div className={cn('flex flex-col gap-6', wide && 'grid grid-cols-[14rem_minmax(0,40rem)] items-start gap-8 mx-auto')}>
         {wide && (
           <div className="sticky top-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+1.5rem)] flex max-h-[calc(100dvh-56px-env(safe-area-inset-top)-var(--shell-notice,0px)-3rem)] flex-col gap-2 overflow-y-auto">
             <nav aria-labelledby="settings-rail-label" className="flex flex-col gap-2">

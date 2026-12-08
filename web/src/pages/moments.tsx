@@ -292,7 +292,7 @@ export default function MomentsPage() {
   }
 
   return (
-    <div className="flex max-w-[40rem] flex-col gap-6 2xl:mx-auto 2xl:w-full">
+    <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-6">
       <BackLink to="/settings" label={t('title.settings')} name={t('settings.backToList')} />
       <PageHeader title={t('title.moments')} lede={t('moments.lede')} />
       {newPassphrase && state === 'unlocked' && (

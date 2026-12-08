@@ -35,7 +35,7 @@ function FriendScreen({ fireside, id }: { fireside: Fireside; id: number }) {
 
   if (!friend) {
     return (
-      <div className="flex max-w-[40rem] flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-6">
         {back}
         <PageHeader title={t('fireside.friend.goneTitle')} lede={t('fireside.friend.gone')} />
       </div>
@@ -84,7 +84,7 @@ function FriendScreen({ fireside, id }: { fireside: Fireside; id: number }) {
 
   const name = friend.name;
   return (
-    <div className="flex max-w-[40rem] flex-col gap-6" data-testid="fireside-friend-page">
+    <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-6" data-testid="fireside-friend-page">
       {back}
       <div className="flex items-center gap-4">
         <FriendAvatar name={name} className="size-[56px] text-[1.5rem]" />

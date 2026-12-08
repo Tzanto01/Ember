@@ -387,3 +387,28 @@ for (const { code, locale, strings } of languages) {
     });
   }
 }
+
+test('single-column app pages sit in the middle of the shell on a desktop, header and content together', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await createWebUser(page);
+  const offCentre = () =>
+    page.evaluate(() => {
+      const box = (element: Element) => element.getBoundingClientRect();
+      const main = box(document.getElementById('main') as HTMLElement);
+      const wrapper = box((document.getElementById('main') as HTMLElement).lastElementChild as HTMLElement);
+      return Math.abs(wrapper.left + wrapper.width / 2 - (main.left + main.width / 2));
+    });
+
+  for (const path of ['/routines', '/routines/new', '/whats-new', '/settings/support']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await offCentre(), path).toBeLessThanOrEqual(8);
+  }
+
+  await page.goto('/routines/new');
+  const form = page.locator('#main form');
+  await expect(form).toBeVisible();
+  const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+  expect(Math.abs(heading.x - (await form.boundingBox())!.x)).toBeLessThanOrEqual(1);
+});
