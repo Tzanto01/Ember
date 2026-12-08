@@ -1,7 +1,7 @@
 /* Quiet motion: page arrival (`main[data-arrive]`), the shells' ambient scene (static landscape, breathing glows,
    twinkling stars, drifting clouds, rising sparks; on /moment a still sky and a campfire whose glow and halo swell at
-   the paced-breathing tempo, fading out while `[data-breath='running']` is on the page) and campfire loops on
-   decorative SVG parts.
+   the paced-breathing tempo, fading out while `[data-breath='running']` is on the page), the flicker, twinkle and coal
+   glow of the small decorative illustrations, and the Moment door's still halo.
    Transform and opacity only, every animation under `prefers-reduced-motion: no-preference`; calm mode (calm.css) and
    `data-motion='off'` stop all of it, forced colours hide the scene. Calm mode keeps the landscape, softer.
    Tunable: `--scene-glow-alpha` (light and `.dark`) and `--scene-haze-alpha` (light only) on `.ember-scene`. */
@@ -254,10 +254,6 @@
   opacity: 0.9;
 }
 
-.ember-camp .ember-spark {
-  display: none;
-}
-
 .ember-camp-swell {
   position: absolute;
   inset: 0;
@@ -306,16 +302,6 @@
     color-mix(in oklch, var(--flame) calc(var(--scene-glow-alpha) * 0.6), transparent) 78%,
     transparent
   );
-}
-
-.ember-fire {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-}
-
-.ember-core {
-  transform-box: fill-box;
-  transform-origin: 50% 85%;
 }
 
 .ember-flicker {
@@ -407,28 +393,8 @@
     animation: ember-breath-halo 10s ease-in-out infinite;
   }
 
-  .ember-fire {
-    animation: ember-campfire 2.6s ease-in-out infinite;
-  }
-  .ember-fire--b {
-    animation-duration: 3.1s;
-    animation-delay: -0.8s;
-  }
-  .ember-fire--mark {
-    animation-duration: 3.2s;
-  }
-  .ember-core {
-    animation: ember-flicker 1.9s ease-in-out infinite;
-  }
-  .ember-core--mark {
-    animation-duration: 2.6s;
-  }
-
   .ember-flicker {
     animation: ember-flicker 7.3s ease-in-out infinite;
-  }
-  .ember-flicker--hearth {
-    animation-duration: 6.4s;
   }
   .ember-twinkle {
     animation: ember-flicker 7.3s ease-in-out -2.1s infinite;
@@ -437,23 +403,10 @@
   .ember-coal {
     animation: ember-coal 4.1s ease-in-out infinite alternate;
   }
-
-  .ember-spark {
-    animation: ember-spark 3.4s ease-out infinite;
-  }
-  .ember-spark--late {
-    animation-duration: 4.2s;
-    animation-delay: -1.5s;
-  }
-  .ember-spark--last {
-    animation-duration: 3.8s;
-    animation-delay: -2.6s;
-  }
 }
 
-[data-motion='off'] :is(.ember-flicker, .ember-twinkle, .ember-coal, .ember-spark, .ember-fire, .ember-core),
-[data-motion='off'] .ember-scene *,
-[data-motion='off'] .ember-halo::before {
+[data-motion='off'] :is(.ember-flicker, .ember-twinkle, .ember-coal),
+[data-motion='off'] .ember-scene * {
   animation: none !important;
 }
 
@@ -471,7 +424,7 @@
   .ember-halo {
     display: none;
   }
-  :is(.ember-flicker, .ember-twinkle, .ember-coal, .ember-spark, .ember-fire, .ember-core) {
+  :is(.ember-flicker, .ember-twinkle, .ember-coal) {
     animation: none !important;
   }
 }
@@ -529,33 +482,6 @@
   }
 }
 
-@keyframes ember-campfire {
-  0%,
-  100% {
-    transform: scale(1, 1) skewX(0deg);
-  }
-  22% {
-    transform: scale(0.96, 1.06) skewX(2deg);
-  }
-  47% {
-    transform: scale(1.03, 0.95) skewX(-1.5deg);
-  }
-  71% {
-    transform: scale(0.97, 1.04) skewX(1deg);
-  }
-}
-
-@keyframes ember-breathe {
-  from {
-    opacity: 0.72;
-    transform: scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1.05);
-  }
-}
-
 @keyframes ember-flicker {
   0%,
   100% {
@@ -592,21 +518,6 @@
   }
   to {
     opacity: 0.6;
-  }
-}
-
-@keyframes ember-spark {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0);
-  }
-  12% {
-    opacity: 1;
-  }
-  70%,
-  100% {
-    opacity: 0;
-    transform: translate(-2px, -18px);
   }
 }
 
