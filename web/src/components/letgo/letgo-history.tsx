@@ -23,7 +23,6 @@ import { api, auth } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { useLetGoUpdate } from './letgo-section';
-import { daysFreeText } from './letgo-text';
 
 const longDate: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
 
@@ -254,7 +253,7 @@ export function LetGoHistory({ habit, picker }: { habit: LetGoHabit; picker: Rea
 
   const { daysFree, longestStretch, freeDaysThisMonth } = habit.stats;
   const tiles: Tile[] = [
-    { label: t('letgo.stats.daysFree'), value: daysFreeText(daysFree) },
+    { label: t('letgo.stats.daysFree'), value: daysFree > 0 ? t('stats.days', { count: daysFree }) : t('letgo.daysFreeZero') },
     { label: t('letgo.stats.longest'), value: t('stats.days', { count: longestStretch }) },
     { label: t('letgo.stats.month'), value: t('stats.days', { count: freeDaysThisMonth }) },
   ];

@@ -2,6 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { createHabit, createWebUser, localToday, setAccountLanguage } from './support/accounts';
 import { dayButton, showMonthOf } from './support/history';
 
+function daysWithoutTile(page: Page) {
+  return page
+    .locator('dl > div')
+    .filter({ has: page.getByText('Days without', { exact: true }) })
+    .locator('dd');
+}
+
 async function createLetGoHabit(page: Page, name: string): Promise<void> {
   await page.goto('/habits/new');
   await page.getByRole('button', { name: 'Something to let go of' }).click();
@@ -92,7 +99,7 @@ test('history shows days without, longest stretch and days without this month, m
   await expect(dayButton(page, today)).toHaveAttribute('data-state', 'free');
   const tiles = page.locator('dl');
   await expect(tiles.getByText('Days without', { exact: true })).toBeVisible();
-  await expect(tiles.getByText('1 day without', { exact: true })).toBeVisible();
+  await expect(daysWithoutTile(page)).toHaveText('1 day');
   await expect(tiles.getByText('Longest stretch', { exact: true })).toBeVisible();
   await expect(tiles.getByText('Days without this month', { exact: true })).toBeVisible();
 
@@ -114,7 +121,7 @@ test('history shows days without, longest stretch and days without this month, m
   await panel.getByRole('button', { name: "Remove this day's slips" }).click();
   await expect(dayButton(page, today)).toHaveAttribute('data-state', 'free');
   await expect(panel.getByRole('button', { name: "Remove this day's slips" })).toHaveCount(0);
-  await expect(page.locator('dl').getByText('1 day without', { exact: true })).toBeVisible();
+  await expect(daysWithoutTile(page)).toHaveText('1 day');
 });
 
 test('the craving feeling runs the urge-surfing practice, with no account', async ({ page }) => {

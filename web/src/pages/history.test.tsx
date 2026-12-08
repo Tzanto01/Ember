@@ -238,8 +238,7 @@ describe('HistoryPage for a let-go habit', () => {
     await answerHabits(f, [coffee]);
     await answerSlips();
 
-    expect(await screen.findByText('Days without')).toBeInTheDocument();
-    expect(screen.getByText('4 days without')).toBeInTheDocument();
+    expect((await screen.findByText('Days without')).nextSibling).toHaveTextContent(/^4 days$/);
     expect(screen.getByText('Longest stretch').nextSibling).toHaveTextContent('12 days');
     expect(screen.getByText('Days without this month').nextSibling).toHaveTextContent('1 day');
     expect(f.all.some((c) => c.url.includes('/days') || c.url.includes('/low-days'))).toBe(false);
