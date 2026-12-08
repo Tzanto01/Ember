@@ -87,7 +87,7 @@ export async function seedLocalMode(page: Page, data: object = localData()): Pro
   }, data);
 }
 
-/** Waits for fonts and for the arrival animation and finite animations to end. */
+/** Waits for fonts, the arrival animation and every animation that ends within 3 seconds. */
 export async function settled(page: Page): Promise<void> {
   await page.waitForFunction(() => !document.querySelector('main[data-arrive]'));
   await page.evaluate(async () => {
@@ -95,9 +95,10 @@ export async function settled(page: Page): Promise<void> {
     await Promise.all(
       document
         .getAnimations()
-        .filter((animation) =>
-          Number.isFinite(animation.effect?.getComputedTiming().endTime as number),
-        )
+        .filter((animation) => {
+          const endTime = animation.effect?.getComputedTiming().endTime as number;
+          return Number.isFinite(endTime) && endTime < 3000;
+        })
         .map((animation) => animation.finished.catch(() => undefined)),
     );
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
