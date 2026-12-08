@@ -15,10 +15,6 @@ import { cn } from '@/lib/utils';
 const sideQuery = '(min-width: 64rem)';
 const focusable = 'a[href], button, input, select, textarea, [tabindex]';
 
-function besideHeader(trigger: HTMLElement | null) {
-  return { top: trigger?.closest('header')?.getBoundingClientRect().bottom ?? 0 };
-}
-
 function Answer({ entry, onShow }: { entry: GuideEntry; onShow: (target: string) => void }) {
   const { t } = useTranslation();
   const target = entry.target && findGuideTarget(entry.target) ? entry.target : null;
@@ -36,7 +32,7 @@ function Answer({ entry, onShow }: { entry: GuideEntry; onShow: (target: string)
 
 /**
  * The header's "How this works" button and the guide it opens for the current screen. Opened below `lg` it is a modal
- * bottom sheet (Android Back closes it); opened from `lg` it is a side panel under the header that leaves the page
+ * bottom sheet (Android Back closes it); opened from `lg` it is a side panel under the header (and its queued-changes line) that leaves the page
  * usable and in the tab order, makes room for itself beside `#main` and follows the user between screens. It switches
  * mode when the window crosses `lg` while open, keeping the open answer and the focused question. Renders nothing on a screen without a guide. "Show me" closes the guide, scrolls its target
  * to the middle, rings it briefly and focuses it when it can take focus.
@@ -47,7 +43,7 @@ export function Guide() {
   const guide = guideFor(pathname);
   const instant = useReduceMotion();
   const [open, setOpen] = useState(false);
-  const [side, setSide] = useState<{ top: number } | null>(null);
+  const [side, setSide] = useState(false);
   const [answer, setAnswer] = useState({ pathname, id: '' });
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -84,7 +80,7 @@ export function Guide() {
         active instanceof HTMLElement && panel.current?.contains(active)
           ? (active.closest<HTMLElement>('[data-entry]')?.dataset['entry'] ?? null)
           : null;
-      setSide(query.matches ? besideHeader(trigger.current) : null);
+      setSide(query.matches);
     };
     query.addEventListener('change', crossed);
     return () => query.removeEventListener('change', crossed);
@@ -113,7 +109,7 @@ export function Guide() {
   function change(next: boolean): void {
     if (next) {
       const wide = window.matchMedia?.(sideQuery).matches ?? false;
-      setSide(wide ? besideHeader(trigger.current) : null);
+      setSide(wide);
       setAnswer({ pathname, id: '' });
     }
     setOpen(next);
@@ -157,12 +153,11 @@ export function Guide() {
         if (side && !panel.current?.contains(event.target as Node)) event.preventDefault();
       }}
       onKeyDownCapture={side ? leaveByTab : undefined}
-      style={side ? { top: side.top } : undefined}
       className={cn(
         'fixed z-40 flex flex-col gap-4 overflow-y-auto border-border bg-card text-card-foreground shadow-card focus:outline-none',
         'motion-safe:animate-[ember-arrive_var(--ember-dur)_var(--ember-ease)_both]',
         side
-          ? 'right-0 bottom-0 w-[24rem] border-l p-6'
+          ? 'top-[calc(57px+env(safe-area-inset-top)+var(--shell-notice,0px))] right-0 bottom-0 w-[24rem] border-l p-6'
           : 'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]',
       )}
     >

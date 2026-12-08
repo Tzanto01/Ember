@@ -79,3 +79,30 @@ test.describe('on a short phone screen', () => {
     await expect(page.getByText(/saved on this device/)).toBeHidden();
   });
 });
+
+test('the open guide panel stays right under the header while the saved-on-this-device line comes and goes', async ({
+  page,
+  context,
+}) => {
+  await createWebUser(page);
+  await createHabit(page, 'Stretch');
+  await page.getByRole('button', { name: 'How this works' }).click();
+  const guide = page.getByRole('dialog', { name: /explained/ });
+  await expect(guide).toBeVisible();
+  const banner = page.getByRole('banner');
+  const gapBelowHeader = async () => {
+    const header = await banner.boundingBox();
+    const panel = await guide.boundingBox();
+    return header && panel ? Math.round(panel.y - (header.y + header.height)) : null;
+  };
+  await expect.poll(gapBelowHeader).toBe(0);
+
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Check in Stretch for today' }).click();
+  await expect(banner.getByText(/saved on this device/)).toBeVisible();
+  await expect.poll(gapBelowHeader).toBe(0);
+
+  await context.setOffline(false);
+  await expect(page.getByText(/saved on this device/)).toBeHidden();
+  await expect.poll(gapBelowHeader).toBe(0);
+});
