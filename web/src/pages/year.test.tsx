@@ -15,10 +15,10 @@ function stat(date: string, showedUp: boolean, done = showedUp ? 1 : 0, schedule
   return { date, scheduled, done, partial: 0, showedUp };
 }
 
-async function answerStats(f: FetchMock, stats: DayStat[], habits: AnyHabit[] = [habit]) {
-  (await f.next('GET', '/api/me')).respond(200, { ...me, localToday });
+async function answerStats(f: FetchMock, stats: DayStat[], habits: AnyHabit[] = [habit], today = localToday, from = yearFrom) {
+  (await f.next('GET', '/api/me')).respond(200, { ...me, localToday: today });
   (await f.next('GET', '/api/habits')).respond(200, habits);
-  (await f.next('GET', `/api/stats/days?from=${yearFrom}&to=${localToday}`)).respond(200, stats);
+  (await f.next('GET', `/api/stats/days?from=${from}&to=${today}`)).respond(200, stats);
 }
 
 const nov3 = (words: string) => new RegExp(`(November 3,|3 November) 2026: ${words}$`);
@@ -132,5 +132,18 @@ describe('YearPage', { timeout: 15_000 }, () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('link', { name: 'Open in History' })).toBeNull();
     expect(cell).toHaveFocus();
+  });
+
+  it.each([
+    ['2026-12-04', 'labels the newest week with the month whose 1st it holds', 'Dec'],
+    ['2026-11-30', 'does not label the newest week with a month whose 1st is still to come', 'Nov'],
+  ])('on %s it %s', async (today, _behaviour, expected) => {
+    auth.setMe({ ...me, localToday: today });
+    renderWithJournal(<YearPage />, fakeJournal());
+    await answerStats(f, [], [habit], today, '2025-12-08');
+
+    await screen.findByRole('table', { name: 'Your last 12 months, one column per week' });
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers[headers.length - 1]).toHaveTextContent(new RegExp(`^${expected}$`));
   });
 });

@@ -159,11 +159,19 @@ export function YearHeatmap({
             <tr>
               <td className="sticky left-0 z-[2] bg-card shadow-[-8px_0_0_var(--card)]" />
               {weeks.map((monday, w) => {
-                const label = w === 0 && !monthStarts[1] ? monday : w < yearWeeks - 1 ? monthStarts[w] : null;
+                const last = w === yearWeeks - 1;
+                const monthStart = monthStarts[w];
+                const label =
+                  w === 0 && !monthStarts[1] ? monday : last && monthStart && monthStart > today ? null : monthStart;
                 if (!label) return <td key={monday} className="h-[20px] p-0" />;
                 return (
                   <th key={monday} scope="col" className="relative h-[20px] p-0 text-left align-bottom">
-                    <span className="absolute bottom-0 left-0 whitespace-nowrap text-[13px] font-normal text-muted-foreground">
+                    <span
+                      className={cn(
+                        'absolute bottom-0 whitespace-nowrap text-[13px] font-normal text-muted-foreground',
+                        last ? 'right-0' : 'left-0',
+                      )}
+                    >
                       {formatDate(label, { month: 'short' })}
                     </span>
                   </th>
