@@ -32,10 +32,11 @@ function Answer({ entry, onShow }: { entry: GuideEntry; onShow: (target: string)
 
 /**
  * The header's "How this works" button and the guide it opens for the current screen. Opened below `lg` it is a modal
- * bottom sheet (Android Back closes it); opened from `lg` it is a side panel under the header (and its queued-changes line) that leaves the page
- * usable and in the tab order, makes room for itself beside `#main` and follows the user between screens. It switches
- * mode when the window crosses `lg` while open, keeping the open answer and the focused question. Renders nothing on a screen without a guide. "Show me" closes the guide, scrolls its target
- * to the middle, rings it briefly and focuses it when it can take focus.
+ * bottom sheet (Android Back closes it); opened from `lg` it is a side panel under the header (and its queued-changes
+ * line) that leaves the page usable and in the tab order, makes room for itself beside `#main` and follows the user
+ * between screens. It switches mode when the window crosses `lg` while open, keeping the open answer and the focused
+ * question. Renders nothing on a screen without a guide. "Show me" closes the guide, scrolls its target to the middle,
+ * rings it briefly and focuses it when it can take focus.
  */
 export function Guide() {
   const { t } = useTranslation();
