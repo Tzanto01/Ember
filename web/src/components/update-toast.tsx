@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
+import { publishHeight } from '@/lib/publish-height';
 import { http } from '@/lib/services';
 import { updateReady } from '@/lib/startup';
 import { useStore } from '@/lib/store';
@@ -16,10 +17,13 @@ function Dismiss({ onClick }: { onClick: () => void }) {
   );
 }
 
+const publishStackHeight = publishHeight('--toast-stack');
+
 /**
  * App-wide toasts above the bottom tab bar, each dismissible: "A new version is ready" with Reload when an update
  * waits ({@link updateReady}), and an offline note while a screen shows habits saved on this device
- * (`Http.offlineData`).
+ * (`Http.offlineData`). While any shows, the stack's height is `--toast-stack` on the root element, so the signed-in
+ * shell can keep the end of a page clear of it.
  */
 export function UpdateToast() {
   const { t } = useTranslation();
@@ -35,7 +39,10 @@ export function UpdateToast() {
   const showOffline = offline && !offlineHidden;
   if (!showUpdate && !showOffline) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 px-4 md:bottom-6">
+    <div
+      ref={publishStackHeight}
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 px-4 md:bottom-6"
+    >
       {showOffline && (
         <Notice tone="info" className="pointer-events-auto w-full max-w-[28rem] bg-card shadow-md">
           <div className="flex w-full items-start gap-2">
