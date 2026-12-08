@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Habit, ReminderDestination } from '@/lib/models';
 import { auth, push } from '@/lib/services';
 import { type FetchMock, habit, me, mockFetch, uid } from '@/test/test-support';
+import { inGerman } from '@/test/test-utils';
 import HabitEditPage from './habit-edit';
 
 const stretch: Habit = {
@@ -97,9 +98,9 @@ describe('HabitEditPage', () => {
 
     expect(screen.getByLabelText('Reminder time 1')).toHaveValue('08:00');
     expect(screen.getByLabelText('Reminder time 2')).toHaveValue('20:00');
-    expect(screen.getByRole('button', { name: 'Remove 20:00' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove 8:00 PM' })).toBeInTheDocument();
     expect(
-      screen.getByText("Ember reminds you at 08:00 and 20:00 until you've checked in 3 times."),
+      screen.getByText("Ember reminds you at 8:00 AM and 8:00 PM until you've checked in 3 times."),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add another time' }));
@@ -510,7 +511,7 @@ describe('HabitEditPage', () => {
     ]);
 
     expect(
-      await screen.findByText(/Your Morning routine reminds you at 07:30 instead/),
+      await screen.findByText(/Your Morning routine reminds you at 7:30 AM instead/),
     ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'On set days' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Wednesday' })).toBeChecked();
@@ -521,5 +522,27 @@ describe('HabitEditPage', () => {
     expect(
       screen.getByText('Past days with more check-ins are trimmed to the new number.'),
     ).toBeInTheDocument();
+  });
+
+  it('writes the routine reminder in the German clock when the app is German', async () => {
+    await inGerman();
+    const fetch = mockFetch();
+    renderPage();
+    (await fetch.next('GET', '/api/me')).respond(200, me);
+    (await fetch.next('GET', `/api/habits/${uid(7)}`)).respond(200, {
+      ...stretch,
+      routineId: uid(5),
+    });
+    (await fetch.next('GET', '/api/routines')).respond(200, [
+      {
+        id: uid(5),
+        name: 'Morning',
+        reminderTime: '07:30',
+        reminderChannels: ['mobile'],
+        habitIds: [uid(7)],
+      },
+    ]);
+
+    expect(await screen.findByText(/erinnert dich stattdessen um 7:30,/)).toBeInTheDocument();
   });
 });

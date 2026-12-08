@@ -157,15 +157,14 @@ test.describe('Today layout: the first habit near the top', () => {
     code: null,
     friends: [friend],
     warmth: [
-      { id: 5, friendId: 7, name: 'Mara', message: 'proud', sentAt: '2026-11-18T08:00:00Z' },
+      { id: 5, friendId: 7, name: 'Mara', message: 'easy', sentAt: '2026-11-18T08:00:00Z' },
     ],
     consentVersion: '2026-11',
     consentGiven: true,
   };
 
-  test('with one warmth waiting, the first habit starts within 470px of the top of a phone', async ({
-    page,
-  }) => {
+  /** Today with one warmth waiting, carrying the longest English message. */
+  async function openWithWarmth(page: Page): Promise<Locator> {
     await createWebUser(page);
     await markTipSeen(page, 'streaks');
     await markTipSeen(page, 'routines');
@@ -177,12 +176,37 @@ test.describe('Today layout: the first habit near the top', () => {
 
     await page.goto('/today');
     await expect(page.getByTestId('fireside-warmth')).toBeVisible();
+    await expect(page.getByText('Go easy on yourself today')).toBeVisible();
     const row = firstRow(page);
     await expect(row).toBeVisible();
     await settled(page);
+    return row;
+  }
+
+  test('with one warmth waiting, the first habit starts within 470px of the top of a phone', async ({
+    page,
+  }) => {
+    const row = await openWithWarmth(page);
 
     const { y } = await box(row);
     expect(y, `the first For today row starts ${y}px from the top`).toBeLessThanOrEqual(470);
+
+    for (const name of ['Okay, from Mara', 'Send some back']) {
+      const { width, height } = await box(page.getByRole('button', { name }));
+      expect(width, `${name} is ${width}px wide`).toBeGreaterThanOrEqual(44);
+      expect(height, `${name} is ${height}px tall`).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test.describe('on a 360px phone', () => {
+    test.use({ viewport: { width: 360, height: 800 } });
+
+    test('the dismiss button keeps its own height beside a wrapping message', async ({ page }) => {
+      await openWithWarmth(page);
+
+      const { height } = await box(page.getByRole('button', { name: 'Okay, from Mara' }));
+      expect(height, `the dismiss button is ${height}px tall`).toBeLessThanOrEqual(48);
+    });
   });
 });
 

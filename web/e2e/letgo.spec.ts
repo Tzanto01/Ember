@@ -182,7 +182,7 @@ test('the social-media-free evenings template creates a let-go habit with its qu
   await createWebUser(page);
   await page.goto('/habits/new');
   const template = page.getByRole('button', { name: /Social-media-free evenings/ });
-  await expect(template).toContainText('To let go of · quiet check-in at 21:00');
+  await expect(template).toContainText('To let go of · quiet check-in at 9:00 PM');
   await template.click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue(/Social-media-free evenings/);
   await expect(page.getByLabel('Quiet evening check-in (optional)')).toHaveValue('21:00');

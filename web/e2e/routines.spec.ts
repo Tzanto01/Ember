@@ -48,10 +48,11 @@ test('a routine groups its habits on Today in order, overrides their reminder, a
   await page.getByRole('link', { name: 'Edit Stretch' }).click();
   await expect(page.getByLabel('Reminder time')).toHaveValue('08:00');
   await expect(
-    page.getByText('Your Morning routine reminds you at 07:30 instead, while this habit is part of it.'),
+    page.getByText('Your Morning routine reminds you at 7:30 AM instead, while this habit is part of it.'),
   ).toBeVisible();
 
   await page.goto('/routines');
+  await expect(page.getByText('Reminder at 7:30 AM')).toBeVisible();
   await page.getByRole('link', { name: 'Edit Morning routine' }).click();
   await page.getByRole('button', { name: 'Delete routine' }).click();
   await page.getByRole('button', { name: 'Yes, delete it' }).click();

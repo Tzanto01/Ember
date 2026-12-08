@@ -93,7 +93,7 @@ describe('HabitNewPage', () => {
       await user.selectOptions(screen.getByLabelText('Times a day'), '3');
       const group = screen.getByRole('group', { name: 'Reminder times (optional)' });
       fireEvent.change(screen.getByLabelText('Reminder time 1'), { target: { value: '20:00' } });
-      expect(group).toHaveAccessibleDescription(/Ember reminds you once, at 20:00/);
+      expect(group).toHaveAccessibleDescription(/Ember reminds you once, at 8:00 PM/);
       await user.click(screen.getByRole('button', { name: 'Add another time' }));
       expect(screen.getByLabelText('Reminder time 2')).toHaveFocus();
       fireEvent.change(screen.getByLabelText('Reminder time 2'), { target: { value: '08:00' } });
@@ -102,7 +102,7 @@ describe('HabitNewPage', () => {
 
       expect(screen.queryByRole('button', { name: 'Add another time' })).toBeNull();
       expect(group).toHaveAccessibleDescription(
-        /Ember reminds you at 08:00, 13:00 and 20:00 until you've checked in 3 times\./,
+        /Ember reminds you at 8:00 AM, 1:00 PM and 8:00 PM until you've checked in 3 times\./,
       );
     });
 
@@ -112,7 +112,7 @@ describe('HabitNewPage', () => {
       renderPage();
       await threeTimes(user, fetch);
 
-      await user.click(screen.getByRole('button', { name: 'Remove 13:00' }));
+      await user.click(screen.getByRole('button', { name: 'Remove 1:00 PM' }));
       expect(screen.getByLabelText('Reminder time 2')).toHaveFocus();
       expect(screen.queryByLabelText('Reminder time 3')).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Add another time' }));
@@ -120,7 +120,7 @@ describe('HabitNewPage', () => {
 
       await user.selectOptions(screen.getByLabelText('Times a day'), '2');
       expect(
-        screen.getAllByText('20:00 was taken off, since you now check in 2 times a day.'),
+        screen.getAllByText('8:00 PM was taken off, since you now check in 2 times a day.'),
       ).toHaveLength(2);
       expect(screen.getByLabelText('Reminder time 1')).toHaveValue('08:00');
       expect(screen.getByLabelText('Reminder time 2')).toHaveValue('13:00');

@@ -96,6 +96,13 @@ describe('FiresideToday', () => {
     expect(screen.queryByRole('heading', { name: 'Lio sent you warmth' })).toBeNull();
   });
 
+  it('shows the word Okay on the dismiss button, whose name still says whom it dismisses', async () => {
+    await open(fireside({ warmth: [warmth(5, 7, 'Mara')] }));
+
+    await banner();
+    expect(screen.getByRole('button', { name: 'Okay, from Mara' })).toHaveTextContent('Okay');
+  });
+
   it('shows no "more waiting" line or Okay to all for a single warmth', async () => {
     await open(fireside({ warmth: [warmth(5, 7, 'Mara')] }));
 
