@@ -1,7 +1,8 @@
 import { Minus, Moon, Plus } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useReduceMotion } from '@/components/moment/use-reduce-motion';
 import { Spinner } from '@/components/spinner';
 import { themeSeconds } from '@/components/today/reward';
 import { Button } from '@/components/ui/button';
@@ -47,7 +48,7 @@ export function DayPanel({
 }: DayPanelProps) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const text = dayLabel(day, timesPerDay);
   const count = Math.min(day.count, timesPerDay);
   const step = (next: number) => {

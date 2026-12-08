@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Check, Feather, Pause } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isPausedOn } from '@/components/history/kept-days';
 import { MonthCalendar } from '@/components/history/month-calendar';
 import { DayJournal } from '@/components/journal/day-journal';
 import { LiveRegion } from '@/components/live-region';
+import { useReduceMotion } from '@/components/moment/use-reduce-motion';
 import { Spinner } from '@/components/spinner';
 import { themeSeconds } from '@/components/today/reward';
 import { Button } from '@/components/ui/button';
@@ -162,7 +163,7 @@ interface Tile {
 export function LetGoHistory({ habit, picker }: { habit: LetGoHabit; picker: ReactNode }) {
   const { t } = useTranslation();
   const today = useStore(auth.me)?.localToday ?? habit.today.date;
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const update = useLetGoUpdate();
   const [month, setMonth] = useState(() => startOfMonth(today));
   const [openDate, setOpenDate] = useState<LocalDateString | null>(null);
