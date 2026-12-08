@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /** How long a page's `data-arrive` stays on after a navigation; longer than the slowest arrival plus its stagger. */
-export const arrivalWindowMs = 1200;
+export const arrivalWindowMs = 600;
 
 /**
  * True from the first render in a new section (the first segment of `path`) until `arrivalWindowMs` later, so the arrival
