@@ -1108,7 +1108,7 @@ describe('TodayPage folding a let-go card', () => {
     expect(localStorage.getItem('ember.foldedLetGo')).toBeNull();
   });
 
-  it('says Made it on a folded card once the day is marked, and not after undo or a slip', async () => {
+  it('says Made it on a folded card once the day is marked, and not after undo', async () => {
     renderToday();
     await answerLoad(f, [letGoHabit]);
     const name = await screen.findByRole('button', coffeeName);

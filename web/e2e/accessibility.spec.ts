@@ -333,7 +333,13 @@ test('History month and Year cells are named with date and state, and the year g
 
 for (const scheme of schemes) {
   test.describe(`a let-go card on Today, ${scheme}`, () => {
-    test.use({ colorScheme: scheme, locale: 'en-US', timezoneId: 'UTC', viewport: { width: 360, height: 1600 } });
+    test.use({
+      colorScheme: scheme,
+      locale: 'en-US',
+      timezoneId: 'UTC',
+      viewport: { width: 360, height: 1600 },
+      reducedMotion: 'reduce',
+    });
 
     test('has no WCAG A/AA violations open, marked made it, and folded', async ({ page }) => {
       const base = localData();
