@@ -110,11 +110,7 @@ export function FiresideToday() {
           {more > 0 && (
             <div className="col-start-2 col-end-4 flex flex-wrap items-center justify-between gap-x-2">
               <p className="text-[0.875rem] text-muted-foreground">{t('fireside.warmth.more', { count: more })}</p>
-              <Button
-                variant="ghost"
-                className="-me-2"
-                onClick={() => okayClicked(data.warmth.map((w) => w.id))}
-              >
+              <Button variant="ghost" onClick={() => okayClicked(data.warmth.map((w) => w.id))}>
                 {t('fireside.warmth.okayAll')}
               </Button>
             </div>

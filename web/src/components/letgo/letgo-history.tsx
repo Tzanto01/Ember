@@ -352,7 +352,7 @@ export function LetGoHistory({ habit, picker }: { habit: LetGoHabit; picker: Rea
             )}
             {problem && <Notice tone="notice">{problem}</Notice>}
             <div>
-              <Button variant="ghost" className="-ms-2" onClick={close}>
+              <Button variant="ghost" onClick={close}>
                 {t('day.close')}
               </Button>
             </div>

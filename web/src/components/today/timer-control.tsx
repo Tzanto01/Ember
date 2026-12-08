@@ -177,7 +177,7 @@ export function TimerControl({ habit, startable, onAnnounce }: TimerControlProps
         <Button
           variant="ghost"
           data-guide="timer"
-          className="-ms-3 min-w-[44px] self-start px-3 text-muted-foreground sm:ms-0"
+          className="min-w-[44px] self-start px-3 text-muted-foreground"
           aria-label={t('timer.start', { name, minutes })}
           onClick={tapStart}
         >

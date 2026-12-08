@@ -902,7 +902,7 @@ export default function TodayPage() {
             <Button
               id="mark-low-day"
               variant="ghost"
-              className="self-start text-muted-foreground md:-ml-4"
+              className="self-start text-muted-foreground"
               aria-disabled={lowDayBusy || undefined}
               onClick={() => void toggleLowDay()}
             >

@@ -133,7 +133,7 @@ export function DayPanel({
         </p>
       </div>
       <div className="flex flex-col items-start gap-1">
-        <Button variant="ghost" className="-ms-2" aria-disabled={busy || undefined} onClick={onToggleLowDay}>
+        <Button variant="ghost" aria-disabled={busy || undefined} onClick={onToggleLowDay}>
           <Moon aria-hidden />
           {day.lowDay ? t('day.lowDayOff') : t('day.lowDayOn')}
         </Button>
@@ -147,7 +147,7 @@ export function DayPanel({
       )}
       {problem && <Notice tone="notice">{problem}</Notice>}
       <div>
-        <Button variant="ghost" className="-ms-2" onClick={onClose}>
+        <Button variant="ghost" onClick={onClose}>
           {t('day.close')}
         </Button>
       </div>

@@ -38,7 +38,7 @@ export function MomentHeader({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button ref={leaveRef} type="button" variant="ghost" className="-ml-2" onClick={leave}>
+        <Button ref={leaveRef} type="button" variant="ghost" onClick={leave}>
           {momentCopy.leave}
         </Button>
         <Button
