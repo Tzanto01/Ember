@@ -109,7 +109,7 @@ export function DayPanel({
       )}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
-          <Button aria-disabled={busy || undefined} onClick={() => onEdit('done')}>
+          <Button variant="secondary" aria-disabled={busy || undefined} onClick={() => onEdit('done')}>
             {t('day.done')}
           </Button>
           <Button
