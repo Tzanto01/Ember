@@ -2,30 +2,16 @@ import { Wind } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 /**
- * The "I need a moment" entry to `/moment`. `today`: a one-line pill at the top of Today; `hero`: the large
- * primary call on the landing page; `quiet`: a link-sized door for sign-in and `/local`.
+ * The "I need a moment" entry to `/moment`. `today`: a one-line pill at the top of Today and on the start screen;
+ * `quiet`: a link-sized door for sign-in and `/local`.
  */
-export function MomentDoor({ variant }: { variant: 'today' | 'hero' | 'quiet' }) {
+export function MomentDoor({ variant }: { variant: 'today' | 'quiet' }) {
   const { t } = useTranslation();
   const label = t('moment.door.label');
 
   if (variant === 'quiet') return <TapLink to="/moment">{label}</TapLink>;
-
-  if (variant === 'hero') {
-    return (
-      <Link to="/moment" className={cn(buttonVariants(), 'isolate min-h-[56px] gap-3 px-6 text-[1.125rem]')}>
-        <span aria-hidden className="relative inline-flex">
-          <span data-calm-hide className="ember-halo absolute -inset-2 -z-10 rounded-full opacity-50" />
-          <Wind />
-        </span>
-        {label}
-      </Link>
-    );
-  }
 
   return (
     <Link

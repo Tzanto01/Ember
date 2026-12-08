@@ -12,9 +12,6 @@ export const pitch = {
   get description() {
     return t('pitch.description');
   },
-  get habitsLine() {
-    return t('pitch.habitsLine');
-  },
   get title() {
     return t('pitch.title');
   },

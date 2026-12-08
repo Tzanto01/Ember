@@ -302,7 +302,7 @@ describe('claims wordlist', () => {
   it('finds no claim words in the rendered crisis lines, doors and help page', () => {
     const texts = [
       ...renderedText(<CrisisLines />),
-      ...(['today', 'hero', 'quiet'] as const).flatMap((variant) =>
+      ...(['today', 'quiet'] as const).flatMap((variant) =>
         renderedText(<MomentDoor variant={variant} />),
       ),
       ...renderedText(<HelpPage />),

@@ -218,7 +218,7 @@ describe('router guards', () => {
     });
   });
 
-  it('shows the landing page to a signed-out visitor at /', async () => {
+  it('shows the start screen to a signed-out visitor at /: three ways in, then the app and the moment', async () => {
     const router = await visit('/');
 
     (await mock.next('GET', '/api/me')).respond(401);
@@ -226,13 +226,20 @@ describe('router guards', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'A small campfire for big moments.' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'I need a moment' })).toHaveAttribute('href', '/moment');
-    expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/signup');
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('link', { name: 'Try without an account' })).toHaveAttribute(
-      'href',
-      '/local',
-    );
+    const expected = [
+      ['Create account', '/signup'],
+      ['Sign in', '/login'],
+      ['Start without an account', '/local'],
+      ['Get the app', '/download'],
+      ['I need a moment', '/moment'],
+      ['Find a crisis line', '/help'],
+    ];
+    const links = expected.map(([name]) => screen.getByRole('link', { name }));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(expected.map(([, href]) => href));
+    links.slice(1).forEach((link, index) => {
+      expect(links[index].compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    expect(screen.queryByRole('img')).toBeNull();
     expect(url(router)).toBe('/');
   });
 

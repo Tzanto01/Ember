@@ -31,6 +31,40 @@ async function scrollToEnd(page: Page): Promise<void> {
 for (const { code, locale, strings } of languages) {
   const tr = translator(strings);
 
+  test.describe(`start screen ${code}`, () => {
+    test.use({ locale, viewport: { width: 390, height: 844 } });
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem('ember.language', value), code);
+    });
+
+    test('shows I need a moment without scrolling, after the three ways in, and starts without an account', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      const moment = page.getByRole('link', { name: tr('moment.door.label') });
+      await expect(moment).toBeInViewport({ ratio: 1 });
+      const order = await page.evaluate(
+        ([names, last]) => {
+          const links = [...document.querySelectorAll('a')];
+          const at = (name: string) => links.findIndex((link) => link.textContent?.trim() === name);
+          return names.map((name) => at(name) >= 0 && at(name) < at(last));
+        },
+        [
+          [tr('landing.cta.local'), tr('landing.cta.signup'), tr('landing.cta.login')],
+          tr('moment.door.label'),
+        ] as const,
+      );
+      expect(order).toEqual([true, true, true]);
+
+      await page.getByRole('link', { name: tr('landing.cta.local') }).click();
+      await expect(page).toHaveURL(/\/local$/);
+      await page.getByRole('button', { name: tr('local.start.button') }).click();
+      await expect(page).toHaveURL(/\/today$/);
+    });
+  });
+
   test.describe(`end of a signed-in page ${code}`, () => {
     test('stays clear of the offline note, and is unchanged without it', async ({ page }) => {
       test.setTimeout(240_000);
