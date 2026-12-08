@@ -9,7 +9,6 @@ import { BetaUpdateBanner } from '@/components/beta-update';
 import { useNavWithFireside } from '@/components/fireside/fireside-nav';
 import { FlameMark } from '@/components/flame-mark';
 import { Guide } from '@/components/guide/guide';
-import { LegalLinks } from '@/components/legal-links';
 import { LiveNoticeBanner } from '@/components/live-notice';
 import { NativeConfirmation } from '@/components/native-confirmation';
 import { TimerNotice } from '@/components/timer-notice';
@@ -86,7 +85,7 @@ function publishNoticeHeight(notice: HTMLDivElement) {
 /**
  * Signed-in shell: sticky header with the brand, the main nav (top pills from `md`, a fixed bottom tab bar below)
  * and "Sign out" from `md` (Settings has it on phones), or "Sign in" in no-account mode, then the screen's guide; the ended-timer,
- * offline-queue and dropped-edit notices above the page; legal footer.
+ * offline-queue and dropped-edit notices above the page. No footer: the legal pages are linked from Settings.
  * Loads "What helps me" into memory once the account's private journal is unlocked.
  */
 export function AppShell() {
@@ -236,9 +235,6 @@ export function AppShell() {
         <NativeConfirmation />
         <Outlet />
       </main>
-      <footer className="border-t border-border p-4">
-        <LegalLinks />
-      </footer>
     </div>
   );
 }

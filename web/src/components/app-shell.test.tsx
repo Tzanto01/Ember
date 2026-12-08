@@ -48,6 +48,13 @@ describe('AppShell', () => {
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Today', 'History', 'Settings']);
   });
 
+  it('ends without a legal footer or the tip link', async () => {
+    await renderShell();
+    expect(screen.queryByRole('contentinfo')).toBeNull();
+    for (const name of ['Privacy', 'Terms', 'Imprint']) expect(screen.queryByRole('link', { name })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Tip a coffee/ })).toBeNull();
+  });
+
   it('offers "Sign out" with an account or mid-upgrade but not in no-account mode', async () => {
     await renderShell();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
