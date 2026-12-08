@@ -596,7 +596,7 @@ export default function SettingsPage() {
             </ul>
           )}
         </nav>
-        <LegalPagesLine />
+        <LegalPagesLine className="px-1" />
       </div>
     );
   }
@@ -637,7 +637,7 @@ export default function SettingsPage() {
                 </ul>
               )}
             </nav>
-            <LegalPagesLine />
+            <LegalPagesLine className="px-3" />
           </div>
         )}
 
