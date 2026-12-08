@@ -104,10 +104,10 @@ public static class WeeklySummary
         // >= (not ==) also keeps degenerate inputs (possible < done) out of the
         // division below — this is a public helper, callers shouldn't be able to
         // hit a DivideByZeroException.
-        var checkIns = t.Plural("weekly.checkins", totalDone);
         if (totalDone >= totalPossible)
-            return (t.Format("weekly.tone.all.headline", checkIns), t.Get("weekly.tone.all.footer"));
+            return (t.Plural("weekly.tone.all.headline", totalDone), t.Get("weekly.tone.all.footer"));
 
+        var checkIns = t.Plural("weekly.checkins", totalDone);
         var pct = (int)Math.Round(100.0 * totalDone / totalPossible);
         return (t.Format("weekly.tone.some.headline", checkIns), t.Get(pct >= 50 ? "weekly.tone.half.footer" : "weekly.tone.small.footer"));
     }

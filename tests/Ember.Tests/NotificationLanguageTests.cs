@@ -119,7 +119,7 @@ public class NotificationLanguageTests
         var embed = host.Discord.Messages.Single().Embed!;
         embed.Title.Should().Be("🗓️ Deine Woche mit deinen Habits");
         embed.Description.Should().Be("Diese Woche hast du **2 Check-ins** geschafft. Jeder davon zählt. 💪");
-        embed.Footer!.Value.Text.Should().Be("Auch kleine Schritte bringen dich weiter. Du schaffst das.");
+        embed.Footer!.Value.Text.Should().Be("Kleine Schritte sind auch Schritte. Ganz ohne Eile.");
         embed.Fields.Should().ContainSingle(f => f.Name == "Meditieren")
             .Which.Value.Should().Be("⬜⬜⬜⬜✅⬜✅ **2/7** · Streak: **2** Tage _(+1 Gnadentag)_");
     }

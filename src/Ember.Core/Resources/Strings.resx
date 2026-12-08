@@ -19,20 +19,23 @@ Whenever you're ready, your habits are here waiting.</value>
   <data name="weekly.tone.quiet.footer" xml:space="preserve">
     <value>No pressure. Progress happens at its own pace.</value>
   </data>
-  <data name="weekly.tone.all.headline" xml:space="preserve">
-    <value>You nailed every single check-in this week 🔥 That's {0}. Incredible.</value>
+  <data name="weekly.tone.all.headline.one" xml:space="preserve">
+    <value>This week you showed up for your one check-in. 🔥</value>
+  </data>
+  <data name="weekly.tone.all.headline.other" xml:space="preserve">
+    <value>This week you showed up for all {0} check-ins. 🔥</value>
   </data>
   <data name="weekly.tone.all.footer" xml:space="preserve">
-    <value>You're on fire. Keep going.</value>
+    <value>Take that in. Next week is allowed to look different.</value>
   </data>
   <data name="weekly.tone.some.headline" xml:space="preserve">
     <value>This week you showed up for **{0}**. Every one of those counts. 💪</value>
   </data>
   <data name="weekly.tone.half.footer" xml:space="preserve">
-    <value>More than half, that's a win. Keep it up.</value>
+    <value>That's more than half of what you set out to do.</value>
   </data>
   <data name="weekly.tone.small.footer" xml:space="preserve">
-    <value>Small steps still move forward. You've got this.</value>
+    <value>Small steps are still steps. No rush.</value>
   </data>
   <data name="weekly.checkins.one" xml:space="preserve">
     <value>{0} check-in</value>

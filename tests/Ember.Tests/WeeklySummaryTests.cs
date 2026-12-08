@@ -261,9 +261,17 @@ public class WeeklySummaryTests
     {
         var (headline, footer) = WeeklySummary.ToneLines(7, 7);
 
-        headline.Should().Contain("nailed every single check-in");
-        headline.Should().Contain("That's 7 check-ins").And.NotContain("7/7");
-        footer.Should().Be("You're on fire. Keep going.");
+        headline.Should().Be("This week you showed up for all 7 check-ins. 🔥");
+        footer.Should().Be("Take that in. Next week is allowed to look different.");
+    }
+
+    [Fact]
+    public void ToneLines_TheOneCheckInDone_SaysYourOne()
+    {
+        var (headline, footer) = WeeklySummary.ToneLines(1, 1);
+
+        headline.Should().Be("This week you showed up for your one check-in. 🔥");
+        footer.Should().Be("Take that in. Next week is allowed to look different.");
     }
 
     [Fact]
@@ -272,7 +280,7 @@ public class WeeklySummaryTests
         var (headline, footer) = WeeklySummary.ToneLines(4, 7); // 57%
 
         headline.Should().Be("This week you showed up for **4 check-ins**. Every one of those counts. 💪");
-        footer.Should().Be("More than half, that's a win. Keep it up.");
+        footer.Should().Be("That's more than half of what you set out to do.");
     }
 
     [Fact]
@@ -283,7 +291,7 @@ public class WeeklySummaryTests
         var act = () => WeeklySummary.ToneLines(5, 0);
 
         act.Should().NotThrow();
-        act().Footer.Should().Be("You're on fire. Keep going.");
+        act().Footer.Should().Be("Take that in. Next week is allowed to look different.");
     }
 
     [Fact]
@@ -292,7 +300,7 @@ public class WeeklySummaryTests
         var (headline, footer) = WeeklySummary.ToneLines(2, 7); // 29%
 
         headline.Should().NotContain("%").And.NotContain("/7").And.Contain("**2 check-ins**");
-        footer.Should().Be("Small steps still move forward. You've got this.");
+        footer.Should().Be("Small steps are still steps. No rush.");
     }
 
     // ---- Dot string ----

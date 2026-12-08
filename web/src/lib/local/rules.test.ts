@@ -1,4 +1,5 @@
 import { uid } from '@/test/test-support';
+import { inGerman } from '@/test/test-utils';
 import { describe, expect, it } from 'vitest';
 import type { DayState, Habit, LocalDateString } from '../models';
 import { dayStats, habitDays, habitStartDate, habitView, isScheduledOn, localToday, pause, retarget, weeklySummary, writeDay } from './rules';
@@ -464,10 +465,24 @@ describe('weeklySummary', () => {
     expect(s).toEqual({
       totalDone: 7,
       totalPossible: 7,
-      headline: 'You nailed every single check-in this week 🔥 That\'s 7 check-ins. Incredible.',
-      footer: 'You\'re on fire. Keep going.',
+      headline: 'This week you showed up for all 7 check-ins. 🔥',
+      footer: 'Take that in. Next week is allowed to look different.',
       habits: [{ habitId: uid(1), name: 'Water', done: 7, possible: 7, streak: 7 }],
     });
+  });
+
+  it('says "your one check-in" when the week asked for just one', () => {
+    const s = summary([habit({ createdAt: ago(1) + 'T10:00:00Z' })], done(1));
+    expect(s).toMatchObject({ totalDone: 1, totalPossible: 1 });
+    expect(s.headline).toBe('This week you showed up for your one check-in. 🔥');
+    expect(s.footer).toBe('Take that in. Next week is allowed to look different.');
+  });
+
+  it('celebrates a perfect week in German', async () => {
+    await inGerman();
+    const s = summary([habit()], done(1, 2, 3, 4, 5, 6, 7));
+    expect(s.headline).toBe('Diese Woche warst du für alle 7 Check-ins da. 🔥');
+    expect(s.footer).toBe('Lass das ruhig wirken. Die nächste Woche darf anders aussehen.');
   });
 
   it('nudges gently after a week without check-ins', () => {
@@ -480,14 +495,14 @@ describe('weeklySummary', () => {
   it('shows the rate with markdown stripped, and encourages below half', () => {
     const s = summary([habit()], done(1, 3, 5));
     expect(s.headline).toBe('This week you showed up for 3 check-ins. Every one of those counts. 💪');
-    expect(s.footer).toBe('Small steps still move forward. You\'ve got this.');
+    expect(s.footer).toBe('Small steps are still steps. No rush.');
   });
 
   it('exactly half is more than half', () => {
     const s = summary([habit({ createdAt: ago(3) + 'T10:00:00Z' })], done(1));
     expect(s.habits[0]).toMatchObject({ done: 1, possible: 2 });
     expect(s.headline).toBe('This week you showed up for 1 check-in. Every one of those counts. 💪');
-    expect(s.footer).toBe('More than half, that\'s a win. Keep it up.');
+    expect(s.footer).toBe('That\'s more than half of what you set out to do.');
   });
 
   it('counts only the seven days ending yesterday', () => {

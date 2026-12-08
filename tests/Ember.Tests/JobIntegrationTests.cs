@@ -46,7 +46,7 @@ public class JobIntegrationTests
 
         // 2 of 7 possible check-ins → tone line for an under-half week, without a percentage.
         message.Embed.Description.Should().Contain("**2 check-ins**").And.NotContain("%");
-        message.Embed.Footer!.Value.Text.Should().Be("Small steps still move forward. You've got this.");
+        message.Embed.Footer!.Value.Text.Should().Be("Small steps are still steps. No rush.");
 
         // Per-habit line: dot history (oldest→newest), count, and with streaks on the *current* streak —
         // logs at -1 and -3 with the default 1 grace day bridge to a streak of 2.
@@ -462,7 +462,7 @@ public class JobIntegrationTests
         embed.Fields.Select(f => (f.Name, f.Value)).Should().Equal(
             ("Stretch", "⬜⬜⬜✅✅✅✅ **4/7** · Streak: **4** days"),
             ("Run", "⬜⬜⬜⬜⬜✅⬜ **1/3** · Weekly goal: **3**/wk"));
-        embed.Footer!.Value.Text.Should().Be("More than half, that's a win. Keep it up.");
+        embed.Footer!.Value.Text.Should().Be("That's more than half of what you set out to do.");
     }
 
     [DockerFact]
