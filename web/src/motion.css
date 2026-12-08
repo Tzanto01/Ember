@@ -449,10 +449,6 @@
     animation-duration: 3.8s;
     animation-delay: -2.6s;
   }
-
-  .ember-halo::before {
-    animation: ember-breathe 7s ease-in-out infinite alternate;
-  }
 }
 
 [data-motion='off'] :is(.ember-flicker, .ember-twinkle, .ember-coal, .ember-spark, .ember-fire, .ember-core),

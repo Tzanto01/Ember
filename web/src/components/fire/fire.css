@@ -215,26 +215,27 @@
     animation-duration: 7.6s;
   }
   .fire:is([data-fire-state='kindled'], [data-fire-state='full']) .fire-back {
-    animation: fire-lick-b 3.7s linear -1.3s infinite;
+    animation: fire-lick-b 3.7s linear -1.3s 5;
   }
   .fire:is([data-fire-state='kindled'], [data-fire-state='full']) .fire-outer {
-    animation: fire-lick-a 2.9s linear -0.6s infinite;
+    animation: fire-lick-a 2.9s linear -0.6s 7;
   }
   .fire:is([data-fire-state='kindled'], [data-fire-state='full']) .fire-core {
-    animation: fire-lick-c 2.3s linear -1.9s infinite;
+    animation: fire-lick-c 2.3s linear -1.9s 9;
   }
   .fire[data-fire-state='full'] .fire-side--left {
-    animation: fire-lick-c 4.3s linear -2.6s infinite reverse;
+    animation: fire-lick-c 4.3s linear -2.6s 5 reverse;
   }
   .fire[data-fire-state='full'] .fire-side--right {
-    animation: fire-lick-b 5.1s linear -0.9s infinite reverse;
+    animation: fire-lick-b 5.1s linear -0.9s 4 reverse;
   }
   .fire[data-fire-state='full'] .fire-spark {
-    animation: fire-spark 2.7s ease-out -0.4s infinite;
+    animation: fire-spark 2.7s ease-out -0.4s 7;
   }
   .fire[data-fire-state='full'] .fire-spark--late {
     animation-duration: 3.9s;
     animation-delay: -2.3s;
+    animation-iteration-count: 5;
   }
 }
 

@@ -64,7 +64,8 @@ function Log({ transform, teepee = false }: { transform: string; teepee?: boolea
  * The app's campfire, the marketing site's fire drawn as one square SVG: a stone ring with teepee and lying logs over a
  * coal bed, and flame tongues by `state` (none for `embers` and `banked`, three for `kindled`, five and sparks for `full`).
  * Decorative and hidden in calm mode. The root is the `<svg>` itself, so a parent can size it as its direct child.
- * Each tongue, the coals and the glow move on their own CSS loops (only without a reduced-motion request); each new
+ * Without a reduced-motion request the tongues and sparks lick for about 20 s and settle on their resting shape, while
+ * the coals' glow and, on an `embers` or `banked` day, the fire's light keep breathing on slow CSS loops; each new
  * `flare` value plays one flare of the flame from its base. Nothing moves in forced colours.
  */
 export function Campfire({ state, flare, glow = true, className }: CampfireProps) {

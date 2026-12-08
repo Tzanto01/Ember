@@ -10,10 +10,8 @@ export function FlameMark({ className }: { className?: string }) {
       focusable="false"
       className={cn('inline-block size-[28px] shrink-0 overflow-visible', className)}
     >
-      <g className="ember-fire ember-fire--mark">
-        <path className="fill-flame" d={flame.outer} />
-        <path className="ember-core ember-core--mark fill-flame-core" d={flame.core} />
-      </g>
+      <path className="fill-flame" d={flame.outer} />
+      <path className="fill-flame-core" d={flame.core} />
     </svg>
   );
 }
