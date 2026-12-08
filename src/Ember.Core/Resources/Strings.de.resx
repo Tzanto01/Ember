@@ -13,8 +13,8 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="weekly.tone.quiet.headline" xml:space="preserve">
-    <value>Eine ruhige Woche, und das ist okay. 💙
-Wann immer du so weit bist, deine Habits warten hier auf dich.</value>
+    <value>Es war eine ruhige Woche, und das ist okay. 💙
+Wann immer du bereit bist, warten deine Habits hier auf dich.</value>
   </data>
   <data name="weekly.tone.quiet.footer" xml:space="preserve">
     <value>Kein Druck. Fortschritt hat sein eigenes Tempo.</value>
@@ -29,7 +29,7 @@ Wann immer du so weit bist, deine Habits warten hier auf dich.</value>
     <value>Lass das ruhig wirken. Die nächste Woche darf anders aussehen.</value>
   </data>
   <data name="weekly.tone.some.headline" xml:space="preserve">
-    <value>Diese Woche hast du **{0}** geschafft. Jeder davon zählt. 💪</value>
+    <value>Diese Woche warst du für **{0}** da. Jeder einzelne zählt. 💪</value>
   </data>
   <data name="weekly.tone.half.footer" xml:space="preserve">
     <value>Das ist mehr als die Hälfte von dem, was du dir vorgenommen hast.</value>
