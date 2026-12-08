@@ -1,4 +1,4 @@
-import { ChevronDown, Moon, Pencil } from 'lucide-react';
+import { Moon, Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import type { Habit, LocalDateString } from '@/lib/models';
 import { memberSettled } from '@/lib/native/reminder-plan';
 import { cn } from '@/lib/utils';
+import { CardDisclosureChevron, CardDisclosureName, cardDisclosureClass } from './card-disclosure';
 import { doneCardClass } from './habit-row';
 
 export interface RoutineRowProps {
@@ -86,28 +87,20 @@ export function RoutineRow({
   }
 
   return (
-    <Card
-      className={cn(
-        'relative isolate grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-3 gap-y-0 py-3 md:py-3',
-        '[@media(hover:hover)]:has-[[aria-controls]:hover]:bg-[color-mix(in_oklch,var(--accent)_45%,var(--card))]',
-        done && doneCardClass,
-      )}
-    >
+    <Card className={cn(cardDisclosureClass, done && doneCardClass)}>
       <div className="col-span-full flex items-center gap-2">
         <h3
           id={routineHeadingId(routineId)}
           className="min-w-0 flex-1 text-[1.125rem] leading-[1.2] break-words"
         >
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={controls}
-            aria-describedby={progressId}
-            onClick={onToggle}
-            className="block w-full cursor-pointer text-left [overflow-wrap:anywhere] focus-visible:outline-none before:absolute before:inset-0 before:z-[1] before:rounded-xl focus-visible:before:[outline:3px_solid_var(--ring)] focus-visible:before:[outline-offset:2px]"
+          <CardDisclosureName
+            open={open}
+            controls={controls}
+            describedBy={progressId}
+            onToggle={onToggle}
           >
             {name}
-          </button>
+          </CardDisclosureName>
         </h3>
         <div className="relative z-10 flex shrink-0">
           <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
@@ -127,14 +120,7 @@ export function RoutineRow({
       >
         {meta}
       </p>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none flex size-[56px] items-center justify-center text-muted-foreground"
-      >
-        <ChevronDown
-          className={cn('size-[24px] motion-safe:transition-transform motion-safe:ease-ember', open && 'rotate-180')}
-        />
-      </span>
+      <CardDisclosureChevron open={open} />
     </Card>
   );
 }
