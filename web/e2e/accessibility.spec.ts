@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { createHabit, createWebUser, localToday, setAccountLanguage } from './support/accounts';
+import { createHabit, createWebUser, localToday, setAccountLanguage, xsrfHeaders } from './support/accounts';
 import { enableRememberedJournal, reflectionTrigger, saveMomentReflection, signUpAndConfirmLocalized } from './support/extras';
 import { languages, translator } from './support/locales';
 
@@ -183,9 +183,21 @@ for (const { code, locale, strings } of languages) {
             await page.getByRole('button', { name: 'Add Stretch' }).click();
             await page.getByRole('button', { name: 'Create routine' }).click();
             await expect(page).toHaveURL(/\/routines$/);
+            const pillHabit = await page.request.post('/api/habits', {
+              headers: await xsrfHeaders(page),
+              data: {
+                name: 'Take morning meds',
+                frequency: 'daily',
+                timesPerDay: 2,
+                picture: 'pills',
+                pillSlots: [{ name: 'Vitamin D', note: 'with breakfast' }, { name: 'Magnesium' }],
+              },
+            });
+            expect(pillHabit.ok(), await pillHabit.text()).toBeTruthy();
             await useLanguage(page);
 
             await visitPage(page, '/today', tr('today.title'), found);
+            await expect(page.getByRole('button', { name: /^Take morning meds, Vitamin D, with breakfast/ })).toBeVisible();
             const checkIn = page.getByRole('button', { name: tr('today.checkIn', { name: 'Journal' }) });
             await checkIn.click();
             await expect(checkIn).toHaveAttribute('aria-pressed', 'true');
@@ -223,6 +235,7 @@ for (const { code, locale, strings } of languages) {
             await visitPage(page, '/history/year', /./, found);
 
             await visitPage(page, '/feedback', tr('title.feedback'), found);
+            await visitPage(page, '/settings', /./, found);
             for (const group of settingsGroups) await visitPage(page, `/settings/${group}`, /./, found);
             await visitPage(page, '/whats-new', /./, found);
             expect(found).toEqual([]);
