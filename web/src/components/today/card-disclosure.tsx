@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
  */
 export const cardDisclosureClass = cn(
   'relative isolate grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-3 gap-y-0 py-3 md:py-3',
-  '[@media(hover:hover)]:has-[[aria-controls]:hover]:bg-[color-mix(in_oklch,var(--accent)_45%,var(--card))]',
+  '[@media(hover:hover)]:has-[h3>[aria-controls]:hover]:bg-[color-mix(in_oklch,var(--accent)_45%,var(--card))]',
 );
 
 /**
