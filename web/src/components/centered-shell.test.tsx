@@ -98,6 +98,7 @@ describe('CenteredShell footer', () => {
 
   it('keeps the footer on other centred pages', () => {
     renderShell('/legal/privacy');
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     const more = within(screen.getByRole('navigation', { name: 'More' }));
     expect(more.getByRole('link', { name: 'Imprint' })).toHaveAttribute('href', '/legal/imprint');
   });
