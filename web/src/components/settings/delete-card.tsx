@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import { type ReactNode, type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -135,6 +136,7 @@ export function DeleteCard({ title, me, local, more }: { title: string; me: Me; 
                 busy={busy === 'delete'}
                 busyLabel={t('settings.delete.deleting')}
               >
+                <Trash2 aria-hidden />
                 {t('settings.delete.submit')}
               </BusyButton>
             </div>

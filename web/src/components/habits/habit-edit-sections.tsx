@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
+import { Check, Trash2 } from 'lucide-react';
 import {
   type SubmitEvent,
   type KeyboardEvent,
@@ -773,7 +773,10 @@ export function DeleteSection({ habit }: { habit: AnyHabit }) {
                   {t('habitEdit.deleting')}
                 </>
               ) : (
-                t('habitEdit.deleteYes')
+                <>
+                  <Trash2 aria-hidden />
+                  {t('habitEdit.deleteYes')}
+                </>
               )}
             </Button>
             <Button type="button" variant="secondary" onClick={cancel}>
@@ -784,14 +787,8 @@ export function DeleteSection({ habit }: { habit: AnyHabit }) {
       ) : (
         <>
           <p className="text-[0.875rem]">{t('habitEdit.deleteHint')}</p>
-          <Button
-            id="delete-start"
-            type="button"
-            variant="secondary"
-            block
-            className="bg-card"
-            onClick={ask}
-          >
+          <Button id="delete-start" type="button" variant="outline" block onClick={ask}>
+            <Trash2 aria-hidden />
             {t('habitEdit.delete')}
           </Button>
         </>

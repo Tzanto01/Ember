@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import { type SubmitEvent, type ReactNode, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -543,6 +544,7 @@ export function ConfirmJournalForm({
           busy={busy}
           busyLabel={busyLabel}
         >
+          {typeDelete && <Trash2 aria-hidden />}
           {submitLabel}
         </BusyButton>
         {onCancel && (

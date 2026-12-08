@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
 import { type ChangeEvent, type SubmitEvent, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -270,6 +271,7 @@ export function DeleteDeviceData() {
         )}
         <div>
           <BusyButton type="submit" variant="destructive" busy={busy} busyLabel={t('local.delete.busy')}>
+            <Trash2 aria-hidden />
             {t('local.delete.button')}
           </BusyButton>
         </div>

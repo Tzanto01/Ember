@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
 import { type SubmitEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -310,7 +311,10 @@ export function RoutineDelete({ routine }: { routine: Routine }) {
                   {t('habitEdit.deleting')}
                 </>
               ) : (
-                t('habitEdit.deleteYes')
+                <>
+                  <Trash2 aria-hidden />
+                  {t('habitEdit.deleteYes')}
+                </>
               )}
             </Button>
             <Button type="button" variant="secondary" onClick={cancel}>
@@ -321,14 +325,8 @@ export function RoutineDelete({ routine }: { routine: Routine }) {
       ) : (
         <>
           <p className="text-[0.875rem]">{t('routine.deleteHint')}</p>
-          <Button
-            id="routine-delete-start"
-            type="button"
-            variant="secondary"
-            block
-            className="bg-card"
-            onClick={ask}
-          >
+          <Button id="routine-delete-start" type="button" variant="outline" block onClick={ask}>
+            <Trash2 aria-hidden />
             {t('routine.delete')}
           </Button>
         </>
