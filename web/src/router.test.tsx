@@ -89,7 +89,8 @@ describe('router guards', () => {
 
     (await mock.next('GET', '/api/me')).respond(426, { type: 'update_required' });
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'A new version of Ember is ready' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { level: 1, name: 'A new version of Ember is ready' });
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull();
   });
 
