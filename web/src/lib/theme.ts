@@ -192,17 +192,27 @@ export function rememberNotTodayOpen(open: boolean): void {
   write(notTodayKey, open ? '1' : null);
 }
 
+/** The ids stored under `key` on this device, as a comma-separated list. */
+function idSet(key: string): Set<string> {
+  return new Set((read(key) ?? '').split(',').filter(Boolean));
+}
+
+/** Adds `id` to or removes it from the set stored under `key`; an empty set removes the key. */
+function rememberInSet(key: string, id: string, on: boolean): void {
+  const ids = idSet(key);
+  if (on) ids.add(id);
+  else ids.delete(id);
+  write(key, [...ids].join(',') || null);
+}
+
 /** The routines open on Today on this device; every other routine shows as one closed row. */
 export function openRoutines(): Set<string> {
-  return new Set((read(routinesOpenKey) ?? '').split(',').filter(Boolean));
+  return idSet(routinesOpenKey);
 }
 
 /** Remembers on this device whether a routine is open on Today. */
 export function rememberRoutineOpen(id: string, open: boolean): void {
-  const ids = openRoutines();
-  if (open) ids.add(id);
-  else ids.delete(id);
-  write(routinesOpenKey, [...ids].join(',') || null);
+  rememberInSet(routinesOpenKey, id, open);
 }
 
 /** The Android widget's "Gentle motion" on this device; on unless turned off. */
