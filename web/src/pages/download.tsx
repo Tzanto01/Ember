@@ -15,6 +15,7 @@ function AndroidSection() {
   const published = useQuery({ queryKey: ['published-apk'], queryFn: loadPublishedApk, retry: false, staleTime: 5 * 60_000 });
   const version = published.data?.version ?? __EMBER_VERSION__;
   const sizeMb = published.data?.sizeMb;
+  const sha256 = published.data?.sha256;
   const meta = sizeMb
     ? t('download.android.meta', { version, size: new Intl.NumberFormat(currentLanguage()).format(sizeMb) })
     : t('download.android.metaNoSize', { version });
@@ -30,6 +31,11 @@ function AndroidSection() {
         </a>
       </Button>
       <p className="text-muted-foreground">{meta}</p>
+      {sha256 && (
+        <p className="font-mono text-[0.875rem] break-all text-muted-foreground select-text">
+          {t('download.android.sha256', { sha256 })}
+        </p>
+      )}
       <ol className="flex list-decimal flex-col gap-1 pl-5">
         <li>{t('download.android.step1')}</li>
         <li>{t('download.android.step2')}</li>

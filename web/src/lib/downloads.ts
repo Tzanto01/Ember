@@ -1,6 +1,6 @@
 /**
- * Where to get Ember: the Android beta APK and the Discord bot invite. The APK's version and size come from the
- * published `latest.json` next to it, so a new build needs no change here.
+ * Where to get Ember: the Android beta APK and the Discord bot invite. The APK's version, size and SHA-256 come from
+ * the published `latest.json` next to it, so a new build needs no change here.
  */
 export const downloads = {
   android: {
@@ -11,19 +11,30 @@ export const downloads = {
     'https://discord.com/oauth2/authorize?client_id=1498475905331232798&scope=bot+applications.commands&permissions=0',
 };
 
-/** The published APK as the download page shows it: its version name and its size in MB (10⁶ bytes). */
+/**
+ * The published APK as the download page shows it: its version name, its size in MB (10⁶ bytes) and its SHA-256 in
+ * lower-case hex.
+ */
 export interface PublishedApk {
   version: string;
   sizeMb: number | null;
+  sha256: string | null;
 }
 
-/** The version and size a `latest.json` body names; null when it names no version. A missing or invalid size is null. */
+/**
+ * The version, size and SHA-256 a `latest.json` body names; null when it names no version. A missing or invalid size
+ * or hash (not 64 hex digits) is null.
+ */
 export function parsePublishedApk(body: unknown): PublishedApk | null {
   if (!body || typeof body !== 'object') return null;
-  const { versionName, size } = body as Record<string, unknown>;
+  const { versionName, size, sha256 } = body as Record<string, unknown>;
   if (typeof versionName !== 'string' || !versionName.trim()) return null;
   const bytes = Number.isSafeInteger(size) && (size as number) > 0 ? (size as number) : null;
-  return { version: versionName.trim(), sizeMb: bytes === null ? null : Math.round(bytes / 100_000) / 10 };
+  return {
+    version: versionName.trim(),
+    sizeMb: bytes === null ? null : Math.round(bytes / 100_000) / 10,
+    sha256: typeof sha256 === 'string' && /^[0-9a-f]{64}$/i.test(sha256) ? sha256.toLowerCase() : null,
+  };
 }
 
 /** Reads the published APK's `latest.json`; throws when it can't be read or names no version. */

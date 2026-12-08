@@ -437,6 +437,7 @@
   "download.android.button": "Für Android herunterladen",
   "download.android.meta": "Version {{version}}, etwa {{size}} MB, für Android 7 oder neuer.",
   "download.android.metaNoSize": "Version {{version}}, für Android 7 oder neuer.",
+  "download.android.sha256": "SHA-256 dieser APK: {{sha256}}",
   "download.android.step1": "Öffne die Datei, sobald sie heruntergeladen ist.",
   "download.android.step2": "Wenn du gefragt wirst, erlaube „Unbekannte Apps installieren“ für deinen Browser oder deine Messenger-App.",
   "download.android.step3": "Wenn Play Protect vor einem unbekannten Entwickler warnt, wähl „Trotzdem installieren“. Bei einer Beta ist das normal.",
