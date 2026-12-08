@@ -88,6 +88,20 @@ describe('habitsCache', () => {
     await vi.waitFor(() => expect(store.deleteHabits).toHaveBeenCalledWith(me.id));
   });
 
+  it('deletes routines that land after the user signed out', async () => {
+    let user: Me | null = me;
+    let finish: () => void = () => undefined;
+    const store = fakeStore(null);
+    store.saveRoutines.mockImplementation(() => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))));
+    const cache = habitsCache(store, () => user);
+
+    cache.save('/api/routines', [morning]);
+    user = null;
+    finish();
+
+    await vi.waitFor(() => expect(store.deleteHabits).toHaveBeenCalledWith(me.id));
+  });
+
   it('keeps an offline check-in when the habit list is loaded again while offline', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z'), toFake: ['Date'] });
     const fetch = mockFetch();
@@ -175,6 +189,20 @@ describe('habitsCache', () => {
       expect(await offline).toEqual([morning]);
     });
 
+    it('serves no routines offline once the user removed their last one', async () => {
+      const { fetch, store, api } = device();
+      await store.saveHabits({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
+
+      const routines = api.listRoutines();
+      (await fetch.next('GET', '/api/routines')).respond(200, []);
+      await routines;
+      await vi.waitFor(async () => expect((await store.habits(me.id))?.routines).toEqual([]));
+      const offline = api.listRoutines();
+      (await fetch.next('GET', '/api/routines')).fail();
+
+      expect(await offline).toEqual([]);
+    });
+
     it('still stores the routines an Android-style habit save carries', async () => {
       const store = new DeviceStore();
 
@@ -193,6 +221,7 @@ describe('startApp on the web', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     sessionStorage.removeItem('ember.preloadReload');
     auth.clearSession();
@@ -231,6 +260,37 @@ describe('startApp on the web', () => {
 
     await vi.waitFor(async () => expect(await deviceStore.habits(me.id)).toBeNull());
     expect(localStorage.getItem('ember.offlineMe')).toBeNull();
+  });
+
+  it('stores no routines from before a sign-out when the same user signs in again', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z'), toFake: ['Date'] });
+    const fetch = mockFetch();
+    const signIn = () => {
+      auth.staySignedIn.set(me.id);
+      auth.setMe(me);
+    };
+    const load = async (url: '/api/habits' | '/api/routines', body: unknown) => {
+      const loaded = http.request('GET', url);
+      (await fetch.next('GET', url)).respond(200, body);
+      await loaded;
+    };
+    signIn();
+    await load('/api/habits', [habit]);
+    await vi.waitFor(async () => expect(await deviceStore.habits(me.id)).not.toBeNull());
+    await load('/api/routines', [morning]);
+    await vi.waitFor(async () => expect((await deviceStore.habits(me.id))?.routines).toEqual([morning]));
+
+    auth.clearSession();
+    await vi.waitFor(async () => expect(await deviceStore.habits(me.id)).toBeNull());
+    signIn();
+    await load('/api/habits', [{ ...habit, name: 'Stretch' }]);
+    await vi.waitFor(async () => expect((await deviceStore.habits(me.id))?.habits[0].name).toBe('Stretch'));
+
+    expect((await deviceStore.habits(me.id))?.routines).toBeUndefined();
+    const offline = http.request('GET', '/api/routines');
+    (await fetch.next('GET', '/api/routines')).fail();
+    await expect(offline).rejects.toMatchObject({ status: 0 });
+    await deviceStore.deleteHabits(me.id);
   });
 
   it('drops the offline note once the browser is back online or the user changes', () => {

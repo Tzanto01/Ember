@@ -222,7 +222,7 @@ function followCalm(): void {
  * token without waiting for it (web, not in no-account mode; `Http` refreshes and retries on a 403 `antiforgery`),
  * starts the device sync, the habit timer and the live notices (`notices.ts`, fetched again whenever the API is unreachable), and on the web keeps `me`, the habit list and the routines on the device for an offline cold
  * start (only for a user who chose to stay signed in; the habit list and routines are deleted when the user signs out or
- * the session ends; the routines can trail by one change, {@link habitsCache}), registers the service worker once the page
+ * the session ends, and each sign-in starts a fresh {@link habitsCache}, whose routines can trail by one change), registers the service worker once the page
  * has loaded (offering a reload when a new version waits), reloads (at most once a minute, and never while the browser is
  * offline) when a lazy chunk of a replaced version fails to load, and re-claims this browser's push subscription for whoever
  * signs in to an account. In the Android app, a moment door's launch opens `/moment` before the router exists and a
@@ -246,7 +246,10 @@ export async function startApp(): Promise<void> {
   let shownUser = auth.me.get()?.id ?? null;
   const keep = () => {
     const id = auth.me.get()?.id ?? null;
-    if (id !== shownUser) http.clearOfflineData();
+    if (id !== shownUser) {
+      http.clearOfflineData();
+      http.offlineCache = habitsCache(deviceStore, keptUser);
+    }
     if (shownUser && !id) void deviceStore.deleteHabits(shownUser).catch(() => undefined);
     shownUser = id;
     if (localMode.mode.get() !== 'local') rememberMe(keptUser());
