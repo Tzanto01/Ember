@@ -1,4 +1,6 @@
-# Ember design tokens v1.3
+# Ember design tokens v1.4
+
+v1.4 (2026-12-08): the app sets `--scrim`, the dimmer behind sheets, for light and dark; themes do not set it.
 
 v1.2 (2026-11-02, Nico): the theme follows the account across devices (`Me.theme`, api-v1.md v1.4); `localStorage` keeps a per-device copy for first paint.
 
@@ -61,7 +63,7 @@ Any CSS color (`oklch()` preferred). "text" pairs need WCAG 2.x 4.5:1, "UI" pair
 
 ## Fixed by the app, not by themes
 
-Layout and information architecture (designed once by team `design` in `design/layout.md` and the storyboard, built by team `react`), copy, icon set, sizes (body and inputs at least 16 px, targets at least 44 px).
+Layout and information architecture (designed once by team `design` in `design/layout.md` and the storyboard, built by team `react`), copy, icon set, sizes (body and inputs at least 16 px, targets at least 44 px). `--scrim`, the dimmer behind sheets, is set by the app for light and dark; themes do not set it.
 
 ## Product rules every theme keeps
 

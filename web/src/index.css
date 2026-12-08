@@ -46,6 +46,7 @@
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
+  --color-scrim: var(--scrim);
 
   --radius-sm: max(0px, calc(var(--radius) - 4px));
   --radius-md: max(0px, calc(var(--radius) - 2px));
@@ -65,9 +66,11 @@
 @layer base {
   :root {
     color-scheme: light;
+    --scrim: color-mix(in oklch, var(--foreground) 35%, transparent);
   }
   :root.dark {
     color-scheme: dark;
+    --scrim: oklch(0 0 0 / 0.55);
   }
   *,
   ::before,
