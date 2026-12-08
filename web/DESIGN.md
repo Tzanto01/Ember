@@ -48,20 +48,10 @@ There is no red, pink or "danger" token. Problems use the honey-coloured notice 
 
 ## Type
 
-- Body: system UI stack (`system-ui`, Segoe UI, Roboto, Noto Sans). No web font download, no CDN (CSP is `default-src 'self'`).
-- Display (h1 to h3): rounded system stack (`ui-rounded`, SF Pro Rounded, Quicksand, Comfortaa, Manjari, Arial Rounded, then `system-ui`). Rounded where the platform has it, plain sans elsewhere.
-- Weights: 400 body, 500 labels and buttons, 650 headings.
-- Line height: 1.55 body, 1.2 headings. Text measure for reading pages: `--measure` (38rem).
-
-| Token | Size | Use |
-| --- | --- | --- |
-| `--text-xs` | 13 px | Tab bar labels |
-| `--text-sm` | 14 px | Hints, field errors, footer |
-| `--text-base` | 16 px | Body, inputs (no iOS zoom) |
-| `--text-md` | 18 px | h3, brand in header |
-| `--text-lg` | 22 px | h2 |
-| `--text-xl` | 28 px | h1 on phones |
-| `--text-2xl` | 36 px | h1 from 48rem |
+- Each theme sets its own body family (`--ember-font-sans`) and heading family (`--ember-font-display`, h1 to h3) in `src/themes/<id>.css`; `design/README.md` lists them. Hearthlight uses Nunito, Fieldnotes Atkinson Hyperlegible Next with Fraunces headings, Tidepool Lexend, Marigold Figtree with Bricolage Grotesque headings.
+- The fonts are self-hosted variable fonts from Fontsource (`src/themes/index.ts`), so the CSP stays `default-src 'self'`; a browser fetches a file only when a page uses its family.
+- Weights: body at the default 400, buttons 500, headings per theme through `--ember-heading-weight` (800 Hearthlight and Marigold, 600 Fieldnotes, 500 Tidepool) with a slight negative `--ember-heading-tracking`.
+- Line height: 1.55 body at 16 px, 1.2 headings.
 
 ## Spacing, radii, sizes
 
@@ -72,10 +62,17 @@ There is no red, pink or "danger" token. Problems use the honey-coloured notice 
 
 ## Motion
 
-- `--dur-fast` 120 ms (press, hover), `--dur` 200 ms (state change), `--dur-slow` 320 ms (rare, larger reveals). Easing `--ease-out` `cubic-bezier(0.2, 0.8, 0.2, 1)`.
-- Only `transform`, `opacity` and colours animate. Buttons scale to 0.98 when pressed.
-- A check-in may get one small warm "glow" (opacity and scale on the day cell, at most 320 ms). No confetti, no shaking.
-- `prefers-reduced-motion: reduce` turns all animation and transitions off globally.
+- Each theme sets `--ember-dur-fast` (press, hover), `--ember-dur` (state change, sheets), `--ember-dur-slow` (the check-in reward) and `--ember-ease` in `src/themes/<id>.css`; Hearthlight's are 120, 220 and 420 ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`, Marigold's the quickest (90, 160, 300 ms).
+- Buttons scale to 0.98 when pressed.
+- Page arrival: when the first path segment changes (each tab switch), the page's blocks rise 8 px and fade in over a fixed 300 ms, each next block 30 ms later, capped at 120 ms from the fifth; `data-arrive` comes off after 600 ms.
+- A check-in may play one reward of the theme's kind (`--ember-reward`) at `--ember-dur-slow`, and may flare Today's campfire once. No confetti, no shaking.
+- `prefers-reduced-motion: reduce` cuts every CSS animation and transition to an instant, and each Motion animation checks it in its component. Calm mode stops every CSS animation and transition and every Motion animation (`MotionGlobalConfig.skipAnimations`), and drops the reward. Legal pages set `data-motion='off'`, which stops their scene and every decorative loop inside.
+
+## Idle motion
+
+At rest, after its first 20 seconds, a screen moves only in its background scene (glows, in light mode two clouds, on wide screens sparks and in dark mode stars; every cycle about 7 s or slower, paused while the page is hidden, except on `/moment`, where the hearth's glow and halo swell at the breathing tempo), in a campfire (Today's, and the hearth on `/moment` and on the empty Today and Routines screens): its coals' glow (opacity) and, on an embers or banked day, the fire's light breathing by a few percent of size, and in the small decorative illustrations of the not-found, sign-up, History and Year screens (a flicker, a twinkle, a coal glow). Logos, icons, buttons and cards never loop; a spinner turns only while something loads. A check-in may flare the fire once. Anything else that wants to loop needs a line in this section first.
+
+- The campfire's tongues and sparks run a finite number of cycles, about 20 s, and end on their resting shape; a new tongue (kindled to full) runs its own 20 s. No timer does this, only CSS iteration counts.
 
 ## Tone
 
