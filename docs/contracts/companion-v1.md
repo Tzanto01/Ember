@@ -14,7 +14,7 @@ The "I need a moment" flow and the shared names between teams. Server side: "Com
 - `/moment`: the flow. Public route without a loader (like `/feedback`), inside the centered shell.
 - `/help`: the crisis lines page. Public, linked from the legal links and the login footer.
 - `export function CrisisLines()` in `web/src/components/moment/crisis-lines.tsx`: the lines for the picked region, a country select (session only, never stored), and the fixed line "Ember isn't a crisis service and doesn't read what you write."
-- `export function MomentDoor({ variant }: { variant: 'today' | 'hero' | 'quiet' })` in `web/src/components/moment/moment-door.tsx`: the "I need a moment" entry. `today` is a one-line pill at the top of Today (also in its empty state), `hero` for the landing page, `quiet` a link-sized door for login and `/local`.
+- `export function MomentDoor({ variant }: { variant: 'today' | 'quiet' })` in `web/src/components/moment/moment-door.tsx`: the "I need a moment" entry. `today` is a one-line pill at the top of Today (also in its empty state) and on the start screen `/`, `quiet` a link-sized door for login and `/local`.
 - `JournalService.appendPrivate(date: LocalDateString, block: string): Promise<void>` in `web/src/lib/journal/journal.ts`: reads that day's note, appends `block` after a blank line, encrypts and saves. Throws unless the private journal is on, not turning off, and unlocked; throws while offline; throws when the result would pass 2000 characters. Never sends plaintext.
 
 ## The flow

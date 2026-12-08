@@ -164,9 +164,9 @@ Two product flavors, both with the application ID `app.ember.habits`:
 | Flavor | For | Label | Differs |
 |---|---|---|---|
 | `beta` | Sideloaded beta APK | Ember Beta | Adds the `EmberUpdater` plugin (`src/beta/`), `REQUEST_INSTALL_PACKAGES` and an updates path for the FileProvider. On launch and on return (at most once an hour) it reads `{API base}/download/latest.json` and offers a newer `versionCode`; Android's installer always asks before installing. |
-| `play` | Google Play | Ember | None of that: Play forbids self-updating apps. It also hides the Ko-fi link (below). |
+| `play` | Google Play | Ember | None of that: Play forbids self-updating apps. |
 
-The web bundle is the same in both flavors. It shows the Ko-fi tip link only on the web and where the `EmberUpdater` plugin exists, so never in a `play` build (`web/src/lib/tip-jar.ts`). Play's [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) says apps "may not lead users to a payment method other than Google Play's billing system", including through buttons and links. Its [FAQ](https://support.google.com/googleplay/android-developer/answer/10281818) exempts tips only when all of the money reaches the creator and nothing digital is unlocked, which leaves room for argument, so the Play build has no link.
+The web bundle is the same in both flavors. It shows the Ko-fi tip link only on the web, so never in either Android build (`web/src/lib/tip-jar.ts`). Play's [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) says apps "may not lead users to a payment method other than Google Play's billing system", including through buttons and links. Its [FAQ](https://support.google.com/googleplay/android-developer/answer/10281818) exempts tips only when all of the money reaches the creator and nothing digital is unlocked, which leaves room for argument, so the Play build has no link.
 
 - Sideload: `./gradlew assembleBetaRelease`, APK in `app/build/outputs/apk/beta/release/`.
 - Play: `./gradlew bundlePlayRelease`, AAB in `app/build/outputs/bundle/playRelease/`.
