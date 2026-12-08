@@ -1,8 +1,10 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AboutIntro } from '@/components/about-intro';
 import { arrivalWindowMs } from '@/hooks/use-arrival';
+import SignupPage from '@/pages/signup';
 import { CenteredShell } from './centered-shell';
 
 function renderShell(path: string) {
@@ -29,13 +31,17 @@ function renderAuth(path: string) {
         element: <CenteredShell variant="auth" />,
         children: [
           { path: 'login', element: <AboutIntro /> },
-          { path: 'signup', element: <h1>signup</h1> },
+          { path: 'signup', element: <SignupPage /> },
         ],
       },
     ],
     { initialEntries: [path] },
   );
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 describe('CenteredShell arrival', () => {
@@ -85,6 +91,7 @@ describe('CenteredShell arrival', () => {
 describe('CenteredShell footer', () => {
   it('leaves the footer out under the moment campfire', () => {
     renderShell('/moment');
+    expect(screen.queryByRole('contentinfo')).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'More' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Imprint' })).toBeNull();
   });

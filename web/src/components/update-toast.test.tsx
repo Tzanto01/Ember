@@ -29,6 +29,27 @@ describe('UpdateToast', () => {
     expect(screen.queryByText('A new version is ready.')).toBeNull();
   });
 
+  it('publishes the stack height while either toast shows and removes it once both are dismissed', async () => {
+    const stack = () => document.documentElement.style.getPropertyValue('--toast-stack');
+    render(<UpdateToast />);
+    expect(stack()).toBe('');
+
+    act(() => {
+      updateReady.set(vi.fn());
+      http.offlineData.set(true);
+    });
+    expect(stack()).not.toBe('');
+
+    const [dismissOffline, dismissUpdate] = screen.getAllByRole('button', { name: 'Dismiss' });
+    await userEvent.click(dismissOffline);
+    expect(screen.getByText('A new version is ready.')).toBeInTheDocument();
+    expect(stack()).not.toBe('');
+
+    await userEvent.click(dismissUpdate);
+    expect(screen.queryByText('A new version is ready.')).toBeNull();
+    expect(stack()).toBe('');
+  });
+
   it('says the habits on screen come from this device while offline', () => {
     render(<UpdateToast />);
 
