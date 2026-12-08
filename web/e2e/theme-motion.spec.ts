@@ -185,6 +185,9 @@ test.describe('sheets on a narrow tablet at 200% text', () => {
     expect
       .soft(close.x + close.width, 'the close button ends inside the screen')
       .toBeLessThanOrEqual(width);
+    expect
+      .soft(close.x + close.width, 'the close button ends inside the sheet')
+      .toBeLessThanOrEqual(sheet.x + sheet.width);
   }
 
   test('the note sheet and its close button stay on screen', async ({ page }) => {
@@ -410,18 +413,22 @@ test.describe('idle motion', () => {
 
   /** End times of every animation on the arriving blocks, polled until at least `minimumBlocks` blocks exist and one has started. */
   async function arrivalEndTimes(page: Page, minimumBlocks = 1): Promise<number[][]> {
-    const ends = await page.waitForFunction((minimum) => {
-      const main = document.querySelector('main[data-arrive]');
-      if (!main) return null;
-      const blocks = [...main.querySelectorAll(':scope > :last-child > *')].map((block) =>
-        block
-          .getAnimations()
-          .map((animation) => animation.effect!.getComputedTiming().endTime as number),
-      );
-      return blocks.length >= minimum && blocks.some((timings) => timings.length > 0)
-        ? blocks
-        : null;
-    }, minimumBlocks);
+    const ends = await page.waitForFunction(
+      (minimum) => {
+        const main = document.querySelector('main[data-arrive]');
+        if (!main) return null;
+        const blocks = [...main.querySelectorAll(':scope > :last-child > *')].map((block) =>
+          block
+            .getAnimations()
+            .map((animation) => animation.effect!.getComputedTiming().endTime as number),
+        );
+        return blocks.length >= minimum && blocks.some((timings) => timings.length > 0)
+          ? blocks
+          : null;
+      },
+      minimumBlocks,
+      { timeout: 5_000 },
+    );
     return (await ends.jsonValue()) as number[][];
   }
 
@@ -450,8 +457,8 @@ test.describe('idle motion', () => {
 
   test('a long page arrives within 450 ms however many blocks it has', async ({ page }) => {
     await openLocalSettings(page);
-    await page.getByRole('link', { name: 'Feedback & about' }).click();
-    await page.getByRole('link', { name: "What's new" }).click();
+    await page.getByRole('link', { name: 'Feedback & about', exact: true }).click();
+    await page.getByRole('link', { name: "What's new", exact: true }).click();
     await expect(page).toHaveURL(/\/whats-new$/);
     const blocks = await arrivalEndTimes(page, 5);
     const endTimes = blocks.flat();
