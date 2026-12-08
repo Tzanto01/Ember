@@ -29,6 +29,20 @@ vi.mock('@/lib/services', async (original) => {
   };
 });
 
+/** Privacy, Terms and Imprint link their pages from outside `nav`, after it. */
+function expectLegalPagesAfter(nav: HTMLElement) {
+  for (const [name, href] of [
+    ['Privacy', '/legal/privacy'],
+    ['Terms', '/legal/terms'],
+    ['Imprint', '/legal/imprint'],
+  ]) {
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', href);
+    expect(nav).not.toContainElement(link);
+    expect(nav.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+}
+
 describe('SettingsPage', { timeout: 15_000 }, () => {
   beforeEach(() => {
     stubSettingsMedia();
@@ -224,6 +238,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       ['Feedback & about'],
     );
     expect(rail.getAllByRole('link').at(-1)).toHaveTextContent('Help right now');
+    expectLegalPagesAfter(screen.getByRole('navigation', { name: 'Settings' }));
     expect(rail.getByRole('link', { name: 'Account & sign-in' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('region', { name: 'Account' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Back to Settings' })).toBeNull();
@@ -296,6 +311,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     });
     const help = links.at(-1) as HTMLElement;
     expect(help.closest('ul')).not.toHaveAccessibleName();
+    expectLegalPagesAfter(nav);
   });
 
   const habitRows = ['streaks', 'grace', 'habit-notes', 'habit-pictures', 'routines'];

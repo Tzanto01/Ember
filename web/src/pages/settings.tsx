@@ -9,6 +9,7 @@ import { FiresideSettings } from '@/components/fireside/fireside-settings';
 import { reminderDestinationsKey } from '@/components/habits/device-reminders';
 import { MoodManager } from '@/components/journal/mood-manager';
 import { CrisisLines } from '@/components/moment/crisis-lines';
+import { LegalPagesLine } from '@/components/legal-links';
 import { DeviceDataSettings } from '@/components/local/device-data-settings';
 import { PageHeader } from '@/components/page-header';
 import { AccountCard } from '@/components/settings/account-card';
@@ -595,6 +596,7 @@ export default function SettingsPage() {
             </ul>
           )}
         </nav>
+        <LegalPagesLine />
       </div>
     );
   }
@@ -603,40 +605,40 @@ export default function SettingsPage() {
     <SettingsStatusProvider status={status}>
       <div className={cn('flex flex-col gap-6', wide && 'grid grid-cols-[14rem_minmax(0,40rem)] items-start gap-8 2xl:mx-auto')}>
         {wide && (
-          <nav
-            aria-labelledby="settings-rail-label"
-            className="sticky top-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+1.5rem)] flex max-h-[calc(100dvh-56px-env(safe-area-inset-top)-var(--shell-notice,0px)-3rem)] flex-col gap-2 overflow-y-auto"
-          >
-            <h2 id="settings-rail-label" className="px-3 text-[1rem] font-semibold">
-              {t('title.settings')}
-            </h2>
-            {listed.blocks.map((block) => (
-              <div key={block.id} className="flex flex-col gap-1">
-                <h3
-                  id={`settings-rail-block-${block.id}`}
-                  className="px-3 pt-2 text-[0.8125rem] font-semibold text-muted-foreground"
-                >
-                  {t(block.nameKey)}
-                </h3>
-                <ul aria-labelledby={`settings-rail-block-${block.id}`} className="flex flex-col gap-1">
-                  {block.groups.map((group) => (
+          <div className="sticky top-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+1.5rem)] flex max-h-[calc(100dvh-56px-env(safe-area-inset-top)-var(--shell-notice,0px)-3rem)] flex-col gap-2 overflow-y-auto">
+            <nav aria-labelledby="settings-rail-label" className="flex flex-col gap-2">
+              <h2 id="settings-rail-label" className="px-3 text-[1rem] font-semibold">
+                {t('title.settings')}
+              </h2>
+              {listed.blocks.map((block) => (
+                <div key={block.id} className="flex flex-col gap-1">
+                  <h3
+                    id={`settings-rail-block-${block.id}`}
+                    className="px-3 pt-2 text-[0.8125rem] font-semibold text-muted-foreground"
+                  >
+                    {t(block.nameKey)}
+                  </h3>
+                  <ul aria-labelledby={`settings-rail-block-${block.id}`} className="flex flex-col gap-1">
+                    {block.groups.map((group) => (
+                      <li key={group.slug}>
+                        <RailLink group={group} current={group.slug === current.slug} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {listed.apart.length > 0 && (
+                <ul className="mt-3 flex flex-col gap-1">
+                  {listed.apart.map((group) => (
                     <li key={group.slug}>
-                      <RailLink group={group} current={group.slug === current.slug} />
+                      <RailLink group={group} current={group.slug === current.slug} apart />
                     </li>
                   ))}
                 </ul>
-              </div>
-            ))}
-            {listed.apart.length > 0 && (
-              <ul className="mt-3 flex flex-col gap-1">
-                {listed.apart.map((group) => (
-                  <li key={group.slug}>
-                    <RailLink group={group} current={group.slug === current.slug} apart />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </nav>
+              )}
+            </nav>
+            <LegalPagesLine />
+          </div>
         )}
 
         <div className="flex min-w-0 flex-col gap-6">

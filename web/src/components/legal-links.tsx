@@ -2,10 +2,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { isTipFree, tipJarAllowed, tipJarUrl } from '@/lib/tip-jar';
 
-const links = [
+const legalPages = [
   { to: '/legal/privacy', label: 'legalLinks.privacy' },
   { to: '/legal/terms', label: 'legalLinks.terms' },
   { to: '/legal/imprint', label: 'legalLinks.imprint' },
+] as const;
+
+const links = [
+  ...legalPages,
   { to: '/help', label: 'legalLinks.help' },
   { to: '/about', label: 'about.link' },
 ] as const;
@@ -36,5 +40,19 @@ export function LegalLinks() {
         </a>
       )}
     </nav>
+  );
+}
+
+/** The three legal pages as one quiet line, for places without the footer (Settings). */
+export function LegalPagesLine() {
+  const { t } = useTranslation();
+  return (
+    <p className="flex flex-wrap gap-x-5 gap-y-2 text-[0.875rem]">
+      {legalPages.map((link) => (
+        <Link key={link.to} to={link.to} className={linkStyle}>
+          {t(link.label)}
+        </Link>
+      ))}
+    </p>
   );
 }
