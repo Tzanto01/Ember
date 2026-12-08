@@ -8,6 +8,8 @@ import type { Page } from '@playwright/test';
  * (or by their own SVG viewport) and truncated text. An inline link that wraps over several lines is measured per line
  * (its bounding box would cover the text next to it). Not reported as overlap: an absolutely positioned button that
  * sits on a picture it shares a parent with (the remove badge on a thumbnail), and a text field with an overlaid control.
+ * A sticky element counts as pinned (compared with the fixed and stuck layer) only while it is stuck at its `top`; while
+ * it scrolls with the page (not yet stuck, or pushed up by the end of its container) it is measured as page content.
  * Not reported as sideways overflow: content inside a scroll container (it scrolls), and a box whose only overflow is
  * a pseudo-element (no child box or line of text leaves it, e.g. the History day-run connector).
  * Not reported as a clipped graphic: the shells' decorative background scene (`.ember-scene`), which bleeds past the
@@ -126,14 +128,18 @@ function reviewMeasure(): string[] {
     const box = element.getBoundingClientRect();
     return box.width > 1 && box.height > 1;
   };
+  const stuck = (node: Element, style: CSSStyleDeclaration): boolean => {
+    const top = parseFloat(style.top);
+    return Number.isNaN(top) || Math.abs(node.getBoundingClientRect().top - top) < 1;
+  };
   const pinned = (element: Element): boolean => {
     for (
       let node: Element | null = element;
       node && node !== document.documentElement;
       node = node.parentElement
     ) {
-      const position = getComputedStyle(node).position;
-      if (position === 'fixed' || position === 'sticky') return true;
+      const style = getComputedStyle(node);
+      if (style.position === 'fixed' || (style.position === 'sticky' && stuck(node, style))) return true;
     }
     return false;
   };
