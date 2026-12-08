@@ -443,3 +443,108 @@ test.describe('Today layout: the let-go card', () => {
     });
   }
 });
+
+test.describe('Today layout: folding a let-go card', () => {
+  /** The routine "Morning" with one member, and one free let-go habit, on the device. */
+  const foldData = (name: string) =>
+    deviceData(
+      [
+        { ...seedHabit, id: 1, name: 'Morning stretches', routineId: 1, routinePosition: 0 },
+        { ...seedHabit, id: 2, name, kind: 'letGo', createdAt: '2026-10-01T08:00:00Z' },
+      ],
+      [],
+      [{ id: 1, name: 'Morning', reminderTime: null, reminderChannels: [] }],
+    );
+
+  const centreX = (b: { x: number; width: number }) => b.x + b.width / 2;
+  const inside = (p: { x: number; y: number }, b: { x: number; y: number; width: number; height: number }) =>
+    p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height;
+
+  for (const [language, width, height, name] of [
+    ['en', 412, 915, 'Cola'],
+    ['en', 360, 800, 'Cola'],
+    ['de', 360, 800, 'Abendliche Süßigkeiten'],
+  ] as const) {
+    test(`${language} ${width}px: the card folds from its status line, not from its actions row, and keeps its top rows in place`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => localStorage.setItem('ember.theme', 'hearthlight'));
+      await openLocalToday(page, foldData(name), language);
+
+      const toggle = page.getByRole('button', { name, exact: true });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const card = page
+        .locator('li')
+        .filter({ has: page.getByRole('heading', { name, exact: true }) })
+        .locator(':scope > *')
+        .first();
+      const parts = {
+        heading: card.getByRole('heading', { name, exact: true }),
+        status: card.locator('[id^="letgo-status-"]'),
+        pencil: card.getByRole('link'),
+        chevron: card.locator('svg.lucide-chevron-down'),
+      };
+      const actions = card.locator('[id^="letgo-actions-"]');
+      const madeIt = page.getByRole('button', { name: text[language].madeIt });
+      const slipped = page.getByRole('button', { name: text[language].slipped });
+
+      const routineChevron = page
+        .locator('section[aria-labelledby^="routine-"]')
+        .locator('svg.lucide-chevron-down')
+        .first();
+      expect(Math.abs(centreX(await box(parts.chevron)) - centreX(await box(routineChevron)))).toBeLessThanOrEqual(1);
+
+      await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const hits = (point: { x: number; y: number }) =>
+        card.evaluate((element, p) => element.contains(document.elementFromPoint(p.x, p.y)), point);
+
+      const unfolded = await box(card);
+      const offsets = async () => {
+        const top = (await box(card)).y;
+        return Promise.all(Object.values(parts).map(async (part) => (await box(part)).y - top));
+      };
+      const before = await offsets();
+
+      const first = await box(madeIt);
+      const second = await box(slipped);
+      const row = await box(actions);
+      const gap =
+        Math.abs(second.y - first.y) < 1
+          ? { x: (first.x + first.width + second.x) / 2, y: first.y + first.height / 2 }
+          : { x: second.x + second.width + 8, y: second.y + second.height / 2 };
+      expect(inside(gap, row), 'the gap tap lands inside the actions row').toBe(true);
+      expect(inside(gap, first) || inside(gap, second), 'the gap tap misses both buttons').toBe(false);
+      expect(await hits(gap), 'nothing covers the gap tap').toBe(true);
+      await page.mouse.click(gap.x, gap.y);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+      const status = await box(parts.status);
+      const statusTap = { x: status.x + status.width / 2, y: status.y + status.height / 2 };
+      expect(await hits(statusTap), 'nothing covers the status tap').toBe(true);
+      await page.mouse.click(statusTap.x, statusTap.y);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(madeIt).toBeHidden();
+
+      const folded = await box(card);
+      const after = await offsets();
+      after.forEach((offset, i) => expect(offset).toBeCloseTo(before[i]!, 0));
+      expect(folded.height).toBeLessThanOrEqual(unfolded.height - 40);
+      for (const control of [parts.pencil, card.getByRole('button', { name: /^(Options for|Optionen für)/ })]) {
+        const target = await box(control);
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+      }
+      for (const part of [parts.status, parts.chevron]) {
+        const b = await box(part);
+        expect(b.x).toBeGreaterThanOrEqual(folded.x);
+        expect(b.x + b.width).toBeLessThanOrEqual(folded.x + folded.width);
+        expect(b.y + b.height).toBeLessThanOrEqual(folded.y + folded.height);
+      }
+
+      await page.reload();
+      await settled(page);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    });
+  }
+});

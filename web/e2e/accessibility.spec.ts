@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createHabit, createWebUser, localToday, setAccountLanguage, xsrfHeaders } from './support/accounts';
 import { enableRememberedJournal, reflectionTrigger, saveMomentReflection, signUpAndConfirmLocalized } from './support/extras';
 import { languages, translator } from './support/locales';
+import { localData, seedHabit, seedLocalMode, visualNow } from './support/visual';
 
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const viewports = [
@@ -329,3 +330,34 @@ test('History month and Year cells are named with date and state, and the year g
     ),
   ).toBeFocused();
 });
+
+for (const scheme of schemes) {
+  test.describe(`a let-go card on Today, ${scheme}`, () => {
+    test.use({ colorScheme: scheme, locale: 'en-US', timezoneId: 'UTC', viewport: { width: 360, height: 1600 } });
+
+    test('has no WCAG A/AA violations open, marked made it, and folded', async ({ page }) => {
+      const base = localData();
+      await page.clock.setFixedTime(visualNow);
+      await seedLocalMode(page, {
+        ...base,
+        profile: { ...base.profile, nextIds: { habit: 5, routine: 1, mood: 1 } },
+        habits: [...base.habits, { ...seedHabit, id: 4, name: 'Cola', kind: 'letGo', createdAt: '2026-10-01T08:00:00Z' }],
+      });
+      await page.goto('/today');
+      const found: string[] = [];
+      const toggle = page.getByRole('button', { name: 'Cola', exact: true });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toBeInViewport();
+      await scan(page, '/today (let-go card open)', found);
+
+      await page.getByRole('button', { name: 'Made it today: Cola' }).click();
+      await expect(toggle).toHaveAccessibleDescription(/, Made it$/);
+      await scan(page, '/today (let-go card made it)', found);
+
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await scan(page, '/today (let-go card folded)', found);
+      expect(found).toEqual([]);
+    });
+  });
+}
