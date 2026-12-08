@@ -7,9 +7,7 @@ test.describe('signed out with a German browser', () => {
   test('the landing and login pages and the whole moment flow are in German', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(
-      page.getByRole('heading', { name: 'Ein kleines Lagerfeuer für große Momente.' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Willkommen bei Ember' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ohne Konto starten' })).toHaveAttribute('href', '/local');
 
     await page.goto('/login');

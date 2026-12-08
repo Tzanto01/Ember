@@ -423,6 +423,7 @@
   "deleteAccount.stays.devices": "Copies on your other devices stay until the device reaches Ember again. Then the app signs you out and deletes them.",
   "deleteAccount.stays.discord": "Messages Ember sent in Discord stay there, under Discord's own rules. The buttons on reminders lead nowhere.",
   "deleteAccount.stays.policy": "Read all of it in the privacy policy",
+  "landing.title": "Welcome to Ember",
   "landing.momentText": "When it gets loud, Ember stays with you for a few steady minutes: name what's happening, breathe, ride it out. No account needed, and nothing from a moment is kept unless you choose to save it.",
   "landing.talk": "Need someone to talk to right now?",
   "landing.crisisLine": "Find a crisis line",

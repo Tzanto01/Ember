@@ -33,7 +33,7 @@ export default function LandingPage() {
           <div className="flex flex-col gap-6 lg:col-span-7">
             <div className="flex flex-col gap-3">
               <h1 tabIndex={-1} className="text-[2.25rem] hyphens-auto focus:outline-none md:text-[3rem]">
-                {pitch.hero}
+                {t('landing.title')}
               </h1>
               <p className="max-w-[36rem] text-[1.125rem] text-muted-foreground">{pitch.description}</p>
             </div>

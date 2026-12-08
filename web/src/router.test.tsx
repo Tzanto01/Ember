@@ -223,9 +223,7 @@ describe('router guards', () => {
 
     (await mock.next('GET', '/api/me')).respond(401);
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'A small campfire for big moments.' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome to Ember' })).toBeInTheDocument();
     const expected = [
       ['Start without an account', '/local'],
       ['Create account', '/signup'],
