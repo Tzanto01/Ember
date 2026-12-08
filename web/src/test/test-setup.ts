@@ -8,6 +8,7 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
   localStorage.removeItem('ember.language');
   localStorage.removeItem('ember.openRoutines');
+  localStorage.removeItem('ember.foldedLetGo');
   document.documentElement.lang = '';
 });
 

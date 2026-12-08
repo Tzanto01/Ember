@@ -53,6 +53,7 @@ const schemeKey = 'ember.colorScheme';
 const calmKey = 'ember.calm';
 const notTodayKey = 'ember.notTodayOpen';
 const routinesOpenKey = 'ember.openRoutines';
+const letGoFoldedKey = 'ember.foldedLetGo';
 const gentleKey = 'ember.gentleMotion';
 
 /** Light or dark on this device; `system` follows `prefers-color-scheme`. Never synced to the account. */
@@ -213,6 +214,16 @@ export function openRoutines(): Set<string> {
 /** Remembers on this device whether a routine is open on Today. */
 export function rememberRoutineOpen(id: string, open: boolean): void {
   rememberInSet(routinesOpenKey, id, open);
+}
+
+/** The let-go habits folded on Today on this device; every other let-go card shows open. */
+export function foldedLetGo(): Set<string> {
+  return idSet(letGoFoldedKey);
+}
+
+/** Remembers on this device whether a let-go habit's card is folded on Today. */
+export function rememberLetGoFolded(id: string, folded: boolean): void {
+  rememberInSet(letGoFoldedKey, id, folded);
 }
 
 /** The Android widget's "Gentle motion" on this device; on unless turned off. */

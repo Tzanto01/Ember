@@ -5,9 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  CardDisclosureChevron,
+  CardDisclosureName,
+  cardDisclosureClass,
+} from '@/components/today/card-disclosure';
+import { doneCardClass } from '@/components/today/habit-row';
 import { formatDate } from '@/lib/local-date';
 import type { LetGoHabit } from '@/lib/models';
 import { habitQueryKey, historyKey, type TodayData, todayKey } from '@/lib/query-keys';
+import { foldedLetGo, rememberLetGoFolded } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import { daysFreeText } from './letgo-text';
 import { MadeItButton, MadeItFeedback, useMadeIt } from './made-it';
 import { SlipSheet } from './slip-sheet';
@@ -36,63 +44,111 @@ export interface LetGoRowExtras {
 
 function LetGoRow({ habit, extras }: { habit: LetGoHabit; extras?: LetGoRowExtras }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => !foldedLetGo().has(habit.id));
+  const [slipOpen, setSlipOpen] = useState(false);
   const [session, setSession] = useState(0);
   const update = useLetGoUpdate();
   const madeIt = useMadeIt(habit, update);
   const free = habit.today.state === 'free';
   const paused = habit.today.state === 'paused';
   const notStarted = habit.today.state === 'beforestart';
+  const foldable = !paused && !notStarted;
+  const done = free && habit.today.madeIt;
+  const statusId = `letgo-status-${habit.id}`;
+  const actionsId = `letgo-actions-${habit.id}`;
 
   return (
     <li data-reorder-key={extras?.reorderKey} className={extras?.className}>
-      <Card className="gap-2 py-3 md:py-3">
-        <div className="flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h3 className="text-[1.125rem] break-words">{habit.name}</h3>
-            <p className="text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
-              {paused ? (
-                <span className="inline-flex items-start gap-1.5">
-                  <Pause aria-hidden className="mt-[3px] size-[14px] shrink-0" />
-                  {habit.pausedUntil
-                    ? t('today.pausedUntil', { date: formatDate(habit.pausedUntil, shortDate) })
-                    : t('today.paused')}
-                </span>
-              ) : notStarted ? (
-                t('today.starts', { date: formatDate(habit.startDate, shortDate) })
-              ) : (
-                daysFreeText(habit.stats.daysFree)
-              )}
-            </p>
-          </div>
-          <div className="flex shrink-0">
+      <Card className={cn(cardDisclosureClass, done && doneCardClass)}>
+        <div className="col-span-full flex items-center gap-2">
+          <h3 className="min-w-0 flex-1 text-[1.125rem] leading-[1.2] break-words">
+            {foldable ? (
+              <CardDisclosureName
+                open={open}
+                controls={actionsId}
+                describedBy={statusId}
+                onToggle={() => {
+                  rememberLetGoFolded(habit.id, open);
+                  setOpen(!open);
+                }}
+              >
+                {habit.name}
+              </CardDisclosureName>
+            ) : (
+              habit.name
+            )}
+          </h3>
+          <div className="relative z-10 flex shrink-0">
             <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-              <Link to={`/habits/${habit.id}/edit`} aria-label={t('today.edit', { name: habit.name })}>
+              <Link
+                to={`/habits/${habit.id}/edit`}
+                aria-label={t('today.edit', { name: habit.name })}
+              >
                 <Pencil aria-hidden />
               </Link>
             </Button>
             {extras?.menu}
           </div>
         </div>
-        {!paused && !notStarted && (
-          <div className="flex flex-wrap gap-2 whitespace-nowrap">
-            {free && <MadeItButton habit={habit} state={madeIt} />}
-            <Button
-              variant="outline"
-              aria-label={t('letgo.slippedName', { name: habit.name })}
-              onClick={() => {
-                setSession((n) => n + 1);
-                setOpen(true);
-              }}
+        <p
+          id={statusId}
+          className={cn(
+            'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]',
+            !foldable && 'col-span-full',
+          )}
+        >
+          {paused ? (
+            <span className="inline-flex items-start gap-1.5">
+              <Pause aria-hidden className="mt-[3px] size-[14px] shrink-0" />
+              {habit.pausedUntil
+                ? t('today.pausedUntil', { date: formatDate(habit.pausedUntil, shortDate) })
+                : t('today.paused')}
+            </span>
+          ) : notStarted ? (
+            <span>{t('today.starts', { date: formatDate(habit.startDate, shortDate) })}</span>
+          ) : (
+            <span>{daysFreeText(habit.stats.daysFree)}</span>
+          )}
+          {done && (
+            <span className="font-medium text-foreground">
+              <span className="sr-only">,</span> {t('letgo.legend.madeIt')}
+            </span>
+          )}
+        </p>
+        {foldable && (
+          <>
+            <CardDisclosureChevron open={open} />
+            <div
+              id={actionsId}
+              hidden={!open}
+              className="relative z-10 col-span-full mt-2 flex flex-wrap gap-2 whitespace-nowrap"
             >
-              <Feather aria-hidden />
-              {t('letgo.slipped')}
-            </Button>
-          </div>
+              {free && <MadeItButton habit={habit} state={madeIt} />}
+              <Button
+                variant="outline"
+                aria-label={t('letgo.slippedName', { name: habit.name })}
+                onClick={() => {
+                  setSession((n) => n + 1);
+                  setSlipOpen(true);
+                }}
+              >
+                <Feather aria-hidden />
+                {t('letgo.slipped')}
+              </Button>
+            </div>
+          </>
         )}
-        <MadeItFeedback habit={habit} state={madeIt} />
+        <div className="relative z-10 col-span-full">
+          <MadeItFeedback habit={habit} state={madeIt} />
+        </div>
       </Card>
-      <SlipSheet key={session} habit={habit} open={open} onOpenChange={setOpen} onChange={update} />
+      <SlipSheet
+        key={session}
+        habit={habit}
+        open={slipOpen}
+        onOpenChange={setSlipOpen}
+        onChange={update}
+      />
     </li>
   );
 }

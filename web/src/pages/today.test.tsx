@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnyHabit, Habit, Me, ReminderDestination, Routine, WeeklyStats } from '@/lib/models';
 import type { Fireside } from '@/lib/fireside';
 import { findGuideTarget } from '@/lib/guide/highlight';
+import { type TodayData, todayKey } from '@/lib/query-keys';
 import { auth, backup, deviceSync, localMode } from '@/lib/services';
 import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import TodayPage from './today';
@@ -1034,6 +1035,187 @@ describe('TodayPage made it today', () => {
     expect(await screen.findByText("That didn't save just now")).toBeInTheDocument();
     expect(button).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByText('Nice. Let that feel good.')).toBeNull();
+  });
+});
+
+describe('TodayPage folding a let-go card', () => {
+  let f: FetchMock;
+  const phone = { ...letGoHabit, id: uid(10), name: 'Phone' };
+  const coffeeName = { name: 'Coffee', expanded: true };
+  const slipButton = () => screen.queryByRole('button', { name: 'I slipped: Coffee' });
+  const madeItButton = () => screen.queryByRole('button', { name: 'Made it today: Coffee' });
+
+  beforeEach(() => {
+    f = mockFetch();
+    auth.setMe(me);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    auth.clearSession();
+    localMode.mode.set('account');
+  });
+
+  it('opens by default, folds its actions away from its name and keeps Edit and the menu, with focus on the name', async () => {
+    renderToday();
+    await answerLoad(f, [letGoHabit]);
+    const name = await screen.findByRole('button', coffeeName);
+    expect(name).toHaveAccessibleDescription('4 days without');
+    expect(madeItButton()).toBeInTheDocument();
+
+    await userEvent.click(name);
+
+    expect(name).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById(name.getAttribute('aria-controls')!)).not.toBeVisible();
+    expect(madeItButton()).toBeNull();
+    expect(slipButton()).toBeNull();
+    expect(screen.getByRole('link', { name: 'Edit Coffee' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Options for Coffee' })).toBeInTheDocument();
+    expect(name).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+
+    expect(name).toHaveAttribute('aria-expanded', 'true');
+    expect(slipButton()).toBeInTheDocument();
+    expect(name).toHaveFocus();
+  });
+
+  it('remembers each card folded on this device on its own', async () => {
+    renderToday();
+    await answerLoad(f, [letGoHabit, phone]);
+    await userEvent.click(await screen.findByRole('button', coffeeName));
+    expect(localStorage.getItem('ember.foldedLetGo')).toBe(letGoHabit.id);
+
+    cleanup();
+    renderToday();
+    await answerLoad(f, [letGoHabit, phone]);
+    expect(
+      await screen.findByRole('button', { name: 'Coffee', expanded: false }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Phone', expanded: true })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Coffee' }));
+    cleanup();
+    renderToday();
+    await answerLoad(f, [letGoHabit, phone]);
+    expect(
+      await screen.findByRole('button', { name: 'Coffee', expanded: true }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Phone', expanded: false })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    expect(localStorage.getItem('ember.foldedLetGo')).toBeNull();
+  });
+
+  it('says Made it on a folded card once the day is marked, and not after undo or a slip', async () => {
+    renderToday();
+    await answerLoad(f, [letGoHabit]);
+    const name = await screen.findByRole('button', coffeeName);
+
+    await userEvent.click(madeItButton()!);
+    (await f.next('PUT', `/api/habits/${uid(9)}/made-it/2026-11-01`)).respond(200, {
+      ...letGoHabit,
+      today: { ...letGoHabit.today, madeIt: true },
+    });
+    await waitFor(() => expect(name).toHaveAccessibleDescription('4 days without, Made it'));
+    await userEvent.click(name);
+    expect(name).toHaveAccessibleDescription('4 days without, Made it');
+
+    await userEvent.click(name);
+    await userEvent.click(madeItButton()!);
+    (await f.next('DELETE', `/api/habits/${uid(9)}/made-it/2026-11-01`)).respond(200, letGoHabit);
+    await waitFor(() => expect(name).toHaveAccessibleDescription('4 days without'));
+  });
+
+  it('drops Made it from the description once the marked day gets a slip', async () => {
+    renderToday();
+    await answerLoad(f, [letGoHabit]);
+    const name = await screen.findByRole('button', coffeeName);
+    await userEvent.click(madeItButton()!);
+    (await f.next('PUT', `/api/habits/${uid(9)}/made-it/2026-11-01`)).respond(200, {
+      ...letGoHabit,
+      today: { ...letGoHabit.today, madeIt: true },
+    });
+    await waitFor(() => expect(name).toHaveAccessibleDescription('4 days without, Made it'));
+
+    await userEvent.click(slipButton()!);
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }),
+    );
+    (await f.next('POST', `/api/habits/${uid(9)}/slips`)).respond(200, {
+      ...letGoHabit,
+      today: { ...letGoHabit.today, state: 'slipped', slips: 1, madeIt: false },
+      stats: { ...letGoHabit.stats, daysFree: 0 },
+    });
+
+    await waitFor(() => expect(name).toHaveAccessibleDescription('Starting again, gently'));
+  });
+
+  it('still shows a failed Made it when the card was folded while saving', async () => {
+    renderToday();
+    await answerLoad(f, [letGoHabit]);
+    const name = await screen.findByRole('button', coffeeName);
+
+    await userEvent.click(madeItButton()!);
+    await userEvent.click(name);
+    (await f.next('PUT', `/api/habits/${uid(9)}/made-it/2026-11-01`)).respond(500, {
+      title: 'Server error',
+      status: 500,
+    });
+
+    expect(await screen.findByText("That didn't save just now")).toBeVisible();
+  });
+
+  it.each([
+    [
+      'paused',
+      { state: 'paused' as const },
+      { pausedUntil: '2026-11-10' },
+      /^Paused until (10 November|November 10)/,
+    ],
+    [
+      'not started',
+      { state: 'beforestart' as const },
+      { startDate: '2026-11-05' },
+      /^Starts (5 November|November 5)/,
+    ],
+  ])(
+    'shows a %s card with its heading and status line and nothing to fold',
+    async (_name, today, change, status) => {
+      renderToday();
+      await answerLoad(f, [{ ...letGoHabit, ...change, today: { ...letGoHabit.today, ...today } }]);
+
+      expect(await screen.findByRole('heading', { name: 'Coffee' })).toBeInTheDocument();
+      expect(screen.getByText(status)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Coffee' })).toBeNull();
+    },
+  );
+
+  it('keeps a fold through a pause', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderToday('/today', client);
+    await answerLoad(f, [letGoHabit]);
+    await userEvent.click(await screen.findByRole('button', coffeeName));
+    const setCoffee = (coffee: typeof letGoHabit) => {
+      act(() => {
+        client.setQueryData<TodayData>(todayKey, (data) => data && { ...data, letGo: [coffee] });
+      });
+    };
+
+    setCoffee({
+      ...letGoHabit,
+      pausedUntil: '2026-11-10',
+      today: { ...letGoHabit.today, state: 'paused' },
+    });
+    expect(await screen.findByText(/^Paused until (10 November|November 10)/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Coffee' })).toBeNull();
+
+    setCoffee(letGoHabit);
+    expect(
+      await screen.findByRole('button', { name: 'Coffee', expanded: false }),
+    ).toBeInTheDocument();
+    expect(slipButton()).toBeNull();
   });
 });
 

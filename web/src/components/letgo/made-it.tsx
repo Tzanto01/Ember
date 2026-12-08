@@ -109,7 +109,7 @@ export function MadeItFeedback({ habit, state }: { habit: LetGoHabit; state: Mad
         aria-atomic="true"
         className={cn(
           acknowledged
-            ? 'basis-full text-[0.9375rem] text-foreground motion-safe:animate-[ember-arrive_var(--ember-dur)_var(--ember-ease)_both]'
+            ? 'mt-2 text-[0.9375rem] text-foreground motion-safe:animate-[ember-arrive_var(--ember-dur)_var(--ember-ease)_both]'
             : 'sr-only',
         )}
       >
@@ -120,7 +120,7 @@ export function MadeItFeedback({ habit, state }: { habit: LetGoHabit; state: Mad
             : ''}
       </p>
       {state.problem && (
-        <Notice tone="notice" heading={state.problem.heading} className="basis-full">
+        <Notice tone="notice" heading={state.problem.heading} className="mt-2">
           <p>{state.problem.message}</p>
         </Notice>
       )}
