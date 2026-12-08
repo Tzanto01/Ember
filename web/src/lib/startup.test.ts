@@ -3,11 +3,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from './api-client';
 import { type CachedHabits, DeviceStore } from './device-store';
 import { Http } from './http';
-import type { Me } from './models';
+import type { Me, Routine } from './models';
 import { OfflineQueue } from './offline-queue';
 import { auth, deviceStore, http } from './services';
 import { habitsCache, startApp } from './startup';
-import { habit, me, mockFetch } from '@/test/test-support';
+import { habit, me, mockFetch, uid } from '@/test/test-support';
 
 vi.mock('virtual:pwa-register', () => ({ registerSW: () => () => undefined }));
 
@@ -15,10 +15,21 @@ function fakeStore(entry: CachedHabits | null) {
   return {
     habits: vi.fn(async () => entry),
     saveHabits: vi.fn(async () => undefined),
+    saveRoutines: vi.fn(async () => undefined),
     deleteHabits: vi.fn(async () => undefined),
     edits: vi.fn(async () => []),
   };
 }
+
+const morning: Routine = {
+  id: uid(5),
+  name: 'Morning',
+  reminderTime: null,
+  reminderChannels: [],
+  habitIds: [habit.id],
+  reminderExclusions: [],
+  serverReminders: false,
+};
 
 describe('habitsCache', () => {
   afterEach(() => {
@@ -26,17 +37,17 @@ describe('habitsCache', () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps the signed-in user's habit list and serves it offline while its day is still today", async () => {
+  it("keeps the signed-in user's habit list and routines and serves them offline while their day is still today", async () => {
     vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z'), toFake: ['Date'] });
-    const store = fakeStore({ userId: me.id, timeZone: me.timezone, habits: [habit] });
+    const store = fakeStore({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
     const cache = habitsCache(store, () => me);
 
     cache.save('/api/habits', [habit]);
-    cache.save('/api/routines', []);
+    cache.save('/api/routines', [morning]);
     expect(store.saveHabits).toHaveBeenCalledTimes(1);
-    expect(store.saveHabits).toHaveBeenCalledWith({ userId: me.id, timeZone: me.timezone, habits: [habit] });
+    await vi.waitFor(() => expect(store.saveRoutines).toHaveBeenCalledWith(me.id, [morning]));
     expect(await cache.load('/api/habits')).toEqual([habit]);
-    expect(await cache.load('/api/routines')).toBeUndefined();
+    expect(await cache.load('/api/routines')).toEqual([morning]);
   });
 
   it('serves nothing from another day or without a signed-in user', async () => {
@@ -82,6 +93,79 @@ describe('habitsCache', () => {
     (await fetch.next('GET', '/api/habits')).fail();
 
     expect((await refetch)[0].today.state).toBe('done');
+  });
+
+  describe('routines', () => {
+    function device() {
+      vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z'), toFake: ['Date'] });
+      const fetch = mockFetch();
+      const store = new DeviceStore();
+      const client = new Http({ native: false, apiBase: '' });
+      client.offlineCache = habitsCache(store, () => me);
+      return { fetch, store, client, api: new ApiClient(client, new OfflineQueue(store)) };
+    }
+
+    afterEach(async () => {
+      await new DeviceStore().deleteHabits(me.id);
+    });
+
+    it('serves the routines of the last online load when the next cold start is offline', async () => {
+      const { fetch, store, client, api } = device();
+
+      const habits = api.listHabits();
+      (await fetch.next('GET', '/api/habits')).respond(200, [habit]);
+      await habits;
+      await vi.waitFor(async () => expect(await store.habits(me.id)).not.toBeNull());
+      const routines = api.listRoutines();
+      (await fetch.next('GET', '/api/routines')).respond(200, [morning]);
+      await routines;
+      await vi.waitFor(async () => expect((await store.habits(me.id))?.routines).toEqual([morning]));
+
+      const offline = api.listRoutines();
+      (await fetch.next('GET', '/api/routines')).fail();
+
+      expect(await offline).toEqual([morning]);
+      expect(client.offlineData.get()).toBe(true);
+    });
+
+    it('keeps the stored routines when a new start saves only the habit list', async () => {
+      const { fetch, store, client, api } = device();
+      await store.saveHabits({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
+
+      const habits = api.listHabits();
+      (await fetch.next('GET', '/api/habits')).respond(200, [{ ...habit, name: 'Stretch' }]);
+      await habits;
+      await vi.waitFor(async () => expect((await store.habits(me.id))?.habits[0].name).toBe('Stretch'));
+      const offline = api.listRoutines();
+      (await fetch.next('GET', '/api/routines')).fail();
+
+      expect(await offline).toEqual([morning]);
+      expect(client.offlineData.get()).toBe(true);
+    });
+
+    it('keeps routines that arrive before the first habit list of a fresh sign-in', async () => {
+      const { fetch, store, api } = device();
+
+      const routines = api.listRoutines();
+      const habits = api.listHabits();
+      (await fetch.next('GET', '/api/routines')).respond(200, [morning]);
+      await routines;
+      (await fetch.next('GET', '/api/habits')).respond(200, [habit]);
+      await habits;
+      await vi.waitFor(async () => expect((await store.habits(me.id))?.habits).toEqual([habit]));
+      const offline = api.listRoutines();
+      (await fetch.next('GET', '/api/routines')).fail();
+
+      expect(await offline).toEqual([morning]);
+    });
+
+    it('still stores the routines an Android-style habit save carries', async () => {
+      const store = new DeviceStore();
+
+      await store.saveHabits({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
+
+      expect((await store.habits(me.id))?.routines).toEqual([morning]);
+    });
   });
 });
 

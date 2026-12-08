@@ -112,6 +112,13 @@ function done<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
+function completed(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 /**
  * The device's IndexedDB: queued offline day edits (per user, in order) and the cached habit list.
  * Everything here belongs to one user and is wiped on logout and account deletion.
@@ -153,8 +160,31 @@ export class DeviceStore {
     await done((await this.store(edits, 'readwrite')).delete(seq));
   }
 
+  /** Stores the user's habit list; without `routines` it keeps the routines already stored for the user. */
   async saveHabits(entry: CachedHabits): Promise<void> {
-    await done((await this.store(cache, 'readwrite')).put(entry));
+    await this.updateCached(entry.userId, (stored) => ({ ...entry, routines: entry.routines ?? stored?.routines }));
+  }
+
+  /**
+   * Stores the user's routines in their cached habit list; without a cached list it stores nothing, since an entry needs
+   * the habits and time zone.
+   */
+  async saveRoutines(userId: string, routines: Routine[]): Promise<void> {
+    await this.updateCached(userId, (stored) => stored && { ...stored, routines });
+  }
+
+  private async updateCached(
+    userId: string,
+    next: (stored: CachedHabits | undefined) => CachedHabits | undefined,
+  ): Promise<void> {
+    const transaction = (await this.open()).transaction(cache, 'readwrite');
+    const objects = transaction.objectStore(cache);
+    const current = objects.get(userId);
+    current.onsuccess = () => {
+      const after = next(current.result as CachedHabits | undefined);
+      if (after) objects.put(after);
+    };
+    await completed(transaction);
   }
 
   async habits(userId: string): Promise<CachedHabits | null> {
@@ -206,10 +236,7 @@ export class DeviceStore {
     };
     for (const change of queued) replace(edits, change.after.seq, change);
     for (const change of cached) replace(cache, change.after.userId, change);
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = transaction.onabort = () => reject(transaction.error);
-    });
+    await completed(transaction);
   }
 
   /** Removes the user's queued edits and cached habits. */

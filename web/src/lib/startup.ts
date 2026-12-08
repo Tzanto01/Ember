@@ -1,10 +1,10 @@
 import { registerSW } from 'virtual:pwa-register';
 import { migrateDevice } from './device-migration';
-import { type DeviceStore, withDayEdit } from './device-store';
+import { type CachedHabits, type DeviceStore, withDayEdit } from './device-store';
 import { env } from './env';
 import { deviceToday, forgetUnreachable, rememberMe } from './guards';
 import type { OfflineCache } from './http';
-import { type AnyHabit, isLetGo, type Me } from './models';
+import { type AnyHabit, isLetGo, type Me, type Routine } from './models';
 import { listenForMoment, takeMomentLaunch } from './native/moment-launch';
 import { capacitorWidget } from './native/widget';
 import { applyLanguage, currentLanguage, deviceLanguage, heldLanguage, isLanguage, type Language, onLanguageChange, rememberDeviceLanguage } from './i18n';
@@ -28,30 +28,45 @@ const preloadReloadKey = 'ember.preloadReload';
 export const updateReady = new Store<(() => void) | null>(null);
 
 /**
- * The habit list (`GET /api/habits`) kept per user in the device store for `me` (null keeps and serves nothing),
- * served offline with the user's queued edits applied and only while its days are still today on this device, so a
- * list from another day never shows as current. A save that lands after `me` changed is deleted again.
+ * The habit list (`GET /api/habits`) and routines (`GET /api/routines`) kept per user in the device store for `me` (null
+ * keeps and serves nothing), served offline only while the habit list's days are still today on this device, so a list
+ * from another day never shows as current; the habits come with the user's queued edits applied. A save that lands after
+ * `me` changed is deleted again. Routines are stored only with a habit list: routines that arrive before the first habit
+ * list of a sign-in are held in memory until that list is saved. Routines are saved only when something loads them, so
+ * the cached routines can trail the habit list by one change.
  */
 export function habitsCache(
-  store: Pick<DeviceStore, 'habits' | 'saveHabits' | 'deleteHabits' | 'edits'>,
+  store: Pick<DeviceStore, 'habits' | 'saveHabits' | 'saveRoutines' | 'deleteHabits' | 'edits'>,
   me: () => Me | null,
 ): OfflineCache {
+  let kept: { userId: string; routines: Routine[] } | null = null;
+  const settle = (user: Me, saved: Promise<void>) =>
+    void saved
+      .then(() => (me()?.id === user.id ? undefined : store.deleteHabits(user.id)))
+      .catch(() => undefined);
+  const usable = (cached: CachedHabits | null): cached is CachedHabits => {
+    const today = cached && deviceToday(cached.timeZone);
+    return !!today && !cached.habits.some((habit) => habit.today.date !== today);
+  };
   return {
     save(url, body) {
       const user = me();
-      if (url !== '/api/habits' || !user || !Array.isArray(body)) return;
-      void store
-        .saveHabits({ userId: user.id, timeZone: user.timezone, habits: body as AnyHabit[] })
-        .then(() => (me()?.id === user.id ? undefined : store.deleteHabits(user.id)))
-        .catch(() => undefined);
+      if (!user || !Array.isArray(body)) return;
+      if (url === '/api/routines') {
+        kept = { userId: user.id, routines: body as Routine[] };
+        settle(user, store.saveRoutines(user.id, kept.routines));
+      } else if (url === '/api/habits') {
+        const routines = kept?.userId === user.id ? kept.routines : undefined;
+        kept = null;
+        settle(user, store.saveHabits({ userId: user.id, timeZone: user.timezone, habits: body as AnyHabit[], routines }));
+      }
     },
     async load(url) {
       const user = me();
-      if (url !== '/api/habits' || !user) return undefined;
+      if ((url !== '/api/habits' && url !== '/api/routines') || !user) return undefined;
       const cached = await store.habits(user.id);
-      if (!cached) return undefined;
-      const today = deviceToday(cached.timeZone);
-      if (!today || cached.habits.some((habit) => habit.today.date !== today)) return undefined;
+      if (!usable(cached)) return undefined;
+      if (url === '/api/routines') return cached.routines;
       const queued = await store.edits(user.id).catch(() => []);
       return cached.habits.map((habit) =>
         isLetGo(habit) ? habit : queued.reduce((current, edit) => withDayEdit(current, edit), habit),
@@ -205,10 +220,11 @@ function followCalm(): void {
 /**
  * App start, called once by `main.tsx` before the first render: brings device data to UUID ids ({@link migrateDevice}), restores no-account mode, asks for the antiforgery
  * token without waiting for it (web, not in no-account mode; `Http` refreshes and retries on a 403 `antiforgery`),
- * starts the device sync, the habit timer and the live notices (`notices.ts`, fetched again whenever the API is unreachable), and on the web keeps `me` and the habit list on the device for an offline cold start (only
- * for a user who chose to stay signed in; the habit list is deleted when the user signs out or the session ends),
- * registers the service worker once the page has loaded (offering a reload when a new version waits), reloads (at most once a
- * minute) when a lazy chunk of a replaced version fails to load, and re-claims this browser's push subscription for whoever
+ * starts the device sync, the habit timer and the live notices (`notices.ts`, fetched again whenever the API is unreachable), and on the web keeps `me`, the habit list and the routines on the device for an offline cold
+ * start (only for a user who chose to stay signed in; the habit list and routines are deleted when the user signs out or
+ * the session ends; the routines can trail by one change, {@link habitsCache}), registers the service worker once the page
+ * has loaded (offering a reload when a new version waits), reloads (at most once a minute) when a lazy chunk of a replaced version fails
+ * to load, and re-claims this browser's push subscription for whoever
  * signs in to an account. In the Android app, a moment door's launch opens `/moment` before the router exists and a
  * warm start navigates there. Never throws.
  */

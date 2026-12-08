@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import type { Habit } from './models';
-import { withDayEdit } from './device-store';
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Habit, Routine } from './models';
+import { DeviceStore, withDayEdit } from './device-store';
 import { habit, uid } from '@/test/test-support';
 
 const weekly = {
@@ -72,5 +73,64 @@ describe('withDayEdit', () => {
     expect(withDayEdit(skipped, { habitId: uid(1), date: '2026-11-01', completed: true }).today.skipped).toBe(false);
     expect(withDayEdit(skipped, { habitId: uid(1), date: '2026-11-01', completed: null }).today.skipped).toBe(false);
     expect(withDayEdit(skipped, { habitId: uid(1), date: '2026-11-01', completed: null, count: 0 }).today.skipped).toBe(false);
+  });
+});
+
+describe('DeviceStore routines in the habit cache', () => {
+  const routine: Routine = {
+    id: uid(5),
+    name: 'Morning',
+    reminderTime: null,
+    reminderChannels: [],
+    habitIds: [uid(1)],
+    reminderExclusions: [],
+    serverReminders: false,
+  };
+  const entry = { userId: uid(9), timeZone: 'Europe/Berlin', habits: [habit] };
+
+  afterEach(async () => {
+    await new DeviceStore().deleteHabits(entry.userId);
+  });
+
+  it('keeps the stored routines when the habit list is saved without any', async () => {
+    const store = new DeviceStore();
+    await store.saveHabits({ ...entry, routines: [routine] });
+
+    await store.saveHabits({ ...entry, habits: [{ ...habit, name: 'Stretch' }] });
+
+    const kept = await store.habits(entry.userId);
+    expect(kept?.habits[0].name).toBe('Stretch');
+    expect(kept?.routines).toEqual([routine]);
+  });
+
+  it('stores nothing when routines arrive for a user without a cached entry', async () => {
+    const store = new DeviceStore();
+
+    await store.saveRoutines(entry.userId, [routine]);
+
+    expect(await store.habits(entry.userId)).toBeNull();
+  });
+
+  it('adds routines to an existing entry and leaves its habits alone', async () => {
+    const store = new DeviceStore();
+    await store.saveHabits(entry);
+
+    await store.saveRoutines(entry.userId, [routine]);
+
+    expect(await store.habits(entry.userId)).toEqual({ ...entry, routines: [routine] });
+  });
+
+  it('ends with both the habits and the routines when the two saves run at once', async () => {
+    const store = new DeviceStore();
+    await store.saveHabits(entry);
+
+    await Promise.all([
+      store.saveRoutines(entry.userId, [routine]),
+      store.saveHabits({ ...entry, habits: [{ ...habit, name: 'Stretch' }] }),
+    ]);
+
+    const kept = await store.habits(entry.userId);
+    expect(kept?.habits[0].name).toBe('Stretch');
+    expect(kept?.routines).toEqual([routine]);
   });
 });
