@@ -16,6 +16,7 @@ import { Button, type ButtonProps } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { useArrival } from '@/hooks/use-arrival';
 import { formatDate } from '@/lib/local-date';
+import { publishHeight } from '@/lib/publish-height';
 import { auth, deviceSync, helps, journal, localMode, offlineQueue } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -70,17 +71,7 @@ export function AccountButton({
  * Publishes the height of the header's queued-changes notice as `--shell-notice` on the root element, so sticky
  * offsets and focus scrolling that assume the 56px header stay below it. Removed with the notice.
  */
-function publishNoticeHeight(notice: HTMLDivElement) {
-  const root = document.documentElement.style;
-  const publish = () => root.setProperty('--shell-notice', `${notice.getBoundingClientRect().height}px`);
-  publish();
-  const observer = new ResizeObserver(publish);
-  observer.observe(notice);
-  return () => {
-    observer.disconnect();
-    root.removeProperty('--shell-notice');
-  };
-}
+const publishNoticeHeight = publishHeight('--shell-notice');
 
 /**
  * Signed-in shell: sticky header with the brand, the main nav (top pills from `md`, a fixed bottom tab bar below)
