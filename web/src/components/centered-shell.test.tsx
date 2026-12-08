@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { arrivalWindowMs } from '@/hooks/use-arrival';
@@ -63,4 +63,19 @@ describe('CenteredShell arrival', () => {
     renderShell('/moment');
     expect(document.querySelector('.ember-scene [data-calm-hide] svg')).not.toBeNull();
   });
+});
+
+describe('CenteredShell footer', () => {
+  it('leaves the footer out under the moment campfire', () => {
+    renderShell('/moment');
+    expect(screen.queryByRole('navigation', { name: 'More' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Imprint' })).toBeNull();
+  });
+
+  it('keeps the footer on other centred pages', () => {
+    renderShell('/legal/privacy');
+    const more = within(screen.getByRole('navigation', { name: 'More' }));
+    expect(more.getByRole('link', { name: 'Imprint' })).toHaveAttribute('href', '/legal/imprint');
+  });
+
 });

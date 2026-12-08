@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 const sampleWeek: DayState[] = ['done', 'done', 'lowday', 'done', 'pending'];
 
 /**
- * Centred frame without the app nav: brand header linking to `/`, the page in a Card, legal footer.
+ * Centred frame without the app nav: brand header linking to `/`, the page in a Card, legal footer except on `/moment`.
  * `auth` (sign-up, login, password and email links, consent): from `lg` a decorative brand panel on the left and the
  * form Card (max 28rem) on the right; below `lg` a 48 px flame mark above the Card.
  * `page` (legal, not found): one column, Card max 40rem.
@@ -87,9 +87,11 @@ export function CenteredShell({ variant = 'page' }: { variant?: 'auth' | 'page' 
           </Card>
         </main>
       </div>
-      <footer className="px-4 pb-4">
-        <LegalLinks />
-      </footer>
+      {!moment && (
+        <footer className="px-4 pb-4">
+          <LegalLinks />
+        </footer>
+      )}
     </div>
   );
 }
