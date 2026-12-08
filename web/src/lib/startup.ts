@@ -223,8 +223,8 @@ function followCalm(): void {
  * starts the device sync, the habit timer and the live notices (`notices.ts`, fetched again whenever the API is unreachable), and on the web keeps `me`, the habit list and the routines on the device for an offline cold
  * start (only for a user who chose to stay signed in; the habit list and routines are deleted when the user signs out or
  * the session ends; the routines can trail by one change, {@link habitsCache}), registers the service worker once the page
- * has loaded (offering a reload when a new version waits), reloads (at most once a minute) when a lazy chunk of a replaced version fails
- * to load, and re-claims this browser's push subscription for whoever
+ * has loaded (offering a reload when a new version waits), reloads (at most once a minute, and never while the browser is
+ * offline) when a lazy chunk of a replaced version fails to load, and re-claims this browser's push subscription for whoever
  * signs in to an account. In the Android app, a moment door's launch opens `/moment` before the router exists and a
  * warm start navigates there. Never throws.
  */
@@ -258,6 +258,7 @@ export async function startApp(): Promise<void> {
     forgetUnreachable();
   });
   window.addEventListener('vite:preloadError', (event) => {
+    if (!navigator.onLine) return;
     if (Date.now() - Number(sessionStorage.getItem(preloadReloadKey) ?? 0) < 60_000) return;
     sessionStorage.setItem(preloadReloadKey, String(Date.now()));
     event.preventDefault();

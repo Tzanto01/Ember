@@ -177,6 +177,8 @@ describe('startApp on the web', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.removeItem('ember.preloadReload');
     auth.clearSession();
     localStorage.clear();
     http.clearOfflineData();
@@ -223,6 +225,31 @@ describe('startApp on the web', () => {
     http.offlineData.set(true);
     auth.setMe(me);
     expect(http.offlineData.get()).toBe(false);
+  });
+
+  function failChunk(online: boolean) {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+    const event = new Event('vite:preloadError', { cancelable: true });
+    window.dispatchEvent(event);
+    return { reload, event };
+  }
+
+  it('reloads once into the current build when a lazy chunk fails to load online', () => {
+    const { reload, event } = failChunk(true);
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(event.defaultPrevented).toBe(true);
+    expect(failChunk(true).reload).not.toHaveBeenCalled();
+  });
+
+  it('leaves a failed lazy chunk to the error screen instead of reloading while the browser is offline', () => {
+    const { reload, event } = failChunk(false);
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(sessionStorage.getItem('ember.preloadReload')).toBeNull();
   });
 });
 
