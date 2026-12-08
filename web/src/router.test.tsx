@@ -227,9 +227,9 @@ describe('router guards', () => {
       await screen.findByRole('heading', { level: 1, name: 'A small campfire for big moments.' }),
     ).toBeInTheDocument();
     const expected = [
+      ['Start without an account', '/local'],
       ['Create account', '/signup'],
       ['Sign in', '/login'],
-      ['Start without an account', '/local'],
       ['Get the app', '/download'],
       ['I need a moment', '/moment'],
       ['Find a crisis line', '/help'],

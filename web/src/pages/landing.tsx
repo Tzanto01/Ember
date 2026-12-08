@@ -39,13 +39,13 @@ export default function LandingPage() {
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Button asChild>
+                <Link to="/local">{t('landing.cta.local')}</Link>
+              </Button>
+              <Button asChild variant="secondary">
                 <Link to="/signup">{t('landing.cta.signup')}</Link>
               </Button>
               <Button asChild variant="secondary">
                 <Link to="/login">{t('landing.cta.login')}</Link>
-              </Button>
-              <Button asChild variant="secondary">
-                <Link to="/local">{t('landing.cta.local')}</Link>
               </Button>
             </div>
             <div className="flex flex-col items-start gap-1">
