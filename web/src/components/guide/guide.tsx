@@ -1,4 +1,4 @@
-import { ChevronDown, CircleHelp, X } from 'lucide-react';
+import { ChevronDown, CircleHelp } from 'lucide-react';
 import { Accordion, Dialog } from 'radix-ui';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { useLocation } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
 import { useReduceMotion } from '@/components/moment/use-reduce-motion';
 import { Button } from '@/components/ui/button';
+import { SheetClose, SheetOverlay } from '@/components/ui/sheet';
 import { env } from '@/lib/env';
 import { findGuideTarget, showTarget } from '@/lib/guide/highlight';
 import { type GuideEntry, guideFor } from '@/lib/guide/registry';
@@ -167,16 +168,7 @@ export function Guide() {
     >
       <div className="flex items-start justify-between gap-3">
         <Dialog.Title className="pt-2 text-[1.375rem]">{t('guide.title', { screen })}</Dialog.Title>
-        <Dialog.Close asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-mr-2 shrink-0 rounded-full"
-            aria-label={t('guide.close')}
-          >
-            <X aria-hidden />
-          </Button>
-        </Dialog.Close>
+        <SheetClose label={t('guide.close')} />
       </div>
       <Dialog.Description className="text-muted-foreground">{t(guide.ledeKey)}</Dialog.Description>
       <Accordion.Root
@@ -215,7 +207,7 @@ export function Guide() {
   if (!side) {
     body = (
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[color-mix(in_oklch,var(--foreground)_35%,transparent)]" />
+        <SheetOverlay />
         {content}
       </Dialog.Portal>
     );

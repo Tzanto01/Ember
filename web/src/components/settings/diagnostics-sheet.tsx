@@ -1,4 +1,3 @@
-import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +5,7 @@ import { BusyButton } from '@/components/auth/busy-button';
 import { CopyButton } from '@/components/settings/secret-codes';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
+import { SheetClose, SheetContent } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   collectDiagnostics,
@@ -34,12 +34,9 @@ const placeholders = { ref: 'EMB-…', createdAt: '…' };
 export function DiagnosticsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[color-mix(in_oklch,var(--foreground)_35%,transparent)]" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-h-[85dvh] w-full max-w-[32rem] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-card-foreground shadow-card focus:outline-none motion-safe:animate-[ember-arrive_var(--ember-dur)_var(--ember-ease)_both] md:bottom-auto md:top-[10dvh] md:rounded-2xl md:border">
-          <DiagnosticsReport />
-        </Dialog.Content>
-      </Dialog.Portal>
+      <SheetContent className="sm:w-[32rem]">
+        <DiagnosticsReport />
+      </SheetContent>
     </Dialog.Root>
   );
 }
@@ -93,16 +90,7 @@ function DiagnosticsReport() {
         <Dialog.Title className="pt-2 text-[1.375rem]">
           {report.step === 'sent' ? t('diagnostics.sent.title') : t('settings.card.diagnostics')}
         </Dialog.Title>
-        <Dialog.Close asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-mr-2 shrink-0 rounded-full"
-            aria-label={t('diagnostics.close')}
-          >
-            <X aria-hidden />
-          </Button>
-        </Dialog.Close>
+        <SheetClose label={t('diagnostics.close')} />
       </div>
       {report.step === 'sent' ? (
         <>
