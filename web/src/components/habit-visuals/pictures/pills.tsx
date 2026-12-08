@@ -140,9 +140,12 @@ export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps)
                   {text}
                 </span>
                 {slot.note && (
-                  <span className="-mt-1 line-clamp-2 max-w-full text-[0.75rem] leading-tight text-muted-foreground [overflow-wrap:anywhere]">
-                    {slot.note}
-                  </span>
+                  <>
+                    {' '}
+                    <span className="-mt-1 line-clamp-2 max-w-full text-[0.75rem] leading-tight text-muted-foreground [overflow-wrap:anywhere]">
+                      {slot.note}
+                    </span>
+                  </>
                 )}
               </button>
             </li>

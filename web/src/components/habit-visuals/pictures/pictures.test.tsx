@@ -251,7 +251,7 @@ describe('Pills', () => {
     const bedtime = screen.getByRole('button', {
       name: 'Take tablets, Bedtime, Vitamin D and magnesium',
     });
-    expect(bedtime).toHaveTextContent('BedtimeVitamin D and magnesium');
+    expect(bedtime).toHaveTextContent('Bedtime Vitamin D and magnesium');
     expect(screen.getByText('Next: Bedtime')).toBeInTheDocument();
   });
 
