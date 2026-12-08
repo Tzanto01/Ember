@@ -182,8 +182,8 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       expect.stringContaining('Language & time'),
       expect.stringContaining('Privacy & data'),
     ]);
-    const reminders = list.getByRole('link', { name: 'Reminders & sounds' });
-    expect(reminders).toHaveAccessibleDescription('Where and when Ember nudges you');
+    const reminders = list.getByRole('link', { name: /^Reminders & sounds/ });
+    expect(reminders).toHaveAccessibleName(/Where and when Ember nudges you/);
 
     await user.click(reminders);
     expect(router.state.location.pathname).toBe('/settings/reminders');
@@ -289,7 +289,11 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
 
     const nav = screen.getByRole('navigation', { name: 'Settings groups' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => [link.getAttribute('href'), document.getElementById(link.getAttribute('aria-describedby') ?? '')?.textContent])).toEqual(expected);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(expected.map(([href]) => href));
+    links.forEach((link, index) => {
+      const summary = expected[index][1].replace(/[.*+?^${}()|[\]\\]/g, (char) => `\\${char}`);
+      expect(link).toHaveAccessibleName(new RegExp(`${summary}$`));
+    });
     const help = links.at(-1) as HTMLElement;
     expect(help.closest('ul')).not.toHaveAccessibleName();
   });

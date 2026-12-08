@@ -457,7 +457,7 @@ test.describe('idle motion', () => {
 
   test('a long page arrives within 450 ms however many blocks it has', async ({ page }) => {
     await openLocalSettings(page);
-    await page.getByRole('link', { name: 'Feedback & about', exact: true }).click();
+    await page.getByRole('link', { name: /^Feedback & about/ }).click();
     await page.getByRole('link', { name: "What's new", exact: true }).click();
     await expect(page).toHaveURL(/\/whats-new$/);
     const blocks = await arrivalEndTimes(page, 5);

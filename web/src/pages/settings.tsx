@@ -143,7 +143,6 @@ const helpHover = 'hover:bg-[color-mix(in_oklch,var(--lowday)_88%,var(--lowday-f
 
 /** One entry of the phone Settings list: icon, name and a one-line summary, linking to `to`. */
 function ListLink({
-  id,
   to,
   icon: Icon,
   name,
@@ -151,7 +150,6 @@ function ListLink({
   apart = false,
   fromList = false,
 }: {
-  id: string;
   to: string;
   icon: LucideIcon;
   name: string;
@@ -163,8 +161,6 @@ function ListLink({
     <Link
       to={to}
       state={fromList ? { fromList: true } : undefined}
-      aria-labelledby={`${id}-name`}
-      aria-describedby={`${id}-summary`}
       className={cn(
         listItemClass,
         apart
@@ -174,10 +170,8 @@ function ListLink({
     >
       <Icon aria-hidden className={cn('size-[22px] shrink-0', !apart && 'text-primary')} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span id={`${id}-name`} className="font-semibold">
-          {name}
-        </span>
-        <span id={`${id}-summary`} className={cn('text-[0.875rem]', !apart && 'text-muted-foreground')}>
+        <span className="font-semibold">{name}</span>{' '}
+        <span className={cn('text-[0.875rem]', !apart && 'text-muted-foreground')}>
           {summary}
         </span>
       </span>
@@ -573,7 +567,6 @@ export default function SettingsPage() {
                 {block.groups.map((group) => (
                   <li key={group.slug}>
                     <ListLink
-                      id={`group-${group.slug}`}
                       to={`/settings/${group.slug}`}
                       icon={group.icon}
                       name={t(group.nameKey)}
@@ -590,7 +583,6 @@ export default function SettingsPage() {
               {listed.apart.map((group) => (
                 <li key={group.slug}>
                   <ListLink
-                    id={`group-${group.slug}`}
                     to={`/settings/${group.slug}`}
                     icon={group.icon}
                     name={t(group.nameKey)}
