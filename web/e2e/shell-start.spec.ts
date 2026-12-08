@@ -91,7 +91,7 @@ for (const { code, locale, strings } of languages) {
         ).toBeVisible();
         await scrollToEnd(page);
         let end = await ends(page);
-        gaps.push(
+        record(
           `${at} no toast: wrapper ${end.main - end.wrapper}px above #main, ${end.document - end.wrapper}px above the end`,
         );
         expect.soft(end.main - end.wrapper).toBeCloseTo(padding, 0);
