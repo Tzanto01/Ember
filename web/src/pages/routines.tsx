@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, cardVariants } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatTime } from '@/lib/local-date';
 import { buildHabits, type Routine } from '@/lib/models';
 import { routineHabitsKey, routinesKey, todayKey } from '@/lib/query-keys';
 import { asApiError, problemToMessage } from '@/lib/problem';
@@ -162,7 +163,7 @@ export default function RoutinesPage() {
                   {routine.reminderTime ? (
                     <>
                       <Bell aria-hidden className="size-[14px] shrink-0" />
-                      {t('routines.reminderAt', { time: routine.reminderTime })}
+                      {t('routines.reminderAt', { time: formatTime(routine.reminderTime) })}
                     </>
                   ) : (
                     <>

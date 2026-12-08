@@ -40,6 +40,7 @@ import { Notice } from '@/components/ui/notice';
 import { uuidv7 } from '@/lib/ids';
 import { Skeleton } from '@/components/ui/skeleton';
 import { env } from '@/lib/env';
+import { formatTime } from '@/lib/local-date';
 import { letGoTemplates, templateDescription, templateName } from '@/lib/local/templates';
 import type { HabitKind, HabitTemplate, NewHabit } from '@/lib/models';
 import { asApiError, type FriendlyProblem, problemToMessage } from '@/lib/problem';
@@ -236,12 +237,12 @@ export default function HabitNewPage() {
                   <span className="text-[0.875rem] text-muted-foreground">
                     {template.kind === 'letGo'
                       ? reminders
-                        ? t('habitNew.letGoCheckIn', { time: template.suggestedReminderTime })
+                        ? t('habitNew.letGoCheckIn', { time: formatTime(template.suggestedReminderTime) })
                         : t('letgo.kind.letGo')
                       : reminders
                         ? t('habitNew.cadenceReminder', {
                             cadence: cadenceText(template.frequency, template.weeklyTarget),
-                            time: template.suggestedReminderTime,
+                            time: formatTime(template.suggestedReminderTime),
                           })
                         : cadenceText(template.frequency, template.weeklyTarget)}
                   </span>

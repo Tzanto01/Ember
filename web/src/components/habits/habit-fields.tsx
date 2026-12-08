@@ -174,21 +174,22 @@ function sortedTimes(rows: readonly string[]): TimeOfDay[] {
 }
 
 function timeList(times: readonly string[]): string {
-  return times.length > 1
+  const shown = times.map((time) => formatTime(time));
+  return shown.length > 1
     ? t('habitFields.timeList', {
-        rest: times.slice(0, -1).join(', '),
-        last: times[times.length - 1],
+        rest: shown.slice(0, -1).join(', '),
+        last: shown[shown.length - 1],
       })
-    : (times[0] ?? '');
+    : (shown[0] ?? '');
 }
 
 /**
- * The line under the reminder times when more than one check-in a day is asked for: "Ember reminds you at 08:00,
- * 13:00 and 20:00 until you've checked in 3 times." Null with no time or one check-in a day.
+ * The line under the reminder times when more than one check-in a day is asked for: "Ember reminds you at 8:00 AM,
+ * 1:00 PM and 8:00 PM until you've checked in 3 times." Null with no time or one check-in a day.
  */
 export function reminderSchedule(times: readonly TimeOfDay[], timesPerDay: number): string | null {
   if (!times.length || timesPerDay <= 1) return null;
-  if (times.length === 1) return t('habitFields.scheduleOnce', { time: times[0] });
+  if (times.length === 1) return t('habitFields.scheduleOnce', { time: formatTime(times[0]) });
   return t('habitFields.schedule', { times: timeList(times), count: timesPerDay });
 }
 
@@ -744,7 +745,7 @@ export function HabitFields({
                         size="icon"
                         aria-label={
                           time
-                            ? t('habitFields.removeTime', { time })
+                            ? t('habitFields.removeTime', { time: formatTime(time) })
                             : t('habitFields.removeTimeN', { n: i + 1 })
                         }
                         onClick={() => removeTime(i)}

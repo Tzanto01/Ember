@@ -47,7 +47,7 @@ import {
 } from '@/components/habits/device-reminders';
 import { env } from '@/lib/env';
 import { t } from '@/lib/i18n';
-import { formatDate } from '@/lib/local-date';
+import { formatDate, formatTime } from '@/lib/local-date';
 import {
   type AnyHabit,
   type HabitPatch,
@@ -186,7 +186,7 @@ export function DetailsSection({
           routine?.reminderTime &&
           t('habitEdit.routineReminder', {
             routine: routineTitle(routine.name),
-            time: routine.reminderTime,
+            time: formatTime(routine.reminderTime),
           })
         }
       />
