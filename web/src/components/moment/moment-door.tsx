@@ -33,7 +33,6 @@ export function MomentDoor({ variant }: { variant: 'today' | 'hero' | 'quiet' })
       data-guide="moment"
       className="group relative isolate inline-flex min-h-[44px] max-w-full items-center gap-[10px] self-start rounded-full border-[length:var(--border-width)] border-border bg-secondary py-[4px] ps-[6px] pe-[20px] font-semibold text-secondary-foreground no-underline transition-[color,background-color,scale] duration-[var(--ember-dur-fast)] ease-ember hover:bg-accent hover:text-accent-foreground active:scale-[0.98]"
     >
-      <span aria-hidden className="ember-sheen" />
       <span
         aria-hidden
         className="relative inline-flex size-[32px] shrink-0 items-center justify-center rounded-full bg-card text-primary"

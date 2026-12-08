@@ -1,11 +1,10 @@
 /* Quiet motion: page arrival (`main[data-arrive]`), the shells' ambient scene (static landscape, breathing glows,
    twinkling stars, drifting clouds, rising sparks; on /moment a still sky and a campfire whose glow and halo swell at
-   the paced-breathing tempo, fading out while `[data-breath='running']` is on the page), the Moment door's sheen and
-   campfire loops on decorative SVG parts.
+   the paced-breathing tempo, fading out while `[data-breath='running']` is on the page) and campfire loops on
+   decorative SVG parts.
    Transform and opacity only, every animation under `prefers-reduced-motion: no-preference`; calm mode (calm.css) and
    `data-motion='off'` stop all of it, forced colours hide the scene. Calm mode keeps the landscape, softer.
-   Tunable: `--scene-glow-alpha` (light and `.dark`) and `--scene-haze-alpha` (light only) on `.ember-scene`,
-   `--ember-sheen-alpha` (light and `.dark`) on `.ember-sheen`. */
+   Tunable: `--scene-glow-alpha` (light and `.dark`) and `--scene-haze-alpha` (light only) on `.ember-scene`. */
 
 .ember-scene {
   --scene-measure: 72rem;
@@ -309,37 +308,6 @@
   );
 }
 
-.ember-sheen {
-  --ember-sheen-alpha: 18%;
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.dark .ember-sheen {
-  --ember-sheen-alpha: 10%;
-}
-
-.ember-sheen::after {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  z-index: -1;
-  width: 45%;
-  pointer-events: none;
-  background: linear-gradient(
-    100deg,
-    transparent,
-    color-mix(in oklch, var(--flame) var(--ember-sheen-alpha), transparent),
-    transparent
-  );
-  transform: translateX(-100%);
-}
-
 .ember-fire {
   transform-box: fill-box;
   transform-origin: 50% 100%;
@@ -439,10 +407,6 @@
     animation: ember-breath-halo 10s ease-in-out infinite;
   }
 
-  .ember-sheen::after {
-    animation: ember-sheen 12s ease-in-out -3s infinite;
-  }
-
   .ember-fire {
     animation: ember-campfire 2.6s ease-in-out infinite;
   }
@@ -493,8 +457,7 @@
 
 [data-motion='off'] :is(.ember-flicker, .ember-twinkle, .ember-coal, .ember-spark, .ember-fire, .ember-core),
 [data-motion='off'] .ember-scene *,
-[data-motion='off'] .ember-halo::before,
-[data-motion='off'] .ember-sheen::after {
+[data-motion='off'] .ember-halo::before {
   animation: none !important;
 }
 
@@ -509,8 +472,7 @@
 
 @media (forced-colors: active) {
   .ember-scene,
-  .ember-halo,
-  .ember-sheen::after {
+  .ember-halo {
     display: none;
   }
   :is(.ember-flicker, .ember-twinkle, .ember-coal, .ember-spark, .ember-fire, .ember-core) {
@@ -568,16 +530,6 @@
   100% {
     opacity: 0;
     transform: translate(var(--drift), -9rem);
-  }
-}
-
-@keyframes ember-sheen {
-  0% {
-    transform: translateX(-100%);
-  }
-  62%,
-  100% {
-    transform: translateX(225%);
   }
 }
 
