@@ -98,6 +98,29 @@ async function openLocalToday(page: Page): Promise<void> {
   await settled(page);
 }
 
+const friend = {
+  id: 7,
+  name: 'Mara',
+  asking: false,
+  checkedInToday: null,
+  muted: false,
+  shareFlame: false,
+  renamedFrom: null,
+  joinedViaMyCode: false,
+  canSendWarmth: true,
+};
+const fireside = {
+  enabled: true,
+  name: 'Nia',
+  notify: false,
+  askingUntil: null,
+  code: null,
+  friends: [friend],
+  warmth: [{ id: 5, friendId: 7, name: 'Mara', message: 'proud', sentAt: '2026-11-18T08:00:00Z' }],
+  consentVersion: '2026-11',
+  consentGiven: true,
+};
+
 const scrim = (page: Page): Locator => page.getByTestId('sheet-scrim');
 
 async function expectScrimDarkens(page: Page): Promise<void> {
@@ -136,6 +159,61 @@ test.describe('sheet scrim', () => {
     await page.getByRole('menuitem', { name: 'Note' }).click();
     await expect(page.getByRole('dialog', { name: 'Morning walk' })).toBeVisible();
     await expectScrimDarkens(page);
+  });
+});
+
+test.describe('sheets on a narrow tablet at 200% text', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, reducedMotion: 'reduce' });
+
+  async function enlargeText(page: Page): Promise<void> {
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    await settled(page);
+  }
+
+  async function expectInsideViewport(page: Page, dialog: Locator): Promise<void> {
+    const width = page.viewportSize()!.width;
+    const sheet = (await dialog.boundingBox())!;
+    const close = (await dialog.getByRole('button', { name: 'Close', exact: true }).boundingBox())!;
+    record('sheet box', `${sheet.x}..${sheet.x + sheet.width} of ${width}`);
+    expect.soft(sheet.x, 'the sheet starts inside the screen').toBeGreaterThanOrEqual(0);
+    expect
+      .soft(sheet.x + sheet.width, 'the sheet ends inside the screen')
+      .toBeLessThanOrEqual(width);
+    expect.soft(close.x, 'the close button starts inside the screen').toBeGreaterThanOrEqual(0);
+    expect
+      .soft(close.x + close.width, 'the close button ends inside the screen')
+      .toBeLessThanOrEqual(width);
+  }
+
+  test('the note sheet and its close button stay on screen', async ({ page }) => {
+    await openLocalToday(page);
+    await enlargeText(page);
+    await page.getByRole('button', { name: 'Options for Morning walk' }).click();
+    await page.getByRole('menuitem', { name: 'Note' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Morning walk' });
+    await expect(dialog).toBeVisible();
+    await settled(page);
+    await expectInsideViewport(page, dialog);
+  });
+
+  test('the send sheet and its close button stay on screen', async ({ page }) => {
+    await createWebUser(page);
+    await markTipSeen(page, 'streaks');
+    await markTipSeen(page, 'routines');
+    await page.route('**/api/fireside', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: fireside }) : route.fallback(),
+    );
+    await createHabit(page, 'Water');
+    await page.goto('/today');
+    await expect(page.getByTestId('fireside-warmth')).toBeVisible();
+    await enlargeText(page);
+    await page.getByRole('button', { name: 'Send some back' }).click();
+    const dialog = page.getByTestId('fireside-send-sheet');
+    await expect(dialog).toBeVisible();
+    await settled(page);
+    await expectInsideViewport(page, dialog);
   });
 });
 
@@ -197,30 +275,6 @@ test.describe('ghost buttons with text on touch', () => {
 test.describe('idle motion', () => {
   test.use({ reducedMotion: 'no-preference' });
 
-  const friend = {
-    id: 7,
-    name: 'Mara',
-    asking: false,
-    checkedInToday: null,
-    muted: false,
-    shareFlame: false,
-    renamedFrom: null,
-    joinedViaMyCode: false,
-    canSendWarmth: true,
-  };
-  const fireside = {
-    enabled: true,
-    name: 'Nia',
-    notify: false,
-    askingUntil: null,
-    code: null,
-    friends: [friend],
-    warmth: [
-      { id: 5, friendId: 7, name: 'Mara', message: 'proud', sentAt: '2026-11-18T08:00:00Z' },
-    ],
-    consentVersion: '2026-11',
-    consentGiven: true,
-  };
   const habits = ['Water', 'Read', 'Stretch'];
 
   interface Running {
@@ -293,10 +347,16 @@ test.describe('idle motion', () => {
   });
 
   /** The campfire's tongues settle within 22 s; only coals and the embers glow may loop. */
-  function expectSettling(list: Running[]): void {
+  function expectSettling(list: Running[], minimumFinite: number): void {
     expect(list.length, 'the fire is animated').toBeGreaterThan(0);
+    expect(
+      list.filter((a) => a.transform && !a.infinite).length,
+      'the tongues, sides and sparks are moving',
+    ).toBeGreaterThanOrEqual(minimumFinite);
     for (const animation of list.filter((a) => a.transform)) {
-      expect.soft(animation.endTime, `${animation.selector} stops moving`).toBeLessThanOrEqual(22_000);
+      expect
+        .soft(animation.endTime, `${animation.selector} stops moving`)
+        .toBeLessThanOrEqual(22_000);
     }
   }
 
@@ -310,7 +370,7 @@ test.describe('idle motion', () => {
       'kindled fire animations',
       `${list.length}, infinite ${list.filter((a) => a.infinite).length} [${describe(list)}]`,
     );
-    expectSettling(list);
+    expectSettling(list, 3);
     expect.soft(list.filter((a) => a.infinite).length).toBeLessThanOrEqual(1);
   });
 
@@ -324,7 +384,8 @@ test.describe('idle motion', () => {
       `${list.length}, infinite ${list.filter((a) => a.infinite).length} [${describe(list)}]`,
     );
     const infinite = list.filter((a) => a.infinite);
-    expect.soft(infinite.length).toBeLessThanOrEqual(2);
+    expect(list.length, 'the fire is animated').toBeGreaterThan(0);
+    expect.soft(infinite.length, 'the glow and one coal loop').toBe(2);
     const looping = infinite.filter((a) => a.transform);
     expect.soft(looping.length).toBeLessThanOrEqual(1);
     for (const animation of looping) expect.soft(animation.selector).toContain('fire-glow');
@@ -343,33 +404,63 @@ test.describe('idle motion', () => {
       'full fire animations',
       `${list.length}, infinite ${list.filter((a) => a.infinite).length} [${describe(list)}]`,
     );
-    expectSettling(list);
-    expect.soft(list.filter((a) => a.infinite).length).toBeLessThanOrEqual(2);
+    expectSettling(list, 7);
+    expect.soft(list.filter((a) => a.infinite).length).toBeLessThanOrEqual(1);
   });
 
-  test('a tab switch arrives within 450 ms', async ({ page }) => {
-    await page.clock.setFixedTime(visualNow);
-    await seedLocalMode(page);
-    await page.goto('/today');
-    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-    await settled(page);
-
-    await page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Settings', exact: true })
-      .click();
-    const ends = await page.waitForFunction(() => {
+  /** End times of every animation on the arriving blocks, polled until at least `minimumBlocks` blocks exist and one has started. */
+  async function arrivalEndTimes(page: Page, minimumBlocks = 1): Promise<number[][]> {
+    const ends = await page.waitForFunction((minimum) => {
       const main = document.querySelector('main[data-arrive]');
       if (!main) return null;
-      const timings = [...main.querySelectorAll(':scope > :last-child > *')].flatMap((block) =>
+      const blocks = [...main.querySelectorAll(':scope > :last-child > *')].map((block) =>
         block
           .getAnimations()
           .map((animation) => animation.effect!.getComputedTiming().endTime as number),
       );
-      return timings.length > 0 ? timings : null;
-    });
-    const endTimes = (await ends.jsonValue()) as number[];
-    record('arrival end times', endTimes.map((t) => `${t}ms`).join(', '));
+      return blocks.length >= minimum && blocks.some((timings) => timings.length > 0)
+        ? blocks
+        : null;
+    }, minimumBlocks);
+    return (await ends.jsonValue()) as number[][];
+  }
+
+  async function openLocalSettings(page: Page): Promise<void> {
+    await page.clock.setFixedTime(visualNow);
+    await seedLocalMode(page);
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await settled(page);
+  }
+
+  test('a tab switch arrives within 450 ms', async ({ page }) => {
+    await openLocalToday(page);
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'History', exact: true })
+      .click();
+    const blocks = await arrivalEndTimes(page);
+    const endTimes = blocks.flat();
+    record('tab switch arrival end times', endTimes.map((t) => `${t}ms`).join(', '));
+    expect(blocks.length, 'the page arrives in several blocks').toBeGreaterThanOrEqual(4);
+    for (const timings of blocks)
+      expect(timings.length, 'every block animates in').toBeGreaterThan(0);
+    expect(Math.max(...endTimes), 'the last arriving block has landed').toBeLessThanOrEqual(450);
+  });
+
+  test('a long page arrives within 450 ms however many blocks it has', async ({ page }) => {
+    await openLocalSettings(page);
+    await page.getByRole('link', { name: 'Feedback & about' }).click();
+    await page.getByRole('link', { name: "What's new" }).click();
+    await expect(page).toHaveURL(/\/whats-new$/);
+    const blocks = await arrivalEndTimes(page, 5);
+    const endTimes = blocks.flat();
+    record('long page arrival end times', endTimes.map((t) => `${t}ms`).join(', '));
+    expect(blocks.length, 'the page has more blocks than the stagger steps').toBeGreaterThanOrEqual(
+      5,
+    );
+    for (const timings of blocks)
+      expect(timings.length, 'every block animates in').toBeGreaterThan(0);
     expect(Math.max(...endTimes), 'the last arriving block has landed').toBeLessThanOrEqual(450);
   });
 });
