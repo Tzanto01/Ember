@@ -304,6 +304,7 @@ describe('LoginPage', () => {
 
     expect(screen.getByRole('heading', { name: "Ember can't be reached right now" })).toBeInTheDocument();
     expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.getByRole('link', { name: 'I need a moment' })).toHaveAttribute('href', '/moment');
     await user.click(screen.getByRole('button', { name: 'Sign in instead' }));
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toHaveFocus();

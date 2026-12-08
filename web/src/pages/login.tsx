@@ -303,6 +303,7 @@ export default function LoginPage() {
             {t('login.offline.signIn')}
           </Button>
         </div>
+        <MomentDoor variant="quiet" />
       </>
     );
   }
