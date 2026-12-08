@@ -79,7 +79,7 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-padding-top: calc(56px + env(safe-area-inset-top) + 12px);
+    scroll-padding-top: calc(56px + env(safe-area-inset-top) + var(--shell-notice, 0px) + 12px);
   }
   @media (width < 48rem) {
     html {

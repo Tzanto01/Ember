@@ -605,7 +605,7 @@ export default function SettingsPage() {
         {wide && (
           <nav
             aria-labelledby="settings-rail-label"
-            className="sticky top-[calc(56px+env(safe-area-inset-top)+1.5rem)] flex max-h-[calc(100dvh-56px-env(safe-area-inset-top)-3rem)] flex-col gap-2 overflow-y-auto"
+            className="sticky top-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+1.5rem)] flex max-h-[calc(100dvh-56px-env(safe-area-inset-top)-var(--shell-notice,0px)-3rem)] flex-col gap-2 overflow-y-auto"
           >
             <h2 id="settings-rail-label" className="px-3 text-[1rem] font-semibold">
               {t('title.settings')}

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { cardVariants } from '@/components/ui/card';
 
 /** Leaves room for the sticky header when a Settings `#address` scrolls its card or row into view. */
-export const settingsScrollMargin = 'scroll-mt-[calc(56px+env(safe-area-inset-top)+1.5rem)]';
+export const settingsScrollMargin = 'scroll-mt-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+1.5rem)]';
 
 /**
  * One Settings card: a labelled section whose `id` is its `#card-id` address and whose heading (`<id>-heading`) takes

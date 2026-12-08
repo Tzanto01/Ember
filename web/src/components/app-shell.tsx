@@ -68,6 +68,22 @@ export function AccountButton({
 }
 
 /**
+ * Publishes the height of the header's queued-changes notice as `--shell-notice` on the root element, so sticky
+ * offsets and focus scrolling that assume the 56px header stay below it. Removed with the notice.
+ */
+function publishNoticeHeight(notice: HTMLDivElement) {
+  const root = document.documentElement.style;
+  const publish = () => root.setProperty('--shell-notice', `${notice.getBoundingClientRect().height}px`);
+  publish();
+  const observer = new ResizeObserver(publish);
+  observer.observe(notice);
+  return () => {
+    observer.disconnect();
+    root.removeProperty('--shell-notice');
+  };
+}
+
+/**
  * Signed-in shell: sticky header with the brand, the main nav (top pills from `md`, a fixed bottom tab bar below)
  * and "Sign out" from `md` (Settings has it on phones), or "Sign in" in no-account mode, then the screen's guide; the ended-timer,
  * offline-queue and dropped-edit notices above the page; legal footer.
@@ -163,7 +179,7 @@ export function AppShell() {
           </div>
         </div>
         {pending > 0 && (
-          <div className={cn('mx-auto pb-2', measure, inline)}>
+          <div ref={publishNoticeHeight} className={cn('mx-auto pb-2', measure, inline)}>
             <Notice tone="info">
               {t('shell.pending', { count: pending })}
             </Notice>

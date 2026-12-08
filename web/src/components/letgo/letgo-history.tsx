@@ -305,7 +305,7 @@ export function LetGoHistory({ habit, picker }: { habit: LetGoHabit; picker: Rea
           <Legend />
         </div>
       </div>
-      <div className="flex flex-col gap-6 lg:sticky lg:top-[calc(56px+env(safe-area-inset-top)+1.5rem)]">
+      <div className="flex flex-col gap-6 lg:sticky lg:top-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+1.5rem)]">
         {openDay && openState ? (
           <motion.section
             id="day-panel"

@@ -99,7 +99,7 @@ function EndedTimer({ record, onDone }: { record: TimerRecord; onDone: (message:
     <section
       ref={root}
       aria-label={t('timer.notice.label')}
-      className="flex items-start gap-3 rounded-md border border-border bg-card px-4 py-3 text-card-foreground shadow-card [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:top-[calc(56px+env(safe-area-inset-top)+0.5rem)] [@media(min-height:36rem)]:z-[9]"
+      className="flex items-start gap-3 rounded-md border border-border bg-card px-4 py-3 text-card-foreground shadow-card [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:top-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+0.5rem)] [@media(min-height:36rem)]:z-[9]"
     >
       <Timer aria-hidden className="mt-[0.1875rem] size-[1.125rem] shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col gap-2 [overflow-wrap:anywhere] hyphens-auto">

@@ -53,6 +53,28 @@ test.describe('on a short phone screen', () => {
       checkedBox!.x + checkedBox!.width <= noticeBox!.x;
     expect(apart).toBe(true);
 
+    const focusedName = () =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        return el?.getAttribute('aria-label') ?? el?.textContent?.trim() ?? '';
+      });
+    const banner = page.getByRole('banner');
+    const focusedTopBelowHeader = async () => {
+      const header = await banner.boundingBox();
+      const focused = await page.locator(':focus').boundingBox();
+      return header !== null && focused !== null && focused.y >= header.y + header.height;
+    };
+    await expect(notice).toBeVisible();
+    let reachedTop = false;
+    for (let press = 0; press < 40 && !reachedTop; press++) {
+      await page.keyboard.press('Shift+Tab');
+      const name = await focusedName();
+      if (!/^(Edit|Options for) /.test(name)) continue;
+      await expect.poll(focusedTopBelowHeader, { message: `${name} is hidden under the header` }).toBe(true);
+      reachedTop = name === 'Edit Stretch' || name === 'Options for Stretch';
+    }
+    expect(reachedTop).toBe(true);
+
     await context.setOffline(false);
     await expect(page.getByText(/saved on this device/)).toBeHidden();
   });
