@@ -118,17 +118,16 @@ describe('LoginPage', () => {
     localStorage.clear();
   });
 
-  it('introduces Ember and links to About Ember, in German too', async () => {
-    const router = renderPage('/login', LoginPage, '/login');
+  it('introduces Ember in a line without its own About link, in German too', async () => {
+    renderPage('/login', LoginPage, '/login');
     expect(screen.getByText(/Ember is a calm companion/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('link', { name: 'About Ember' }));
-    expect(router.state.location.pathname).toBe('/about');
+    expect(screen.queryByRole('link', { name: 'About Ember' })).toBeNull();
     cleanup();
 
     await inGerman();
     renderPage('/login', LoginPage, '/login');
     expect(screen.getByText(/Ember ist ein ruhiger Begleiter/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Über Ember' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Über Ember' })).toBeNull();
   });
 
   it('puts email sign-in first and Discord after it as the secondary option', () => {

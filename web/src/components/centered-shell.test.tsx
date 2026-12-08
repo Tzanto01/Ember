@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AboutIntro } from '@/components/about-intro';
 import { arrivalWindowMs } from '@/hooks/use-arrival';
 import { CenteredShell } from './centered-shell';
 
@@ -19,6 +20,22 @@ function renderShell(path: string) {
   );
   render(<RouterProvider router={router} />);
   return router;
+}
+
+function renderAuth(path: string) {
+  const router = createMemoryRouter(
+    [
+      {
+        element: <CenteredShell variant="auth" />,
+        children: [
+          { path: 'login', element: <AboutIntro /> },
+          { path: 'signup', element: <h1>signup</h1> },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(<RouterProvider router={router} />);
 }
 
 describe('CenteredShell arrival', () => {
@@ -78,4 +95,10 @@ describe('CenteredShell footer', () => {
     expect(more.getByRole('link', { name: 'Imprint' })).toHaveAttribute('href', '/legal/imprint');
   });
 
+  it.each(['/login', '/signup'])('offers About Ember once on %s, in the footer', (path) => {
+    renderAuth(path);
+    const about = screen.getAllByRole('link', { name: 'About Ember' });
+    expect(about).toHaveLength(1);
+    expect(screen.getByRole('navigation', { name: 'More' })).toContainElement(about[0]);
+  });
 });

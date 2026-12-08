@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { localMode } from '@/lib/services';
-import { renderPage } from '@/test/test-utils';
+import { inGerman, renderPage } from '@/test/test-utils';
 import LocalStartPage from './local-start';
 
 vi.mock('@/lib/services', async () => {
@@ -11,13 +11,16 @@ vi.mock('@/lib/services', async () => {
 });
 
 describe('LocalStartPage', () => {
-  it('introduces Ember and links to About Ember', async () => {
-    const router = renderPage('/local', LocalStartPage, '/local');
+  it('introduces Ember in a line without its own About link, in German too', async () => {
+    renderPage('/local', LocalStartPage, '/local');
     expect(screen.getByText(/Ember is a calm companion/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'About Ember' })).toBeNull();
+    cleanup();
 
-    await userEvent.setup().click(screen.getByRole('link', { name: 'About Ember' }));
-
-    expect(router.state.location.pathname).toBe('/about');
+    await inGerman();
+    renderPage('/local', LocalStartPage, '/local');
+    expect(screen.getByText(/Ember ist ein ruhiger Begleiter/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Über Ember' })).toBeNull();
   });
 
   it('warns that the data stays on this device, then starts no-account mode before going to Today', async () => {
