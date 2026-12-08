@@ -61,15 +61,12 @@ describe('the tip link', () => {
     expect(document.body).not.toHaveTextContent(/spende/i);
   });
 
-  it('shows in the sideloaded beta app and stays out of the Play app', () => {
+  it.each([
+    ['the sideloaded beta app', ['EmberUpdater', 'EmberWidget']],
+    ['the Play app', ['EmberWidget']],
+  ])('stays out of %s', (_, available) => {
     env.native = true;
-    plugins.list = ['EmberUpdater', 'EmberWidget'];
-    open('/about');
-    expect(footerTip()).toBeInTheDocument();
-    expect(aboutTip()).toBeInTheDocument();
-    cleanup();
-
-    plugins.list = ['EmberWidget'];
+    plugins.list = available;
     open('/about');
     expect(footerTip()).toBeNull();
     expect(aboutTip()).toBeNull();

@@ -1,15 +1,14 @@
 import { matchPath } from 'react-router';
 import { env } from './env';
-import { updaterAvailable } from './native/updater';
 
 /** Nico's tip page. */
 export const tipJarUrl = 'https://ko-fi.com/nicowoellnitz';
 
 /**
- * Whether this build may link {@link tipJarUrl}: the web and the sideloaded beta app. Google Play forbids leading users to
- * a payment outside Play billing, so every other native build counts as Play.
+ * Whether this build may link {@link tipJarUrl}: the web only. Neither Android build links it: the app stays free of the
+ * tip, and Google Play forbids leading users to a payment outside Play billing.
  */
-export const tipJarAllowed = (): boolean => !env.native || updaterAvailable();
+export const tipJarAllowed = (): boolean => !env.native;
 
 const quietPaths = [
   '/help',
