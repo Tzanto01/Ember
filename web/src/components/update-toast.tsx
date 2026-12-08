@@ -23,7 +23,7 @@ const publishStackHeight = publishHeight('--toast-stack');
  * App-wide toasts above the bottom tab bar, each dismissible: "A new version is ready" with Reload when an update
  * waits ({@link updateReady}), and an offline note while a screen shows habits saved on this device
  * (`Http.offlineData`). While any shows, the stack's height is `--toast-stack` on the root element, so the signed-in
- * shell can keep the end of a page clear of it.
+ * shell can keep the end of a page clear of it and keyboard focus scrolls clear of it (`scroll-padding-bottom`).
  */
 export function UpdateToast() {
   const { t } = useTranslation();

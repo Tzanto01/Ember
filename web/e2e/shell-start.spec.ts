@@ -117,6 +117,26 @@ for (const { code, locale, strings } of languages) {
         record(`${at} offline note: ${toast.y - wrapper}px between the wrapper and the note`);
         expect.soft(toast.y - wrapper).toBeGreaterThanOrEqual(16);
 
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.locator('#main').focus();
+        const covered: string[] = [];
+        for (let step = 0; step < 100; step++) {
+          await page.keyboard.press('Tab');
+          const focus = await page.evaluate(() => {
+            const element = document.activeElement as HTMLElement | null;
+            if (!element || !document.getElementById('main')!.contains(element)) return null;
+            const name = element.getAttribute('aria-label') || element.textContent || element.tagName;
+            const box = element.getBoundingClientRect();
+            const field = element.matches('textarea, input');
+            return { name: name.trim().slice(0, 40), bottom: field ? Math.min(box.bottom, box.top + 32) : box.bottom };
+          });
+          if (!focus) break;
+          if (focus.bottom > toast.y + 0.5)
+            covered.push(`"${focus.name}" ends ${Math.round(focus.bottom - toast.y)}px under the note`);
+        }
+        record(`${at} Tab: ${covered.length ? covered.join(', ') : 'every focused control above the note'}`);
+        expect.soft(covered).toEqual([]);
+
         await offline.getByRole('button', { name: tr('update.dismiss') }).click();
         await expect(offline).toBeHidden();
         await scrollToEnd(page);

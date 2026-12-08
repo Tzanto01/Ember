@@ -80,10 +80,11 @@
   html {
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: calc(56px + env(safe-area-inset-top) + var(--shell-notice, 0px) + 12px);
+    scroll-padding-bottom: max(0px, calc(var(--toast-stack, -2.5rem) + 2.5rem));
   }
   @media (width < 48rem) {
     html {
-      scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom) + 12px);
+      scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom) + max(12px, calc(var(--toast-stack, -24px) + 24px)));
     }
   }
   body {
