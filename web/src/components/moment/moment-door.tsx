@@ -1,4 +1,4 @@
-import { Flame } from 'lucide-react';
+import { Wind } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
@@ -20,7 +20,7 @@ export function MomentDoor({ variant }: { variant: 'today' | 'hero' | 'quiet' })
       <Link to="/moment" className={cn(buttonVariants(), 'isolate min-h-[56px] gap-3 px-6 text-[1.125rem]')}>
         <span aria-hidden className="relative inline-flex">
           <span data-calm-hide className="ember-halo absolute -inset-2 -z-10 rounded-full opacity-50" />
-          <Flame className="ember-fire" />
+          <Wind className="ember-fire" />
         </span>
         {label}
       </Link>
@@ -41,7 +41,7 @@ export function MomentDoor({ variant }: { variant: 'today' | 'hero' | 'quiet' })
           data-calm-hide
           className="ember-halo absolute -inset-1.5 -z-10 rounded-full opacity-75 transition-opacity duration-[var(--ember-dur)] group-hover:opacity-100"
         />
-        <Flame className="ember-fire size-[18px] transition-transform duration-[var(--ember-dur)] ease-ember group-hover:-translate-y-px" />
+        <Wind className="ember-fire size-[18px] transition-transform duration-[var(--ember-dur)] ease-ember group-hover:-translate-y-px" />
       </span>
       <span className="min-w-0">{label}</span>
     </Link>
