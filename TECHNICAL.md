@@ -191,7 +191,7 @@ dotnet test
 
 `Ember.slnx` is the solution, including the ops dashboard projects under `ops/`. The tests that touch a database run on PostgreSQL, like production, and need Docker. Without Docker they are skipped locally (set `CI=true` to force them to run), except the ops tests, which always need Docker.
 
-Web (from `web/`, using Bun 1.3.14):
+Web (from `web/`, using Bun 1.4.5):
 
 | Task | Command |
 |---|---|
@@ -243,7 +243,7 @@ The `chromium` project (Desktop Chrome) runs every journey. The `phone` project 
 | Database | PostgreSQL through Npgsql and EF Core 10 (the tests use PostgreSQL 17) |
 | Web app | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, TanStack Query 5, React Router 8, Workbox 7 for the service worker |
 | Android app | Capacitor 8 around the web build |
-| Package manager and runtime | Bun 1.3.14 |
+| Package manager and runtime | Bun 1.4.5 |
 | Tests | xUnit with Testcontainers for PostgreSQL (.NET); Vitest 5 and Playwright (web) |
 | Hosting | Docker Compose, with .NET 10 and Bun images |
 
