@@ -20,3 +20,40 @@ test('a check-in made offline syncs once the browser is back online', async ({ p
     'true',
   );
 });
+
+test.describe('on a short phone screen', () => {
+  test.use({ viewport: { width: 412, height: 600 } });
+
+  test('the change saved on this device stays in view next to the row that was just checked in', async ({
+    page,
+    context,
+  }) => {
+    await createWebUser(page);
+    const names = ['Stretch', 'Water', 'Read', 'Walk', 'Journal', 'Floss'];
+    for (const name of names) await createHabit(page, name);
+    const last = page.getByRole('button', { name: 'Check in Floss for today' });
+    await last.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+    await context.setOffline(true);
+    await last.click();
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+
+    const notice = page.getByRole('banner').getByText(/saved on this device/);
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('banner').getByRole('status').filter({ hasText: /saved on this device/ })).toBeVisible();
+    const noticeBox = await notice.boundingBox();
+    const checkedBox = await last.boundingBox();
+    expect(noticeBox).not.toBeNull();
+    expect(checkedBox).not.toBeNull();
+    const apart =
+      noticeBox!.y + noticeBox!.height <= checkedBox!.y ||
+      checkedBox!.y + checkedBox!.height <= noticeBox!.y ||
+      noticeBox!.x + noticeBox!.width <= checkedBox!.x ||
+      checkedBox!.x + checkedBox!.width <= noticeBox!.x;
+    expect(apart).toBe(true);
+
+    await context.setOffline(false);
+    await expect(page.getByText(/saved on this device/)).toBeHidden();
+  });
+});

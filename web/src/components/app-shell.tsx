@@ -162,6 +162,13 @@ export function AppShell() {
             <Guide />
           </div>
         </div>
+        {pending > 0 && (
+          <div className={cn('mx-auto pb-2', measure, inline)}>
+            <Notice tone="info">
+              {t('shell.pending', { count: pending })}
+            </Notice>
+          </div>
+        )}
       </header>
       <main
         id="main"
@@ -179,11 +186,6 @@ export function AppShell() {
         {upgradeFailed && (
           <Notice tone="notice">
             <p>{t('local.upgrade.failed')}</p>
-          </Notice>
-        )}
-        {pending > 0 && (
-          <Notice tone="info">
-            {t('shell.pending', { count: pending })}
           </Notice>
         )}
         {dropped > 0 && (
