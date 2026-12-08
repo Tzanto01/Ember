@@ -32,8 +32,12 @@ function AndroidSection() {
       </Button>
       <p className="text-muted-foreground">{meta}</p>
       {sha256 && (
-        <p className="font-mono text-[0.875rem] break-all text-muted-foreground select-text">
-          {t('download.android.sha256', { sha256 })}
+        <p className="text-[0.875rem] text-muted-foreground">
+          <Trans
+            i18nKey="download.android.sha256"
+            values={{ sha256 }}
+            components={{ hash: <code className="font-mono break-all select-all" /> }}
+          />
         </p>
       )}
       <ol className="flex list-decimal flex-col gap-1 pl-5">

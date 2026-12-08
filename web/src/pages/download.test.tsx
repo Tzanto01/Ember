@@ -53,7 +53,9 @@ describe('DownloadPage', () => {
     visit(desktop);
 
     expect(await screen.findByText('Version 9.9.9-beta.1, about 4.9 MB, for Android 7 or newer.')).toBeInTheDocument();
-    expect(screen.getByText(`SHA-256 of this APK: ${'ab'.repeat(32)}`)).toBeInTheDocument();
+    const code = screen.getByRole('code');
+    expect(code).toHaveTextContent(new RegExp(`^${'ab'.repeat(32)}$`));
+    expect(code.parentElement).toHaveTextContent(`SHA-256 of this APK: ${'ab'.repeat(32)}`);
     expect(fetchMock).toHaveBeenCalledWith('/download/latest.json', expect.anything());
   });
 
