@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Quartz;
+using Quartz.Listener;
 
 namespace Ember.Tests;
 
@@ -24,6 +25,7 @@ public class IntegrationTestHostTests
         var scheduler = await host.WithScopeAsync(sp => sp.GetRequiredService<ISchedulerFactory>().GetScheduler());
         await scheduler.TriggerJob(ReminderDispatchJob.Key);
         await hold.Entered.WaitAsync(TimeSpan.FromSeconds(30));
+        scheduler.ListenerManager.AddSchedulerListener(new ReleaseOnNextTrigger(hold));
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
@@ -43,15 +45,18 @@ public class IntegrationTestHostTests
     }
 
     /// <summary>
-    /// Holds the first due-reminder query after it ran, so that run, which saw no reminder due, finishes only after the test has
-    /// written its data and asked for its own run, as a run started by the cron trigger can on a busy machine.
+    /// Holds the first due-reminder query after it ran until <see cref="Release"/>, so that run, which saw no reminder due, finishes only
+    /// after the test has written its data and asked for its own run, as a run started by the cron trigger can on a busy machine.
     /// </summary>
     private sealed class HoldFirstDueQuery : DbCommandInterceptor
     {
         private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _hits;
 
         public Task Entered => _entered.Task;
+
+        public void Release() => _released.TrySetResult();
 
         public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
             DbDataReader result, CancellationToken cancellationToken = default)
@@ -59,10 +64,20 @@ public class IntegrationTestHostTests
             if (command.CommandText.Contains("\"NextReminderUtc\" <=", StringComparison.Ordinal) && Interlocked.Increment(ref _hits) == 1)
             {
                 _entered.TrySetResult();
-                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+                await _released.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
             }
 
             return result;
+        }
+    }
+
+    /// <summary>Releases the hold once the next run is scheduled, which is the test's own.</summary>
+    private sealed class ReleaseOnNextTrigger(HoldFirstDueQuery hold) : SchedulerListenerSupport
+    {
+        public override Task JobScheduled(ITrigger trigger, CancellationToken cancellationToken = default)
+        {
+            hold.Release();
+            return Task.CompletedTask;
         }
     }
 }
