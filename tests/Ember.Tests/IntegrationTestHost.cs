@@ -156,7 +156,10 @@ public sealed class IntegrationTestHost : IAsyncDisposable
         Discord.Messages.Count.Should().BeGreaterThanOrEqualTo(expectedCount);
     }
 
-    /// <summary>Triggers <paramref name="key"/> and waits until that run has finished, however long the machine takes to get to it.</summary>
+    /// <summary>
+    /// Triggers <paramref name="key"/> and waits until that run has finished, however long the machine takes to get to it. A run
+    /// its cron trigger started meanwhile does not count: it may have looked at the data before the test wrote it.
+    /// </summary>
     public async Task RunJobAsync(JobKey key)
     {
         var scheduler = await WithScopeAsync(sp => sp.GetRequiredService<ISchedulerFactory>().GetScheduler());
@@ -164,7 +167,7 @@ public sealed class IntegrationTestHost : IAsyncDisposable
         scheduler.ListenerManager.AddJobListener(finished, KeyMatcher<JobKey>.KeyEquals(key));
         try
         {
-            await scheduler.TriggerJob(key);
+            await scheduler.TriggerJob(key, new JobDataMap { { JobFinishedListener.RunKey, finished.Name } });
             await finished.Run.WaitAsync(TimeSpan.FromSeconds(30));
         }
         finally
@@ -175,6 +178,8 @@ public sealed class IntegrationTestHost : IAsyncDisposable
 
     private sealed class JobFinishedListener : IJobListener
     {
+        public const string RunKey = "test-run";
+
         private readonly TaskCompletionSource _run = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public string Name { get; } = $"test-run-{Guid.NewGuid():N}";
@@ -187,7 +192,8 @@ public sealed class IntegrationTestHost : IAsyncDisposable
 
         public Task JobWasExecuted(IJobExecutionContext context, JobExecutionException? jobException, CancellationToken cancellationToken = default)
         {
-            _run.TrySetResult();
+            if (Equals(context.Trigger.JobDataMap.Get(RunKey), Name))
+                _run.TrySetResult();
             return Task.CompletedTask;
         }
     }
