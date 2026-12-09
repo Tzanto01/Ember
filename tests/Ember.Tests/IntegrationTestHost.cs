@@ -192,7 +192,7 @@ public sealed class IntegrationTestHost : IAsyncDisposable
 
         public Task JobWasExecuted(IJobExecutionContext context, JobExecutionException? jobException, CancellationToken cancellationToken = default)
         {
-            if (Equals(context.Trigger.JobDataMap.Get(RunKey), Name))
+            if (context.Trigger.JobDataMap.TryGetValue(RunKey, out var run) && Equals(run, Name))
                 _run.TrySetResult();
             return Task.CompletedTask;
         }
