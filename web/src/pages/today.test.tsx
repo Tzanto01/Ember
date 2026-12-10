@@ -476,6 +476,27 @@ describe('TodayPage', () => {
     expect(f.all.filter((call) => call.method === 'PUT')).toHaveLength(1);
   });
 
+  it('labels a pill slot with its own time and the slots without one by ordinal', async () => {
+    renderToday();
+    await answerLoad(f, [
+      {
+        ...habit,
+        name: 'Tablets',
+        timesPerDay: 3,
+        picture: 'pills',
+        reminderTimes: ['20:00'],
+        pillSlots: [
+          { name: '', note: '', time: null },
+          { name: '', note: '', time: '20:00' },
+        ],
+      },
+    ]);
+
+    expect(await screen.findByRole('button', { name: 'Tablets, 1st' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tablets, 8:00 PM' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tablets, 3rd' })).toBeInTheDocument();
+  });
+
   it('says a checked-in rest day is still a rest day, and returns to the plain rest line when its check-in is cleared', async () => {
     const restDone = {
       ...habit,
