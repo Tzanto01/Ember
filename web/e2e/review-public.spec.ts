@@ -110,6 +110,7 @@ for (const { code, locale, strings } of languages) {
         'offline notice',
         found,
       );
+      await visit(page, '/login?reason=unreachable', tr('unreachable.title'), 'server down', found);
       await visit(page, '/login?reason=session', tr('login.title'), 'session ended', found);
 
       await visit(page, '/signup', tr('signup.title'), 'form', found);

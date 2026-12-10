@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 const maintenance = { type: 'maintenance', title: 'Ember is resting', status: 503 };
 const noticeText = 'Ember is resting for a short update. Your check-ins are saved on this device.';
 
-const upgradeTitle = 'Application upgrade in progress, please wait';
+const upgradeTitle = 'Ember is updating';
 
 async function answerLikeTheFallback(page: Page): Promise<{ apiRequests: string[] }> {
   const apiRequests: string[] = [];

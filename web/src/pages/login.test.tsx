@@ -297,11 +297,13 @@ describe('LoginPage', () => {
     expect(exchange).toHaveBeenNthCalledWith(2, exchange.mock.calls[0][0], { code: '246810' });
   });
 
-  it('when Ember could not be reached, offers Try again instead of the form, and the form on request', async () => {
+  it('while the device is offline, says so without blaming the server, and offers Try again instead of the form, and the form on request', async () => {
     const user = userEvent.setup();
     const router = renderPage('/login', LoginPage, '/login?returnUrl=%2Fhistory&reason=offline');
 
-    expect(screen.getByRole('heading', { name: "Ember can't be reached right now" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You may be offline' })).toBeInTheDocument();
+    expect(screen.getByText("Check your connection. Your habits will be here when you're back.")).toBeInTheDocument();
+    expect(screen.queryByText(/server|can't be reached|updating/i)).toBeNull();
     expect(screen.queryByLabelText('Password')).toBeNull();
     expect(screen.getByRole('link', { name: 'I need a moment' })).toHaveAttribute('href', '/moment');
     await user.click(screen.getByRole('button', { name: 'Sign in instead' }));
@@ -314,29 +316,45 @@ describe('LoginPage', () => {
     await waitFor(() => expect(retry.state.location.pathname).toBe('/history'));
   });
 
-  it('moves focus to the new heading when the wait switches between can\'t be reached and the upgrade screen', async () => {
+  it('moves focus to the new heading when the wait switches between offline, the update and the server being down', async () => {
     const router = renderPage('/login', LoginPage, '/login?returnUrl=%2Fhistory&reason=offline');
     screen.getByRole('button', { name: 'Try again' }).focus();
 
     await act(() => router.navigate('/login?returnUrl=%2Fhistory&reason=maintenance', { replace: true }));
-    expect(screen.getByRole('heading', { name: 'Application upgrade in progress, please wait' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Ember is updating' })).toHaveFocus();
+
+    await act(() => router.navigate('/login?returnUrl=%2Fhistory&reason=unreachable', { replace: true }));
+    expect(screen.getByRole('heading', { name: "The Ember server can't be reached right now" })).toHaveFocus();
 
     await act(() => router.navigate('/login?returnUrl=%2Fhistory&reason=offline', { replace: true }));
-    expect(screen.getByRole('heading', { name: "Ember can't be reached right now" })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'You may be offline' })).toHaveFocus();
   });
 
-  it('while Ember is being upgraded, shows the upgrade screen once with the moment door and no way to sign in or retry by hand', () => {
+  it('while Ember is updating, shows the update screen once with the moment door and no way to sign in or retry by hand', () => {
     renderPage('/login', LoginPage, '/login?returnUrl=%2Fhistory&reason=maintenance');
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 1, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
-    expect(screen.getAllByText('Ember carries on by itself as soon as the upgrade is done. Your habits are safe.')).toHaveLength(1);
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for Ember to finish the upgrade');
+    expect(screen.getByRole('heading', { level: 1, name: 'Ember is updating' })).toBeInTheDocument();
+    expect(screen.getAllByText("Please be patient, it's usually back soon.")).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for the update to finish. Your habits are safe.');
     expect(screen.getByRole('link', { name: 'I need a moment' })).toHaveAttribute('href', '/moment');
     expect(screen.queryByRole('button', { name: 'Sign in instead' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.queryByLabelText('Password')).toBeNull();
-    expect(screen.queryByText(/can't be reached/)).toBeNull();
+    expect(screen.queryByText(/can't be reached|offline/)).toBeNull();
+  });
+
+  it('while the server is down, says so with the contact address and waits by itself, never that the device may be offline', () => {
+    renderPage('/login', LoginPage, '/login?returnUrl=%2Fhistory&reason=unreachable');
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: "The Ember server can't be reached right now" })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'contact@nicowoellnitz.de' })).toHaveAttribute('href', 'mailto:contact@nicowoellnitz.de');
+    expect(screen.getByRole('status')).toHaveTextContent('Ember keeps trying by itself until the server answers again.');
+    expect(screen.getByRole('link', { name: 'I need a moment' })).toHaveAttribute('href', '/moment');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.queryByText(/offline|connection|updating/i)).toBeNull();
   });
 
   it('announces a deleted account as a status', () => {

@@ -100,7 +100,7 @@ describe('router guards', () => {
 
     (await mock.next('GET', '/api/me')).fail();
 
-    expect(await screen.findByRole('heading', { name: "Ember can't be reached right now" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'You may be offline' })).toBeInTheDocument();
     expect(url(router)).toBe('/login?returnUrl=%2Ftoday&reason=offline');
     expect(mock.all.filter((call) => call.url === '/api/me')).toHaveLength(1);
   });
@@ -111,7 +111,7 @@ describe('router guards', () => {
     (await mock.next('GET', '/api/me')).fail();
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     (await mock.next('GET', '/api/me')).fail();
-    expect(await screen.findByText("Ember still can't be reached. Check your connection and try again.")).toBeInTheDocument();
+    expect(await screen.findByText('You still seem to be offline. Check your connection and try again.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     (await mock.next('GET', '/api/me')).respond(200, me);
@@ -152,7 +152,7 @@ describe('router guards', () => {
       return { status: 200, body: [] };
     };
 
-    const title = 'Application upgrade in progress, please wait';
+    const title = 'Ember is updating';
 
     beforeEach(async () => {
       await Promise.all([import('./pages/login'), import('./pages/today'), import('./pages/legal')]);
@@ -216,8 +216,40 @@ describe('router guards', () => {
       await flush(5_000);
       await serve(() => 'fail');
 
-      expect(screen.getByRole('heading', { name: "Ember can't be reached right now" })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'You may be offline' })).toBeInTheDocument();
       expect(url(router)).toBe('/login?returnUrl=%2Ftoday&reason=offline');
+    });
+
+    it('names the minutes of an update, switches to the server-down screen when the fallback says so, and keeps retrying by itself until the API answers', async () => {
+      const fallback = (body: object, retryAfter: number) => ({
+        status: 503,
+        body: { type: 'maintenance', status: 503, ...body },
+        headers: { 'X-Ember-Fallback': '1', 'Retry-After': String(retryAfter) },
+      });
+      const router = await visit('/today');
+      await flush();
+      await serve(() => fallback({ title: 'Ember is updating', reason: 'updating', minutes: 3 }, 60));
+
+      expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+      expect(screen.getByText("Please be patient, it's usually back within 3 minutes.")).toBeInTheDocument();
+
+      await flush(30_000);
+      await serve(() => fallback({ reason: 'unreachable' }, 120));
+      const down = "The Ember server can't be reached right now";
+      expect(screen.getByRole('heading', { level: 1, name: down })).toBeInTheDocument();
+      expect(url(router)).toBe('/login?returnUrl=%2Ftoday&reason=unreachable');
+      expect(screen.queryByText(/offline/)).toBeNull();
+
+      await flush(30_000);
+      await serve(() => 'fail');
+      expect(screen.getByRole('heading', { level: 1, name: down })).toBeInTheDocument();
+      expect(meCalls()).toBe(3);
+
+      await flush(20_000);
+      expect(meCalls()).toBe(4);
+      await serve(signedInAnswers);
+      expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+      expect(url(router)).toBe('/today');
     });
   });
 
