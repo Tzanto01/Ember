@@ -23,6 +23,9 @@ class LaunchEventsTest {
                 add(LaunchEvents.firstDraw(ms))
                 add(LaunchEvents.firstTouch(ms))
                 add(LaunchEvents.resumeVisual(ms))
+                add(LaunchEvents.resumeFocus(ms))
+                add(LaunchEvents.resumeTouch(ms))
+                add(LaunchEvents.resumeStop(ms))
             }
             for (crashed in listOf(true, false, null)) for (priority in listOf(0, 2, null, -1)) {
                 RendererThen.entries.forEach { add(LaunchEvents.rendererGone(crashed, priority, it)) }
@@ -45,6 +48,15 @@ class LaunchEventsTest {
         assertEquals("route_ignored reason=rejected", LaunchEvents.routeIgnored(IgnoredRoute.MOMENT_OTHER_PACKAGE))
     }
 
+    /** The same literal strings are the accepted cases of the API's `DiagnosticsVocabularyTests.The_resume_events_are_kept`. */
+    @Test
+    fun theResumeEventsHaveTheApisKeyOrder() {
+        assertEquals(
+            listOf("resume_focus ms=40", "resume_touch ms=1200", "resume_stop ms=60000"),
+            listOf(LaunchEvents.resumeFocus(40), LaunchEvents.resumeTouch(1_200), LaunchEvents.resumeStop(60_000)),
+        )
+    }
+
     companion object {
         private val LOOKOUT = Regex("""^[a-z_]{1,40}( [a-z_]{1,20}=[\w.:-]{1,40}){0,8}$""")
         private const val BOOL = "(true|false)"
@@ -58,6 +70,9 @@ class LaunchEventsTest {
             "first_draw( ms=$INT)?",
             "first_touch( ms=$INT)?",
             "resume_visual( ms=$INT)?",
+            "resume_focus( ms=$INT)?",
+            "resume_touch( ms=$INT)?",
+            "resume_stop( ms=$INT)?",
             "renderer_gone( crashed=$BOOL)?( priority=$INT)?( then=(recreate|finish|none))?",
             "route_ignored( reason=(restoring|no_bridge|from_history|rejected))?",
             "destroy( finishing=$BOOL)?( config_change=$BOOL)?",

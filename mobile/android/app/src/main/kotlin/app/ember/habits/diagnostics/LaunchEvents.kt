@@ -78,6 +78,12 @@ internal object LaunchEvents {
 
     fun resumeVisual(ms: Long) = event("resume_visual", "ms" to int(ms))
 
+    fun resumeFocus(ms: Long) = event("resume_focus", "ms" to int(ms))
+
+    fun resumeTouch(ms: Long) = event("resume_touch", "ms" to int(ms))
+
+    fun resumeStop(ms: Long) = event("resume_stop", "ms" to int(ms))
+
     fun rendererGone(crashed: Boolean?, priority: Int?, then: RendererThen) = event(
         "renderer_gone",
         "crashed" to crashed?.toString(),

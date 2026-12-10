@@ -21,6 +21,7 @@ import app.ember.habits.diagnostics.LaunchEvents
 import app.ember.habits.diagnostics.LaunchSource
 import app.ember.habits.diagnostics.RecordFile
 import app.ember.habits.diagnostics.RendererThen
+import app.ember.habits.diagnostics.ReturnWatch
 import app.ember.habits.plugin.BackupFilePlugin
 import app.ember.habits.plugin.EmberDiagnosticsPlugin
 import app.ember.habits.plugin.EmberWidgetPlugin
@@ -39,7 +40,7 @@ class MainActivity : BridgeActivity() {
     private var createdAt = 0L
     private var pageLoaded = false
     private var committed = false
-    private var returns = 0
+    private val watch = ReturnWatch()
     private var touched = false
     private val launches by lazy { RecordFile.launches(applicationContext) }
 
@@ -134,33 +135,45 @@ class MainActivity : BridgeActivity() {
     }
 
     /**
-     * On every return from the background, nudges the WebView to redraw and records when its visual state was ready,
-     * only when that took at least [SLOW_RETURN_MS] and no later return superseded it, so returns don't crowd the
-     * launch log.
+     * On every return from the background, nudges the WebView to redraw and records when its visual state was ready
+     * ([ReturnWatch]), after that frame.
      */
     override fun onRestart() {
         super.onRestart()
-        val returnedAt = SystemClock.elapsedRealtime()
-        val generation = ++returns
+        val generation = watch.returned(SystemClock.elapsedRealtime())
         val webView = bridge?.webView ?: return
         nudgeRedraw(webView) {
-            val ms = SystemClock.elapsedRealtime() - returnedAt
-            if (generation == returns && ms >= SLOW_RETURN_MS) record(LaunchEvents.resumeVisual(ms))
+            watch.visual(generation, SystemClock.elapsedRealtime())?.let { event -> webView.post { record(event) } }
         }
     }
 
+    /** Redraws the WebView on every focus gain and records a return's first one. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) bridge?.webView?.postInvalidate()
+        if (!hasFocus) return
+        bridge?.webView?.postInvalidate()
+        watch.focus(SystemClock.elapsedRealtime())?.let(::recordAfterDispatch)
     }
 
+    /** Records the activity's first touch and each return's first touch, never inside the touch dispatch. */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (!touched && event.actionMasked == MotionEvent.ACTION_DOWN) {
-            touched = true
-            val event = LaunchEvents.firstTouch(sinceCreate())
-            window.decorView.post { record(event) }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (!touched) {
+                touched = true
+                recordAfterDispatch(LaunchEvents.firstTouch(sinceCreate()))
+            }
+            watch.touch(SystemClock.elapsedRealtime())?.let(::recordAfterDispatch)
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        watch.stop(SystemClock.elapsedRealtime())?.let(::record)
+    }
+
+    private fun recordAfterDispatch(event: String) {
+        window.decorView.post { record(event) }
     }
 
     private fun sinceCreate() = SystemClock.elapsedRealtime() - createdAt
@@ -257,7 +270,6 @@ class MainActivity : BridgeActivity() {
     companion object {
         internal const val ACTION_OPEN_MOMENT = "app.ember.habits.OPEN_MOMENT"
         internal const val RENDERER_RETRY_WINDOW_MS = 30_000L
-        internal const val SLOW_RETURN_MS = 250L
         internal const val LOG_TAG = "EmberLaunch"
         private const val MAX_LOGGED_LENGTH = 120
 

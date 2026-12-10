@@ -416,7 +416,37 @@ class MainActivityTest {
             app.pause().stop()
         }
 
-        assertEquals(listOf("resume_visual ms=450"), events().filter { it.startsWith("resume_visual") })
+        assertEquals(listOf("resume_visual ms=450", "resume_visual ms=220"), events().filter { it.startsWith("resume_visual") })
+    }
+
+    @Test
+    fun aReturnRecordsItsFirstFocusTouchAndStopOnceAndTheColdFirstTouchStaysOnce() {
+        val app = start(launcher()).start().resume().visible()
+        val activity = app.get()
+        touchDown(activity)
+        app.pause().stop()
+
+        app.restart()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(100))
+        app.start().resume()
+        repeat(2) { activity.onWindowFocusChanged(true) }
+        ShadowSystemClock.advanceBy(Duration.ofMillis(400))
+        repeat(2) { touchDown(activity) }
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1_500))
+        app.pause().stop()
+
+        val events = events()
+        assertEquals(1, events.count { it.startsWith("first_touch") })
+        assertEquals(
+            listOf("resume_focus ms=100", "resume_touch ms=500", "resume_stop ms=2000"),
+            events.filter { it.startsWith("resume_") && !it.startsWith("resume_visual") },
+        )
+    }
+
+    /** A finger goes down on [activity], and the main thread then runs what that scheduled. */
+    private fun touchDown(activity: MainActivity) {
+        activity.dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 123f, 456f, 0))
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     @Test
