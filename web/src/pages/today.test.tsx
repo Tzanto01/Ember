@@ -1569,7 +1569,7 @@ describe('TodayPage habit notes', () => {
 
       expect(
         await within(dialog).findByText(
-          "Ember can't be reached right now. Check your connection and try again.",
+          "The Ember server can't be reached right now. Please try again in a little while.",
         ),
       ).toBeInTheDocument();
       expect(within(dialog).getByText('Note offers are still on')).toBeInTheDocument();
