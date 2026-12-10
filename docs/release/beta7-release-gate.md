@@ -6,7 +6,9 @@ Why two parts: a released APK has its server address built in (`env.apiBase` is 
 
 ## Release-order rule
 
-Publish the APK (`latest.json`) before or together with the server deploy, never after, and keep `Ember:Android:MinVersion` where it is in beta.7. Apps from before beta.7 check the manifest only once on their update screen; without a raised minimum they get the in-app offer through the update banner, which checks again on every return to the app.
+A release that raises `Ember:Android:MinVersion` publishes the APK (`latest.json`) before or together with that server deploy, never after: apps from before beta.7 check the manifest only once on their update screen.
+
+Beta.7 keeps the minimum, so old apps get the in-app offer through the update banner, which checks again on every return to the app. Its order is the other way round: deploy the API first, then publish the APK, because a beta.7 app's technical report carries events (contract v1.38) that a beta.6.1 server refuses. [beta7-release.md](beta7-release.md) has the steps.
 
 ## Part 1: staging, before the go
 
@@ -17,7 +19,7 @@ Publish the APK (`latest.json`) before or together with the server deploy, never
    - Flavor `beta`, build type `release`, through `assembleBetaRelease` (as shipped).
    - Signed with the homeserver's Android debug key (`~/.android/debug.keystore`, alias `androiddebugkey`, the well-known debug password read from a temporary file), passed through the same `ORG_GRADLE_PROJECT_emberUpload*` properties. Never the beta release key, so these APKs can never install over a real Ember.
    - **Old:** the outgoing release SHA (beta.6.1, `02571f32`) with `-PemberVersionCode=14 -PemberVersionName=0.10.0-beta.6.1`. Both must match the production `latest.json`; re-read it before building.
-   - **Candidate:** the beta.7 SHA with `-PemberVersionCode=15 -PemberVersionName=0.10.0-beta.7`, always above the old one. Both properties are required: `build.gradle` defaults to 13 and `0.10.0-beta.6`.
+   - **Candidate:** the beta.7 SHA with `-PemberVersionCode=15 -PemberVersionName=0.10.0-beta.7`, always above the old one. Pass both properties for both builds: `build.gradle` defaults to the newest release (15 and `0.10.0-beta.7`), which is wrong for the old one.
    - `nice -n 15`, Gradle `--max-workers=2`.
    - Check each APK's signer with `apksigner verify --print-certs`: expect the debug certificate (compare its SHA-256 with `keytool -list -v` on the debug keystore), never the beta release certificate. Remove the build folders after.
 
@@ -33,4 +35,4 @@ Publish the APK (`latest.json`) before or together with the server deploy, never
 
 6. **Real outgoing APK**, after step 5 passes. On a phone with the real outgoing release APK (the maintainer's), force-stop Ember first, then open it. It gets the in-app offer and installs beta.7. This is the only check with the real artifact.
 
-7. **Native maintenance check** (the native half of the "upgrade in progress" screen). Before the release, Hosting confirms that the fallback Worker's CORS preflight allows `X-Ember-Client` (its Worker test lists it); without that, the app's preflight fails during a deploy and it shows "can't be reached" instead. During the deploy, the phone from step 6, opened cold, shows "Application upgrade in progress, please wait", not "Ember can't be reached".
+7. **Native maintenance check** (the native half of the "upgrade in progress" screen). Before the release, Hosting confirms that the fallback Worker's CORS preflight allows `X-Ember-Client` (its Worker test lists it); without that, the app's preflight fails during a deploy and it shows "can't be reached" instead. During a deploy, a phone with beta.7 or later, opened cold, shows "Application upgrade in progress, please wait", not "Ember can't be reached". Beta.7 is the first app with this screen, so during the beta.7 deploy itself no phone can show it: check it on staging in Part 1 with the candidate installed and the staging maintenance 503 on, or at the next production deploy.
