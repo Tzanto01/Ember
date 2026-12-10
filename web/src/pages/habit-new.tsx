@@ -181,7 +181,7 @@ export default function HabitNewPage() {
     if (form.pictureOfferAnswered) body.pictureOfferAnswered = true;
     if (value.weeklyTarget !== null) body.weeklyTarget = value.weeklyTarget;
     if (reminders && localPhone) body.reminderChannels = phoneOn ? ['mobile'] : [];
-    if (times.length && !value.pillSlots) body.reminderTimes = times;
+    if (times.length || value.pillSlots) body.reminderTimes = times;
     submitting.current = true;
     setProblem(null);
     create.mutate({

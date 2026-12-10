@@ -111,6 +111,34 @@ public class PillSlotTimesApiTests(PostgresFixture postgres) : ApiTestBase(postg
     }
 
     [DockerFact]
+    public async Task Slots_sent_with_the_reminder_times_they_give_are_accepted_on_every_editor_path()
+    {
+        var user = await Host.SignedInAsync();
+        var untimed = await CreateAsync(user, $$"""{ {{Pills}}, "timesPerDay": 2, "pillSlots": [{ "name": "Morning", "time": null }, { "time": null }], "reminderTimes": [] }""");
+        (await ShapeAsync(await user.Get(untimed))).Should().Be(("""[{"name":"Morning","note":"","time":null}]""", "[]"));
+
+        var url = await CreateAsync(user, """{ "name": "Vitamins", "frequency": "daily", "timesPerDay": 3, "reminderTimes": ["08:00"] }""");
+        (await ShapeAsync(await user.Patch(url, Body("""
+            { "picture": "pills", "pillSlots": [{ "time": "08:00" }, { "time": null }, { "time": null }], "reminderTimes": ["08:00"] }
+            """)))).Should().Be(("""[{"name":"","note":"","time":"08:00"}]""", """["08:00"]"""));
+        (await ShapeAsync(await user.Patch(url, Body("""
+            { "pillSlots": [{ "time": "08:00" }, { "time": "13:00" }, { "name": "Bedtime", "time": "21:00" }], "reminderTimes": ["08:00", "13:00", "21:00"] }
+            """)))).Should().Be((
+            """[{"name":"","note":"","time":"08:00"},{"name":"","note":"","time":"13:00"},{"name":"Bedtime","note":"","time":"21:00"}]""",
+            """["08:00","13:00","21:00"]"""));
+        (await ShapeAsync(await user.Patch(url, Body("""
+            { "timesPerDay": 2, "pillSlots": [{ "time": "08:00" }, { "time": "13:00" }, { "name": "Bedtime", "time": null }], "reminderTimes": ["08:00", "13:00"] }
+            """)))).Should().Be((
+            """[{"name":"","note":"","time":"08:00"},{"name":"","note":"","time":"13:00"},{"name":"Bedtime","note":"","time":null}]""",
+            """["08:00","13:00"]"""));
+        (await ShapeAsync(await user.Patch(url, Body("""
+            { "pillSlots": [{ "time": null }, { "time": null }, { "name": "Bedtime", "time": null }], "reminderTimes": [] }
+            """)))).Should().Be((
+            """[{"name":"","note":"","time":null},{"name":"","note":"","time":null},{"name":"Bedtime","note":"","time":null}]""", "[]"));
+        (await NextReminderAsync(url)).Should().BeNull();
+    }
+
+    [DockerFact]
     public async Task A_beta_6_1_create_with_reminder_times_and_untimed_slots_gets_the_times_from_the_top()
     {
         var user = await Host.SignedInAsync();

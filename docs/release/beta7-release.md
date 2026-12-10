@@ -277,7 +277,7 @@ Nico's go. Nothing to restore in the database: the pill slot migration stays app
    ```
    Expected: `fallback app synced: assets/index-….js`, so the Worker's copy of the web app is beta.6.1's again. This also takes ASP.NET Core back to the version with the DoS issue; prefer a forward fix when the problem allows it.
 2. **The APK, only if it was published and is itself the problem.** The hosting thread copies `~/ember-cutover/latest-beta6.1.json` back to `latest.json` and `ember-beta-0.10.0-beta.6.1.apk` to the `ember-beta.apk` alias, then runs `tools/deploy-ember-fallback.sh` (as in `beta6-cutover.md` 10.2, step 7). Phones that installed beta.7 keep it: Android can't go down a versionCode.
-3. **Who is affected.** Beta.7 phones keep working against beta.6.1, except "Send" on the technical report, which the old API refuses (400) because of the new events. Browsers on the beta.7 bundle keep working (`web/0.10.0-beta.7` is above the minimum).
+3. **Who is affected.** Beta.7 phones keep working against beta.6.1, except "Send" on the technical report, which the old API refuses (400) because of the new events. Browsers on the beta.7 bundle keep working (`web/0.10.0-beta.7` is above the minimum). A pill box saved or created on a beta.7 phone or browser sends its slots together with the reminder times they give, so the old API reminds at the slot times (clearing every slot time stops the reminders). The old API drops the slot times themselves, so such a habit's slots show their times again only after the roll forward, placed from the top by the read rule and "Pill slot times SQL" as for a beta.6.1 slot name edit above.
 4. **Verify.**
    ```bash
    curl -fsS http://127.0.0.1:5080/health; echo " rc=$?"

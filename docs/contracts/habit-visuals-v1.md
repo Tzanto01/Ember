@@ -169,7 +169,7 @@ Storage: the `PillSlots` jsonb entries gain `"time": "HH:mm"`, left out when nul
 
 Export and import (format stays v3): each `pillSlots` entry has `time` when set. The export writes the slots as the reminder times say, so a file's slot times always match its `reminderTimes`. A habit whose slots have no time but whose `reminderTimes` are not empty (files from before v1.39) gets its reminder times on its slots from the top on import, exactly as the migration does, so the re-import check compares equal.
 
-Web: `PillSlot` gains `time?: string | null`. The editor sends every check-in row with a `time` key and never sends `reminderTimes` for a pills habit; Today labels a slot by its name, then its own time, then its ordinal. The local store keeps the same rules (`lib/local/picture-rules.ts`), checked against `fixtures/pictures-v1.json` `pillSlotWriteCases` by both Core and the client.
+Web: `PillSlot` gains `time?: string | null`. The editor sends every check-in row with a `time` key, and with the slots always the `reminderTimes` they give (`[]` for none), so a server from before v1.39, which ignores `time`, still reminds at the slot times; Today labels a slot by its name, then its own time, then its ordinal. The local store keeps the same rules (`lib/local/picture-rules.ts`), checked against `fixtures/pictures-v1.json` `pillSlotWriteCases` by both Core and the client.
 
 ## Other places that carry the fields
 

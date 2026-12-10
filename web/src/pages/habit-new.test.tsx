@@ -322,11 +322,11 @@ describe('HabitNewPage', () => {
             { name: '', note: '', time: '20:00' },
             { name: 'Bedtime', note: 'Vitamin D', time: null },
           ],
+          reminderTimes: ['20:00'],
         });
-        expect(body).not.toHaveProperty('reminderTimes');
       });
 
-      it('sends one row per check-in with a null time when nothing is typed', async () => {
+      it('sends one row per check-in with a null time and no reminder times when nothing is typed', async () => {
         const { user, fetch } = await start('Take vitamins');
         await user.selectOptions(screen.getByLabelText('Times a day'), '2');
         await pillsOn(user);
@@ -338,8 +338,8 @@ describe('HabitNewPage', () => {
             { name: '', note: '', time: null },
             { name: '', note: '', time: null },
           ],
+          reminderTimes: [],
         });
-        expect(body).not.toHaveProperty('reminderTimes');
       });
 
       it('moves the reminder times onto the slots when switched on, and back when switched off', async () => {
@@ -424,8 +424,8 @@ describe('HabitNewPage', () => {
           picture: 'pills',
           pictureOfferAnswered: true,
           pillSlots: [{ name: '', note: '', time: '09:00' }],
+          reminderTimes: ['09:00'],
         });
-        expect(body).not.toHaveProperty('reminderTimes');
       });
 
       it('stops a name at 24 characters and flags a note over 80', async () => {
@@ -735,6 +735,7 @@ describe('HabitNewPage', () => {
         timesPerDay: 1,
         picture: 'pills',
         pillSlots: [{ name: '', note: '', time: '08:00' }],
+        reminderTimes: ['08:00'],
       });
       expect(subscribe).toHaveBeenCalledTimes(1);
     });
@@ -781,8 +782,8 @@ describe('HabitNewPage', () => {
       expect(body).toMatchObject({
         reminderChannels: [],
         pillSlots: [{ name: '', note: '', time: null }],
+        reminderTimes: [],
       });
-      expect(body).not.toHaveProperty('reminderTimes');
     });
 
     it('offers no slot times without an account on the web, keeping the names', async () => {
@@ -801,6 +802,7 @@ describe('HabitNewPage', () => {
 
       expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
         pillSlots: [{ name: 'Morning', note: '', time: null }],
+        reminderTimes: [],
       });
     });
   });

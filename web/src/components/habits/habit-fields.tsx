@@ -253,8 +253,8 @@ export function setsReminderTimes(body: Pick<HabitPatch, 'reminderTimes' | 'pill
 
 /**
  * The `PATCH /api/habits/{id}` body that brings `habit` to `form`: only the changed fields, empty when nothing changed.
- * A pill box sends its slots with their times whenever they changed or the picture becomes pills, and never
- * `reminderTimes`.
+ * A pill box sends its slots with their times whenever they changed or the picture becomes pills, together with the
+ * `reminderTimes` they give, so a server from before slot times keeps the same reminders.
  */
 export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSystem): HabitPatch {
   const value = habitFormValue(form, units);
@@ -286,9 +286,13 @@ export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSys
     (patch.picture ||
       JSON.stringify(normalizePillSlots(value.pillSlots)) !==
         JSON.stringify(normalizePillSlots(saved.pillSlots)))
-  )
+  ) {
     patch.pillSlots = value.pillSlots;
-  if (value.picture !== 'pills' && value.reminderTimes.join() !== reminderTimesOf(habit).join())
+    patch.reminderTimes = value.reminderTimes;
+  } else if (
+    value.picture !== 'pills' &&
+    value.reminderTimes.join() !== reminderTimesOf(habit).join()
+  )
     patch.reminderTimes = value.reminderTimes;
   return patch;
 }

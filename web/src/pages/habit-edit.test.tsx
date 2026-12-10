@@ -162,7 +162,10 @@ describe('HabitEditPage', () => {
 
     const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
     expect(subscribe).toHaveBeenCalledTimes(1);
-    expect(patch.body).toEqual({ pillSlots: [{ name: '', note: '', time: '07:00' }] });
+    expect(patch.body).toEqual({
+      pillSlots: [{ name: '', note: '', time: '07:00' }],
+      reminderTimes: ['07:00'],
+    });
   });
 
   it('sends a changed timer length, clears an emptied one, and leaves it out when unchanged', async () => {
@@ -307,6 +310,7 @@ describe('HabitEditPage', () => {
             { name: 'Morning', note: 'Vitamin D', time: '08:00' },
             { name: 'Evening', note: '', time: null },
           ],
+          reminderTimes: ['08:00'],
         });
 
         setTime('2nd', '20:00');
@@ -321,10 +325,11 @@ describe('HabitEditPage', () => {
             { name: 'Morning', note: 'Vitamin D', time: '08:00' },
             { name: 'Evening', note: '', time: '20:00' },
           ],
+          reminderTimes: ['08:00', '20:00'],
         });
       });
 
-      it('sends the rows with no time when every time is cleared', async () => {
+      it('sends the rows with no time and no reminder times when every time is cleared', async () => {
         const { save } = await open(pills);
         setTime('1st', '');
         expect(
@@ -339,6 +344,7 @@ describe('HabitEditPage', () => {
             { name: 'Morning', note: 'Vitamin D', time: null },
             { name: '', note: '', time: null },
           ],
+          reminderTimes: [],
         });
       });
 
