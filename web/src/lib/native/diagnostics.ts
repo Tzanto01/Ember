@@ -43,9 +43,11 @@ export interface DiagnosticsBody {
 
 /**
  * Why sending a report failed: 429, a 400 `clock` (a time outside the server's window, so the phone's clock is off),
- * any other 400 or 413, 503, no connection, anything else.
+ * any other 400 or 413, a 503 from the server, the device being offline, no answer or the maintenance fallback's
+ * answer, anything else.
  */
-export type DiagnosticsFailure = 'rateLimited' | 'clock' | 'refused' | 'busy' | 'unreachable' | 'failed';
+export type DiagnosticsFailure =
+  'rateLimited' | 'clock' | 'refused' | 'busy' | 'offline' | 'unreachable' | 'failed';
 
 /** A failed {@link sendDiagnostics}, with its {@link DiagnosticsFailure} kind. */
 export class DiagnosticsError extends Error {
@@ -126,7 +128,7 @@ function failureOf(status: number, body: unknown): DiagnosticsFailure {
   if (status === 429) return 'rateLimited';
   if (status === 400 && toApiError(status, body).problem?.errors?.['clock']) return 'clock';
   if (status === 400 || status === 413) return 'refused';
-  if (status === 503) return 'busy';
+  if (status === 503) return toApiError(status, body).maintenance ? 'unreachable' : 'busy';
   return 'failed';
 }
 
@@ -154,7 +156,7 @@ export async function sendDiagnostics(device: DeviceDiagnostics): Promise<string
       signal: AbortSignal.timeout(requestTimeoutMs),
     });
   } catch {
-    throw new DiagnosticsError('unreachable');
+    throw new DiagnosticsError(navigator.onLine ? 'unreachable' : 'offline');
   }
   const answer: unknown = await response.json().catch(() => null);
   if (response.status !== 201) throw new DiagnosticsError(failureOf(response.status, answer));

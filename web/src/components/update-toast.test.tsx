@@ -50,11 +50,23 @@ describe('UpdateToast', () => {
     expect(stack()).toBe('');
   });
 
-  it('says the habits on screen come from this device while offline', () => {
+  it("says the habits on screen come from this device, because the device is offline or the server can't be reached", () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     render(<UpdateToast />);
 
     act(() => http.offlineData.set(true));
-    expect(screen.getByRole('status')).toHaveTextContent("You're offline, so this is what Ember saved on this device.");
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "You're offline, so this is what Ember saved on this device.",
+    );
+
+    online.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Ember can't reach its server right now, so this is what it saved on this device.",
+    );
+    expect(screen.getByRole('status')).not.toHaveTextContent(/offline/);
 
     act(() => http.offlineData.set(false));
     expect(screen.queryByRole('status')).toBeNull();
