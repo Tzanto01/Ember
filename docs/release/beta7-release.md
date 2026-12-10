@@ -9,6 +9,7 @@ Placeholders:
 - `<hosting repo>`: Hosting's checkout on the homeserver.
 - `<production origin>`: the public origin every released APK is built for (`ORIGIN` of the production lane in `<hosting repo>/tools/publish-ember-apk.sh`).
 - `<staging origin>`: the tailnet-only staging origin that serves both `/api/*` and `/download/` (`ORIGIN` of the staging lane in the same script; Hosting's README, "Ember staging and auto-deploy").
+- `<shim>`: the Ember deploy shim the autodeploy uses (`SHIM` in `<hosting repo>/tools/ember-autodeploy.sh`).
 - `REPO`: the GitHub URL of this repository, read from the autodeploy clone: `REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)`.
 
 Owners:
@@ -69,23 +70,43 @@ The gate's old rule "publish the APK before or together with the server deploy" 
 
 ## Part 1: push test (staging)
 
-### 1.1 Migrate staging before its new API serves
+### 1.1 Rehearse the production stop on staging and time it
 
-Owner: runner, under "push test". The staging autodeploy starts the new API first and migrates after it (`ember-autodeploy.sh`: the shim's `docker compose up -d --build`, then `--migrate-only`, then an API restart), so the new API would serve the old schema in between. Migrate staging with the release's own image first, with the staging API stopped:
+Owner: runner, under "push test". Staging is deployed the way 2.4 deploys production, before `test` moves, and the outage is timed from the stop until the API answers `/health`. Two reasons: the staging autodeploy would start the new API first and migrate after it (`ember-autodeploy.sh`: the shim's `docker compose up -d --build`, then `--migrate-only`, then an API restart), so the new API would serve the old schema in between; and the Worker tells users an update "usually" takes `minutes` (1 today), a value measured on deploys that never stopped the old containers.
+
+Run each block in one shell, line by line, and stop at the first line that fails.
+
+**Before the stop** (staging still serves). This clones the release, builds the migrator image and warms the Docker build cache for the API and bot images, so the stop doesn't wait for them:
 
 ```bash
 REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
-work=$(mktemp -d)
+work=$(mktemp -d) && mkdir -p "$work/.tmp"
 git clone -q "$REPO" "$work/src" && git -C "$work/src" checkout -q <release SHA>
-nice -n 15 docker build -q -f "$work/src/docker/bot.Dockerfile" -t ember-migrate:staging "$work/src" >/dev/null
+short=$(git -C "$work/src" rev-parse HEAD | cut -c1-7)
+nice -n 15 docker build -q -f "$work/src/docker/bot.Dockerfile" -t ember-migrate:staging "$work/src"
+nice -n 15 docker build -q -f "$work/src/docker/api.Dockerfile" "$work/src" >/dev/null
 printf 'services:\n  ember:\n    image: ember-migrate:staging\n    pull_policy: never\n' > "$work/migrate.yml"
-cd ~/ember-staging
-docker compose --profile api stop api
+cp <shim> "$work/src/deploy.ps1"
+```
+
+**The stop** (timed). Staging runs no bot and no Lookout sender, so only the API stops; it takes no dump (synthetic data):
+
+```bash
+t0=$(date +%s)
+cd ~/ember-staging && docker compose --profile api stop api
 docker compose -p ember-staging-migrate -f docker-compose.yml -f docker-compose.override.yml -f "$work/migrate.yml" run --rm --no-deps ember --migrate-only
+cd "$work/src" && EMBER_REMOTE_PATH="$HOME/ember-staging" TEMP="$work/.tmp" WORKSPACE_ROOT="$HOME/Workspace" DOTNET_hostBuilder__reloadConfigOnChange=false DOTNET_USE_POLLING_FILE_WATCHER=1 nice -n 15 pwsh -NoProfile -File ./deploy.ps1 -SkipTests
+until curl -fsS http://127.0.0.1:5081/health >/dev/null 2>&1; do sleep 2; done; echo "staging outage $(( $(date +%s) - t0 )) s"
+```
+
+**After:**
+
+```bash
+echo "$short" > ~/ember-staging/DEPLOYED_SHA
 docker rmi -f ember-migrate:staging >/dev/null; rm -rf "$work"
 ```
 
-Expected: the migrator applies #28's migration and exits 0. Staging runs no bot, so only the API stops. If the migrator fails, run `docker compose --profile api start api` (staging keeps the old version on the old schema), stop and give the output to Nico. Then [#28's staging checks](#pill-slot-times-28) before the migration, if it names any.
+Expected: the migrator applies #28's migration, the shim ends with `deploy complete`, and a `staging outage <n> s` line. Write `<n>` into the release log; Part 2 needs it (2.0). The window holds the migration, the engine's remote test run (`-SkipTests` skips only its local tests; CI ran both on `<release SHA>`), the extract, the image build from the warm cache and the container start. Production adds the dump and the bot and Lookout sender restarts. If the migrator fails, run `docker compose --profile api start api` in `~/ember-staging` (the old version on the unchanged schema) and stop. If the shim fails after the migration, read [#28's section](#pill-slot-times-28) before starting the old API on the new schema, and give Nico the output. Then [#28's staging checks](#pill-slot-times-28), if it names any.
 
 ### 1.2 Push test
 
@@ -99,21 +120,18 @@ git push origin <release SHA>:refs/heads/test
 
 Expected: `fast-forward`, and a plain push (never a force push). The staging autodeploy skips any commit that is not a descendant of the live staging SHA (`cat ~/ember-staging/DEPLOYED_SHA`).
 
-### 1.3 Staging deploys
+### 1.3 The autodeploy takes the SHA as live
 
-`ember-autodeploy.timer` checks every 2 minutes. It deploys `origin/test` to `~/ember-staging` (which starts the new API), then runs `--migrate-only` (nothing left after 1.1) and restarts the API.
+`ember-autodeploy.timer` checks every 2 minutes. Since `~/ember-staging/DEPLOYED_SHA` already names `<release SHA>` (1.1), it records the SHA as tried and deploys nothing:
 
 ```bash
-short=$(git rev-parse <release SHA> | cut -c1-7)
-for i in $(seq 60); do
-  [ "$(cat ~/ember-staging/DEPLOYED_SHA 2>/dev/null)" = "$short" ] && break
-  grep -qE "staging: (FAILED|skip|checkout) $short" ~/ember-autodeploy/logs/autodeploy.log && break
-  sleep 30
-done
-tail -3 ~/ember-autodeploy/logs/autodeploy.log
+sha=$(git rev-parse <release SHA>); short=${sha:0:7}
+for i in $(seq 10); do [ "$(cat ~/ember-autodeploy/staging.tried 2>/dev/null)" = "$sha" ] && break; sleep 30; done
+cat ~/ember-autodeploy/staging.tried
+grep -E "staging: .*$short" ~/ember-autodeploy/logs/autodeploy.log | tail -3
 ```
 
-Expected: `staging: live <short SHA>` (the loop gives up after 30 minutes). On `staging: FAILED`, read `~/ember-autodeploy/logs/staging-<short SHA>.log`; the shim leaves the previous containers, so start the stopped API (`cd ~/ember-staging && docker compose --profile api start api`) and stop. On `skip` (not a descendant of the live staging SHA) or `checkout ... failed`, stop and ask Nico.
+Expected: the full `<release SHA>`, and no `staging: deploying <short SHA>` line. A `deploying` line means 1.1's `DEPLOYED_SHA` didn't match; then wait for `staging: live <short SHA>` (it migrates nothing more) and check 1.4. On `skip` or `checkout ... failed`, stop and ask Nico.
 
 ### 1.4 Check the staging API
 
@@ -248,6 +266,8 @@ Owner: Hosting, under Nico's production go (one approval, part of this go). It r
 
 Expected: `{"updating":false}`. On anything else, stop before 2.1 and give Nico the output. Beta.7 also works with the old Worker: a maintenance answer without `reason` reads as an update.
 
+**The minutes users see.** While the flag is on, the app says the update is "usually back within `minutes`", the Worker constant `UPDATE_MINUTES` (1 today). If the staging outage from 1.1 was above about 60 s, Hosting first sets `UPDATE_MINUTES` to the production estimate in whole minutes, rounded up: the staging outage plus the dump and the bot restart (seconds at today's data size), then deploys the Worker. It is a Worker constant, so no app release is needed.
+
 ### 2.1 Save the current manifest
 
 ```bash
@@ -282,49 +302,56 @@ Expected: `flag absent` (otherwise the timer deploys `main` at once; stop and as
 
 ### 2.4 Maintenance stop, migrate, deploy
 
-Owner: Nico runs it (the auto-mode classifier refuses production deploys from an agent).
+Owner: Nico runs it (the auto-mode classifier refuses production deploys from an agent). Run the three blocks in one shell, line by line, and stop at the first line that fails.
 
-First check that the release script will accept the SHA, so nothing stops for a script that refuses at once:
+The same steps as `tools/ember-release.sh` and the autodeploy, in the same order, with one change: the slow parts that don't need the database quiet run before the stop. The release script can't do that today (it stops nothing, and its deploy runs the bot tests and builds the images inside the window); see [Requests to Hosting](#requests-to-hosting). Once Hosting ships them, this section goes back to one script call.
+
+**Before the stop** (production still serves). This checks that `main` is the release, clones it, builds the migrator image and warms the Docker build cache for the API and bot images:
 
 ```bash
 git -C ~/ember-autodeploy/src fetch -q origin '+refs/heads/main:refs/remotes/origin/main'
-[ "$(git -C ~/ember-autodeploy/src rev-parse origin/main)" = "$(git -C ~/ember-autodeploy/src rev-parse <release SHA>)" ] && echo "main is the release"
+sha=$(git -C ~/ember-autodeploy/src rev-parse origin/main); short=${sha:0:7}
+[ "$sha" = "$(git -C ~/ember-autodeploy/src rev-parse <release SHA>)" ] && echo "main is the release"
+REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
+work=$(mktemp -d) && mkdir -p "$work/.tmp"
+git clone -q "$REPO" "$work/src" && git -C "$work/src" checkout -q "$sha"
+nice -n 15 docker build -q -f "$work/src/docker/bot.Dockerfile" -t "ember-migrate:$short" "$work/src"
+nice -n 15 docker build -q -f "$work/src/docker/api.Dockerfile" "$work/src" >/dev/null
+printf 'services:\n  ember:\n    image: ember-migrate:%s\n    pull_policy: never\n' "$short" > "$work/migrate.yml"
+cp <shim> "$work/src/deploy.ps1"
 ```
 
-Expected: `main is the release`. Otherwise stop: 2.3 has not landed.
+Expected: `main is the release` (otherwise stop: 2.3 has not landed), then two image ids.
 
-Set the update flag, so phones say "Ember is updating" instead of "can't be reached" while the bot and API are stopped. Then stop the old bot, API and Lookout sender, so nothing writes after the dump and no old code runs on the new schema:
+**The stop** (timed). The update flag goes on first, so phones say "Ember is updating" instead of "can't be reached". The old bot, API and Lookout sender stop before the dump, so nothing writes after it and no old code runs on the new schema:
 
 ```bash
-cd <hosting repo> && tools/ember-updating.sh on
-cd ~/ember
-docker compose --profile api --profile lookout stop ember api lookout-sender
+t0=$(date +%s)
+(cd <hosting repo> && tools/ember-updating.sh on)
+cd ~/ember && docker compose --profile api --profile lookout stop ember api lookout-sender
 docker compose --profile api --profile lookout ps --status running --services ember api lookout-sender
+dump=~/backups/ember/emberdb-$(date +%Y%m%d-%H%M)-pre-release-$short.dump
+docker exec homeserver-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc --exclude-table-data="$1" emberdb' sh 'public."LookoutDiagnostics"' > "$dump" && ls -l "$dump"
+docker compose -p ember-migrate -f docker-compose.yml -f docker-compose.override.yml -f "$work/migrate.yml" run --rm --no-deps ember --migrate-only
+cd "$work/src" && EMBER_REMOTE_PATH="$HOME/ember" TEMP="$work/.tmp" WORKSPACE_ROOT="$HOME/Workspace" DOTNET_hostBuilder__reloadConfigOnChange=false DOTNET_USE_POLLING_FILE_WATCHER=1 nice -n 15 pwsh -NoProfile -File ./deploy.ps1 -SkipTests
+until curl -fsS http://127.0.0.1:5080/health >/dev/null 2>&1; do sleep 2; done; echo "production outage $(( $(date +%s) - t0 )) s"
 ```
 
-Expected: `updating flag on`, then no output from `ps`. The flag expires by itself after 30 minutes.
+Expected: `updating flag on`; no output from `ps`; a non-empty dump (the one from before the migration); the migrator applies #28's migration; the shim ends with `deploy complete` (its `docker compose up -d --build` starts the new bot, API and Lookout sender); a `production outage <n> s` line close to 1.1's. The flag expires by itself after 30 minutes.
 
-Then the release script, which dumps, migrates with the release's own bot image, and deploys:
+**After:**
 
 ```bash
-cd <hosting repo>
-tools/ember-release.sh <release SHA>
+echo "$short" > ~/ember/DEPLOYED_SHA
+cd <hosting repo> && tools/ember-updating.sh off && tools/sync-ember-fallback.sh && tools/ember-updating.sh status
+docker rmi -f "ember-migrate:$short" >/dev/null; rm -rf "$work"
 ```
 
-What it does, in order: checks that `origin/main` is `<release SHA>`; builds `ember-migrate:<short SHA>` from a clean clone; dumps into `~/backups/ember/emberdb-<date>-pre-release-<short SHA>.dump` (without the data of `LookoutDiagnostics`; this is the dump from before the migration); runs the migrator (`--migrate-only`); then `EMBER_DEPLOY_PRODUCTION=1 tools/ember-autodeploy.sh`, which sets the flag again, runs the shim (bot tests, then `docker compose up -d --build`, which starts the new bot, API and Lookout sender), writes `DEPLOYED_SHA`, waits up to 120 s for `/health`, clears the flag and syncs the fallback Worker's copy of the web app.
+Expected: `updating flag off`, `fallback app synced: assets/index-….js`, `{"updating":false}`. `DEPLOYED_SHA` tells the timer that `main` is live, so it never deploys it again.
 
-Expected last line: `production live on <short SHA>`. Its log is `~/ember-autodeploy/logs/production-<short SHA>.log`. The stop lasts the dump, the migration, the image build and the bot tests. Not measured; the flag covers 30 minutes.
-
-If the script fails, the old containers stay stopped. Do not start them on a migrated schema without reading [#28's section](#pill-slot-times-28); give Nico the script output and the autodeploy log, and decide between a fix and the rollback. A re-run with the same SHA deploys nothing: the autodeploy records each SHA it tried in `~/ember-autodeploy/production.tried` and skips it after that, so the script re-dumps, re-migrates (nothing left) and ends with "production is not on …". For a same-SHA re-run, Hosting removes `production.tried` first; a fix makes a new SHA, which goes through 2.3 again.
-
-Then check the flag and the fallback sync:
-
-```bash
-grep -E 'production: (updating flag|healthy|fallback)' ~/ember-autodeploy/logs/autodeploy.log | tail -4
-cd <hosting repo> && tools/ember-updating.sh status
-```
-
-Expected: `production: healthy after Ns`, `production: fallback app synced`, and `{"updating":false}`. On `fallback sync FAILED`, run `tools/sync-ember-fallback.sh` in `<hosting repo>` and expect `fallback app synced: assets/index-….js`. If the flag is still on, `tools/ember-updating.sh off`.
+If a line in the stop fails:
+- Before the migrator ran, or the migrator failed and the history table (2.5) shows no new migration: start the old containers (`cd ~/ember && docker compose --profile api --profile lookout start ember api lookout-sender`), run `tools/ember-updating.sh off`, and give Nico the output.
+- After the migration: the old containers stay stopped until [#28's section](#pill-slot-times-28) says the old code runs on the new schema. Give Nico the output; he decides between a fix and the rollback. A fix makes a new SHA, which goes through 2.3 again.
 
 ### 2.5 Confirm the migration
 
@@ -418,12 +445,21 @@ Nico's go.
 
 Not filled yet: #28 is still building on `v2/next-pill-slot-times`.
 
+## Requests to Hosting
+
+What 1.1 and 2.4 do by hand because the scripts can't do it yet. None of it blocks beta.7.
+
+1. **`tools/ember-release.sh` takes the stop itself, after the slow parts.** Today it stops nothing and migrates while the old bot and API serve. Wanted order: check `main`; clone; build the migrator and the release images; then flag on, stop `ember api lookout-sender`, dump, migrate, swap the containers, wait for `/health`, flag off, write `DEPLOYED_SHA`, sync the fallback. A release without migrations can skip the stop.
+2. **The deploy engine can skip its remote tests** for a SHA whose CI is green, or run them before the stop. Today `-SkipTests` skips only the local tests (`homeserver-deploy/Deploy.ps1`), and the remote test run in the SDK container always runs inside the window.
+3. **The staging autodeploy migrates before it starts the new API.** Today it runs the shim (which starts the new API), then `--migrate-only`, then an API restart.
+4. **`UPDATE_MINUTES` follows the measured window** (2.0) after each release that stops the API.
+
 ## Not verified in this runbook
 
 - The staging minimums and `COMPOSE_PROFILES` on staging (1.4 prints the minimums).
 - That `dotnet --list-runtimes` exists in the runtime-only API image (the ASP.NET image ships the `dotnet` host; not run here).
-- How long the production stop in 2.4 lasts.
-- Whether `ember-autodeploy.timer` can hold the autodeploy lock when `ember-release.sh` calls the autodeploy in 2.4. Then the call deploys nothing and the script ends with "production is not on …"; Hosting confirms.
+- How long the production stop in 2.4 lasts, and that the warm build cache makes the shim's `docker compose up -d --build` fast. 1.1 measures both on staging; production adds the dump and the bot and Lookout sender restarts.
+- How long the engine's remote test run takes inside the stop. It is likely the largest part.
 - The #28 facts in "What this release changes on the server" (one migration, v1.39, the old slot shape still accepted) come from its unmerged branch.
 - That Android keeps a Wi-Fi without internet as its network with mobile data off, so the app sees it as online (1.9, step 3).
 - The Hosting branch states on the release day.
