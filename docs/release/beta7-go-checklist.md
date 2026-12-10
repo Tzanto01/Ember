@@ -33,7 +33,7 @@ One page for the production go of `0.10.0-beta.7` (versionCode 15). The commands
 | 9 | 2.8 Gate Part 2 | Nico | Manifest 15 with a matching APK; his beta.6.1 phone takes the offer and runs beta.7 |
 | 10 | 2.8 Two phone checks | Nico | See below |
 | 11 | 2.9 Production smoke | Nico | Sign in with Discord, What's new, policy notice once, campfire, check-in, `/download`, pill times, the bot |
-| 12 | 2.10 Ops checkout, clean up APKs | Runner | `~/ember-ops` at `<release SHA>` |
+| 12 | 2.10 Ops checkout, clean up APKs and beta.6.1's rollback copies | Runner | `~/ember-ops` at `<release SHA>` |
 
 Stop at the first step that doesn't match and hand the output to Nico. The previous version keeps running, except inside step 5: a failure there leaves the old containers stopped, and they can start again on the migrated data (beta.6.1 ignores slot times). A failure in step 4 after the extract, or in step 5, also needs the old version back (the live archive and the `:rollback` image tags, no rebuild); runbook 2.4 has the rollback for each point.
 
@@ -46,7 +46,7 @@ On beta.7, signed in, each after a force-stop of Ember:
 
 ## Rollback (Nico's go)
 
-1. Server back to `02571f32` with the shim from a clean clone, then `DEPLOYED_SHA` and the fallback sync (runbook, "Part 2 rollback", step 1). Nico runs it.
+1. Server back to `02571f32`: until step 12, "Old version back" from runbook 2.4 plus `up -d` (no rebuild); after it, the shim from a clean clone. Then `DEPLOYED_SHA` and the fallback sync (runbook, "Part 2 rollback", step 1). Nico runs it.
 2. No dump restore. The pill slot migration stays applied; beta.6.1 ignores slot times and keeps every reminder. After the later roll forward, run "Pill slot times SQL" once (runbook).
 3. Only if the APK itself is the problem: Hosting puts the beta.6.1 manifest and alias back. Phones on beta.7 keep it.
 4. The Worker stays.
