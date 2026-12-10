@@ -15,8 +15,10 @@ public sealed record DiagnosticsLaunch(string? At, string? Event);
 public sealed record DiagnosticsExit(string? At, string? Reason, string? Signal, string?[]? Exception, string?[]? Frames);
 
 /// <summary>
-/// The grammar of a diagnostics upload. Every pattern is ASCII-only and matches the whole value; anything outside the vocabulary,
-/// the exit reasons and signals or the frame grammars is refused, never cleaned up. Error messages name the rule, never the value.
+/// The grammar of a diagnostics upload. Every pattern is ASCII-only and matches the whole value; anything outside the event grammar,
+/// the vocabulary's values and key order, the exit reasons and signals or the frame grammars is refused, never cleaned up. A launch
+/// event in the event grammar whose name or key this server doesn't know is a newer app's event: valid, and left out of the stored
+/// report (<see cref="KnownLaunches"/>). Error messages name the rule, never the value.
 /// </summary>
 internal static partial class DiagnosticsValidation
 {
@@ -68,6 +70,10 @@ internal static partial class DiagnosticsValidation
         ["destroy"] = [("finishing", Bool), ("config_change", Bool)],
     };
 
+    /// <summary>Lookout's launch event grammar (<c>TicketIngest.Diagnostics.cs</c>), the shape every app version's events share.</summary>
+    [GeneratedRegex(@"\A[a-z_]{1,40}( [a-z_]{1,20}=[A-Za-z0-9_.:-]{1,40}){0,8}\z")]
+    private static partial Regex EventGrammar();
+
     [GeneratedRegex(@"\A[A-Za-z0-9_-]{16,64}\z")]
     private static partial Regex InstallationPattern();
 
@@ -113,7 +119,8 @@ internal static partial class DiagnosticsValidation
                 else
                 {
                     if (!TryParseAt(launch.At, out _)) errors[$"launches[{i}].at"] = ["A UTC minute, yyyy-MM-ddTHH:mm:00Z."];
-                    if (launch.Event is not { } name || !IsEvent(name)) errors[$"launches[{i}].event"] = ["Not a known launch event."];
+                    if (launch.Event is not { } name || Classify(name) is EventClass.Invalid)
+                        errors[$"launches[{i}].event"] = ["Not a known launch event."];
                 }
             }
             if (!NewestFirst(launches.Select(l => l?.At))) errors["launches"] = ["Newest first."];
@@ -176,21 +183,38 @@ internal static partial class DiagnosticsValidation
         return true;
     }
 
-    private static bool IsEvent(string text)
+    /// <summary>
+    /// The launches of a request <see cref="Errors"/> found valid without the events this server doesn't know, in their order, and how
+    /// many were left out.
+    /// </summary>
+    public static (DiagnosticsLaunch[] Known, int Dropped) KnownLaunches(DiagnosticsLaunch?[] launches)
     {
+        DiagnosticsLaunch[] known = [.. launches.Where(l => Classify(l!.Event!) is EventClass.Known).Select(l => l!)];
+        return (known, launches.Length - known.Length);
+    }
+
+    private enum EventClass { Known, Unknown, Invalid }
+
+    /// <summary>
+    /// <see cref="EventClass.Invalid"/> outside the event grammar, <see cref="EventClass.Unknown"/> for a name or a key this server
+    /// doesn't have, <see cref="EventClass.Invalid"/> for a bad value, a repeated key or keys out of order, else
+    /// <see cref="EventClass.Known"/>.
+    /// </summary>
+    private static EventClass Classify(string text)
+    {
+        if (!EventGrammar().IsMatch(text)) return EventClass.Invalid;
         var parts = text.Split(' ');
-        if (!Events.TryGetValue(parts[0], out var keys)) return false;
+        if (!Events.TryGetValue(parts[0], out var keys)) return EventClass.Unknown;
+        var pairs = parts.Skip(1).Select(part => part.Split('=', 2)).ToList();
+        if (pairs.Any(pair => !keys.Any(k => k.Key == pair[0]))) return EventClass.Unknown;
         var next = 0;
-        foreach (var part in parts.Skip(1))
+        foreach (var pair in pairs)
         {
-            var equals = part.IndexOf('=');
-            if (equals < 0) return false;
-            var key = part[..equals];
-            var index = Array.FindIndex(keys, next, k => k.Key == key);
-            if (index < 0 || !keys[index].IsValue(part[(equals + 1)..])) return false;
+            var index = Array.FindIndex(keys, next, k => k.Key == pair[0]);
+            if (index < 0 || !keys[index].IsValue(pair[1])) return EventClass.Invalid;
             next = index + 1;
         }
-        return true;
+        return EventClass.Known;
     }
 
     private static Func<string, bool> OneOf(params string[] values) => values.Contains;

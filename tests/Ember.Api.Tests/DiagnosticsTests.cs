@@ -112,14 +112,36 @@ public class DiagnosticsVocabularyTests
     public void The_presentation_events_are_accepted(string name) => ErrorsWithEvent(name).Should().BeEmpty();
 
     [Theory]
+    [InlineData("first_touch ms=31.5")]
+    [InlineData("visual_state ms=1234567890")]
+    [InlineData("resume_visual ms=-1")]
+    [InlineData("resume_visual ms=1 ms=2")]
+    [InlineData("launch source=user cold=true")]
+    [InlineData("resume_visual ms=450\n")]
+    [InlineData("resume_visual  ms=450")]
+    [InlineData("Resume_visual ms=450")]
+    public void A_bad_value_repeated_or_reordered_keys_or_a_string_outside_the_grammar_is_refused(string name)
+        => ErrorsWithEvent(name).Should().ContainKey("launches[0].event");
+
+    [Theory]
     [InlineData("first_paint ms=412")]
     [InlineData("first_touch ms=3100 x=123")]
     [InlineData("first_touch x=123 ms=3100")]
-    [InlineData("first_touch ms=31.5")]
-    [InlineData("visual_state ms=1234567890")]
     [InlineData("resume_visual ms=450 x=1")]
-    [InlineData("resume_visual ms=-1")]
-    public void Anything_else_about_them_is_refused(string name) => ErrorsWithEvent(name).Should().ContainKey("launches[0].event");
+    [InlineData("resume_visual x=-1:2.b")]
+    public void An_event_in_the_grammar_with_a_name_or_key_this_server_does_not_know_is_valid_and_left_out(string name)
+    {
+        var request = JsonSerializer.Deserialize<DiagnosticsRequest>(DiagnosticsFixtures.Read("request.json"), JsonSerializerOptions.Web)!;
+        var launches = request.Launches!.ToArray();
+        var sent = launches[1]!;
+        launches[1] = sent with { Event = name };
+
+        var (known, dropped) = DiagnosticsValidation.KnownLaunches(launches);
+
+        ErrorsWithEvent(name).Should().BeEmpty();
+        dropped.Should().Be(1);
+        known.Should().Equal(request.Launches!.Where(l => l != sent));
+    }
 }
 
 public class DiagnosticsApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
@@ -152,6 +174,7 @@ public class DiagnosticsApiTests(PostgresFixture postgres) : ApiTestBase(postgre
 
         var reference = created.GetProperty("ref").GetString()!;
         reference.Should().MatchRegex(@"\AEMB-[0-9A-HJKMNP-TV-Z]{8}\z");
+        created.TryGetProperty("dropped", out _).Should().BeFalse();
         var row = (await Rows()).Should().ContainSingle().Subject;
         row.Ref.Should().Be(reference);
         row.Key.Should().MatchRegex(@"\A[0-9a-f]{32}\z");
@@ -161,15 +184,53 @@ public class DiagnosticsApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     }
 
     [DockerFact]
-    public async Task Events_outside_the_vocabulary_are_refused()
+    public async Task Events_outside_the_grammar_or_with_a_bad_value_or_key_order_are_refused()
     {
         AtGoldenTime();
         foreach (var name in new[]
                  {
-                     "launch cold=yes", "launch source=user cold=true", "launch route=/habits/7", "page_loaded ms=1840 extra=1",
-                     "page_loaded ms=1840\n", "route_ignored reason=moment_other_package", "open_habit", "page_loaded  ms=1",
+                     "launch cold=yes", "launch source=user cold=true", "launch route=/habits/7", "page_loaded ms=1840\n",
+                     "route_ignored reason=moment_other_package", "page_loaded  ms=1", "open_habit name=Walk the dog",
                  })
             await ExpectRefused(r => r["launches"]![0]!["event"] = name, "launches[0].event", name);
+    }
+
+    /// <summary>The golden request with a newer app's events among its launches: an unknown name and an unknown key on a known name.</summary>
+    private static JsonObject WithNewerEvents()
+    {
+        var request = DiagnosticsFixtures.Request();
+        var launches = request["launches"]!.AsArray();
+        launches.Insert(1, new JsonObject { ["at"] = "2026-11-20T18:40:00Z", ["event"] = "open_habit" });
+        launches.Insert(3, new JsonObject { ["at"] = "2026-11-20T18:39:00Z", ["event"] = "page_loaded ms=1840 frame=true" });
+        return request;
+    }
+
+    [DockerFact]
+    public async Task Launch_events_this_server_does_not_know_are_left_out_and_counted_and_the_rest_stored_in_order()
+    {
+        AtGoldenTime();
+
+        var created = await (await DiagnosticsFixtures.Upload(Anonymous(), WithNewerEvents())).ExpectJson(HttpStatusCode.Created);
+
+        created.GetProperty("dropped").GetInt32().Should().Be(2);
+        var reference = created.GetProperty("ref").GetString()!;
+        Encoding.UTF8.GetString((await Rows()).Single().Body)
+            .Should().Be(DiagnosticsFixtures.Read("body.json").Replace(DiagnosticsFixtures.GoldenRef, reference));
+    }
+
+    [DockerFact]
+    public async Task Leaving_events_out_logs_the_count_and_ref_but_never_the_events()
+    {
+        AtGoldenTime();
+        var logs = new CapturingLoggerProvider();
+        await using var logged = Host.WithWebHostBuilder(b => b.ConfigureLogging(l => l.AddProvider(logs).AddFilter<CapturingLoggerProvider>(_ => true)));
+
+        var created = await (await DiagnosticsFixtures.Upload(logged.CreateDefaultClient(new Uri("https://localhost")), WithNewerEvents()))
+            .ExpectJson(HttpStatusCode.Created);
+
+        var reference = created.GetProperty("ref").GetString()!;
+        logs.All.Split('\n').Should().Contain(line => line.StartsWith("Information ") && line.Contains(reference) && line.Contains(" 2 "));
+        logs.All.Should().NotContain("open_habit").And.NotContain("frame=true").And.NotContain("page_loaded");
     }
 
     [DockerFact]
