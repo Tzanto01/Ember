@@ -1,70 +1,94 @@
 # Ember 0.10.0-beta.7 release
 
-Release: `0.10.0-beta.7`, versionCode `15`. Outgoing production release: `main` at `02571f32` (beta.6.1, versionCode `14`).
+Release: `0.10.0-beta.7`, versionCode `15`. Outgoing production release: `main` at `02571f32` (beta.6.1, versionCode `14`). The one-page version for the go is [beta7-go-checklist.md](beta7-go-checklist.md).
 
-Every command runs on the homeserver as `nico`, in Bash, unless a step says otherwise.
+Every command runs on the homeserver as the deploy user, in Bash, unless a step says otherwise.
 
 Placeholders:
 - `<release SHA>`: the head of `origin/v2/next` that Part 1 tests. Part 2 deploys the same SHA.
-- `<hosting repo>`: `~/Workspace/personal/hosting`.
+- `<hosting repo>`: Hosting's checkout on the homeserver.
+- `<production origin>`: the public origin every released APK is built for (`ORIGIN` of the production lane in `<hosting repo>/tools/publish-ember-apk.sh`).
+- `<staging origin>`: the tailnet-only staging origin that serves both `/api/*` and `/download/` (`ORIGIN` of the staging lane in the same script; Hosting's README, "Ember staging and auto-deploy").
+- `REPO`: the GitHub URL of this repository, read from the autodeploy clone: `REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)`.
 
 Owners:
-- **Nico** makes every go call, runs the production deploy and does the phone steps.
-- **Agent** runs a step only after Nico's go for that step.
+- **Nico** makes every go call, merges to `main`, runs the production deploy and does the phone steps on his own phone.
+- **Runner** (the Ember runner, an agent) runs a step only after Nico's go for that step: the test push, Part 1, the APK builds.
+- **Hosting** (the hosting thread, `personal/hosting/CLAUDE.md`, "Reaching this thread") deploys the fallback Worker and publishes APKs.
 
 ## Two-part gate
 
 "Two-part gate" already has a meaning here: [beta7-release-gate.md](beta7-release-gate.md), from Nico's answers of 5 December, with Part 1 on staging before the production go and Part 2 with the real outgoing APK right after the production deploy. This runbook keeps that meaning and puts each gate part in its release part:
 
 - **Part 1, "push test":** `test` moves to `<release SHA>`, staging deploys it, and the staging half of the gate runs.
-- **Part 2, production:** after Nico's go, the API deploys first, then the APK is published, then the production half of the gate runs.
+- **Part 2, production:** after Nico's go, the fallback Worker goes first, then the migrations with the old bot and API stopped, then the new API, then the APK, then the production half of the gate.
 
 ## What this release changes on the server
 
-- **No migrations.** `src/Ember.Core/Data/Migrations` is unchanged since `02571f32` (newest is still `20261130090000_UseUuidIds`). The migrator in `tools/ember-release.sh` finds nothing to apply. CI's `migration-order` job passes trivially.
-- **API contract v1.37 and v1.38, both additive** (`docs/contracts/api-v1.md`): `POST /api/diagnostics` leaves out launch events it doesn't know instead of refusing the upload (v1.37), and knows six new return events (v1.38: `resume_focus`, `resume_touch`, `resume_stop`, `resume_recovered`, `resume_stuck`, `resume_web`). No other endpoint changed.
+- **Migrations: one, from #28** (a stored time per pill slot). See [Pill slot times (#28)](#pill-slot-times-28). Before #28, `src/Ember.Core/Data/Migrations` was unchanged since `02571f32` (newest `20261130090000_UseUuidIds`).
+- **API contract v1.37 and v1.38, both additive** (`docs/contracts/api-v1.md`): `POST /api/diagnostics` leaves out launch events it doesn't know instead of refusing the upload (v1.37), and knows six new return events (v1.38: `resume_focus`, `resume_touch`, `resume_stop`, `resume_recovered`, `resume_stuck`, `resume_web`). #28 adds v1.39 (see its section).
 - **ASP.NET Core 10.0.16** (packages and the .NET base images) for CVE-2026-136581 / GHSA-47j5-f64q-w7xc, a medium denial-of-service fix in ASP.NET Core. Nico chose to ship it with beta.7 rather than as a server-only hotfix.
-- **The bot** gets the .NET 10.0.16 runtime image, Discord.Net 3.19.1 to 3.20.2, and a gentler weekly recap text in Discord (`WeeklySummary.cs`, `Strings*.resx`). The Discord.Net bump is the riskiest bot change; 2.5 and 2.8 check the bot.
+- **The bot** gets the .NET 10.0.16 runtime image, Discord.Net 3.19.1 to 3.20.2, and a gentler weekly recap text in Discord (`WeeklySummary.cs`, `Strings*.resx`). The Discord.Net bump is the riskiest bot change; 2.6 and 2.9 check the bot.
 - **Both API and bot** get the Npgsql EF Core provider 10.0.4 (was 10.0.3) and EF Core 10.0.16.
-- **Minimum versions stay** at `ANDROID_MIN_VERSION=0.10.0-beta.6` and `WEB_MIN_VERSION=0.10.0-beta.6`. No API change breaks a beta.6 or beta.6.1 client: the diagnostics changes only accept more, the web wire format is unchanged (`WIRE_VERSION` 2 in `web/src/sw-handlers.ts`), and the offline cache only gained an optional `routines` field that an older bundle ignores. Raising the Android minimum would put every beta.6.1 phone on the update screen for nothing.
-- **The fallback Worker** adds `reason` and `minutes` to its maintenance answer and serves `/_ops/updating` (2.0). The app tells an update, a server that is down and an offline device apart from it.
+- **Minimum versions stay** at `ANDROID_MIN_VERSION=0.10.0-beta.6` and `WEB_MIN_VERSION=0.10.0-beta.6` (the production `.env`, passed to the API as `Ember__Android__MinVersion` and `Ember__Web__MinVersion` by `docker-compose.yml`, read by `ClientVersionGate`). No API change breaks a beta.6 or beta.6.1 client: the diagnostics changes only accept more, the web wire format is unchanged (`WIRE_VERSION` 2 in `web/src/sw-handlers.ts`), the offline cache only gained an optional `routines` field that an older bundle ignores, and #28 keeps the old pill-slot shape working. Raising the Android minimum would put every beta.6.1 phone on the update screen for nothing.
+- **The fallback Worker** adds `reason` and `minutes` to its maintenance answer, serves `/_ops/updating`, and its CORS preflight allows `X-Ember-Client` (2.0). The app tells an update, a server that is down and an offline device apart from it.
+- **Privacy policy, Stand 10 December 2026:** section 3.14 names the returns to the app in the technical report (`docs/legal/README.md`, question 41). Signed-in accounts see a one-time "We updated the privacy policy" notice per Stand, kept on the device. No new consent.
+- **Client only, nothing on the server:** the note offer's "Don't ask again" turns off the existing "Offer a note after check-in" setting.
 - **Lookout** needs no change: its ingest checks only the event grammar (`TicketIngest.Diagnostics.cs` in the Lookout repo), which the new events follow.
 
-## Release order: API before APK
+## Release order
 
-Deploy the API, check it, then publish the APK. A beta.7 app sends the new return events in its technical report. A beta.6.1 server knows none of them and refuses the whole upload with 400, so "Send" would fail on every beta.7 phone until the API is deployed. The other way round is safe: no endpoint a beta.6.1 app calls changed, and the gate probes in 1.3 and 2.5 show it still passes the version gate.
+1. **Fallback Worker first** (2.0), so the deploy's update flag and the "updating" answer exist before anything goes down.
+2. **Migrations before the new API serves** (2.4): stop the old bot and API, take the dump, migrate with the release's own image, then start the new bot and API.
+3. **API before APK** (2.6 before 2.7). A beta.7 app sends the new return events in its technical report. A beta.6.1 server knows none of them and refuses the whole upload with 400, so "Send" would fail on every beta.7 phone until the API is deployed. The other way round is safe: no endpoint a beta.6.1 app calls changed in a breaking way, and the gate probes in 1.4 and 2.6 show it still passes the version gate.
 
 The gate's old rule "publish the APK before or together with the server deploy" is for a release that raises the Android minimum. Beta.7 doesn't, so old apps reach the update through the banner, which checks on every return.
 
 ## 0. Preconditions
 
-- [ ] **Release branch landed.** `v2/next-beta7-release` is merged into `v2/next`, and CI is green on `<release SHA>`:
+- [ ] **#28 landed** on `v2/next`, and `v2/next-beta7-release` is merged into `v2/next` after it. CI is green on `<release SHA>`:
   ```bash
-  gh run list --repo Tzanto01/Ember --commit <release SHA> --json headSha,conclusion,status,workflowName
+  gh run list --commit <release SHA> --json headSha,conclusion,status,workflowName
   ```
-  Expected: the `CI` run shows `completed` and `success`.
+  Expected: the `CI` run shows `completed` and `success`. Run it from a checkout of this repository, so `gh` knows the repo.
 - [ ] **Web version.** The newest release-notes entry is beta.7, so the web bundle sends `X-Ember-Client: web/0.10.0-beta.7`:
   ```bash
-  git -C ~/ember-autodeploy/src fetch -q https://github.com/Tzanto01/Ember.git v2/next && git -C ~/ember-autodeploy/src show <release SHA>:web/public/release-notes.json | jq -r '.[0] | .version, .date'
+  REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
+  tmp=$(mktemp -d) && git clone -q --filter=blob:none --no-checkout "$REPO" "$tmp" && git -C "$tmp" show <release SHA>:web/public/release-notes.json | jq -r '.[0] | .version, .date'; rm -rf "$tmp"
   ```
   Expected: `0.10.0-beta.7`, then the release day. If production goes out on another day than `2026-12-10`, change the `date` on `v2/next` before Part 1 (it shows in "What's new"). A change after Part 1 makes a new `<release SHA>`, and Part 1 runs again on it.
 - [ ] **Guide answers checked.** A reviewer read every guide answer against `02571f32..<release SHA>`, and the list is fixed (`AGENTS.md`, "In-app guide").
-- [ ] **Hosting dependencies live**, each in Hosting's batch on Nico's go, through the hosting thread (`personal/hosting/CLAUDE.md`, "Reaching this thread"):
-  - `fix/worker-cors-ember-client`: the fallback Worker's CORS preflight allows `X-Ember-Client`. **Required before Part 2.** Without it the beta.7 app shows "Ember can't be reached" instead of "Application upgrade in progress" during a deploy, and the beta.7 release notes promise the latter.
-  - `feat/ember-staging-downloads`: the staging `/download/` lane, `publish-ember-apk.sh --staging` and the staging maintenance preflight. Needed for gate steps 2 to 4.
-  As of 10 December both branches were not merged into the hosting `main`. Without the staging lane, Part 1 can still run 1.1 to 1.5, and gate steps 2 to 4 wait.
+- [ ] **Privacy policy read.** Question 41 in `docs/legal/README.md` says the 3.14 text came from a legal-advisor read and the Ember runner, not from Nico's approval. Nico reads the policy diff since `02571f32` (`web/public/legal/datenschutzerklaerung.md`) before Part 2.
+- [ ] **Hosting dependencies.** In Hosting's `main`: the staging `/download/` lane with `publish-ember-apk.sh --staging` (live) and the Worker CORS fix for `X-Ember-Client` (merged, deployed in 2.0). **Not yet merged:** the updating state (`feat/ember-updating-state`: the Worker's `/_ops/updating`, `tools/ember-updating.sh` and the autodeploy hook). It must be merged before 2.0, or 2.0 deploys a Worker without it and 2.4 has no update flag. Hosting confirms all three on the day.
 - [ ] **Ops container runtime.** `ops/Dockerfile` uses the floating `aspnet:10.0` image, and `ember-ops` is an ASP.NET Core server too. Check its runtime:
   ```bash
   docker exec ember-ops dotnet --list-runtimes | grep AspNetCore
   ```
   Below `10.0.16`, rebuild it from `~/ember-ops` with a fresh base image (Nico's go): `BUILD_SHA=$(git -C ~/ember-ops rev-parse --short HEAD) docker compose -f ~/ember-ops/ops/compose.yml build --pull && BUILD_SHA=$(git -C ~/ember-ops rev-parse --short HEAD) docker compose -f ~/ember-ops/ops/compose.yml up -d`, then the health check of `beta6-cutover.md` section 7.
-- [ ] **Privacy policy 3.14.** The policy describes the report's launch entries as "App-Starts". Beta.7 also records returns to the app and whether the screen showed something then (the in-app description already says so: `diagnostics.description`). Nico decides whether 3.14 needs a sentence before Part 2; a change goes through the legal process in `docs/legal/README.md`.
 
 ## Part 1: push test (staging)
 
-### 1.1 Push test
+### 1.1 Migrate staging before its new API serves
 
-Owner: Nico says "push test"; an agent may push under that go.
+Owner: runner, under "push test". The staging autodeploy starts the new API first and migrates after it (`ember-autodeploy.sh`: the shim's `docker compose up -d --build`, then `--migrate-only`, then an API restart), so the new API would serve the old schema in between. Migrate staging with the release's own image first, with the staging API stopped:
+
+```bash
+REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
+work=$(mktemp -d)
+git clone -q "$REPO" "$work/src" && git -C "$work/src" checkout -q <release SHA>
+nice -n 15 docker build -q -f "$work/src/docker/bot.Dockerfile" -t ember-migrate:staging "$work/src" >/dev/null
+printf 'services:\n  ember:\n    image: ember-migrate:staging\n    pull_policy: never\n' > "$work/migrate.yml"
+cd ~/ember-staging
+docker compose --profile api stop api
+docker compose -p ember-staging-migrate -f docker-compose.yml -f docker-compose.override.yml -f "$work/migrate.yml" run --rm --no-deps ember --migrate-only
+docker rmi -f ember-migrate:staging >/dev/null; rm -rf "$work"
+```
+
+Expected: the migrator applies #28's migration and exits 0. Staging runs no bot, so only the API stops. If the migrator fails, run `docker compose --profile api start api` (staging keeps the old version on the old schema), stop and give the output to Nico. Then [#28's staging checks](#pill-slot-times-28) before the migration, if it names any.
+
+### 1.2 Push test
+
+Owner: runner, under Nico's "push test".
 
 ```bash
 git fetch origin
@@ -72,11 +96,11 @@ git merge-base --is-ancestor origin/test <release SHA> && echo "fast-forward"
 git push origin <release SHA>:refs/heads/test
 ```
 
-Expected: `fast-forward`, and a plain push (never a force push). The staging autodeploy skips any commit that is not a descendant of the live staging SHA.
+Expected: `fast-forward`, and a plain push (never a force push). The staging autodeploy skips any commit that is not a descendant of the live staging SHA (`cat ~/ember-staging/DEPLOYED_SHA`).
 
-### 1.2 Staging deploys
+### 1.3 Staging deploys
 
-`ember-autodeploy.timer` checks every 2 minutes. It deploys `origin/test` to `~/ember-staging`, then runs `--migrate-only` and restarts the API.
+`ember-autodeploy.timer` checks every 2 minutes. It deploys `origin/test` to `~/ember-staging` (which starts the new API), then runs `--migrate-only` (nothing left after 1.1) and restarts the API.
 
 ```bash
 short=$(git rev-parse --short <release SHA>)
@@ -88,9 +112,9 @@ done
 tail -3 ~/ember-autodeploy/logs/autodeploy.log
 ```
 
-Expected: `staging: live <short SHA>` (the loop gives up after 30 minutes). On `staging: FAILED`, read `~/ember-autodeploy/logs/staging-<short SHA>.log`; the previous staging version keeps running. On `skip` (not a descendant of the live staging SHA) or `checkout ... failed`, stop and ask Nico.
+Expected: `staging: live <short SHA>` (the loop gives up after 30 minutes). On `staging: FAILED`, read `~/ember-autodeploy/logs/staging-<short SHA>.log`; the shim leaves the previous containers, so start the stopped API (`cd ~/ember-staging && docker compose --profile api start api`) and stop. On `skip` (not a descendant of the live staging SHA) or `checkout ... failed`, stop and ask Nico.
 
-### 1.3 Check the staging API
+### 1.4 Check the staging API
 
 ```bash
 curl -fsS http://127.0.0.1:5081/health; echo " rc=$?"
@@ -108,11 +132,11 @@ Expected:
 - `Microsoft.AspNetCore.App 10.0.16`.
 - Every beta.6, beta.6.1 and beta.7 client gets 401 (past the gate, not signed in). The beta.5 control gets 426.
 
-### 1.4 Diagnostics on staging
+### 1.5 Diagnostics: the unknown-event probe
 
-First check that staging sends nothing to Lookout, so the upload never becomes a ticket: `(cd ~/ember-staging && docker compose ps --services)` lists no `lookout-sender`. If it does, skip 1.4; CI's `DiagnosticsTests` cover the contract.
+First check that staging sends nothing to Lookout, so the upload never becomes a ticket: `(cd ~/ember-staging && docker compose ps --services)` lists no `lookout-sender`. If it does, skip 1.5; CI's `DiagnosticsTests` cover the contract.
 
-Then a synthetic upload with one new beta.7 event and one event no server knows, from the repo root of a checkout at `<release SHA>`:
+Then a synthetic upload with one new beta.7 event and one event no server knows, from the repository root of a checkout at `<release SHA>`:
 
 ```bash
 now=$(date -u +%Y-%m-%dT%H:%M:00Z)
@@ -123,55 +147,121 @@ jq --arg at "$now" '.version = "0.10.0-beta.7" | .installation = "stagingProbe00
 ```
 
 Expected: `{"ref":"EMB-…","dropped":1}`. `"dropped":2` means staging runs v1.37 without v1.38 (it drops `resume_web` too); a 400 means an API before v1.37.
-### 1.5 Staging smoke
 
-Owner: Nico, or an agent with a synthetic staging account, in a browser on the staging origin (tailnet only, `hosting/README.md`, "Ember staging and auto-deploy"). Mail goes to staging's Mailpit.
+### 1.6 #28 on staging data
+
+The migration and data checks for pill slot times on staging's data: [Pill slot times (#28)](#pill-slot-times-28).
+
+### 1.7 Staging smoke
+
+Owner: Nico, or the runner with a synthetic staging account, in a browser on `<staging origin>`. Mail goes to staging's Mailpit.
 
 | Check | Expected |
 |---|---|
 | Open the site | "What's new" shows the beta.7 notes |
 | Sign up a new synthetic account | The consent page asks one question, with the full text behind "What exactly Ember saves and who sees it" |
+| Signed in, first page | "We updated the privacy policy." once, with a link to it; after "Okay", a reload doesn't show it again |
 | Today | The campfire next to the title, "New habit" in the For today header, two-row cards |
 | Check in, then mark a low day | The check-in stays pressed and counts; a second tap clears it |
+| Check in with note offers on, then "Don't ask again" | The offer closes and says where to turn it back on; Settings shows "Offer a note after check-in" off |
 | A let-go habit | Tapping its name folds it; a reload keeps it folded |
 | Settings | Privacy, Terms and Imprint at the end of the list; no footer |
+| A pill habit with two slots | [#28's smoke rows](#pill-slot-times-28) |
 
-### 1.6 Gate Part 1
+### 1.8 Staging APKs and the staging manifest
 
-Run [beta7-release-gate.md](beta7-release-gate.md), steps 1 to 4: two staging APKs (old `02571f32` as versionCode 14, candidate `<release SHA>` as 15), the staging manifest, and the in-app update on a test device. Then, if Hosting's staging maintenance 503 is live, step 7 on staging with the candidate installed.
+Gate steps 2 and 3 ([beta7-release-gate.md](beta7-release-gate.md)). Owner: runner builds, runner publishes with Hosting's script.
+
+Two APKs, each from a fresh clone at its SHA, both signed with the homeserver's Android debug key and built for `<staging origin>`:
+- **Old:** `02571f32` with `-PemberVersionCode=14 -PemberVersionName=0.10.0-beta.6.1`. Installed on the test device directly, never published.
+- **Candidate:** `<release SHA>` with `-PemberVersionCode=15 -PemberVersionName=0.10.0-beta.7`. Published on the staging lane.
+
+```bash
+REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
+STAGING=<staging origin>
+SHA=<release SHA>; CODE=15; NAME=0.10.0-beta.7   # the old build: SHA=02571f32; CODE=14; NAME=0.10.0-beta.6.1
+REL=$(mktemp -d ~/ember-apk-build.XXXX)
+git clone -q "$REPO" "$REL/src" && git -C "$REL/src" checkout -q "$SHA"
+cd "$REL/src/web"
+bun install --frozen-lockfile
+VITE_API_BASE="$STAGING" VITE_WEB_ORIGIN="$STAGING" nice -n 15 bun --bun run build:mobile
+bun run cap:sync
+pw=$(mktemp) && printf android > "$pw"
+cd "$REL/src/mobile/android"
+ANDROID_HOME="$HOME/Android/Sdk" \
+ORG_GRADLE_PROJECT_emberUploadStoreFile="$HOME/.android/debug.keystore" \
+ORG_GRADLE_PROJECT_emberUploadStorePasswordFile="$pw" \
+ORG_GRADLE_PROJECT_emberUploadKeyAlias=androiddebugkey \
+nice -n 15 ./gradlew --no-daemon --max-workers=2 assembleBetaRelease -PemberVersionCode=$CODE -PemberVersionName=$NAME
+rm -f "$pw"
+mkdir -p ~/ember-apk-staging
+cp app/build/outputs/apk/beta/release/app-beta-release.apk ~/ember-apk-staging/ember-staging-$NAME.apk
+```
+
+Check each, then remove `$REL`:
+
+```bash
+BT=$(ls -d "$HOME"/Android/Sdk/build-tools/* | sort -V | tail -1)
+APK=~/ember-apk-staging/ember-staging-$NAME.apk
+"$BT/aapt2" dump badging "$APK" | head -1
+"$BT/apksigner" verify --print-certs "$APK" | grep 'certificate SHA-256 digest'
+keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep 'SHA256:'
+unzip -p "$APK" 'assets/public/assets/*.js' | grep -c "$STAGING"
+```
+
+Expected: `versionCode` and `versionName` as built; the signer digest equals the debug key's SHA-256 (keytool prints it with colons); a count above 0. Then the candidate goes out:
+
+```bash
+cd <hosting repo> && tools/publish-ember-apk.sh --staging ~/ember-apk-staging/ember-staging-0.10.0-beta.7.apk
+curl -sD - "<staging origin>/download/latest.json"
+```
+
+Expected: `staging signer 28c6288c` and `published app.ember.habits 0.10.0-beta.7 (15): <staging origin>/download/ember-staging-0.10.0-beta.7.apk, ...`; the manifest answers with `Cache-Control: no-cache`, `Access-Control-Allow-Origin: *`, versionCode 15 and that `url`. Download the APK at the `url` and compare its `sha256sum` and size with the manifest. The script refuses any key but the debug key and a versionCode not above the published one, so a second candidate needs versionCode 16 (or Hosting clears the staging `latest.json`).
+
+### 1.9 Gate Part 1 and the two phone checks
+
+Owner: Nico, on a test device that is not his daily phone (it has the release-signed app).
+
+1. Gate step 4 ([beta7-release-gate.md](beta7-release-gate.md)): the old staging APK gets the in-app offer, installs the candidate, and Today loads as beta.7.
+2. **Offline:** with the candidate signed in, airplane mode on, force-stop Ember and open it. Expected: the offline copy ("You're offline, so this is what Ember saved on this device." above the cached Today, or "You may be offline" on the sign-in page), never "Ember is updating" or "The Ember server can't be reached".
+3. **Server down:** airplane mode off, mobile data off, on a Wi-Fi without internet (a router with its uplink unplugged, or a hotspot with no data). Force-stop and open. Expected: the server-down copy ("Ember can't reach its server right now, so this is what it saved on this device." above the cached Today, or "The Ember server can't be reached right now" with the support address on the sign-in page), never the offline copy. If Android shows the offline copy here, it treats that Wi-Fi as no network: record it with a screenshot and tell Nico; it is not a server problem.
+4. If Hosting's staging maintenance 503 is live, gate step 7 on staging with the candidate installed.
+
+Remove the screenshots after the check.
 
 ### Part 1 rollback
 
-Staging only, and nothing to restore: there is no migration. Fix forward on `v2/next` and push `test` again (1.1). To put staging back on an older SHA, run the shim from a clean clone of it with `EMBER_REMOTE_PATH="$HOME/ember-staging"` (`beta6-cutover.md` 6.2), because the timer never deploys a non-descendant.
+Staging only. Fix forward on `v2/next` and push `test` again (1.2). #28's migration stays on staging's data; [its section](#pill-slot-times-28) says whether an older API can run on it. To put staging back on an older SHA, run the shim from a clean clone of it with `EMBER_REMOTE_PATH="$HOME/ember-staging"` (`beta6-cutover.md` 6.2), because the timer never deploys a non-descendant.
 
 ## Part 2: production (after Nico's go)
 
-Go needed for: the fallback Worker deploy, the merge to `main`, the deploy, the APK build with the beta key, and the APK publish. Part 1 has passed.
+Go needed for: the fallback Worker deploy, the merge to `main`, the maintenance stop and deploy, the APK build with the beta key, and the APK publish. Part 1 has passed.
 
 ### 2.0 Deploy the fallback Worker
 
-Owner: the hosting thread, under Nico's production go (one approval, part of this go). It runs before any API, migration or APK step, so the release's own autodeploy can already set the update flag.
+Owner: Hosting, under Nico's production go (one approval, part of this go). It runs before any API, migration or APK step.
 
-1. Hosting deploys the updated fallback Worker with Hosting's deploy script. While the origin is down, it answers `/api/*` with a `reason` (`updating` with `minutes`, or `unreachable`; `docs/contracts/api-v1.md`, "Fallback answer"), and it serves `/_ops/updating`.
-2. Hosting checks the flag with `GET /_ops/updating`.
+1. Hosting deploys the fallback Worker from its `main` (`tools/deploy-ember-fallback.sh`), with the CORS fix and the updating state. While the origin is down, it answers `/api/*` with a `reason` (`updating` with `minutes`, or `unreachable`; `docs/contracts/api-v1.md`, "Fallback answer"), and it serves `/_ops/updating`.
+2. Hosting checks the flag: `tools/ember-updating.sh status`, which calls `GET /_ops/updating`.
 
 Expected: `{"updating":false}`. On anything else, stop before 2.1 and give Nico the output. Beta.7 also works with the old Worker: a maintenance answer without `reason` reads as an update.
 
 ### 2.1 Save the current manifest
 
 ```bash
-mkdir -p ~/ember-cutover && curl -sS https://beta.ember-glow.app/download/latest.json -o ~/ember-cutover/latest-beta6.1.json && cat ~/ember-cutover/latest-beta6.1.json
+mkdir -p ~/ember-cutover && curl -sS <production origin>/download/latest.json -o ~/ember-cutover/latest-beta6.1.json && cat ~/ember-cutover/latest-beta6.1.json
 ```
 
 Expected: `versionCode` 14, `versionName` `0.10.0-beta.6.1`. Keep it until beta.8 ships.
 
 ### 2.2 Build and check the APK
 
-Before the deploy, so the publish in 2.6 follows the deploy at once. Follow `beta6-cutover.md` 2.3 and 2.4 with:
-- the clean clone at `<release SHA>`;
+Before the deploy, so the publish in 2.7 follows the deploy at once. Follow `beta6-cutover.md` 2.3 and 2.4 with:
+- the clean clone at `<release SHA>` (clone `REPO`);
+- `VITE_API_BASE` and `VITE_WEB_ORIGIN` set to `<production origin>`;
 - `-PemberVersionCode=15 -PemberVersionName=0.10.0-beta.7`;
 - the APK copied to `~/ember-apk-staging/ember-beta-0.10.0-beta.7.apk`;
-- the signer compared with `~/preview/downloads/ember/ember-beta-0.10.0-beta.6.1.apk`.
+- the signer compared with the published beta.6.1 APK (`~/preview/downloads/ember/ember-beta-0.10.0-beta.6.1.apk`).
 
 Expected: package `app.ember.habits`, `versionCode='15'`, `versionName='0.10.0-beta.7'`, two identical `certificate SHA-256 digest` lines. Remove the build folder after.
 
@@ -188,26 +278,52 @@ git push origin <release SHA>:refs/heads/main
 
 Expected: `flag absent` (otherwise the timer deploys `main` at once; stop and ask Nico), `fast-forward`, a plain push. Then CI green on `<release SHA>` as in section 0.
 
-### 2.4 Deploy the API
+### 2.4 Maintenance stop, migrate, deploy
 
-Owner: Nico runs it (the auto-mode classifier refuses production deploys from an agent). No maintenance stop: nothing migrates, and the fallback Worker answers while the containers restart.
+Owner: Nico runs it (the auto-mode classifier refuses production deploys from an agent).
+
+Set the update flag first, so phones say "Ember is updating" instead of "can't be reached" while the bot and API are stopped. Then stop the old bot, API and Lookout sender, so nothing writes after the dump and no old code runs on the new schema:
 
 ```bash
-cd ~/Workspace/personal/hosting
+cd <hosting repo> && tools/ember-updating.sh on
+cd ~/ember
+docker compose --profile api --profile lookout stop ember api lookout-sender
+docker compose --profile api --profile lookout ps --status running --services ember api lookout-sender
+```
+
+Expected: `updating flag on`, then no output from `ps`. The flag expires by itself after 30 minutes.
+
+Then the release script, which dumps, migrates with the release's own bot image, and deploys:
+
+```bash
+cd <hosting repo>
 tools/ember-release.sh <release SHA>
 ```
 
-Expected last line: `production live on <short SHA>`. The script checks `origin/main`, takes a dump into `~/backups/ember/`, runs the migrator (nothing to apply), then deploys. Its log is `~/ember-autodeploy/logs/production-<short SHA>.log`. If it fails, the previous version keeps running; give Nico the output.
+What it does, in order: checks that `origin/main` is `<release SHA>`; builds `ember-migrate:<short SHA>` from a clean clone; dumps into `~/backups/ember/` (without the data of `LookoutDiagnostics`); runs the migrator (`--migrate-only`); then `EMBER_DEPLOY_PRODUCTION=1 tools/ember-autodeploy.sh`, which sets the flag again, runs the shim (bot tests, then `docker compose up -d --build`, which starts the new bot, API and Lookout sender), writes `DEPLOYED_SHA`, waits up to 120 s for `/health`, clears the flag and syncs the fallback Worker's copy of the web app.
 
-"production live" also prints when the fallback Worker's copy of the web app failed to sync. Check it:
+Expected last line: `production live on <short SHA>`. Its log is `~/ember-autodeploy/logs/production-<short SHA>.log`. The stop lasts the dump, the migration, the image build and the bot tests. Not measured; the flag covers 30 minutes.
+
+If the script fails, the old containers stay stopped. Do not start them on a migrated schema without reading [#28's section](#pill-slot-times-28); give Nico the script output and the autodeploy log, and decide between a fix and re-run and the rollback.
+
+Then check the flag and the fallback sync:
 
 ```bash
-grep 'production: fallback' ~/ember-autodeploy/logs/autodeploy.log | tail -1
+grep -E 'production: (updating flag|healthy|fallback)' ~/ember-autodeploy/logs/autodeploy.log | tail -4
+cd <hosting repo> && tools/ember-updating.sh status
 ```
 
-Expected: `production: fallback app synced`. On `FAILED`, run `tools/sync-ember-fallback.sh` in `<hosting repo>` and expect `fallback app synced: assets/index-….js`.
+Expected: `production: healthy after Ns`, `production: fallback app synced`, and `{"updating":false}`. On `fallback sync FAILED`, run `tools/sync-ember-fallback.sh` in `<hosting repo>` and expect `fallback app synced: assets/index-….js`. If the flag is still on, `tools/ember-updating.sh off`.
 
-### 2.5 Check the API
+### 2.5 Confirm the migration
+
+```bash
+docker exec homeserver-postgres sh -c 'psql -U "$POSTGRES_USER" -d emberdb -tAc "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\" DESC LIMIT 1"'
+```
+
+Expected: #28's migration id (its section names it). Then #28's production checks in its section.
+
+### 2.6 Check the API
 
 ```bash
 cat ~/ember/DEPLOYED_SHA
@@ -222,66 +338,78 @@ done
 docker logs --tail 100 ember-ember-1 2>&1 | grep -iE 'error|exception' || echo "no errors in the bot's last 100 lines"
 ```
 
-Expected: `<short SHA>`, `rc=0`, `0.10.0-beta.6 0.10.0-beta.6`, `Microsoft.AspNetCore.App 10.0.16`, `Microsoft.NETCore.App 10.0.16`, 401 for beta.6.1, beta.6 and beta.7, 426 for beta.5, `ember`, `api` and `lookout-sender` running, no bot errors. No diagnostics probe on production: an upload would become a Lookout ticket; 1.4 proved the contract.
+Expected: `<short SHA>`, `rc=0`, `0.10.0-beta.6 0.10.0-beta.6`, `Microsoft.AspNetCore.App 10.0.16`, `Microsoft.NETCore.App 10.0.16`, 401 for beta.6.1, beta.6 and beta.7, 426 for beta.5, `ember`, `api` and `lookout-sender` running, no bot errors. No diagnostics probe on production: an upload would become a Lookout ticket; 1.5 proved the contract.
 
-### 2.6 Publish the APK
+### 2.7 Publish the APK
 
-Owner: the hosting thread, on Nico's go, only after 2.5 passes.
+Owner: Hosting, on Nico's go, only after 2.6 passes.
 
 ```bash
-cd ~/Workspace/personal/hosting
+cd <hosting repo>
 tools/publish-ember-apk.sh ~/ember-apk-staging/ember-beta-0.10.0-beta.7.apk
 ```
 
-Expected: `published app.ember.habits 0.10.0-beta.7 (15): https://beta.ember-glow.app/download/ember-beta-0.10.0-beta.7.apk, sha256 ..., <bytes> bytes`. It refuses a versionCode not above 14 and a bundle that doesn't name `https://beta.ember-glow.app`. If it fails only at its last step, the Worker deploy, `latest.json` is already published: run `tools/deploy-ember-fallback.sh` again, do not re-publish.
+Expected: `production signer 5cc4b00d` and `published app.ember.habits 0.10.0-beta.7 (15): <production origin>/download/ember-beta-0.10.0-beta.7.apk, sha256 ..., <bytes> bytes`. It refuses a versionCode not above 14, any key but the beta key, and a bundle that doesn't name `<production origin>`. If it fails only at its last step, the Worker deploy, `latest.json` is already published: run `tools/deploy-ember-fallback.sh` again, do not re-publish.
 
-### 2.7 Gate Part 2
+### 2.8 Gate Part 2 and the two phone checks
 
-[beta7-release-gate.md](beta7-release-gate.md), steps 5 and 6: the production manifest and its APK, then the real beta.6.1 APK on Nico's phone takes the in-app offer and installs beta.7.
+[beta7-release-gate.md](beta7-release-gate.md), steps 5 and 6: the production manifest and its APK, then the real beta.6.1 APK on Nico's phone takes the in-app offer and installs beta.7. Then the two phone checks of 1.9 (offline, server down) once on that phone with beta.7.
 
-### 2.8 Production smoke
+### 2.9 Production smoke
 
-Owner: Nico, on `https://beta.ember-glow.app`.
+Owner: Nico, on `<production origin>`.
 
 | Check | Expected |
 |---|---|
-| Open the site, signed in | "What's new" shows beta.7; Today shows the campfire; a check-in works |
-| `/download` | "Version 0.10.0-beta.7", the size, and the APK's SHA-256 equal to 2.6 |
+| Open the site, signed in | "What's new" shows beta.7; the privacy policy notice shows once; Today shows the campfire; a check-in works |
+| `/download` | "Version 0.10.0-beta.7", the size, and the APK's SHA-256 equal to 2.7 |
 | Beta.7 on the phone | Today loads; Settings, "Help right now", the technical report preview opens (no need to send) |
+| A pill habit | [#28's smoke rows](#pill-slot-times-28) |
 | Discord | The bot shows online; `/habit list` answers; a reminder button still answers |
 
-### 2.9 Ops checkout
+### 2.10 Ops checkout
 
 ```bash
-cd ~/ember-ops && git status --short && git fetch https://github.com/Tzanto01/Ember.git main && git merge --ff-only FETCH_HEAD && git rev-parse HEAD
+REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
+cd ~/ember-ops && git status --short && git fetch "$REPO" main && git merge --ff-only FETCH_HEAD && git rev-parse HEAD
 ```
 
 Expected: no local changes, then `<release SHA>`. Only an `ops` test project changed since beta.6.1, so the ops container needs no rebuild.
 
-Then remove `~/ember-apk-staging/ember-beta-0.10.0-beta.7.apk` once 2.7 passed.
+Then remove `~/ember-apk-staging/ember-beta-0.10.0-beta.7.apk` and the staging APKs once 2.8 passed.
 
 ### Part 2 rollback
 
-Nico's go. Nothing to restore in the database: beta.7 adds no migration and stores nothing beta.6.1 can't read.
+Nico's go.
 
 1. **Server back to beta.6.1.** Run the shim from a clean clone of `02571f32` (`beta6-cutover.md` 6.2, with `<release SHA>` replaced by `02571f32`; `ember-release.sh` and the timer refuse a rollback), then:
    ```bash
    echo 02571f3 > ~/ember/DEPLOYED_SHA
-   cd ~/Workspace/personal/hosting && tools/sync-ember-fallback.sh
+   cd <hosting repo> && tools/sync-ember-fallback.sh
    ```
    Expected: `fallback app synced: assets/index-….js`, so the Worker's copy of the web app is beta.6.1's again. This also takes ASP.NET Core back to the version with the DoS issue; prefer a forward fix when the problem allows it.
-2. **The APK, only if it was published and is itself the problem.** The hosting thread copies `~/ember-cutover/latest-beta6.1.json` back to `latest.json` and `ember-beta-0.10.0-beta.6.1.apk` to the `ember-beta.apk` alias, then runs `tools/deploy-ember-fallback.sh` (as in `beta6-cutover.md` 10.2, step 7). Phones that installed beta.7 keep it: Android can't go down a versionCode.
-3. **Who is affected.** Beta.7 phones keep working against beta.6.1, except "Send" on the technical report, which the old API refuses (400) because of the new events. Browsers on the beta.7 bundle keep working (`web/0.10.0-beta.7` is above the minimum).
-4. **Verify.**
+2. **The data.** The rollback restores no dump: that would lose every check-in since 2.4. The schema stays migrated. What beta.6.1 does with #28's column, and the reconcile step after a rollback, are in [#28's section](#pill-slot-times-28). Everything else beta.7 stores is on the device (the policy notice, folded let-go cards) or in a setting beta.6.1 already has ("Offer a note after check-in").
+3. **The APK, only if it was published and is itself the problem.** Hosting copies `~/ember-cutover/latest-beta6.1.json` back to `latest.json` and `ember-beta-0.10.0-beta.6.1.apk` to the `ember-beta.apk` alias, then runs `tools/deploy-ember-fallback.sh` (as in `beta6-cutover.md` 10.2, step 7). Phones that installed beta.7 keep it: Android can't go down a versionCode.
+4. **Who is affected.** Beta.7 phones keep working against beta.6.1, except "Send" on the technical report, which the old API refuses (400) because of the new events, and what [#28's section](#pill-slot-times-28) says about pill slot times. Browsers on the beta.7 bundle keep working (`web/0.10.0-beta.7` is above the minimum).
+5. **The Worker stays.** The new Worker serves beta.6.1 too: old clients read any maintenance answer as an update.
+6. **Verify.**
    ```bash
    curl -fsS http://127.0.0.1:5080/health; echo " rc=$?"
    curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Ember-Client: android/0.10.0-beta.7' http://127.0.0.1:5080/api/habits
-   curl -sS https://beta.ember-glow.app/download/latest.json
+   curl -sS <production origin>/download/latest.json
    ```
-   Expected: `rc=0`, 401, and the manifest you meant to leave (14 after step 2, else 15).
+   Expected: `rc=0`, 401, and the manifest you meant to leave (14 after step 3, else 15).
+
+## Pill slot times (#28)
+
+<!-- #28 fills this section when it lands on v2/next: the migration id, API v1.39, the staging checks before and after the migration (1.1, 1.6), the smoke rows (1.7, 2.9), the production checks (2.5), and the rollback: what beta.6.1 does with the new column and the reconcile step. The rest of this runbook links here and does not repeat it. -->
+
+Not filled yet: #28 is still building on `v2/next-pill-slot-times`.
 
 ## Not verified in this runbook
 
-- The staging minimums and `COMPOSE_PROFILES` on staging (1.3 prints the minimums).
+- The staging minimums and `COMPOSE_PROFILES` on staging (1.4 prints the minimums).
 - That `dotnet --list-runtimes` exists in the runtime-only API image (the ASP.NET image ships the `dotnet` host; not run here).
-- The Hosting branch states after 10 December.
+- How long the production stop in 2.4 lasts.
+- That Android keeps a Wi-Fi without internet as its network with mobile data off, so the app sees it as online (1.9, step 3).
+- The Hosting branch states on the release day.
