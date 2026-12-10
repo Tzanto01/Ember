@@ -109,7 +109,9 @@ describe('UpgradeInProgress', () => {
 
     expect(screen.getByRole('heading', { level: 2, name: "The Ember server can't be reached right now" })).toBeInTheDocument();
     expect(screen.getByText(/If this keeps happening, please let us know at/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'contact@nicowoellnitz.de' })).toHaveAttribute('href', 'mailto:contact@nicowoellnitz.de');
+    const link = screen.getByRole('link', { name: 'contact@nicowoellnitz.de' });
+    expect(link).toHaveAttribute('href', 'mailto:contact@nicowoellnitz.de');
+    expect(link.parentElement).toHaveTextContent(/please let us know at contact@nicowoellnitz\.de\.$/);
     expect(screen.getByRole('status')).toHaveTextContent('Ember keeps trying by itself until the server answers again.');
     expect(document.body.textContent).not.toMatch(/offline|connection|updating/i);
   });

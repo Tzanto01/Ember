@@ -24,7 +24,7 @@ export function serverWaitText(
       title: t('unreachable.title'),
       body: (
         <>
-          {t('unreachable.body')} <SupportEmailLink />
+          {t('unreachable.body')} <SupportEmailLink />.
         </>
       ),
       status: t('unreachable.waiting'),
