@@ -338,7 +338,7 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
     portionAmount: habit.portionAmount ?? null,
     portionUnit: habit.portionUnit ?? null,
     pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
-    pillSlots: habit.pillSlots ?? [],
+    pillSlots: (habit.pillSlots ?? []).map((s) => ({ ...s, time: s.time ?? null })),
     routineId: habit.routineId,
     reminderExclusions: [],
     serverReminders: false,

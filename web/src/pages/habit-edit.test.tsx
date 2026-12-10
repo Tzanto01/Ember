@@ -246,7 +246,7 @@ describe('HabitEditPage', () => {
         timesPerDay: 2,
         picture: 'pills',
         pictureOfferAnswered: true,
-        pillSlots: [{ name: 'Morning', note: 'Vitamin D' }],
+        pillSlots: [{ name: 'Morning', note: 'Vitamin D', time: null }],
       };
       const { user, save } = await open(pills);
       const options = screen
@@ -266,8 +266,8 @@ describe('HabitEditPage', () => {
         await save({
           ...pills,
           pillSlots: [
-            { name: 'Morning', note: 'Vitamin D' },
-            { name: 'Evening', note: '' },
+            { name: 'Morning', note: 'Vitamin D', time: null },
+            { name: 'Evening', note: '', time: null },
           ],
         }),
       ).toEqual({

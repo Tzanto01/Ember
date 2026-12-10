@@ -34,7 +34,10 @@ internal static class HabitEndpoints
         DateOnly? PausedFrom, DateOnly? PausedUntil, bool PausedToday, DateTime CreatedAt, DateOnly StartDate,
         HabitTodayDto Today, HabitStatsDto Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, Guid? RoutineId,
         List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
-        HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered, List<PillSlot> PillSlots);
+        HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered, List<PillSlotDto> PillSlots);
+
+    /// <summary>One pill box slot; <see cref="Time"/> is its reminder time as <c>HH:mm</c>, null for none.</summary>
+    public sealed record PillSlotDto(string Name, string Note, string? Time);
 
     public sealed record TemplateDto(string Key, string Name, string Description, string SuggestedReminderTime,
         HabitTemplates.FrequencyHint Frequency, int? WeeklyTarget);
@@ -340,7 +343,8 @@ internal static class HabitEndpoints
             habit.TimesPerDay, habit.RoutineId, habit.ReminderTimes.Select(Formats.Time).ToList(),
             habit.ReminderExclusions.Where(user.DestinationIds.Contains).ToList(), targets.Any,
             habit.Kind, habit.TimerMinutes,
-            habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered, habit.PillSlots);
+            habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered,
+            PictureRules.PillSlotsOf(habit).Select(s => new PillSlotDto(s.Name, s.Note, s.Time is { } t ? Formats.Time(t) : null)).ToList());
     }
 
     private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped);

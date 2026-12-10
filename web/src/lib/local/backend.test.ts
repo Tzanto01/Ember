@@ -633,10 +633,10 @@ describe('LocalBackend through ApiClient', () => {
       picture: 'pills',
       pillSlots: [{ name: ' Morning ', note: 'Vitamin D, magnesium' }, { name: '', note: ' ' }],
     });
-    expect(created.pillSlots).toEqual([{ name: 'Morning', note: 'Vitamin D, magnesium' }]);
+    expect(created.pillSlots).toEqual([{ name: 'Morning', note: 'Vitamin D, magnesium', time: null }]);
 
     expect((await api.updateHabit(created.id, { name: 'Pills', timesPerDay: 1 })).pillSlots).toEqual([
-      { name: 'Morning', note: 'Vitamin D, magnesium' },
+      { name: 'Morning', note: 'Vitamin D, magnesium', time: null },
     ]);
     expect((await api.updateHabit(created.id, { pillSlots: [] })).pillSlots).toEqual([]);
     await api.updateHabit(created.id, { pillSlots: [{ name: '', note: 'Iron' }] });

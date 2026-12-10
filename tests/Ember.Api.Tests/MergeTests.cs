@@ -184,7 +184,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         (read.GetProperty("picture").GetString(), read.GetProperty("portionAmount").GetInt32(), read.GetProperty("portionUnit").GetString(),
             read.GetProperty("pictureOfferAnswered").GetBoolean()).Should().Be(("shelf", 40, "pages", true));
         habits.EnumerateArray().Single(h => h.GetProperty("name").GetString() == "Meds").GetProperty("pillSlots").GetRawText()
-            .Should().Be("""[{"name":"Morning","note":"Iron"}]""");
+            .Should().Be("""[{"name":"Morning","note":"Iron","time":null}]""");
         habits.EnumerateArray().Select(h => h.GetProperty("name").GetString()).Should().BeEquivalentTo("Water", "Water", "Read", "Meds");
         (await UserExists(bot.UserId)).Should().BeFalse();
         (await Host.Service(s => s.FindDiscordUserAsync(bot.DiscordId))).Should().Be(userId);

@@ -1,4 +1,4 @@
-import type { Habit, TimeOfDay } from '../models';
+import type { Habit, PillSlot as StoredPillSlot, TimeOfDay } from '../models';
 
 /** A count as the client may send it: a whole number from 0 to `timesPerDay`. */
 export function clampCount(count: number, timesPerDay: number): number {
@@ -40,7 +40,7 @@ export interface PillSlot {
  * `pillSlots` give it one, else with its reminder time when there is one per slot, else with its ordinal.
  */
 export function pillSlots(
-  habit: Pick<Habit, 'timesPerDay' | 'reminderTimes'> & Partial<Pick<Habit, 'pillSlots'>>,
+  habit: Pick<Habit, 'timesPerDay' | 'reminderTimes'> & { pillSlots?: readonly StoredPillSlot[] },
   count: number,
 ): PillSlot[] {
   const times = habit.reminderTimes ?? [];

@@ -92,15 +92,54 @@ public class PictureFixtureTests
     public void Pill_slots_are_kept_only_while_the_picture_is_pills()
     {
         List<PillSlot> current = [new("Morning", "Iron")];
+        PillSlotChange Sent(List<PillSlot?>? slots) => new(slots, false, null, false);
 
-        PictureRules.ApplyPillSlots(current, HabitPicture.Pills, null).Should().Equal(current);
-        PictureRules.ApplyPillSlots(current, HabitPicture.Pills, [new("Bedtime", "")]).Should().Equal(new PillSlot("Bedtime", ""));
-        PictureRules.ApplyPillSlots(current, HabitPicture.Pills, []).Should().BeEmpty();
-        PictureRules.ApplyPillSlots(current, HabitPicture.Bottle, null).Should().BeEmpty();
-        PictureRules.ApplyPillSlots(current, null, []).Should().BeEmpty();
-        var invalid = () => PictureRules.ApplyPillSlots(current, HabitPicture.Bottle, [new("Morning", "")]);
-        invalid.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("pillSlots");
+        PictureRules.ApplyPillSlots(current, [], HabitPicture.Pills, 1, Sent(null)).Slots.Should().Equal(current);
+        PictureRules.ApplyPillSlots(current, [], HabitPicture.Pills, 1, Sent([new("Bedtime", "")])).Slots.Should().Equal(new PillSlot("Bedtime", ""));
+        PictureRules.ApplyPillSlots(current, [], HabitPicture.Pills, 1, Sent([])).Slots.Should().BeEmpty();
+        PictureRules.ApplyPillSlots(current, [], HabitPicture.Bottle, 1, Sent(null)).Slots.Should().BeEmpty();
+        PictureRules.ApplyPillSlots(current, [], null, 1, Sent([])).Slots.Should().BeEmpty();
+        PictureRules.ApplyPillSlots(current, [], HabitPicture.Bottle, 1, Sent([new("Morning", "")])).Error
+            .Should().Be(new PictureError("pillSlots", "Only for the pills picture."));
     }
+
+    private sealed record SlotIn(string? Name, string? Note, string? Time);
+
+    private sealed record StateIn(List<SlotIn> Slots, List<string> ReminderTimes);
+
+    private sealed record ChangeIn(List<SlotIn?>? Slots, bool TimesSent, List<string>? ReminderTimes, bool ClearReminder);
+
+    private sealed record PillSlotWriteCase(string Name, string? Picture, int TimesPerDay, StateIn Current, ChangeIn Change, bool Valid,
+        List<SlotIn>? Slots, List<string>? ReminderTimes, string? Field, string? Message);
+
+    [Fact]
+    public void Core_writes_pill_slot_times_as_the_fixture_says()
+    {
+        var cases = Fixture()["pillSlotWriteCases"]!.AsArray();
+        cases.Should().NotBeEmpty();
+
+        var failures = new List<string>();
+        foreach (var node in cases)
+        {
+            var c = node.Deserialize<PillSlotWriteCase>(Json)!;
+            var change = new PillSlotChange(c.Change.Slots?.Select(s => s is null ? null : Slot(s)).ToList(), c.Change.TimesSent,
+                c.Change.ReminderTimes?.Select(Time).ToList(), c.Change.ClearReminder);
+            var actual = PictureRules.ApplyPillSlots(c.Current.Slots.Select(Slot).ToList(), c.Current.ReminderTimes.Select(Time).ToList(),
+                Parse<HabitPicture>(c.Picture), c.TimesPerDay, change);
+            var expected = c.Valid ? null : new PictureError(c.Field!, c.Message!);
+            if (actual.Error != expected)
+                failures.Add($"case \"{c.Name}\": expected {expected?.ToString() ?? "valid"} but Core gave {actual.Error?.ToString() ?? "valid"}");
+            else if (c.Valid && !(actual.Slots.SequenceEqual(c.Slots!.Select(Slot)) && actual.ReminderTimes.SequenceEqual(c.ReminderTimes!.Select(Time))))
+                failures.Add($"case \"{c.Name}\": Core stored [{string.Join(", ", actual.Slots)}] with [{string.Join(", ", actual.ReminderTimes)}]");
+        }
+
+        failures.Should().BeEmpty("pictures-v1.json is the truth for the pill slot times");
+    }
+
+    private static PillSlot Slot(SlotIn s) => new(s.Name ?? "", s.Note ?? "", s.Time is null ? null : Time(s.Time));
+
+    private static TimeOnly Time(string value)
+        => WireFormat.TryParseTime(value, out var time) ? time : throw new InvalidOperationException($"Bad time {value} in the fixture.");
 
     private static T? Parse<T>(string? name) where T : struct, Enum
         => name is null ? null

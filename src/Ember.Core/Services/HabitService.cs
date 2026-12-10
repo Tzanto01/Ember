@@ -406,7 +406,8 @@ public partial class HabitService
     /// for <see cref="FrequencyType.Weekdays"/> habits only, and weekly habits always get <paramref name="timesPerDay"/> 1.
     /// A day that was done stays done: when the target per day changes, days whose count reaches the new target become done, counts
     /// above a lowered target are clamped to it, and only the user's local today is recomputed against it. Reminder times beyond the
-    /// new target are dropped, keeping the earliest. Null when the habit isn't the user's.
+    /// new target are dropped, keeping the earliest; a pills habit's slot times follow (<see cref="PictureRules.ApplyPillSlots"/>).
+    /// Null when the habit isn't the user's.
     /// </summary>
     /// <exception cref="ArgumentException">The schedule fails <see cref="HabitValidation.CheckSchedule"/>; nothing is written.</exception>
     public async Task<Habit?> SetScheduleAsync(Guid userId, Guid habitId, FrequencyType type, int? weeklyTarget, ScheduleDays? days,
@@ -424,11 +425,8 @@ public partial class HabitService
         habit.WeeklyTarget = type == FrequencyType.Weekly ? (weeklyTarget ?? HabitRules.DefaultWeeklyTarget) : null;
         habit.Days = type == FrequencyType.Weekdays ? days : null;
         habit.TimesPerDay = target;
-        if (habit.ReminderTimes.Count > target)
-        {
-            habit.ReminderTimes = habit.ReminderTimes.Take(target).ToList();
-            habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
-        }
+        await ApplyPillSlotsAsync(habit, PictureRules.ApplyPillSlots(habit.PillSlots, habit.ReminderTimes, habit.Picture, target,
+            new(null, false, null, false)), false);
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
         await _db.SaveChangesAsync();
@@ -471,16 +469,18 @@ public partial class HabitService
     /// <remarks>
     /// The picture changes as <see cref="PictureRules.Apply"/> says: <paramref name="picture"/>, <paramref name="portionAmount"/> and
     /// <paramref name="portionUnit"/> set it, <paramref name="clearPicture"/> removes it. <paramref name="pictureOfferAnswered"/> true
-    /// sets <see cref="Habit.PictureOfferAnswered"/>; false changes nothing. <paramref name="pillSlots"/> replace
-    /// <see cref="Habit.PillSlots"/> as <see cref="PictureRules.ApplyPillSlots"/> says, which also clears them when the picture is no
-    /// longer pills. Writing slot text the habit doesn't hold yet (<see cref="PictureRules.WritesPillSlotText"/>) needs the health-data
-    /// consent, as a new name does.
+    /// sets <see cref="Habit.PictureOfferAnswered"/>; false changes nothing. <paramref name="pillSlots"/> (with
+    /// <paramref name="pillSlotTimesSent"/> when some carried a time) and the reminder arguments change <see cref="Habit.PillSlots"/>
+    /// and <see cref="Habit.ReminderTimes"/> as <see cref="PictureRules.ApplyPillSlots"/> says, which also clears the slots when the
+    /// picture is no longer pills; for a pills habit a single <paramref name="newReminderTime"/> replaces all slot times with that one.
+    /// Writing slot text the habit doesn't hold yet (<see cref="PictureRules.WritesPillSlotText"/>) needs the health-data consent, as a
+    /// new name does.
     /// </remarks>
     public async Task<(HabitWriteResult Result, Habit? Habit)> EditHabitAsync(Guid userId, Guid habitId, string? newName,
         TimeOnly? newReminderTime, bool clearReminder, IReadOnlyCollection<string>? reminderExclusions = null,
         IReadOnlyCollection<TimeOnly>? newReminderTimes = null, int? timerMinutes = null, bool clearTimer = false,
         HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null, bool clearPicture = false,
-        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null)
+        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null, bool pillSlotTimesSent = false)
     {
         if (clearPicture && (picture is not null || portionAmount is not null || portionUnit is not null))
             throw new ArgumentException("Can't be combined with clearPicture.", nameof(picture));
@@ -489,9 +489,11 @@ public partial class HabitService
 
         if (habit is null) return (HabitWriteResult.NotFound, null);
         var pictureState = PictureRules.Apply(HabitPictureState.Of(habit), picture, portionAmount, portionUnit, clearPicture);
+        IReadOnlyCollection<TimeOnly>? sentTimes = clearReminder ? null : newReminderTimes ?? (newReminderTime is { } time ? [time] : null);
+        var slotWrite = PictureRules.ApplyPillSlots(habit.PillSlots, habit.ReminderTimes, pictureState.Picture, habit.TimesPerDay,
+            new(pillSlots, pillSlotTimesSent, sentTimes, clearReminder));
         ThrowIfInvalid(HabitValidation.CheckEdit(habit.Kind, newName, clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0,
-            clearTimer ? null : timerMinutes, pictureState, pillSlots));
-        var storedPillSlots = PictureRules.ApplyPillSlots(habit.PillSlots, pictureState.Picture, pillSlots);
+            clearTimer ? null : timerMinutes, pictureState, slotWrite));
         if (((newName is not null && newName != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, pictureState.Picture, pillSlots))
             && !await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
@@ -509,26 +511,22 @@ public partial class HabitService
             entry.Property(h => h.PortionUnit).IsModified = true;
         }
         if (pictureOfferAnswered) habit.PictureOfferAnswered = true;
-        if (!storedPillSlots.SequenceEqual(habit.PillSlots)) habit.PillSlots = storedPillSlots;
-
-        if (clearReminder)
-        {
-            habit.ReminderTime = null;
-            habit.NextReminderUtc = null;
-        }
-        else if (newReminderTimes is not null)
-        {
-            habit.ReminderTimes = HabitRules.NormalizeReminderTimes(newReminderTimes, habit.TimesPerDay);
-            habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
-        }
-        else if (newReminderTime.HasValue)
-        {
-            habit.ReminderTime = newReminderTime;
-            habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
-        }
+        await ApplyPillSlotsAsync(habit, slotWrite, clearReminder || sentTimes is not null);
 
         await _db.SaveChangesAsync();
         return (HabitWriteResult.Saved, habit);
+    }
+
+    /// <summary>
+    /// Stores <paramref name="write"/>'s slots and reminder times on <paramref name="habit"/> where they differ, and recomputes the next
+    /// reminder when the times changed or <paramref name="reminderSent"/> (a sent reminder resets a snooze, as it always has).
+    /// </summary>
+    private async Task ApplyPillSlotsAsync(Habit habit, PillSlotWrite write, bool reminderSent)
+    {
+        if (!write.Slots.SequenceEqual(habit.PillSlots)) habit.PillSlots = write.Slots;
+        if (!reminderSent && write.ReminderTimes.SequenceEqual(habit.ReminderTimes)) return;
+        habit.ReminderTimes = write.ReminderTimes;
+        habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(habit.UserId), _time.GetUtcNow().UtcDateTime);
     }
 
     /// <summary>Throws on the first error of a <see cref="HabitValidation"/> check: callers send only what the API, the bot or an import already validated.</summary>

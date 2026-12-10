@@ -285,7 +285,7 @@ public class DataApplyTests(PostgresFixture postgres)
     }
 
     [DockerFact]
-    public async Task An_import_stores_each_reminder_time_once_and_pill_slots_normalized_as_the_habit_endpoints_do()
+    public async Task An_import_stores_each_reminder_time_once_and_pill_slots_normalized_with_the_times_from_the_top_as_the_habit_endpoints_do()
     {
         await using var host = await HostAsync(Target());
         var document = Document(FilledSource());
@@ -304,7 +304,7 @@ public class DataApplyTests(PostgresFixture postgres)
 
         var stored = (await DocumentAsync(host, TargetId)).Habits.Single(h => h.Id == walk.Id);
         stored.ReminderTimes.Should().Equal(new TimeOnly(8, 0), new TimeOnly(18, 0));
-        stored.PillSlots.Should().Equal(new PillSlot("", "Iron"), new PillSlot("Bedtime", ""));
+        stored.PillSlots.Should().Equal(new PillSlot("", "Iron", new TimeOnly(8, 0)), new PillSlot("Bedtime", "", new TimeOnly(18, 0)));
     }
 
     [DockerFact]

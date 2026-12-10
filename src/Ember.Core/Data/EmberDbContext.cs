@@ -13,7 +13,7 @@ namespace Ember.Core.Data;
 /// </summary>
 public class EmberDbContext : IdentityUserContext<User, Guid>
 {
-    private static readonly JsonSerializerOptions PillSlotJson = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions PillSlotJson = new(JsonSerializerDefaults.Web) { Converters = { new WireFormat.TimeConverter() } };
 
     /// <summary>
     /// Shadow column of habits, routines and moods holding the int id a row had before UUID ids (null for rows made since), kept only so

@@ -238,9 +238,9 @@ describe('Pills', () => {
       ...tablets,
       reminderTimes: ['08:00', '13:00', '20:00'],
       pillSlots: [
-        { name: 'Morning', note: '' },
-        { name: '', note: '' },
-        { name: 'Bedtime', note: 'Vitamin D and magnesium' },
+        { name: 'Morning', note: '', time: '08:00' },
+        { name: '', note: '', time: '13:00' },
+        { name: 'Bedtime', note: 'Vitamin D and magnesium', time: '20:00' },
       ],
     });
 

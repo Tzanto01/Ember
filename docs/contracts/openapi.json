@@ -4820,7 +4820,7 @@
           "pillSlots": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PillSlot"
+              "$ref": "#/components/schemas/PillSlotDto"
             }
           }
         }
@@ -5586,10 +5586,11 @@
           }
         }
       },
-      "PillSlot": {
+      "PillSlotDto": {
         "required": [
           "name",
-          "note"
+          "note",
+          "time"
         ],
         "type": "object",
         "properties": {
@@ -5598,6 +5599,12 @@
           },
           "note": {
             "type": "string"
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

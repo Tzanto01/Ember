@@ -28,9 +28,10 @@ public enum PortionUnit
 
 /// <summary>
 /// One pill box slot (<see cref="Habit.PillSlots"/>): an empty <c>Name</c> keeps the slot's default label, an empty <c>Note</c> shows
-/// none.
+/// none. <c>Time</c> is the slot's reminder time, null for none; it is left out of the JSON when null.
 /// </summary>
-public sealed record PillSlot(string Name, string Note);
+public sealed record PillSlot(string Name, string Note,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimeOnly? Time = null);
 
 /// <summary>
 /// The server channels the bot dispatches by (<see cref="Discord"/>, <see cref="WebPush"/>) and the names of the deprecated
@@ -123,8 +124,11 @@ public class Habit
     public bool PictureOfferAnswered { get; set; }
 
     /// <summary>
-    /// The pill box slots' names and notes, entry i for slot i. Empty unless <see cref="Picture"/> is <see cref="HabitPicture.Pills"/>;
-    /// stored as <see cref="Rules.PictureRules.NormalizePillSlots"/> leaves them, in one <c>jsonb</c> column.
+    /// The pill box slots' names, notes and times, entry i for slot i. Empty unless <see cref="Picture"/> is
+    /// <see cref="HabitPicture.Pills"/>; stored as <see cref="Rules.PictureRules.NormalizePillSlots"/> leaves them, in one <c>jsonb</c>
+    /// column. For a pills habit the slot times are the reminder schedule and <see cref="ReminderTimes"/> is derived from them
+    /// (<see cref="Rules.PictureRules.ApplyPillSlots"/>); where the two disagree (rows from before slot times, or edited by older code),
+    /// <see cref="ReminderTimes"/> wins (<see cref="Rules.PictureRules.PillSlotsOf"/>).
     /// </summary>
     public List<PillSlot> PillSlots { get; set; } = [];
 
