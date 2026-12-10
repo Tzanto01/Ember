@@ -1,7 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PolicyUpdateNotice } from '@/components/policy-update-notice';
 import { renderPage } from '@/test/test-utils';
+import { dismissedNotices } from '@/lib/notices';
 import { auth } from '@/lib/services';
 import { type FetchMock, me, mockFetch } from '@/test/test-support';
 import ConsentPage from './consent';
@@ -24,6 +27,29 @@ describe('ConsentPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     auth.clearSession();
+    dismissedNotices.set([]);
+    localStorage.removeItem('ember.dismissedNotices');
+  });
+
+  it('agreeing to the current text skips the "privacy policy updated" notice afterwards', async () => {
+    auth.setMe({ ...me, consent: notGiven });
+    renderPage('/consent', ConsentPage, '/consent?returnUrl=%2Ftoday');
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('checkbox', { name: "I'm at least 16" }));
+    await user.click(screen.getByRole('button', { name: 'I agree' }));
+    (await mock.next('POST', '/api/me/consent')).respond(204);
+    (await mock.next('GET', '/api/me')).respond(200, me);
+    await screen.findByRole('heading', { name: '/today' });
+    cleanup();
+
+    render(
+      <MemoryRouter>
+        <PolicyUpdateNotice />
+      </MemoryRouter>,
+    );
+    expect(auth.me.get()?.consent.given).toBe(true);
+    expect(screen.queryByText('We updated the privacy policy.')).toBeNull();
   });
 
   it('agrees to the current policy version, reloads me and lands on the returnUrl', async () => {

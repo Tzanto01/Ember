@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { BusyButton, TapLink } from '@/components/auth/busy-button';
 import { ShieldLeaf } from '@/components/auth/illustrations';
 import { PageHeader } from '@/components/page-header';
+import { currentPolicyNoticeId } from '@/components/policy-update-notice';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -16,6 +17,7 @@ import { env } from '@/lib/env';
 import { formatInstantDate } from '@/lib/local-date';
 import type { ExportFormat } from '@/lib/models';
 import { openOnWeb } from '@/lib/native/browser';
+import { dismissNotice } from '@/lib/notices';
 import { asApiError, problemToMessage } from '@/lib/problem';
 import { safeReturnUrl } from '@/lib/return-url';
 import { api, auth } from '@/lib/services';
@@ -54,6 +56,7 @@ export default function ConsentPage() {
   const agree = useMutation({
     mutationFn: async ({ policyVersion }: { policyVersion: string; next: string }) => {
       await api.giveConsent(policyVersion, true);
+      dismissNotice(currentPolicyNoticeId);
       await auth.loadMe(true);
     },
     onSuccess: (_, { next }) => {

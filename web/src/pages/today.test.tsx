@@ -1543,6 +1543,74 @@ describe('TodayPage habit notes', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  describe('"Don\'t ask again" on the note offer', () => {
+    const read: Habit = { ...habit, id: uid(2), name: 'Read' };
+    const offerAfterWalk = async () => {
+      auth.setMe({ ...me, offerHabitNote: true });
+      renderToday();
+      await answerLoad(f, [habit, read], { account: { offerHabitNote: true } });
+      await userEvent.click(await checkButton());
+      (await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, doneHabit);
+      return screen.findByRole('dialog', { name: 'Walk' });
+    };
+    const confirmation =
+      'Okay, no more note offers. You can turn “Offer a note after check-in” back on in Settings.';
+
+    it('turns note offers off for the account, closes the sheet and says how to turn them back on', async () => {
+      const dialog = await offerAfterWalk();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: "Don't ask again" }));
+      const sent = await f.next('PATCH', '/api/me');
+      expect(sent.body).toEqual({ offerHabitNote: false });
+      sent.respond(200, { ...me, offerHabitNote: false });
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const shown = screen.getByText(confirmation, { selector: '[role="status"] p' });
+      expect(shown).toBeVisible();
+      expect(shown.closest('[role="status"]')).toHaveAttribute('aria-live', 'off');
+      expect(screen.getByText(confirmation, { selector: '[aria-live="polite"]' })).toBeInTheDocument();
+      expect(auth.me.get()?.offerHabitNote).toBe(false);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Check in Read for today' }));
+      (await f.next('PUT', `/api/habits/${uid(2)}/days/2026-11-01`)).respond(200, {
+        ...doneHabit,
+        id: uid(2),
+        name: 'Read',
+      });
+      expect(await screen.findByText('Read: checked in for today.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText(confirmation)).toBeNull();
+    });
+
+    it('keeps the sheet open and offers on when turning them off fails', async () => {
+      const dialog = await offerAfterWalk();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: "Don't ask again" }));
+      (await f.next('PATCH', '/api/me')).fail();
+
+      expect(
+        await within(dialog).findByText(
+          "Ember can't be reached right now. Check your connection and try again.",
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText('Note offers are still on')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
+      expect(screen.queryByText(confirmation)).toBeNull();
+      expect(auth.me.get()?.offerHabitNote).toBe(true);
+    });
+
+    it('is not offered when the note was opened from the row menu', async () => {
+      renderToday();
+      await answerLoad(f, [habit]);
+      await userEvent.click(await screen.findByRole('button', { name: 'Options for Walk' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Note' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Walk' });
+      expect(within(dialog).getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: "Don't ask again" })).toBeNull();
+    });
+  });
+
   it('never offers a note after a check-in while the setting is off', async () => {
     renderToday();
     await answerLoad(f, [habit]);
@@ -2408,6 +2476,34 @@ describe('TodayPage note offer after the reward', () => {
     rewardEnds(walkButton);
 
     expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
+  });
+
+  it("drops an earlier habit's waiting offer once a later check-in starts, so one Don't ask again ends the offers", async () => {
+    const read: Habit = { ...habit, id: uid(3), name: 'Read' };
+    await load([habit, read]);
+
+    const walkButton = await checkButton();
+    await userEvent.click(walkButton);
+    (await f.next('PUT', day)).respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+
+    const readButton = screen.getByRole('button', { name: /^Check in Read for today/ });
+    await userEvent.click(readButton);
+    const readSave = await f.next('PUT', dayOf(3));
+    rewardEnds(walkButton);
+    noDialog();
+
+    readSave.respond(200, { ...read, today: doneHabit.today });
+    expect(await screen.findByText('Read: checked in for today.')).toBeInTheDocument();
+    rewardEnds(readButton);
+    const dialog = await screen.findByRole('dialog', { name: 'Read' });
+    await userEvent.click(within(dialog).getByRole('button', { name: "Don't ask again" }));
+    (await f.next('PATCH', '/api/me')).respond(200, { ...me, offerHabitNote: false });
+    await waitFor(noDialog);
+
+    rewardEnds(walkButton);
+    rewardEnds(readButton);
+    noDialog();
   });
 
   it('opens the offered sheet when the routine holding the habit is collapsed (guard: its reward cannot end while hidden)', async () => {

@@ -149,6 +149,7 @@ export default function TodayPage() {
   const [rewards, setRewards] = useState<ReadonlyMap<string, RewardKeyword>>(new Map());
   const [lowDayBusy, setLowDayBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [offersOff, setOffersOff] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const openHabit = searchParams.get('habit');
@@ -253,6 +254,7 @@ export default function TodayPage() {
     const pending = pendingNote.current;
     if (pending?.id !== id) return;
     pendingNote.current = null;
+    if (!auth.me.get()?.offerHabitNote) return;
     openNote(pending, true);
   };
 
@@ -280,10 +282,12 @@ export default function TodayPage() {
     const optimistic = withDayEdit(habit, edit, data.lowDayToday === true);
     mark(habit.id, true);
     setProblem(null);
+    setOffersOff(false);
     setReward(habit.id, checkIn ? readReward(reduceMotion) : null);
     if (!checkIn) dropPendingNote(habit.id);
     const offeredBefore = noteOffer.current;
     const offer = checkIn && reaches ? ++noteOffer.current : null;
+    if (offer !== null) pendingNote.current = null;
     const refetching = queryClient.isFetching({ queryKey: todayKey }) > 0;
     await queryClient.cancelQueries({ queryKey: todayKey });
     updateHabit(habit.id, () => optimistic);
@@ -654,6 +658,11 @@ export default function TodayPage() {
           <p>{problem.message}</p>
         </Notice>
       )}
+      {offersOff && (
+        <Notice tone="info" aria-live="off">
+          <p>{t('habitNote.offersOff')}</p>
+        </Notice>
+      )}
       <DeviceNotices />
       <WhatsNewCard />
       <TipSlot
@@ -896,6 +905,11 @@ export default function TodayPage() {
                   t(saved ? 'habitNote.saved' : 'habitNote.deleted', { name: note.habit.name }),
                 )
               }
+              onOffersOff={() => {
+                pendingNote.current = null;
+                setOffersOff(true);
+                setAnnouncement(t('habitNote.offersOff'));
+              }}
             />
           )}
           {data.lowDayToday === false && (
