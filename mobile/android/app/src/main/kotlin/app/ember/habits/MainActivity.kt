@@ -255,6 +255,7 @@ class MainActivity : BridgeActivity() {
      * looping, and an activity that is already finishing or recreating is left to it.
      */
     private fun recover(webView: WebView, detail: RenderProcessGoneDetail?): Boolean {
+        handler.removeCallbacks(stuckCheck)
         val now = SystemClock.elapsedRealtime()
         val again = rendererGoneAt?.let { now - it < RENDERER_RETRY_WINDOW_MS } == true
         rendererGoneAt = now
