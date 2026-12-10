@@ -1544,7 +1544,8 @@ describe('TodayPage habit notes', () => {
       sent.respond(200, { ...me, offerHabitNote: false });
 
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(screen.getByText(confirmation)).toBeInTheDocument();
+      expect(screen.getByText(confirmation, { selector: '[role="status"] p' })).toBeVisible();
+      expect(screen.getByText(confirmation, { selector: '[aria-live]' })).toBeInTheDocument();
       expect(auth.me.get()?.offerHabitNote).toBe(false);
 
       await userEvent.click(screen.getByRole('button', { name: 'Check in Read for today' }));
@@ -1555,6 +1556,7 @@ describe('TodayPage habit notes', () => {
       });
       expect(await screen.findByText('Read: checked in for today.')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText(confirmation)).toBeNull();
     });
 
     it('keeps the sheet open and offers on when turning them off fails', async () => {
@@ -1568,6 +1570,7 @@ describe('TodayPage habit notes', () => {
           "Ember can't be reached right now. Check your connection and try again.",
         ),
       ).toBeInTheDocument();
+      expect(within(dialog).getByText('Note offers are still on')).toBeInTheDocument();
       expect(screen.getByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
       expect(screen.queryByText(confirmation)).toBeNull();
       expect(auth.me.get()?.offerHabitNote).toBe(true);

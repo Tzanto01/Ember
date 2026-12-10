@@ -903,7 +903,10 @@ export default function TodayPage() {
                   t(saved ? 'habitNote.saved' : 'habitNote.deleted', { name: note.habit.name }),
                 )
               }
-              onOffersOff={() => setOffersOff(true)}
+              onOffersOff={() => {
+                setOffersOff(true);
+                setAnnouncement(t('habitNote.offersOff'));
+              }}
             />
           )}
           {data.lowDayToday === false && (

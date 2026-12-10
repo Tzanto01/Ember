@@ -1017,6 +1017,7 @@
   "habitNote.notNow": "Jetzt nicht",
   "habitNote.dontAsk": "Nicht mehr fragen",
   "habitNote.offersOff": "Okay, Ember fragt nicht mehr nach Notizen. Du kannst „Nach dem Abhaken eine Notiz anbieten“ in den Einstellungen wieder einschalten.",
+  "habitNote.offersStillOn": "Ember fragt weiter nach Notizen",
   "habitNote.close": "Schließen",
   "habitNote.earlier": "Frühere Notizen zu {{name}}",
   "habitNote.loadFailed": "Deine Notizen wurden nicht geladen",

@@ -50,9 +50,9 @@ export interface NoteSheetProps {
 
 /**
  * The short note on one habit's day: up to 280 characters with a counter, "Save note" and "Not now" (after a check-in
- * also "Don't ask again"), and the habit's earlier notes. Online only; when the save fails the text stays. Encrypted like day notes while the private journal
- * is on; while it is locked on this device the sheet says so and shows nothing. Mount it with a new `key` each time it
- * opens so it starts from the stored note.
+ * also "Don't ask again"), and the habit's earlier notes. Online only; when the save fails the text stays. Encrypted
+ * like day notes while the private journal is on; while it is locked on this device the sheet says so and shows
+ * nothing. Mount it with a new `key` each time it opens so it starts from the stored note.
  */
 export function NoteSheet({
   habit,
@@ -69,7 +69,7 @@ export function NoteSheet({
   const changed = useStore(journal.changed);
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState<'note' | 'offers' | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ heading: string; text: string } | null>(null);
   const query = useQuery({
     queryKey: [...habitNotesKey(habit.id, date), changed],
     queryFn: () => journal.habitNotes(addDays(date, -earlierDays), date, habit.id),
@@ -103,8 +103,9 @@ export function NoteSheet({
       onOpenChange(false);
     } catch (error) {
       if (error instanceof JournalLockedError || error instanceof RangeError)
-        setProblem(error.message);
-      else if (!asApiError(error).handled) setProblem(t('habitNote.saveFailed'));
+        setProblem({ heading: t('habitNote.notSaved'), text: error.message });
+      else if (!asApiError(error).handled)
+        setProblem({ heading: t('habitNote.notSaved'), text: t('habitNote.saveFailed') });
     } finally {
       setBusy(null);
     }
@@ -120,7 +121,11 @@ export function NoteSheet({
       onOpenChange(false);
     } catch (error) {
       const apiError = asApiError(error);
-      if (!apiError.handled) setProblem(problemToMessage(apiError).message);
+      if (!apiError.handled)
+        setProblem({
+          heading: t('habitNote.offersStillOn'),
+          text: problemToMessage(apiError).message,
+        });
     } finally {
       setBusy(null);
     }
@@ -180,8 +185,8 @@ export function NoteSheet({
               </Notice>
             )}
             {problem && (
-              <Notice tone="notice" heading={t('habitNote.notSaved')}>
-                <p>{problem}</p>
+              <Notice tone="notice" heading={problem.heading}>
+                <p>{problem.text}</p>
               </Notice>
             )}
             <div className="flex flex-col gap-3 sm:flex-row-reverse">
