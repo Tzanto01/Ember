@@ -4,7 +4,7 @@ One page for the production go of `0.10.0-beta.7` (versionCode 15). The commands
 
 ## Nico's preconditions
 
-- [ ] **Nico reads the 3.14 privacy text** (`web/public/legal/datenschutzerklaerung.md`, Stand 10 December 2026). The text came from a legal-advisor read and the runner, not from his approval (`docs/legal/README.md`, question 41).
+- [x] **The 3.14 privacy text is approved** (`web/public/legal/datenschutzerklaerung.md`, Stand 10 December 2026): Nico approved it on 10 December 2026 (`docs/legal/README.md`, question 41).
 - [ ] **Hosting merges `feat/ember-updating-state`** (the Worker's `/_ops/updating`, `tools/ember-updating.sh`), so step 1 deploys it with the CORS fix. Without it, 2.4 has no update flag.
 
 ## Ready for "release" when

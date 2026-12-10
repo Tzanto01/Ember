@@ -61,7 +61,7 @@ The gate's old rule "publish the APK before or together with the server deploy" 
   ```
   Expected: `0.10.0-beta.7`, then the release day. If production goes out on another day than `2026-12-10`, change the `date` on `v2/next` before Part 1 (it shows in "What's new"). A change after Part 1 makes a new `<release SHA>`, and Part 1 runs again on it.
 - [ ] **Guide answers checked.** A reviewer read every guide answer against `02571f32..<release SHA>`, and the list is fixed (`AGENTS.md`, "In-app guide").
-- [ ] **Privacy policy read.** Question 41 in `docs/legal/README.md` says the 3.14 text came from a legal-advisor read and the Ember runner, not from Nico's approval. Nico reads the policy diff since `02571f32` (`web/public/legal/datenschutzerklaerung.md`) before Part 2.
+- [x] **Privacy policy approved.** Nico approved the 3.14 text on 10 December 2026 (`docs/legal/README.md`, question 41; `web/public/legal/datenschutzerklaerung.md`).
 - [ ] **Hosting dependencies.** In Hosting's `main`: the staging `/download/` lane with `publish-ember-apk.sh --staging` (live) and the Worker CORS fix for `X-Ember-Client` (merged, deployed in 2.0). **Not yet merged:** the updating state (`feat/ember-updating-state`: the Worker's `/_ops/updating`, `tools/ember-updating.sh` and the autodeploy hook). It must be merged before 2.0, or 2.0 deploys a Worker without it and 2.4 has no update flag. Hosting confirms all three on the day.
 - [ ] **Ops container runtime.** `ops/Dockerfile` uses the floating `aspnet:10.0` image, and `ember-ops` is an ASP.NET Core server too. Check its runtime:
   ```bash
