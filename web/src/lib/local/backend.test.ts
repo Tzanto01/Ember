@@ -684,6 +684,10 @@ describe('LocalBackend through ApiClient', () => {
     const slots = (...times: string[]) => times.map((time) => ({ name: '', note: '', time }));
     expect(await refused(api.updateHabit(uid(1), { pillSlots: slots('20:00', '08:00') }))).toEqual({ pillSlots: [order] });
     expect(await refused(api.updateHabit(uid(1), { pillSlots: slots('8am') }))).toEqual({ pillSlots: ['Each time must be a time as HH:mm.'] });
+    expect(await refused(api.updateHabit(uid(1), { pillSlots: slots('') }))).toEqual({ pillSlots: ['Each time must be a time as HH:mm.'] });
+    expect(
+      await refused(api.createHabit({ name: 'Iron', frequency: 'daily', picture: 'pills', pillSlots: slots('') })),
+    ).toEqual({ pillSlots: ['Each time must be a time as HH:mm.'] });
     expect(await refused(api.updateHabit(uid(1), { pillSlots: slots('08:00'), reminderTimes: ['09:00'] }))).toEqual({
       reminderTimes: ["Must be the pill slots' times."],
     });

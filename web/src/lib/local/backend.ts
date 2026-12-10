@@ -272,7 +272,9 @@ function pillSlotsField(value: unknown, errors: Errors): PillSlot[] | null {
     errors['pillSlots'] = ['Must be a list of slots with a name and a note.'];
     return null;
   }
-  if (slots.some((s) => s.time && !isTime(s.time))) errors['pillSlots'] = ['Each time must be a time as HH:mm.'];
+  const sent = value as ({ time?: string | null } | null)[];
+  if (sent.some((s) => typeof s?.time === 'string' && !isTime(s.time)))
+    errors['pillSlots'] = ['Each time must be a time as HH:mm.'];
   return slots;
 }
 

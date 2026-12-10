@@ -87,6 +87,7 @@ public class PillSlotTimesApiTests(PostgresFixture postgres) : ApiTestBase(postg
         await ExpectError(await user.Patch(url, Body("""{ "pillSlots": [{ "time": "08:00" }, {}, { "time": "21:00" }] }""")), "pillSlots",
             "Only the first 2 slots can have a time, one per check-in.");
         await ExpectError(await user.Patch(url, Body("""{ "pillSlots": [{ "time": "8am" }] }""")), "pillSlots", "Each time must be a time as HH:mm.");
+        await ExpectError(await user.Patch(url, Body("""{ "pillSlots": [{ "time": "" }] }""")), "pillSlots", "Each time must be a time as HH:mm.");
         await ExpectError(await user.Patch(url, Body("""{ "pillSlots": [{ "time": "08:00" }], "reminderTimes": ["09:00"] }""")), "reminderTimes",
             "Must be the pill slots' times.");
         await ExpectError(await user.Patch(url, Body("""{ "pillSlots": [{ "time": "08:00" }], "reminderTime": "09:00" }""")), "reminderTimes",
