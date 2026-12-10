@@ -11,7 +11,7 @@
   <a href="https://beta.ember-glow.app/download"><img src="docs/readme/get-discord.svg" height="46" alt="Add to Discord"></a>
 </p>
 
-[![License: Non-Commercial](https://img.shields.io/badge/license-Non--Commercial-f69835?style=flat-square&labelColor=2a211c)](LICENSE) [![Status: public beta](https://img.shields.io/badge/status-public%20beta-b35c00?style=flat-square&labelColor=2a211c)](https://beta.ember-glow.app) [![.NET 10](https://img.shields.io/badge/.NET-10-f69835?style=flat-square&labelColor=2a211c)](https://dotnet.microsoft.com) [![Discord.Net 3.19.1](https://img.shields.io/badge/Discord.Net-3.19.1-b35c00?style=flat-square&labelColor=2a211c)](https://github.com/discord-net/Discord.Net) ![React 19](https://img.shields.io/badge/React-19-c98a3c?style=flat-square&labelColor=2a211c) ![Capacitor 8](https://img.shields.io/badge/Capacitor-8-c98a3c?style=flat-square&labelColor=2a211c)
+[![License: Non-Commercial](https://img.shields.io/badge/license-Non--Commercial-f69835?style=flat-square&labelColor=2a211c)](LICENSE) [![Status: public beta](https://img.shields.io/badge/status-public%20beta-b35c00?style=flat-square&labelColor=2a211c)](https://beta.ember-glow.app) [![.NET 10](https://img.shields.io/badge/.NET-10-f69835?style=flat-square&labelColor=2a211c)](https://dotnet.microsoft.com) [![Discord.Net 3.20.2](https://img.shields.io/badge/Discord.Net-3.20.2-b35c00?style=flat-square&labelColor=2a211c)](https://github.com/discord-net/Discord.Net) ![React 19](https://img.shields.io/badge/React-19-c98a3c?style=flat-square&labelColor=2a211c) ![Capacitor 8](https://img.shields.io/badge/Capacitor-8-c98a3c?style=flat-square&labelColor=2a211c)
 
 </div>
 

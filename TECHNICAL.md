@@ -236,7 +236,7 @@ The `chromium` project (Desktop Chrome) runs every journey. The `phone` project 
 
 | Part | Technology |
 |---|---|
-| Discord bot | C# on .NET 10, Discord.Net 3.19.1 |
+| Discord bot | C# on .NET 10, Discord.Net 3.20.2 |
 | API | ASP.NET Core on .NET 10, ASP.NET Core Identity, sign-in with Discord (AspNet.Security.OAuth.Discord), MailKit for email |
 | Scheduler | Quartz.NET 3.18 (in the bot) |
 | Web push | Lib.Net.Http.WebPush 3.3 (in the bot) |
