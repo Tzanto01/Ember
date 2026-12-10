@@ -646,6 +646,71 @@ describe('LocalBackend through ApiClient', () => {
     expect((await store.load())?.habits.find((h) => h.id === created.id)).not.toHaveProperty('pillSlots');
   });
 
+  it('keeps a time per pill slot as the API does, also for bodies and data from before slot times', async () => {
+    const before = [
+      { name: 'Morning', note: '' },
+      { name: 'Evening', note: '' },
+    ];
+    await store.replace(
+      seed([localHabit(1, { picture: 'pills', timesPerDay: 2, pillSlots: before, reminderTime: '08:00', reminderTimes: ['08:00', '20:00'] })]),
+    );
+    const refused = async (change: Promise<unknown>) => (await rejection(change)).problem?.errors;
+
+    expect((await api.getHabit(uid(1))).pillSlots).toEqual([
+      { name: 'Morning', note: '', time: '08:00' },
+      { name: 'Evening', note: '', time: '20:00' },
+    ]);
+    const renamed = await api.updateHabit(uid(1), { pillSlots: [{ name: 'Breakfast', note: '' }] });
+    expect([renamed.pillSlots, renamed.reminderTimes]).toEqual([
+      [
+        { name: 'Breakfast', note: '', time: '08:00' },
+        { name: '', note: '', time: '20:00' },
+      ],
+      ['08:00', '20:00'],
+    ]);
+    const evening = await api.updateHabit(uid(1), {
+      pillSlots: [
+        { name: 'Breakfast', note: '', time: null },
+        { name: '', note: '', time: '20:00' },
+      ],
+    });
+    expect([evening.reminderTimes, evening.reminderTime]).toEqual([['20:00'], '20:00']);
+    expect((await store.load())?.habits[0]!.pillSlots).toEqual([
+      { name: 'Breakfast', note: '' },
+      { name: '', note: '', time: '20:00' },
+    ]);
+
+    const order = 'Each time must be later than the slot times above it.';
+    const slots = (...times: string[]) => times.map((time) => ({ name: '', note: '', time }));
+    expect(await refused(api.updateHabit(uid(1), { pillSlots: slots('20:00', '08:00') }))).toEqual({ pillSlots: [order] });
+    expect(await refused(api.updateHabit(uid(1), { pillSlots: slots('8am') }))).toEqual({ pillSlots: ['Each time must be a time as HH:mm.'] });
+    expect(await refused(api.updateHabit(uid(1), { pillSlots: slots('08:00'), reminderTimes: ['09:00'] }))).toEqual({
+      reminderTimes: ["Must be the pill slots' times."],
+    });
+    expect((await api.getHabit(uid(1))).reminderTimes).toEqual(['20:00']);
+
+    const created = await api.createHabit({
+      name: 'Iron',
+      frequency: 'daily',
+      timesPerDay: 2,
+      picture: 'pills',
+      pillSlots: [{ name: '', note: '', time: null }, ...slots('21:00')],
+    });
+    expect(created.reminderTimes).toEqual(['21:00']);
+    const older = await api.createHabit({
+      name: 'Zinc',
+      frequency: 'daily',
+      timesPerDay: 2,
+      picture: 'pills',
+      reminderTimes: ['20:00', '08:00'],
+      pillSlots: [{ name: 'Morning', note: '' }],
+    });
+    expect(older.pillSlots).toEqual([
+      { name: 'Morning', note: '', time: '08:00' },
+      { name: '', note: '', time: '20:00' },
+    ]);
+  });
+
   it('refuses pill slots the API would refuse and writes nothing', async () => {
     await store.replace(seed([localHabit(1, { picture: 'bottle', portionAmount: 250, portionUnit: 'ml' })]));
     const refused = async (change: Promise<unknown>) => (await rejection(change)).problem?.errors;

@@ -88,7 +88,7 @@ const document = record({
       portionAmount: nullable(int),
       portionUnit: nullable(string),
       pictureOfferAnswered: bool,
-      pillSlots: list(record({ name: string, note: string }, { time: string })),
+      pillSlots: list(record({ name: string, note: string }, { time: nullable(string) })),
       routineId: nullable(id),
       routinePosition: nullable(int),
       reminderExclusions: strings,

@@ -43,7 +43,7 @@ export interface SettingsRecord {
 export interface PillSlotRecord {
   name: string;
   note: string;
-  time?: string;
+  time?: string | null;
 }
 
 export interface HabitRecord {

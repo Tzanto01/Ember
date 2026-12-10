@@ -358,6 +358,33 @@ describe('BackupService', () => {
     }
   });
 
+  it('puts the reminder times of a pill habit from a file without slot times on its slots from the top', () => {
+    const doc = v2File({
+      ...sample(),
+      habits: [
+        habit(1, {
+          picture: 'pills',
+          timesPerDay: 3,
+          reminderTime: '08:00',
+          reminderTimes: ['08:00', '20:00'],
+          pillSlots: [{ name: 'Morning', note: 'Iron' }],
+        }),
+      ],
+      logs: [],
+      habitNotes: [],
+    });
+
+    const restored = parsed(backup.parseBackup(fileText(doc))).data.habits[0]!;
+
+    expect([restored.pillSlots, restored.reminderTimes]).toEqual([
+      [
+        { name: 'Morning', note: 'Iron', time: '08:00' },
+        { name: '', note: '', time: '20:00' },
+      ],
+      ['08:00', '20:00'],
+    ]);
+  });
+
   it('reads reminder times sorted from reminder_times, and a file without them as its one reminder_time', () => {
     const doc = v2File(sample());
     const habits = doc['habits'] as Record<string, unknown>[];

@@ -13,6 +13,7 @@ import type {
   LocalDateString,
   WeeklyStats,
 } from '../models';
+import { pillSlotsOf } from './picture-rules';
 import type { LocalData, LocalHabit, LocalLog, LocalSlip } from './types';
 
 const OPEN_DAYS = 2;
@@ -338,7 +339,7 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
     portionAmount: habit.portionAmount ?? null,
     portionUnit: habit.portionUnit ?? null,
     pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
-    pillSlots: (habit.pillSlots ?? []).map((s) => ({ ...s, time: s.time ?? null })),
+    pillSlots: pillSlotsOf({ ...habit, reminderTimes: reminderTimesOf(habit) }).map((s) => ({ ...s, time: s.time ?? null })),
     routineId: habit.routineId,
     reminderExclusions: [],
     serverReminders: false,
