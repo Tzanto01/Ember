@@ -12,7 +12,11 @@ import { currentPolicyNoticeId, policyNoticeId } from './policy-update-notice';
 
 function renderShell() {
   const router = createMemoryRouter([
-    { path: '/', Component: AppShell, children: [{ index: true, element: <h1>Today</h1> }] },
+    {
+      path: '/',
+      Component: AppShell,
+      children: [{ index: true, element: <h1 tabIndex={-1}>Today</h1> }],
+    },
     { path: '/legal/privacy', element: <h1>Datenschutzerklärung</h1> },
   ]);
   const view = render(
@@ -49,6 +53,7 @@ describe('PolicyUpdateNotice', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Okay' }));
 
     expect(screen.queryByText(updated)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Today' })).toHaveFocus();
     view.unmount();
     renderShell();
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
@@ -63,7 +68,7 @@ describe('PolicyUpdateNotice', () => {
     auth.setMe(me);
     const { router } = renderShell();
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Read it' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Read the privacy policy' }));
 
     expect(router.state.location.pathname).toBe('/legal/privacy');
   });

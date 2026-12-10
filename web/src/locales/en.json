@@ -542,7 +542,7 @@
   "liveNotice.label": "Notice from Ember",
   "liveNotice.dismiss": "Dismiss notice",
   "policyUpdate.text": "We updated the privacy policy.",
-  "policyUpdate.read": "Read it",
+  "policyUpdate.read": "Read the privacy policy",
   "update.dismiss": "Dismiss",
   "update.offline": "You're offline, so this is what Ember saved on this device. Changes will sync when you're back.",
   "update.ready": "A new version is ready.",
