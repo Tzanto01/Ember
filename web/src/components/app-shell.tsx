@@ -11,6 +11,7 @@ import { FlameMark } from '@/components/flame-mark';
 import { Guide } from '@/components/guide/guide';
 import { LiveNoticeBanner } from '@/components/live-notice';
 import { NativeConfirmation } from '@/components/native-confirmation';
+import { PolicyUpdateNotice } from '@/components/policy-update-notice';
 import { TimerNotice } from '@/components/timer-notice';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
@@ -75,8 +76,8 @@ const publishNoticeHeight = publishHeight('--shell-notice');
 
 /**
  * Signed-in shell: sticky header with the brand, the main nav (top pills from `md`, a fixed bottom tab bar below)
- * and "Sign out" from `md` (Settings has it on phones), or "Sign in" in no-account mode, then the screen's guide; the ended-timer,
- * offline-queue and dropped-edit notices above the page. No footer: the legal pages are linked from Settings. The
+ * and "Sign out" from `md` (Settings has it on phones), or "Sign in" in no-account mode, then the screen's guide; the privacy policy
+ * update, ended-timer, offline-queue and dropped-edit notices above the page. No footer: the legal pages are linked from Settings. The
  * page's bottom padding grows with the toast stack (`--toast-stack`), so the end of a page stays clear of it.
  * Loads "What helps me" into memory once the account's private journal is unlocked.
  */
@@ -184,6 +185,7 @@ export function AppShell() {
         className={cn('mx-auto flex w-full flex-1 flex-col gap-6 pt-6 pb-[max(1.5rem,calc(var(--toast-stack,-3rem)+3rem))] focus:outline-none md:pt-10 md:pb-[max(2.5rem,calc(var(--toast-stack,-4rem)+4rem))]', measure, inline)}
       >
         <LiveNoticeBanner />
+        <PolicyUpdateNotice />
         <TimerNotice />
         {signOutFailed && (
           <Notice tone="notice">
