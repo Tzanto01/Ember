@@ -140,7 +140,7 @@ describe('AppUpdatesSettings', () => {
     const f = await renderBoth();
     await checkWith(f, (call) => call.fail());
 
-    expect(screen.getByText("Couldn't check for updates. Check your connection and try again.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't check for updates. Please try again.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check for updates' })).not.toHaveAttribute('aria-disabled');
   });
 });
