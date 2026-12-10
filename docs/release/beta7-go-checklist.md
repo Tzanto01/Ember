@@ -12,7 +12,7 @@ One page for the production go of `0.10.0-beta.7` (versionCode 15). The commands
 - [ ] Part 1 passed on staging at `<release SHA>`: 1.1 to 1.9, including the two phone checks.
 - [ ] The staging outage from 1.1 is written down. Above about 60 s, Hosting has set the Worker's `UPDATE_MINUTES` to the production estimate (runbook 2.0), ready for step 1.
 - [ ] CI green on `<release SHA>`; the beta.7 notes date is the release day.
-- [ ] #28's section in the runbook is filled in, and its staging checks passed.
+- [ ] The pill slot checks on staging passed (1.6): counts before and after, `UPDATE 0` on the re-run, the spot-check habit.
 - [ ] Every guide answer read against `02571f32..<release SHA>`, and the list fixed.
 - [ ] Hosting's `main` has the Worker CORS fix.
 - [ ] `ember-ops` runs ASP.NET Core 10.0.16 or newer (section 0).
@@ -28,14 +28,14 @@ One page for the production go of `0.10.0-beta.7` (versionCode 15). The commands
 | 4 | 2.4 Before the stop: `main` is the release, clone, migrator image, warm image cache | Nico | `main is the release`, two image ids; production still serves |
 | 5 | 2.4 The stop: flag on, stop bot, API and Lookout sender, dump, migrate, deploy, `/health` | Nico | `updating flag on`, nothing running, a dump, `deploy complete`, `production outage <n> s` close to staging's |
 | 6 | 2.4 After: `DEPLOYED_SHA`, flag off, fallback sync | Nico | `updating flag off`, `fallback app synced`, `{"updating":false}` |
-| 7 | 2.5 and 2.6 Migration and API checks | Runner | #28's migration id; 401 for beta.6 to beta.7, 426 for beta.5; runtimes 10.0.16; bot without errors |
+| 7 | 2.5 and 2.6 Migration and API checks | Runner | `20261210130000_AssignPillSlotTimes`; slot-time counts equal; `UPDATE 0` from the pill slot SQL; 401 for beta.6 to beta.7, 426 for beta.5; runtimes 10.0.16; bot without errors |
 | 8 | 2.7 Publish the APK (only after 7) | Hosting | `production signer 5cc4b00d`, `published … 0.10.0-beta.7 (15)` |
 | 9 | 2.8 Gate Part 2 | Nico | Manifest 15 with a matching APK; his beta.6.1 phone takes the offer and runs beta.7 |
 | 10 | 2.8 Two phone checks | Nico | See below |
 | 11 | 2.9 Production smoke | Nico | Sign in with Discord, What's new, policy notice once, campfire, check-in, `/download`, pill times, the bot |
 | 12 | 2.10 Ops checkout, clean up APKs | Runner | `~/ember-ops` at `<release SHA>` |
 
-Stop at the first step that doesn't match and hand the output to Nico. The previous version keeps running, except inside step 5: a failure before the migration starts the old containers again; a failure after it leaves them stopped until #28's section says the old code runs on the new schema (runbook 2.4).
+Stop at the first step that doesn't match and hand the output to Nico. The previous version keeps running, except inside step 5: a failure there leaves the old containers stopped, and they can start again on the migrated data (beta.6.1 ignores slot times; runbook 2.4).
 
 ## The two phone checks
 
@@ -47,9 +47,9 @@ On beta.7, signed in, each after a force-stop of Ember:
 ## Rollback (Nico's go)
 
 1. Server back to `02571f32` with the shim from a clean clone, then `DEPLOYED_SHA` and the fallback sync (runbook, "Part 2 rollback", step 1). Nico runs it.
-2. No dump restore. The schema stays migrated; run #28's reconcile step from its section.
+2. No dump restore. The pill slot migration stays applied; beta.6.1 ignores slot times and keeps every reminder. After the later roll forward, run "Pill slot times SQL" once (runbook).
 3. Only if the APK itself is the problem: Hosting puts the beta.6.1 manifest and alias back. Phones on beta.7 keep it.
 4. The Worker stays.
 5. Verify: `/health` 200, beta.7 probe 401, the manifest you meant to leave.
 
-After a rollback, beta.7 phones work except "Send" on the technical report (400) and what #28's section names.
+After a rollback, beta.7 phones work except "Send" on the technical report (400); pill boxes saved there keep their reminders, and their slots show times again after the roll forward.

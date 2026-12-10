@@ -285,7 +285,7 @@ public class DataApplyTests(PostgresFixture postgres)
     }
 
     [DockerFact]
-    public async Task An_import_stores_each_reminder_time_once_and_pill_slots_normalized_as_the_habit_endpoints_do()
+    public async Task An_import_stores_each_reminder_time_once_and_pill_slots_normalized_with_the_times_from_the_top_as_the_habit_endpoints_do()
     {
         await using var host = await HostAsync(Target());
         var document = Document(FilledSource());
@@ -304,7 +304,41 @@ public class DataApplyTests(PostgresFixture postgres)
 
         var stored = (await DocumentAsync(host, TargetId)).Habits.Single(h => h.Id == walk.Id);
         stored.ReminderTimes.Should().Equal(new TimeOnly(8, 0), new TimeOnly(18, 0));
-        stored.PillSlots.Should().Equal(new PillSlot("", "Iron"), new PillSlot("Bedtime", ""));
+        stored.PillSlots.Should().Equal(new PillSlot("", "Iron", new TimeOnly(8, 0)), new PillSlot("Bedtime", "", new TimeOnly(18, 0)));
+    }
+
+    [DockerFact]
+    public async Task Pill_slot_times_export_as_the_reminder_times_say_and_import_back_unchanged_also_when_retried()
+    {
+        var source = FilledSource();
+        var evening = new Habit
+        {
+            Name = "Vitamins", CreatedAt = Created.AddMinutes(2), TimesPerDay = 2, Picture = HabitPicture.Pills,
+            PillSlots = [new("Morning", ""), new("Evening", "Zinc", new TimeOnly(20, 0))], ReminderTimes = [new TimeOnly(20, 0)],
+        };
+        var beforeSlotTimes = new Habit
+        {
+            Name = "Iron", CreatedAt = Created.AddMinutes(3), TimesPerDay = 2, Picture = HabitPicture.Pills,
+            PillSlots = [new("Breakfast", "")], ReminderTimes = [new TimeOnly(8, 0)],
+        };
+        source.Habits.Add(evening);
+        source.Habits.Add(beforeSlotTimes);
+        await using var host = await HostAsync(source, Target());
+        var document = await TakeDocumentAsync(host);
+        document.Habits.Single(h => h.Name == "Iron").PillSlots.Should().Equal(new PillSlot("Breakfast", "", new TimeOnly(8, 0)));
+
+        var first = await ImportAsync(host, document);
+        var afterFirst = await ExportAsync(host, TargetId);
+        var retry = await ImportAsync(host, document);
+
+        (first.Outcome, retry.Outcome).Should().Be((ApplyOutcome.Applied, ApplyOutcome.Applied));
+        (await ExportAsync(host, TargetId)).Should().Be(afterFirst);
+        var stored = await Db(host, db => db.Habits.AsNoTracking().Where(h => h.UserId == TargetId && h.Picture == HabitPicture.Pills)
+            .OrderBy(h => h.CreatedAt).ToListAsync());
+        stored.Select(h => h.PillSlots).Should().BeEquivalentTo(new[] { evening.PillSlots, [new("Breakfast", "", new TimeOnly(8, 0))] },
+            o => o.WithStrictOrdering());
+        stored.Select(h => h.ReminderTimes).Should().BeEquivalentTo(new[] { [new TimeOnly(20, 0)], new List<TimeOnly> { new(8, 0) } },
+            o => o.WithStrictOrdering());
     }
 
     [DockerFact]

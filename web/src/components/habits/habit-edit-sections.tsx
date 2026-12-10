@@ -20,6 +20,7 @@ import {
   habitPatch,
   habitTimerError,
   habitToForm,
+  setsReminderTimes,
 } from '@/components/habits/habit-fields';
 import {
   habitGoalError,
@@ -157,7 +158,7 @@ export function DetailsSection({
     setFieldErrors({});
     save.mutate({
       patch,
-      ask: !!patch.reminderTimes?.length && remindsHere && canAskDevice(),
+      ask: setsReminderTimes(patch) && remindsHere && canAskDevice(),
     });
   }
 

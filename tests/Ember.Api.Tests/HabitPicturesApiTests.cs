@@ -94,11 +94,12 @@ public class HabitPicturesApiTests(PostgresFixture postgres) : ApiTestBase(postg
             name = "Vitamins", frequency = "daily", timesPerDay = 2, picture = "pills",
             pillSlots = new object?[] { new { name = " Morning ", note = "Vitamin D, magnesium" }, null, new { name = "", note = " " } },
         })}";
-        (await SlotsAsync(await user.Get(url))).Should().Be("""[{"name":"Morning","note":"Vitamin D, magnesium"}]""");
+        (await SlotsAsync(await user.Get(url))).Should().Be("""[{"name":"Morning","note":"Vitamin D, magnesium","time":null}]""");
 
-        (await SlotsAsync(await user.Patch(url, new { name = "Pills", timesPerDay = 1 }))).Should().Be("""[{"name":"Morning","note":"Vitamin D, magnesium"}]""");
+        (await SlotsAsync(await user.Patch(url, new { name = "Pills", timesPerDay = 1 })))
+            .Should().Be("""[{"name":"Morning","note":"Vitamin D, magnesium","time":null}]""");
         (await SlotsAsync(await user.Patch(url, new { pillSlots = new[] { new { name = "", note = "Iron" }, new { name = "Bedtime", note = "" } } })))
-            .Should().Be("""[{"name":"","note":"Iron"},{"name":"Bedtime","note":""}]""");
+            .Should().Be("""[{"name":"","note":"Iron","time":null},{"name":"Bedtime","note":"","time":null}]""");
         (await SlotsAsync(await user.Patch(url, new { pillSlots = Array.Empty<object>() }))).Should().Be("[]");
 
         await user.Patch(url, new { pillSlots = new[] { new { name = "Morning", note = "" } } });
@@ -119,8 +120,9 @@ public class HabitPicturesApiTests(PostgresFixture postgres) : ApiTestBase(postg
 
         await (await user.Patch(url, new { pillSlots = new[] { new { name = "Morning", note = "Sertraline 50 mg" } } }))
             .ExpectProblem(HttpStatusCode.Forbidden, "consent_required");
-        (await SlotsAsync(await user.Get(url))).Should().Be("""[{"name":"Morning","note":"Vitamin D"}]""");
-        (await SlotsAsync(await user.Patch(url, new { pillSlots = morning, timerMinutes = 5 }))).Should().Be("""[{"name":"Morning","note":"Vitamin D"}]""");
+        (await SlotsAsync(await user.Get(url))).Should().Be("""[{"name":"Morning","note":"Vitamin D","time":null}]""");
+        (await SlotsAsync(await user.Patch(url, new { pillSlots = morning, timerMinutes = 5 })))
+            .Should().Be("""[{"name":"Morning","note":"Vitamin D","time":null}]""");
         (await SlotsAsync(await user.Patch(url, new { pillSlots = Array.Empty<object>() }))).Should().Be("[]");
     }
 

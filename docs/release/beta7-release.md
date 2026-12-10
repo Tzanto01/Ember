@@ -26,8 +26,9 @@ Owners:
 
 ## What this release changes on the server
 
-- **Migrations: one, from #28** (a stored time per pill slot). See [Pill slot times (#28)](#pill-slot-times-28). Before #28, `src/Ember.Core/Data/Migrations` was unchanged since `02571f32` (newest `20261130090000_UseUuidIds`).
-- **API contract v1.37 and v1.38, both additive** (`docs/contracts/api-v1.md`): `POST /api/diagnostics` leaves out launch events it doesn't know instead of refusing the upload (v1.37), and knows six new return events (v1.38: `resume_focus`, `resume_touch`, `resume_stop`, `resume_recovered`, `resume_stuck`, `resume_web`). #28 adds v1.39 (see its section).
+- **One data migration, `20261210130000_AssignPillSlotTimes` (#28, a time per pill slot).** It changes no schema: it puts each pill habit's reminder times on its slots from the top, in the `PillSlots` jsonb (`"time": "HH:mm"`). Row locks only, on pill habits with reminder times. Down is empty; beta.6.1 reads the slots and ignores `time`. The migration must run before the beta.7 API serves, and no beta.6.1 API or bot may save a pill habit between the migration and the new start (1.1 and 2.4 stop them first). Its SQL is `AssignPillSlotTimes.Sql`, copied in [Pill slot times SQL](#pill-slot-times-sql); it is safe to run again and does nothing on rows that already agree. Beta.7 also reads a row the migration missed correctly (the stored reminder times win), so a miss costs no reminder. The checks are in [Pill slot times (#28)](#pill-slot-times-28).
+- **API contract v1.37 and v1.38, both additive** (`docs/contracts/api-v1.md`): `POST /api/diagnostics` leaves out launch events it doesn't know instead of refusing the upload (v1.37), and knows six new return events (v1.38: `resume_focus`, `resume_touch`, `resume_stop`, `resume_recovered`, `resume_stuck`, `resume_web`).
+- **API contract v1.39, additive** (#28): each `pillSlots` entry has a `time`, and for a pills habit the slot times are its reminder times. A beta.6.1 app sends slots without `time`; the API then keeps each slot's time, so its renames, time edits and count changes keep the reminders (`PillSlotTimesApiTests` replays its bodies). The Discord bot's "set reminder" on a pill habit replaces all slot times with its one time, as for any habit.
 - **ASP.NET Core 10.0.16** (packages and the .NET base images) for CVE-2026-136581 / GHSA-47j5-f64q-w7xc, a medium denial-of-service fix in ASP.NET Core. Nico chose to ship it with beta.7 rather than as a server-only hotfix.
 - **The bot** gets the .NET 10.0.16 runtime image, Discord.Net 3.19.1 to 3.20.2, and a gentler weekly recap text in Discord (`WeeklySummary.cs`, `Strings*.resx`). The Discord.Net bump is the riskiest bot change; 2.6 and 2.9 check the bot.
 - **Both API and bot** get the Npgsql EF Core provider 10.0.4 (was 10.0.3) and EF Core 10.0.16.
@@ -76,7 +77,7 @@ Owner: runner, under "push test". Staging is deployed the way 2.4 deploys produc
 
 Run each block in one shell, line by line, and stop at the first line that fails.
 
-**Before the stop** (staging still serves). This clones the release, builds the migrator image and warms the Docker build cache for the API and bot images, so the stop doesn't wait for them:
+**Before the stop** (staging still serves). First the "before" counts of 1.6. Then this clones the release, builds the migrator image and warms the Docker build cache for the API and bot images, so the stop doesn't wait for them:
 
 ```bash
 REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
@@ -106,7 +107,7 @@ echo "$short" > ~/ember-staging/DEPLOYED_SHA
 docker rmi -f ember-migrate:staging >/dev/null; rm -rf "$work"
 ```
 
-Expected: the migrator applies #28's migration, the shim ends with `deploy complete`, and a `staging outage <n> s` line. Write `<n>` into the release log; Part 2 needs it (2.0). The window holds the migration, the engine's remote test run (`-SkipTests` skips only its local tests; CI ran both on `<release SHA>`), the extract, the image build from the warm cache and the container start. Production adds the dump and the bot and Lookout sender restarts. If the migrator fails, run `docker compose --profile api start api` in `~/ember-staging` (the old version on the unchanged schema) and stop. If the shim fails after the migration, read [#28's section](#pill-slot-times-28) before starting the old API on the new schema, and give Nico the output. Then [#28's staging checks](#pill-slot-times-28), if it names any.
+Expected: the migrator applies #28's migration, the shim ends with `deploy complete`, and a `staging outage <n> s` line. Write `<n>` into the release log; Part 2 needs it (2.0). The window holds the migration, the engine's remote test run (`-SkipTests` skips only its local tests; CI ran both on `<release SHA>`), the extract, the image build from the warm cache and the container start. Production adds the dump and the bot and Lookout sender restarts. If the migrator or the shim fails, run `docker compose --profile api start api` in `~/ember-staging` and stop: the old version runs on the migrated data too (it ignores slot times), and give Nico the output. Then the "after" checks in 1.6.
 
 ### 1.2 Push test
 
@@ -169,7 +170,7 @@ Expected: `{"ref":"EMB-…","dropped":1}`. `"dropped":2` means staging runs v1.3
 
 ### 1.6 #28 on staging data
 
-The migration and data checks for pill slot times on staging's data: [Pill slot times (#28)](#pill-slot-times-28).
+The counts before the stop in 1.1 and after it, the re-run and one spot-check habit: [Pill slot times (#28)](#pill-slot-times-28), "Staging".
 
 ### 1.7 Staging smoke
 
@@ -186,7 +187,8 @@ Owner: Nico, or the runner with a synthetic staging account, in a browser on `<s
 | Check in with note offers on, then "Don't ask again" | The offer closes and says where to turn it back on; Settings shows "Offer a note after check-in" off |
 | A let-go habit | Tapping its name folds it; a reload keeps it folded |
 | Settings | Privacy, Terms and Imprint at the end of the list; no footer |
-| A pill habit with two slots | [#28's smoke rows](#pill-slot-times-28) |
+| The spot-check pill habit (1.6), in the editor | Each slot row shows its own time next to its name and note; the list is open |
+| Change one slot's time, save, open Today | The slot shows the new time; a slot without a name shows its time instead of its ordinal |
 
 ### 1.8 Staging APKs and the staging manifest
 
@@ -251,7 +253,7 @@ Remove the screenshots after the check.
 
 ### Part 1 rollback
 
-Staging only. Fix forward on `v2/next` and push `test` again (1.2). #28's migration stays on staging's data; [its section](#pill-slot-times-28) says whether an older API can run on it. To put staging back on an older SHA, run the shim from a clean clone of it with `EMBER_REMOTE_PATH="$HOME/ember-staging"` (`beta6-cutover.md` 6.2), because the timer never deploys a non-descendant.
+Staging only, and nothing to restore: the migration only adds slot times that beta.6.1 ignores. After putting staging back on beta.6.1 and forward again, run [Pill slot times SQL](#pill-slot-times-sql) against the staging database once. Fix forward on `v2/next` and push `test` again (1.2). To put staging back on an older SHA, run the shim from a clean clone of it with `EMBER_REMOTE_PATH="$HOME/ember-staging"` (`beta6-cutover.md` 6.2), because the timer never deploys a non-descendant.
 
 ## Part 2: production (after Nico's go)
 
@@ -351,7 +353,7 @@ Expected: `updating flag off`, `fallback app synced: assets/index-….js`, `{"up
 
 If a line in the stop fails:
 - Before the migrator ran, or the migrator failed and the history table (2.5) shows no new migration: start the old containers (`cd ~/ember && docker compose --profile api --profile lookout start ember api lookout-sender`), run `tools/ember-updating.sh off`, and give Nico the output.
-- After the migration: the old containers stay stopped until [#28's section](#pill-slot-times-28) says the old code runs on the new schema. Give Nico the output; he decides between a fix and the rollback. A fix makes a new SHA, which goes through 2.3 again.
+- After the migration: the old containers can start the same way, since beta.6.1 runs on the migrated data (it ignores slot times; see "Part 2 rollback" for what its pill edits do). Give Nico the output; he decides between that, a fix and the rollback. A fix makes a new SHA, which goes through 2.3 again; then run [Pill slot times SQL](#pill-slot-times-sql) once after it.
 
 ### 2.5 Confirm the migration
 
@@ -359,7 +361,7 @@ If a line in the stop fails:
 docker exec homeserver-postgres sh -c 'psql -U "$POSTGRES_USER" -d emberdb -tAc "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\" DESC LIMIT 1"'
 ```
 
-Expected: #28's migration id (its section names it). Then #28's production checks in its section.
+Expected: `20261210130000_AssignPillSlotTimes`. Then the production checks in [Pill slot times (#28)](#pill-slot-times-28): the counts, and [Pill slot times SQL](#pill-slot-times-sql) once, expecting `UPDATE 0` (the migration already covered every pill habit). A higher count means a beta.6.1 save slipped in; the statement just fixed those rows, so note the count and go on.
 
 ### 2.6 Check the API
 
@@ -376,7 +378,7 @@ done
 docker logs --tail 100 ember-ember-1 2>&1 | grep -iE 'error|exception' || echo "no errors in the bot's last 100 lines"
 ```
 
-Expected: `<short SHA>`, `rc=0`, `0.10.0-beta.6 0.10.0-beta.6`, `Microsoft.AspNetCore.App 10.0.16`, `Microsoft.NETCore.App 10.0.16`, 401 for beta.6.1, beta.6 and beta.7, 426 for beta.5, `ember`, `api` and `lookout-sender` running, no bot errors. No diagnostics probe on production: an upload would become a Lookout ticket; 1.5 proved the contract.
+Expected: `<short SHA>`, `rc=0`, `0.10.0-beta.6 0.10.0-beta.6`, `Microsoft.AspNetCore.App 10.0.16`, `Microsoft.NETCore.App 10.0.16`, 401 for beta.6.1, beta.6 and beta.7, 426 for beta.5, `ember`, `api` and `lookout-sender` running, no bot errors. If a service is missing, `(cd ~/ember && docker compose --profile api --profile lookout up -d)`. No diagnostics probe on production: an upload would become a Lookout ticket; 1.5 proved the contract.
 
 ### 2.7 Publish the APK
 
@@ -403,7 +405,7 @@ Owner: Nico, on `<production origin>`.
 | Open the site, signed in | "What's new" shows beta.7; the privacy policy notice shows once; Today shows the campfire; a check-in works |
 | `/download` | "Version 0.10.0-beta.7", the size, and the APK's SHA-256 equal to 2.7 |
 | Beta.7 on the phone | Today loads; Settings, "Help right now", the technical report preview opens (no need to send) |
-| A pill habit | [#28's smoke rows](#pill-slot-times-28) |
+| A pill habit, if Nico has one | The editor shows each slot's time; they match the reminder times it had on beta.6.1 |
 | Discord | The bot shows online; `/habit list` answers; a reminder button still answers |
 
 ### 2.10 Ops checkout
@@ -419,7 +421,9 @@ Then remove `~/ember-apk-staging/ember-beta-0.10.0-beta.7.apk` and the staging A
 
 ### Part 2 rollback
 
-Nico's go.
+Nico's go. Nothing to restore in the database: the pill slot migration stays applied (an older migrator only applies its own pending ids), and beta.6.1 reads the slots and ignores their `time`. The rollback restores no dump: that would lose every check-in since 2.4.
+
+**Pill slot times while rolled back to `02571f32`.** Beta.6.1 keeps reminding from each pill habit's reminder times, so no reminder is lost. A pill habit edited there gets out of step with its slot times: a slot name edit drops the slot times, a reminder time edit leaves the old ones. Beta.7 reads such a row with its stored reminder times winning, so after a roll forward every reminder is right without any step. To also bring the stored slots in line, run [Pill slot times SQL](#pill-slot-times-sql) once after the roll forward (expect `UPDATE` with the number of pill habits edited while rolled back). It stores each slot's time where beta.7 already shows it: a slot keeps its time when the count of times is the same or its time is still set, so an evening-only slot whose time was edited on beta.6.1 stays evening. Only a slot name edit on beta.6.1, which dropped the slot times, brings that habit's times back from the top.
 
 1. **Server back to beta.6.1.** Run the shim from a clean clone of `02571f32` (`beta6-cutover.md` 6.2, with `<release SHA>` replaced by `02571f32`; `ember-release.sh` and the timer refuse a rollback), then:
    ```bash
@@ -427,11 +431,12 @@ Nico's go.
    cd <hosting repo> && tools/sync-ember-fallback.sh
    ```
    Expected: `fallback app synced: assets/index-….js`, so the Worker's copy of the web app is beta.6.1's again. This also takes ASP.NET Core back to the version with the DoS issue; prefer a forward fix when the problem allows it.
-2. **The data.** The rollback restores no dump: that would lose every check-in since 2.4. The schema stays migrated. What beta.6.1 does with #28's column, and the reconcile step after a rollback, are in [#28's section](#pill-slot-times-28). Everything else beta.7 stores is on the device (the policy notice, folded let-go cards) or in a setting beta.6.1 already has ("Offer a note after check-in").
+2. **The data beyond pill slots.** Everything else beta.7 stores is on the device (the policy notice, folded let-go cards) or in a setting beta.6.1 already has ("Offer a note after check-in").
 3. **The APK, only if it was published and is itself the problem.** Hosting copies `~/ember-cutover/latest-beta6.1.json` back to `latest.json` and `ember-beta-0.10.0-beta.6.1.apk` to the `ember-beta.apk` alias, then runs `tools/deploy-ember-fallback.sh` (as in `beta6-cutover.md` 10.2, step 7). Phones that installed beta.7 keep it: Android can't go down a versionCode.
-4. **Who is affected.** Beta.7 phones keep working against beta.6.1, except "Send" on the technical report, which the old API refuses (400) because of the new events, and what [#28's section](#pill-slot-times-28) says about pill slot times. Browsers on the beta.7 bundle keep working (`web/0.10.0-beta.7` is above the minimum).
+4. **Who is affected.** Beta.7 phones keep working against beta.6.1, except "Send" on the technical report, which the old API refuses (400) because of the new events. Browsers on the beta.7 bundle keep working (`web/0.10.0-beta.7` is above the minimum). A pill box saved or created on a beta.7 phone or browser sends its slots together with the reminder times they give, so the old API reminds at the slot times (clearing every slot time stops the reminders). The old API drops the slot times themselves, so such a habit's slots show their times again only after the roll forward, placed from the top by the read rule and [Pill slot times SQL](#pill-slot-times-sql) as for a beta.6.1 slot name edit above.
 5. **The Worker stays.** The new Worker serves beta.6.1 too: old clients read any maintenance answer as an update.
-6. **Verify.**
+6. **Roll forward later.** Through 2.3 to 2.6 with the fixed SHA (the migration finds nothing pending), then [Pill slot times SQL](#pill-slot-times-sql) once, as above.
+7. **Verify.**
    ```bash
    curl -fsS http://127.0.0.1:5080/health; echo " rc=$?"
    curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Ember-Client: android/0.10.0-beta.7' http://127.0.0.1:5080/api/habits
@@ -441,9 +446,102 @@ Nico's go.
 
 ## Pill slot times (#28)
 
-<!-- #28 fills this section when it lands on v2/next: the migration id, API v1.39, the staging checks before and after the migration (1.1, 1.6), the smoke rows (1.7, 2.9), the production checks (2.5), and the rollback: what beta.6.1 does with the new column and the reconcile step. The rest of this runbook links here and does not repeat it. -->
+The migration `20261210130000_AssignPillSlotTimes` and API v1.39 are described in "What this release changes on the server"; what a rollback does with slot times, and the reconcile after a roll forward, in "Part 2 rollback". This section holds the data checks. All of them read only, except [Pill slot times SQL](#pill-slot-times-sql), which repairs rows that disagree and changes nothing on rows that agree.
 
-Not filled yet: #28 is still building on `v2/next-pill-slot-times`.
+The counts query, used on both databases:
+
+```sql
+SELECT count(*) AS pill_habits,
+       count(*) FILTER (WHERE cardinality("ReminderTimes") > 0 AND "TimesPerDay" > 0) AS with_reminder_times,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM jsonb_array_elements("PillSlots") AS e(slot)
+                                      WHERE e.slot ->> 'time' IS NOT NULL)) AS with_slot_times
+FROM "Habits" WHERE "Picture" = 1;
+```
+
+### Staging (1.1 and 1.6)
+
+Owner: runner. First find staging's database without printing the connection string's password:
+
+```bash
+docker exec ember-staging-api-1 sh -c 'printf %s "$ConnectionStrings__DefaultConnection"' | tr ';' '\n' | grep -E '^(Host|Database)='
+db=$(docker exec ember-staging-api-1 sh -c 'printf %s "$ConnectionStrings__DefaultConnection"' | tr ';' '\n' | sed -n 's/^Database=//p')
+q() { docker exec -i homeserver-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$1" -tA -v ON_ERROR_STOP=1' sh "$db"; }
+```
+
+The `Host` line names the Postgres server; if it is not `homeserver-postgres`, use that container in `q`. Run a query as `q <<'SQL'`, the query, then a line `SQL`.
+
+1. **Before the stop in 1.1:** the counts query through `q`, and one spot-check habit:
+   ```sql
+   SELECT "Id", "TimesPerDay", "ReminderTimes", "PillSlots" FROM "Habits"
+   WHERE "Picture" = 1 AND cardinality("ReminderTimes") >= 2 ORDER BY "Id" LIMIT 1;
+   ```
+   Expected: `with_slot_times` 0 (no build before #28 stores a slot time). Note the counts and the habit's `Id`. If no row comes back, first make one in the staging web app (still the old version) with a synthetic account: a pill box with two slots, one named, and two reminder times; then run the query again.
+2. **After 1.1:** the counts query again, and the spot-check habit by its `Id` (`... WHERE "Id" = '<Id>'`).
+   Expected: `pill_habits` and `with_reminder_times` as before; `with_slot_times` equal to `with_reminder_times`. The spot-check habit keeps its slot names and notes, and its first slots carry its reminder times as `"time": "HH:mm"`, earliest first, one per slot up to its times per day.
+3. **The re-run:** [Pill slot times SQL](#pill-slot-times-sql) through `q` (replace its first line with `q <<'SQL'`). Expected: `UPDATE 0`, and the counts unchanged. Run it a second time: `UPDATE 0` again.
+4. **The smoke rows** in 1.7 use the spot-check habit.
+
+### Production (2.5)
+
+Owner: runner, read-only, after Nico's deploy:
+
+```bash
+qp() { docker exec -i homeserver-postgres sh -c 'psql -U "$POSTGRES_USER" -d emberdb -tA -v ON_ERROR_STOP=1'; }
+```
+
+1. The counts query through `qp`. Expected: `with_slot_times` equal to `with_reminder_times`.
+2. [Pill slot times SQL](#pill-slot-times-sql) once, as written. Expected: `UPDATE 0`; a higher count means a beta.6.1 save slipped in before the stop, and the statement just fixed those rows: note the count and go on.
+
+### Pill slot times SQL
+
+`AssignPillSlotTimes.Sql` (`src/Ember.Core/Data/Migrations/20261210130000_AssignPillSlotTimes.cs`), word for word; a test keeps this copy equal to it. For every pill habit whose slot times disagree with its reminder times, it puts the reminder times on the slots where beta.7 already shows them (a slot keeps its own time where it can, else from the top), and leaves every other row alone.
+
+```bash
+docker exec -i homeserver-postgres sh -c 'psql -U "$POSTGRES_USER" -d emberdb -v ON_ERROR_STOP=1' <<'SQL'
+UPDATE "Habits" AS h SET "PillSlots" = coalesce((
+    SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+               'name', coalesce(h."PillSlots" -> (i - 1) ->> 'name', ''),
+               'note', coalesce(h."PillSlots" -> (i - 1) ->> 'note', ''),
+               'time', r.t[i])) ORDER BY i)
+    FROM (SELECT greatest(h."TimesPerDay", 0) AS n) AS c
+    CROSS JOIN LATERAL (
+        SELECT coalesce(((SELECT array_agg(DISTINCT to_char(x, 'HH24:MI') ORDER BY to_char(x, 'HH24:MI'))
+                          FROM unnest(h."ReminderTimes") AS x))[1:c.n], ARRAY[]::text[]) AS tt,
+               ARRAY(SELECT h."PillSlots" -> (j - 1) ->> 'time' FROM generate_series(1, c.n) AS j ORDER BY j) AS st) AS a
+    CROSS JOIN LATERAL (
+        SELECT ARRAY(SELECT j FROM generate_series(1, c.n) AS j WHERE a.st[j] IS NOT NULL ORDER BY j) AS timed,
+               ARRAY(SELECT CASE WHEN a.st[j] = ANY(a.tt) THEN a.st[j] END FROM generate_series(1, c.n) AS j ORDER BY j) AS kept) AS k
+    CROSS JOIN LATERAL (
+        SELECT ARRAY(SELECT x FROM unnest(a.tt) WITH ORDINALITY AS u(x, o)
+                     WHERE x <> ALL(array_remove(k.kept, NULL)) ORDER BY o) AS rest) AS m
+    CROSS JOIN LATERAL (
+        SELECT ARRAY(SELECT coalesce(k.kept[j], m.rest[(SELECT count(*) FROM generate_series(1, j) AS g WHERE k.kept[g] IS NULL)::int])
+                     FROM generate_series(1, c.n) AS j ORDER BY j) AS filled) AS f
+    CROSS JOIN LATERAL (
+        SELECT CASE
+            WHEN cardinality(k.timed) = cardinality(a.tt)
+                THEN ARRAY(SELECT a.tt[array_position(k.timed, j)] FROM generate_series(1, c.n) AS j ORDER BY j)
+            WHEN coalesce((SELECT bool_and(q.v > q.p) FROM (SELECT u.v, lag(u.v) OVER (ORDER BY u.o) AS p
+                           FROM unnest(f.filled) WITH ORDINALITY AS u(v, o) WHERE u.v IS NOT NULL) AS q), true)
+                THEN f.filled
+            ELSE a.tt END AS t) AS r
+    CROSS JOIN LATERAL generate_series(1, greatest(
+        (SELECT coalesce(max(e.n), 0)::int FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS e(slot, n)
+         WHERE e.slot ->> 'name' <> '' OR e.slot ->> 'note' <> ''),
+        (SELECT coalesce(max(u.o), 0)::int FROM unnest(r.t) WITH ORDINALITY AS u(v, o) WHERE u.v IS NOT NULL))) AS i
+), '[]')
+WHERE h."Picture" = 1 AND (
+    ARRAY(SELECT e.slot ->> 'time' FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS e(slot, n)
+          WHERE e.slot ->> 'time' IS NOT NULL ORDER BY e.n)
+    IS DISTINCT FROM
+    coalesce(((SELECT array_agg(DISTINCT to_char(x, 'HH24:MI') ORDER BY to_char(x, 'HH24:MI'))
+               FROM unnest(h."ReminderTimes") AS x))[1:greatest(h."TimesPerDay", 0)], ARRAY[]::text[])
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS e(slot, n)
+               WHERE e.n > h."TimesPerDay" AND e.slot ->> 'time' IS NOT NULL));
+SQL
+```
+
+For staging, run it through `q` from "Staging" above (replace the first line with `q <<'SQL'`). Never print the staging connection string: it holds the database password.
 
 ## Requests to Hosting
 
@@ -456,10 +554,11 @@ What 1.1 and 2.4 do by hand because the scripts can't do it yet. None of it bloc
 
 ## Not verified in this runbook
 
+- That the shim's `docker compose up -d --build` starts the `ember`, `api` and `lookout-sender` services 2.4 stopped. 2.6's `docker compose ps` shows it.
 - The staging minimums and `COMPOSE_PROFILES` on staging (1.4 prints the minimums).
 - That `dotnet --list-runtimes` exists in the runtime-only API image (the ASP.NET image ships the `dotnet` host; not run here).
 - How long the production stop in 2.4 lasts, and that the warm build cache makes the shim's `docker compose up -d --build` fast. 1.1 measures both on staging; production adds the dump and the bot and Lookout sender restarts.
 - How long the engine's remote test run takes inside the stop. It is likely the largest part.
-- The #28 facts in "What this release changes on the server" (one migration, v1.39, the old slot shape still accepted) come from its unmerged branch.
+- That staging's database lives on `homeserver-postgres` ("Pill slot times (#28)", "Staging", prints the host).
 - That Android keeps a Wi-Fi without internet as its network with mobile data off, so the app sees it as online (1.9, step 3).
 - The Hosting branch states on the release day.

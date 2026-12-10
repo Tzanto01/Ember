@@ -73,7 +73,7 @@ function columns(slots: number): number {
 
 /**
  * The pill box: a full-width day box under the habit's name with one toggle compartment per check-in, labelled with
- * the slot names the user gave, else the reminder times when there is one per slot, else "1st", "2nd", …, with a
+ * the slot names the user gave, else the slot's own reminder time, else "1st", "2nd", …, with a
  * slot's note under its label. An open slot checks in once (the next open slot fills); a taken slot undoes back to
  * it. The next open slot is outlined, and the line under the box names it (the row already shows the count).
  */

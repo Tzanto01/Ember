@@ -45,7 +45,15 @@ import type { LocalStore } from './store';
 import { habitTemplates } from './templates';
 import type { LocalData, LocalHabit, LocalMadeItDay, LocalRoutine } from './types';
 import { limits } from './limits';
-import { defaultPortions, isHabitPicture, normalizePillSlots, pictureError, pillSlotsError } from './picture-rules';
+import {
+  applyPillSlots,
+  defaultPortions,
+  isHabitPicture,
+  normalizePillSlots,
+  pictureError,
+  pillSlotTimesSent,
+  type PillSlotWrite,
+} from './picture-rules';
 
 export { limits };
 
@@ -256,17 +264,23 @@ function pictureFields(b: Body, letGo: boolean, current: LocalHabit | null, erro
   return stored;
 }
 
-/** Sent pill slots normalized and checked against the picture the write leads to; null when none were sent. */
-function pillSlotsField(value: unknown, picture: unknown, errors: Errors): PillSlot[] | null {
+/** Sent pill slots normalized, with an error on an unreadable list or a time that isn't HH:mm; null when none were sent. */
+function pillSlotsField(value: unknown, errors: Errors): PillSlot[] | null {
   if (!given(value)) return null;
   const slots = normalizePillSlots(value);
   if (!slots) {
     errors['pillSlots'] = ['Must be a list of slots with a name and a note.'];
     return null;
   }
-  const error = pillSlotsError(picture, slots);
-  if (error) errors[error.field] = [error.message];
+  const sent = value as ({ time?: string | null } | null)[];
+  if (sent.some((s) => typeof s?.time === 'string' && !isTime(s.time)))
+    errors['pillSlots'] = ['Each time must be a time as HH:mm.'];
   return slots;
+}
+
+/** Adds the rule a pill slot write breaks, unless its field or the count it was checked against already has an error. */
+function pillSlotWriteError(write: PillSlotWrite, errors: Errors): void {
+  if (write.error && !errors['timesPerDay']) errors[write.error.field] ??= [write.error.message];
 }
 
 function letGoFields(b: Body, errors: Errors): void {
@@ -664,11 +678,19 @@ export class LocalBackend {
     const timesPerDay = timesPerDayField(b['timesPerDay'] ?? 1, frequency, errors);
     const times =
       reminderTimesField(b['reminderTimes'], frequency === 'weekly' ? 1 : timesPerDay, errors) ??
-      (reminder ? [reminder] : []);
+      (reminder ? [reminder] : null);
     const channels = channelsField(b['reminderChannels'], errors);
     const timerMinutes = timerField(b['timerMinutes'], letGo, errors);
     const picture = pictureFields(b, letGo, null, errors);
-    const pillSlots = pillSlotsField(b['pillSlots'], picture?.picture ?? null, errors) ?? [];
+    const sentSlots = pillSlotsField(b['pillSlots'], errors);
+    const write = applyPillSlots([], [], picture?.picture ?? null, frequency === 'weekly' ? 1 : timesPerDay, {
+      slots: sentSlots,
+      timesSent: !!sentSlots?.some((s) => s.time),
+      reminderTimes: times,
+      clearReminder: false,
+    });
+    pillSlotWriteError(write, errors);
+    const { slots: pillSlots, reminderTimes } = write;
     if (letGo) letGoFields(b, errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
@@ -690,8 +712,8 @@ export class LocalBackend {
         portionUnit: picture?.portionUnit ?? null,
         pictureOfferAnswered: b['pictureOfferAnswered'] === true,
         ...(pillSlots.length ? { pillSlots } : {}),
-        reminderTime: times[0] ?? null,
-        reminderTimes: times,
+        reminderTime: reminderTimes[0] ?? null,
+        reminderTimes,
         reminderChannels: channels ?? (this.options.native ? ['mobile'] : []),
         pausedFrom: null,
         pausedUntil: null,
@@ -739,7 +761,16 @@ export class LocalBackend {
     if (clearPicture && pictureGiven) errors['picture'] = ["Can't be combined with clearPicture."];
     const picture = clearPicture ? null : pictureFields(b, letGo, habit, errors);
     const nextPicture = clearPicture ? null : (picture?.picture ?? habit.picture ?? null);
-    const pillSlots = pillSlotsField(b['pillSlots'], nextPicture, errors);
+    const target = newFrequency === 'weekly' ? 1 : timesPerDay;
+    const change = {
+      slots: pillSlotsField(b['pillSlots'], errors),
+      timesSent: pillSlotTimesSent(b['pillSlots']),
+      reminderTimes: times ?? (reminder !== null ? [reminder] : null),
+      clearReminder,
+    };
+    const writeOn = (h: LocalHabit) =>
+      applyPillSlots(h.pillSlots ?? [], reminderTimesOf(h), nextPicture, target, change);
+    pillSlotWriteError(writeOn(habit), errors);
     const channels = channelsField(b['reminderChannels'], errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
@@ -750,28 +781,25 @@ export class LocalBackend {
       const h = d.habits.find((x) => x.id === id);
       if (!h) throw notFound();
       if (name !== null) h.name = name;
-      let kept = times ?? (clearReminder ? [] : reminder !== null ? [reminder] : reminderTimesOf(h));
+      const { slots, reminderTimes } = writeOn(h);
       if (channels) h.reminderChannels = channels;
       if (clearTimer) h.timerMinutes = null;
       else if (timerMinutes !== null) h.timerMinutes = timerMinutes;
       if (clearPicture && h.picture) Object.assign(h, { picture: null, portionAmount: null, portionUnit: null });
       else if (picture) Object.assign(h, picture);
       if (b['pictureOfferAnswered'] === true) h.pictureOfferAnswered = true;
-      const slots = nextPicture === 'pills' ? (pillSlots ?? h.pillSlots ?? []) : [];
       if (slots.length) h.pillSlots = slots;
       else delete h.pillSlots;
       if (scheduleGiven) {
-        const target = newFrequency === 'weekly' ? 1 : timesPerDay;
         if (target !== h.timesPerDay) d.logs = retarget(d, id, target, this.today(d));
         h.weeklyTarget =
           newFrequency === 'weekly' ? ((b['weeklyTarget'] as number | null | undefined) ?? h.weeklyTarget ?? 3) : null;
         h.frequency = newFrequency!;
         h.days = newFrequency === 'weekdays' ? days : null;
         h.timesPerDay = target;
-        kept = kept.slice(0, target);
       }
-      h.reminderTimes = kept;
-      h.reminderTime = kept[0] ?? null;
+      h.reminderTimes = reminderTimes;
+      h.reminderTime = reminderTimes[0] ?? null;
       return d;
     });
     return this.habitResult(data, id);

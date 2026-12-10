@@ -20,31 +20,55 @@ describe('picture taps', () => {
 });
 
 describe('pill box', () => {
-  it('labels slots with the reminder times when there is one per slot, else with ordinals', () => {
-    expect(pillSlots({ timesPerDay: 2, reminderTimes: ['08:00', '20:00'] }, 1)).toEqual([
+  it('labels each slot with its own time, else with its ordinal', () => {
+    expect(
+      pillSlots(
+        {
+          timesPerDay: 2,
+          pillSlots: [
+            { name: '', note: '', time: '08:00' },
+            { name: '', note: '', time: '20:00' },
+          ],
+        },
+        1,
+      ),
+    ).toEqual([
       { index: 0, taken: true, label: { kind: 'time', time: '08:00' }, note: null },
       { index: 1, taken: false, label: { kind: 'time', time: '20:00' }, note: null },
     ]);
-    expect(
-      pillSlots({ timesPerDay: 3, reminderTimes: ['08:00'] }, 0).map((slot) => slot.label),
-    ).toEqual([
+    expect(pillSlots({ timesPerDay: 3, pillSlots: [] }, 0).map((slot) => slot.label)).toEqual([
       { kind: 'ordinal', position: 1 },
       { kind: 'ordinal', position: 2 },
       { kind: 'ordinal', position: 3 },
     ]);
   });
 
-  it('labels a named slot with its name before its reminder time or ordinal and gives every slot its note', () => {
-    const pillSlotsOf = [
-      { name: 'Morning', note: 'Vitamin D, magnesium' },
-      { name: '', note: 'Iron' },
-    ];
+  it('labels three slots with one time on the 2nd by ordinal, then that time, then ordinal', () => {
     expect(
       pillSlots(
-        { timesPerDay: 3, reminderTimes: ['08:00', '13:00', '20:00'], pillSlots: pillSlotsOf },
+        {
+          timesPerDay: 3,
+          pillSlots: [
+            { name: '', note: '', time: null },
+            { name: '', note: '', time: '20:00' },
+          ],
+        },
         0,
-      ),
+      ).map((slot) => slot.label),
     ).toEqual([
+      { kind: 'ordinal', position: 1 },
+      { kind: 'time', time: '20:00' },
+      { kind: 'ordinal', position: 3 },
+    ]);
+  });
+
+  it('labels a named slot with its name before its time or ordinal and gives every slot its note', () => {
+    const pillSlotsOf = [
+      { name: 'Morning', note: 'Vitamin D, magnesium', time: '08:00' },
+      { name: '', note: 'Iron', time: '13:00' },
+      { name: '', note: '', time: '20:00' },
+    ];
+    expect(pillSlots({ timesPerDay: 3, pillSlots: pillSlotsOf }, 0)).toEqual([
       {
         index: 0,
         taken: false,
@@ -58,7 +82,6 @@ describe('pill box', () => {
       pillSlots(
         {
           timesPerDay: 2,
-          reminderTimes: [],
           pillSlots: [
             { name: '', note: '' },
             { name: 'Bedtime', note: '' },
@@ -79,7 +102,7 @@ describe('pill box', () => {
       { name: 'Bedtime', note: 'Zinc' },
     ];
     expect(
-      pillSlots({ timesPerDay: 2, reminderTimes: [], pillSlots: slots }, 0).map(
+      pillSlots({ timesPerDay: 2, pillSlots: slots }, 0).map(
         (slot) => slot.label,
       ),
     ).toEqual([

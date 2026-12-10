@@ -219,8 +219,12 @@ describe('Pills', () => {
     today: { ...habit.today, state: 'partial', count: 2 },
   };
 
-  it('labels the slots with the reminder times when there is one per slot, and names the next one in the progress line', () => {
-    show({ ...tablets, reminderTimes: ['08:00', '13:00', '20:00'] });
+  it('labels the slots with their own times, and names the next one in the progress line', () => {
+    show({
+      ...tablets,
+      reminderTimes: ['08:00', '13:00', '20:00'],
+      pillSlots: ['08:00', '13:00', '20:00'].map((time) => ({ name: '', note: '', time })),
+    });
 
     expect(screen.getByRole('button', { name: 'Take tablets, 8:00 AM' })).toHaveAttribute(
       'aria-pressed',
@@ -238,9 +242,9 @@ describe('Pills', () => {
       ...tablets,
       reminderTimes: ['08:00', '13:00', '20:00'],
       pillSlots: [
-        { name: 'Morning', note: '' },
-        { name: '', note: '' },
-        { name: 'Bedtime', note: 'Vitamin D and magnesium' },
+        { name: 'Morning', note: '', time: '08:00' },
+        { name: '', note: '', time: '13:00' },
+        { name: 'Bedtime', note: 'Vitamin D and magnesium', time: '20:00' },
       ],
     });
 

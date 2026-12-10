@@ -4,7 +4,8 @@ namespace Ember.Core.Rules;
 
 /// <summary>
 /// A habit as a create or an import sends it, each field as sent (null when missing). <c>ReminderTimes</c>, when sent, replaces
-/// <c>ReminderTime</c>. A pill slot's missing name or note is sent as empty. <c>Id</c> is the id the creator chose, if any.
+/// <c>ReminderTime</c>. A pill slot's missing name or note is sent as empty, a missing time as null. <c>Id</c> is the id the creator
+/// chose, if any.
 /// </summary>
 public sealed record HabitDraft(
     string? Name, string? ReminderTime, string? Frequency, int? WeeklyTarget, string?[]? Days, int? TimesPerDay, string?[]? ReminderTimes,
@@ -12,12 +13,13 @@ public sealed record HabitDraft(
 
 /// <summary>
 /// A change to a habit as a PATCH sends it, each field as sent (null keeps it); the clear flags remove the reminder, the timer or the
-/// picture. A pill slot's missing name or note is sent as empty.
+/// picture. A pill slot's missing name or note is sent as empty, a missing time as null; <c>PillSlotTimesSent</c> says whether some
+/// sent slot carried a time, even a null one (<see cref="PillSlotChange.TimesSent"/>).
 /// </summary>
 public sealed record HabitChange(
     string? Name, string? ReminderTime, bool ClearReminder, string? Frequency, int? WeeklyTarget, string?[]? Days, int? TimesPerDay,
     string?[]? ReminderTimes, string? Kind, int? TimerMinutes, bool ClearTimer, string? Picture, int? PortionAmount, string? PortionUnit,
-    bool ClearPicture, PillSlot?[]? PillSlots = null);
+    bool ClearPicture, PillSlot?[]? PillSlots = null, bool PillSlotTimesSent = false);
 
 /// <summary>
 /// A <see cref="HabitChange"/> in Core types; null keeps the current value. <c>Frequency</c> is the sent one; <c>Days</c> and
@@ -58,10 +60,11 @@ public static class HabitValidation
             ValidateLetGo(frequency, draft.TimesPerDay, draft.WeeklyTarget, draft.Days is not null, draft.ReminderTimes?.Length, errors);
         ValidateTimer(draft.TimerMinutes, kind, errors);
         var (picture, portionUnit) = ValidatePicture(draft.Picture, draft.PortionAmount, draft.PortionUnit, false, kind, default, errors);
-        var pillSlots = ValidatePillSlots(draft.PillSlots, PictureRules.Apply(default, picture, draft.PortionAmount, portionUnit).Picture,
-            errors);
-        return (new HabitDefinition(name ?? "", kind ?? HabitKind.Build, frequency ?? FrequencyType.Daily, draft.WeeklyTarget, days, timesPerDay,
-            reminder, reminderTimes, draft.TimerMinutes, picture, draft.PortionAmount, portionUnit, pillSlots, draft.Id), errors);
+        var definition = new HabitDefinition(name ?? "", kind ?? HabitKind.Build, frequency ?? FrequencyType.Daily, draft.WeeklyTarget, days,
+            timesPerDay, reminder, reminderTimes, draft.TimerMinutes, picture, draft.PortionAmount, portionUnit,
+            draft.PillSlots is null ? null : PictureRules.NormalizePillSlots(draft.PillSlots), draft.Id);
+        AddPillSlotError(definition.PillSlotWrite, errors);
+        return (definition, errors);
     }
 
     /// <summary>
@@ -92,7 +95,10 @@ public static class HabitValidation
             current.Kind, HabitPictureState.Of(current), errors);
         var nextPicture = PictureRules.Apply(HabitPictureState.Of(current), picture, change.PortionAmount, portionUnit, change.ClearPicture)
             .Picture;
-        var pillSlots = ValidatePillSlots(change.PillSlots, nextPicture, errors);
+        var pillSlots = change.PillSlots is null ? null : PictureRules.NormalizePillSlots(change.PillSlots);
+        AddPillSlotError(PictureRules.ApplyPillSlots(current.PillSlots, current.ReminderTimes, nextPicture,
+            schedule == FrequencyType.Weekly ? 1 : timesPerDay,
+            new(pillSlots, change.PillSlotTimesSent, reminderTimes ?? (reminder is { } time ? [time] : null), change.ClearReminder)), errors);
         return (new HabitChangeValues(name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit, nextPicture, pillSlots),
             errors);
     }
@@ -111,7 +117,7 @@ public static class HabitValidation
                 definition.ReminderTimes?.Distinct().Count(), errors);
         ValidateTimer(definition.TimerMinutes, definition.Kind, errors);
         AddPictureError(definition.Kind, definition.PictureState, errors);
-        ValidatePillSlots(definition.PillSlots?.ToArray(), definition.PictureState.Picture, errors);
+        AddPillSlotError(definition.PillSlotWrite, errors);
         return errors;
     }
 
@@ -133,17 +139,17 @@ public static class HabitValidation
     /// <summary>
     /// The rules an edit's result breaks for a habit of <paramref name="kind"/>: a <paramref name="newName"/> when given, at most one of
     /// <paramref name="reminderTimes"/> and no timer for a let-go habit, the <paramref name="timerMinutes"/> range, the picture rules
-    /// and, when sent, the <paramref name="pillSlots"/> rules.
+    /// and the rule the pill slot write breaks (<paramref name="pillSlots"/>).
     /// </summary>
     public static Dictionary<string, string[]> CheckEdit(HabitKind kind, string? newName, int reminderTimes, int? timerMinutes,
-        HabitPictureState picture, IReadOnlyCollection<PillSlot?>? pillSlots = null)
+        HabitPictureState picture, PillSlotWrite pillSlots)
     {
         var errors = new Dictionary<string, string[]>();
         if (newName is not null) ValidName(newName, errors);
         if (kind == HabitKind.LetGo) ValidateLetGo(null, null, null, false, reminderTimes, errors);
         ValidateTimer(timerMinutes, kind, errors);
         AddPictureError(kind, picture, errors);
-        ValidatePillSlots(pillSlots?.ToArray(), picture.Picture, errors);
+        AddPillSlotError(pillSlots, errors);
         return errors;
     }
 
@@ -273,16 +279,12 @@ public static class HabitValidation
     }
 
     /// <summary>
-    /// Checks sent pill slots against the picture the write leads to (<paramref name="picture"/>), adding the first rule
-    /// <see cref="PictureRules.ValidatePillSlots"/> finds on <c>pillSlots</c>. Returns them normalized
-    /// (<see cref="PictureRules.NormalizePillSlots"/>), or null when none were sent.
+    /// Adds the rule a pill slot write (<see cref="PictureRules.ApplyPillSlots"/>) breaks, unless its field or the count it was
+    /// checked against already has an error.
     /// </summary>
-    private static List<PillSlot>? ValidatePillSlots(PillSlot?[]? slots, HabitPicture? picture, Dictionary<string, string[]> errors)
+    private static void AddPillSlotError(PillSlotWrite write, Dictionary<string, string[]> errors)
     {
-        if (slots is null) return null;
-        var normalized = PictureRules.NormalizePillSlots(slots);
-        if (PictureRules.ValidatePillSlots(picture, normalized) is { } error) errors[error.Field] = [error.Message];
-        return normalized;
+        if (write.Error is { } error && !errors.ContainsKey("timesPerDay")) errors.TryAdd(error.Field, [error.Message]);
     }
 
     private static void ValidateWeeklyTarget(int? weeklyTarget, FrequencyType? frequency, Dictionary<string, string[]> errors)

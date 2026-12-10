@@ -4695,7 +4695,7 @@ export interface components {
             portionAmount: null | number;
             portionUnit: null | components["schemas"]["PortionUnit"];
             pictureOfferAnswered: boolean;
-            pillSlots: components["schemas"]["PillSlot"][];
+            pillSlots: components["schemas"]["PillSlotDto"][];
         };
         /** @enum {unknown} */
         HabitKind: "build" | "letGo";
@@ -4881,13 +4881,15 @@ export interface components {
             installId: null | string;
             label: null | string;
         };
-        PillSlot: {
+        PillSlotDto: {
             name: string;
             note: string;
+            time: null | string;
         };
         PillSlotRequest: {
             name?: null | string;
             note?: null | string;
+            time?: null | string;
         };
         /** @enum {unknown} */
         PortionUnit: "ml" | "min" | "pages" | "m" | null;

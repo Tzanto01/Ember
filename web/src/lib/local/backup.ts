@@ -26,7 +26,7 @@ import {
   parseWeekdays,
   validName,
 } from './backend';
-import { normalizePillSlots, pictureError, pillSlotsError } from './picture-rules';
+import { applyPillSlots, normalizePillSlots, pictureError } from './picture-rules';
 import { habitStartDate, localToday } from './rules';
 import type { LocalStore } from './store';
 import type {
@@ -175,8 +175,16 @@ function parse(text: string): ParsedBackup {
     if (pictureError(kind, picture, portionAmount, portionUnit)) damaged();
     const pictureOfferAnswered: unknown = h.pictureOfferAnswered;
     if (typeof pictureOfferAnswered !== 'boolean') damaged();
-    const pillSlots = normalizePillSlots(h.pillSlots) ?? damaged();
-    if (pillSlotsError(picture, pillSlots)) damaged();
+    const sentSlots = normalizePillSlots(h.pillSlots) ?? damaged();
+    if (sentSlots.some((s) => s.time && !time(s.time))) damaged();
+    const slotWrite = applyPillSlots([], [], picture, timesPerDay, {
+      slots: sentSlots,
+      timesSent: sentSlots.some((s) => s.time),
+      reminderTimes,
+      clearReminder: false,
+    });
+    if (slotWrite.error) damaged();
+    const pillSlots = slotWrite.slots;
     const habit: LocalHabit = {
       id: h.id,
       name: validName(h.name, limits.habitName) ?? damaged(),

@@ -91,8 +91,11 @@ export type HabitPicture = (typeof habitPictures)[number];
 /** v1.30 canonical portion units: milliliters, minutes, pages, meters. */
 export type PortionUnit = NonNullable<Schemas['PortionUnit']>;
 
-/** v1.31 one pill box slot; an empty name keeps the slot's default label, an empty note shows none. */
-export type PillSlot = Schemas['PillSlot'];
+/**
+ * v1.31 one pill box slot; an empty name keeps the slot's default label, an empty note shows none. v1.39 `time` is the
+ * slot's reminder time as HH:mm, null for none; the server always sends it, local data leaves it out when null.
+ */
+export type PillSlot = Omit<Schemas['PillSlotDto'], 'time'> & { time?: string | null };
 
 /** The `secondReminderMinutes` choices; 0 is off. */
 export const secondReminderChoices = [0, 15, 30, 60, 120] as const;
@@ -135,8 +138,8 @@ export type HabitStats = Schemas['StatsDto'];
  * `timesPerDay`); `reminderChannels` empty means no reminders, derived by the server in the account mode (v1.14);
  * `reminderExclusions` the ids of the caller's {@link ReminderDestination}s this habit does not remind on;
  * `serverReminders` true when a server destination (Discord or a browser) reminds for this habit, so the phone skips
- * its second reminder; `pillSlots` (v1.31) the pill box slots' names and notes, entry i for slot i, empty unless the
- * picture is pills.
+ * its second reminder; `pillSlots` (v1.31) the pill box slots' names and notes and (v1.39) their own times, which give
+ * `reminderTimes`, entry i for slot i, empty unless the picture is pills.
  */
 type HabitFields = Narrowed<
   Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,

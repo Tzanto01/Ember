@@ -74,7 +74,7 @@ internal static class DocumentFixtures
         var weekly = new Habit
         {
             Id = TestIds.Habit(11), Name = "Run, slowly", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3, Picture = HabitPicture.Pills,
-            PillSlots = [new("", "Iron"), new("Früh \"one\"", "Vitamin D, magnesium")],
+            PillSlots = [new("", "Iron", new TimeOnly(7, 30)), new("Früh \"one\"", "Vitamin D, magnesium")], ReminderTimes = [new TimeOnly(7, 30)],
             CreatedAt = new DateTime(2027, 1, 3, 8, 0, 0, DateTimeKind.Utc),
         };
         var letGo = new Habit { Id = TestIds.Habit(12), Name = "Coffee", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 4, 8, 0, 0, DateTimeKind.Utc) };

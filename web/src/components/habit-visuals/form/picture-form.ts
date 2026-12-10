@@ -11,7 +11,7 @@ import { auth } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { currentLanguage, t } from '@/lib/i18n';
 import { limits } from '@/lib/local/limits';
-import { portionRanges } from '@/lib/local/picture-rules';
+import { assignTimes, deriveReminderTimes, portionRanges } from '@/lib/local/picture-rules';
 import type { Frequency, HabitPicture, PillSlot, PortionUnit, UnitSystem } from '@/lib/models';
 import { fieldMessages } from '@/components/form-field';
 
@@ -35,14 +35,19 @@ export interface PictureFormState {
   /** The create-time picture offer was answered either way. */
   pictureOfferAnswered: boolean;
   /**
-   * The pill box slot names and notes as typed, by slot; it may be longer than times per day, so lowering and then
-   * raising it keeps the names. Only sent with the pills picture.
+   * The pill box slot names, notes and times as typed, by slot; it may be longer than times per day, so lowering and
+   * then raising it keeps the names. With the pills picture the slot times are the reminder times. Only sent with
+   * the pills picture.
    */
   pillSlots: PillSlot[];
 }
 
-/** The form state fields the picture field reads and changes. */
-export type PictureFieldState = PictureFormState & { frequency: Frequency; timesPerDay: number };
+/** The form state fields the picture field reads and changes; `reminderTimes` are the rows of the plain times. */
+export type PictureFieldState = PictureFormState & {
+  frequency: Frequency;
+  timesPerDay: number;
+  reminderTimes: string[];
+};
 
 export const plainPicture: PictureFormState = {
   picture: null,
@@ -55,13 +60,19 @@ export const plainPicture: PictureFormState = {
   pillSlots: [],
 };
 
-/** The pill box rows the form shows: one per check-in a day, empty where nothing is typed yet. */
-export function pillSlotRows(state: PictureFieldState): PillSlot[] {
-  const rows = state.frequency === 'weekly' ? 1 : state.timesPerDay;
-  return Array.from({ length: rows }, (_, i) => state.pillSlots[i] ?? { name: '', note: '' });
+const emptySlot: PillSlot = { name: '', note: '', time: null };
+
+/** Check-ins a day as the form counts them: 1 for weekly habits. */
+function checkIns(state: Pick<PictureFieldState, 'frequency' | 'timesPerDay'>): number {
+  return state.frequency === 'weekly' ? 1 : state.timesPerDay;
 }
 
-/** The state with slot `index`'s name or note changed. */
+/** The pill box rows the form shows: one per check-in a day, empty where nothing is typed yet. */
+export function pillSlotRows(state: PictureFieldState): PillSlot[] {
+  return Array.from({ length: checkIns(state) }, (_, i) => state.pillSlots[i] ?? emptySlot);
+}
+
+/** The state with slot `index`'s name, note or time changed. */
 export function typePillSlot<T extends PictureFormState>(
   state: T,
   index: number,
@@ -69,10 +80,56 @@ export function typePillSlot<T extends PictureFormState>(
 ): T {
   const slots = Array.from(
     { length: Math.max(state.pillSlots.length, index + 1) },
-    (_, i) => state.pillSlots[i] ?? { name: '', note: '' },
+    (_, i) => state.pillSlots[i] ?? emptySlot,
   );
   slots[index] = { ...slots[index]!, ...change };
   return { ...state, pillSlots: slots };
+}
+
+/** The slot times of the rows shown, sorted: the habit's reminder times with the pills picture. */
+export function pillSlotTimes(state: PictureFieldState): string[] {
+  return deriveReminderTimes(state.pillSlots, checkIns(state));
+}
+
+/**
+ * The slots a create or patch sends: every check-in row with its `time` key (null for none), names and notes
+ * trimmed, then the rows past it that still have a name or note, without a time. Sending the time key makes them
+ * the whole new state of the slots.
+ */
+export function pillSlotsToSend(state: PictureFieldState): PillSlot[] {
+  const count = checkIns(state);
+  const slots = Array.from(
+    { length: Math.max(state.pillSlots.length, count) },
+    (_, i): PillSlot => {
+      const slot = state.pillSlots[i] ?? emptySlot;
+      return {
+        name: slot.name.trim(),
+        note: slot.note.trim(),
+        time: (i < count && slot.time) || null,
+      };
+    },
+  );
+  while (slots.length > count && !slots.at(-1)!.name && !slots.at(-1)!.note) slots.pop();
+  return slots;
+}
+
+/**
+ * The state with the slot times fitted to the check-ins a day: when fewer check-ins leave times on rows past them,
+ * the earliest times stay and go on the rows from the top, as the server does.
+ */
+export function fitPillSlotTimes<T extends PictureFieldState>(state: T): T {
+  const count = checkIns(state);
+  if (!state.pillSlots.slice(count).some((slot) => slot.time)) return state;
+  const times = deriveReminderTimes(state.pillSlots, state.pillSlots.length);
+  return { ...state, pillSlots: assignTimes(state.pillSlots, times, count) };
+}
+
+/** The message for row `index`'s time when it isn't later than every time above it, else null. */
+export function pillSlotTimeError(rows: readonly PillSlot[], index: number): string | null {
+  const time = rows[index]?.time;
+  return time && rows.slice(0, index).some((slot) => slot.time && slot.time >= time)
+    ? t('habitVisuals.form.pillSlots.timeOrder')
+    : null;
 }
 
 /** The slot name's message when it is longer than the API takes after trimming, else null. */
@@ -92,8 +149,12 @@ export function pillSlotNoteError(note: string): string | null {
 /** The first message of the pill box rows shown, or null; always null without the pills picture. */
 export function habitPillSlotsError(state: PictureFieldState & { kind: string }): string | null {
   if (state.kind === 'letGo' || state.picture !== 'pills') return null;
-  for (const slot of pillSlotRows(state)) {
-    const error = pillSlotNameError(slot.name) ?? pillSlotNoteError(slot.note);
+  const rows = pillSlotRows(state);
+  for (const [index, slot] of rows.entries()) {
+    const error =
+      pillSlotTimeError(rows, index) ??
+      pillSlotNameError(slot.name) ??
+      pillSlotNoteError(slot.note);
     if (error) return error;
   }
   return null;
@@ -222,7 +283,8 @@ export function typePortion<T extends PictureFieldState>(
  * The state with `picture` chosen: its first unit and a starting portion. Leaving the bottle restores the times per
  * day its goal replaced. The bottle's goal is times per day × portion, so choosing it changes nothing else, except
  * with `startGoal` (a new habit at once a day): then it starts from 2 L (64 fl oz in imperial), which sets times
- * per day.
+ * per day. Choosing the pill box puts the reminder times on its slots from the top; leaving it makes the slot times
+ * the reminder times.
  */
 export function choosePicture<T extends PictureFieldState>(
   state: T,
@@ -231,13 +293,21 @@ export function choosePicture<T extends PictureFieldState>(
   startGoal = false,
 ): T {
   if (picture === state.picture) return state;
+  const slotTimes = state.picture === 'pills' ? pillSlotTimes(state) : null;
   const base: T = {
     ...state,
     timesPerDay: state.timesBeforeGoal ?? state.timesPerDay,
     goal: '',
     goalMl: null,
     timesBeforeGoal: null,
+    ...(slotTimes && { reminderTimes: slotTimes.length ? slotTimes : [''] }),
   };
+  if (picture === 'pills')
+    base.pillSlots = assignTimes(
+      state.pillSlots,
+      state.reminderTimes.filter(Boolean),
+      checkIns(base),
+    );
   if (!picture) return { ...base, picture: null };
   const unit = portionRanges[picture][0]?.unit ?? null;
   const next: T = {

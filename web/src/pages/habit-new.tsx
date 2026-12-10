@@ -15,6 +15,7 @@ import {
   habitPatch,
   habitTimerError,
   type HabitFormState,
+  setsReminderTimes,
 } from '@/components/habits/habit-fields';
 import { PictureOffer } from '@/components/habit-visuals/form/picture-offer';
 import {
@@ -172,19 +173,27 @@ export default function HabitNewPage() {
       body.portionAmount = value.portionAmount;
       body.portionUnit = value.portionUnit;
     }
-    if (value.pillSlots?.length) body.pillSlots = value.pillSlots;
+    const times = reminders && !silent ? value.reminderTimes : [];
+    if (value.pillSlots)
+      body.pillSlots = times.length
+        ? value.pillSlots
+        : value.pillSlots.map((slot) => ({ ...slot, time: null }));
     if (form.pictureOfferAnswered) body.pictureOfferAnswered = true;
     if (value.weeklyTarget !== null) body.weeklyTarget = value.weeklyTarget;
-    if (reminders) {
-      if (localPhone) body.reminderChannels = phoneOn ? ['mobile'] : [];
-      if (value.reminderTimes.length && !silent) body.reminderTimes = value.reminderTimes;
-    }
+    if (reminders && localPhone) body.reminderChannels = phoneOn ? ['mobile'] : [];
+    if (times.length || value.pillSlots) body.reminderTimes = times;
     submitting.current = true;
     setProblem(null);
     create.mutate({
       body,
-      ask: !!body.reminderTimes && canAskDevice(),
-      sent: body.reminderTimes ? form : { ...form, reminderTimes: [] },
+      ask: setsReminderTimes(body) && canAskDevice(),
+      sent: times.length
+        ? form
+        : {
+            ...form,
+            reminderTimes: [],
+            pillSlots: form.pillSlots.map((slot) => ({ ...slot, time: null })),
+          },
     });
   }
 

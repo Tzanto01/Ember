@@ -2,6 +2,7 @@ import { deviceLanguage } from '../i18n';
 import { isNewId } from '../ids';
 import { reminderTimesOf } from '../models';
 import { deviceTipsSeen, restoreTodayOrder } from '../local/backend';
+import { pillSlotsOf } from '../local/picture-rules';
 import type { LocalData } from '../local/types';
 import type { AccountRecord, DataDocument } from './types';
 
@@ -93,7 +94,7 @@ export function deviceDocument(data: LocalData): DataDocument {
       portionAmount: h.portionAmount ?? null,
       portionUnit: h.portionUnit ?? null,
       pictureOfferAnswered: h.pictureOfferAnswered ?? false,
-      pillSlots: h.pillSlots ?? [],
+      pillSlots: pillSlotsOf({ ...h, reminderTimes: reminderTimesOf(h) }),
       routineId: h.routineId,
       routinePosition: h.routinePosition,
       reminderExclusions: exclusions(h.reminderChannels),
