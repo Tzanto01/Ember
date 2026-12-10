@@ -203,4 +203,15 @@ public class PillSlotTimesApiTests(PostgresFixture postgres) : ApiTestBase(postg
         read.Should().Be(("""[{"name":"Morning","note":"","time":"08:00"},{"name":"Evening","note":"","time":"20:00"}]""", """["08:00","20:00"]"""));
         renamed.Should().Be(read);
     }
+
+    [DockerFact]
+    public async Task A_pill_habit_with_far_too_many_check_ins_a_day_is_refused_on_create_and_change()
+    {
+        var user = await Host.SignedInAsync();
+        var url = await CreateAsync(user, $$"""{ {{Pills}}, "timesPerDay": 1 }""");
+
+        await ExpectError(await user.Post("/api/habits", Body($$"""{ {{Pills}}, "timesPerDay": 2147483647 }""")),
+            "timesPerDay", "Must be between 1 and 10.");
+        await ExpectError(await user.Patch(url, Body("""{ "timesPerDay": 2147483647 }""")), "timesPerDay", "Must be between 1 and 10.");
+    }
 }

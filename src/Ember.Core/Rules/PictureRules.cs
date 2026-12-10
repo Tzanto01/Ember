@@ -155,7 +155,7 @@ public static class PictureRules
     /// </summary>
     public static List<PillSlot> AssignTimes(IReadOnlyList<PillSlot> slots, IEnumerable<TimeOnly> times, int timesPerDay)
     {
-        timesPerDay = Math.Max(timesPerDay, 0);
+        timesPerDay = Math.Clamp(timesPerDay, 0, Limits.TimesPerDay);
         var target = HabitRules.NormalizeReminderTimes(times, timesPerDay);
         var padded = slots.Concat(Enumerable.Repeat(new PillSlot("", ""), Math.Max(0, timesPerDay - slots.Count)))
             .Select((s, i) => i < timesPerDay ? s : s with { Time = null })

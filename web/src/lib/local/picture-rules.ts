@@ -212,7 +212,7 @@ export function assignTimes(
   times: readonly string[],
   timesPerDay: number,
 ): PillSlot[] {
-  const count = Math.max(timesPerDay, 0);
+  const count = Math.min(Math.max(timesPerDay, 0), limits.timesPerDay);
   const target = normalizeTimes(times, count);
   const padded = [
     ...slots,
