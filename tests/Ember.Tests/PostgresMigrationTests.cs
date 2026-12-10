@@ -692,4 +692,87 @@ public class PostgresMigrationTests(PostgresFixture postgres)
             new { Name = "Read", NextReminderUtc = (DateTime?)null },
             new { Name = "Stretch", NextReminderUtc = (DateTime?)new DateTime(2027, 1, 16, 0, 0, 0, DateTimeKind.Utc) }]);
     }
+
+    private sealed record OldPillSlot(string Name, string Note);
+
+    [DockerFact]
+    public async Task AssignPillSlotTimesMigration_PutsTheReminderTimesOnPillSlotsAsCoreDoes_OnceAndReadableByOldAndNewCode()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261130090000_UseUuidIds");
+        var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        db.Users.Add(new User { Id = userId });
+        TimeOnly T(string value) => TimeOnly.Parse(value, CultureInfo.InvariantCulture);
+        PillSlot S(string name, string? time = null) => new(name, "", time is null ? null : T(time));
+        var rows = new Dictionary<string, Habit>();
+        void Add(string name, int timesPerDay, List<PillSlot> slots, params string[] times)
+            => rows[name] = db.Habits.Add(new Habit
+            {
+                UserId = userId, Name = name, Picture = HabitPicture.Pills, TimesPerDay = timesPerDay, PillSlots = slots,
+                ReminderTimes = times.Select(T).ToList(),
+            }).Entity;
+
+        Add("more times than slots", 3, [S("Morning")], "08:00", "13:00", "20:00");
+        Add("more slots than times", 3, [S("Morning"), S("Noon"), S("Bedtime")], "08:00");
+        Add("times past the count", 2, [], "08:00", "13:00", "20:00");
+        Add("count of zero", 0, [S("Morning")], "08:00");
+        Add("no slots", 1, [], "09:00");
+        Add("seconds", 1, [S("Morning")], "08:00:30.5");
+        Add("a duplicate", 2, [], "08:00", "08:00", "20:00");
+        Add("already migrated", 2, [S("Morning"), S("Evening", "20:00")], "20:00");
+        Add("no reminder", 2, [S("Morning")]);
+        Add("an older version edited the times", 2, [S("Morning", "08:00"), S("Evening", "20:00")], "09:00", "20:00");
+        Add("an older version moved an evening-only time", 2, [S("Morning"), S("Evening", "20:00")], "21:00");
+        Add("an older version cleared the times", 2, [S("Morning", "08:00"), S("", "20:00")]);
+        Add("an older version lowered the count", 2, [S("Morning", "08:00"), S("Lunch"), S("Bedtime", "21:00")], "08:00", "21:00");
+        var shelf = db.Habits.Add(new Habit
+        {
+            UserId = userId, Name = "shelf", Picture = HabitPicture.Shelf, PortionAmount = 15, PortionUnit = PortionUnit.Minutes,
+            ReminderTimes = [T("08:00")],
+        }).Entity;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        async Task<Dictionary<string, string>> JsonAsync()
+            => (await db.Database.SqlQueryRaw<string>("SELECT \"Name\" || '|' || \"PillSlots\"::text AS \"Value\" FROM \"Habits\"").ToListAsync())
+                .Select(row => row.Split('|', 2)).ToDictionary(row => row[0], row => row[1]);
+
+        await migrator.MigrateAsync();
+
+        var migrated = await db.Habits.AsNoTracking().ToDictionaryAsync(h => h.Name);
+        foreach (var name in new[] { "more times than slots", "more slots than times", "times past the count", "count of zero", "no slots", "a duplicate",
+                     "already migrated", "no reminder", "an older version edited the times", "an older version cleared the times",
+                     "an older version lowered the count" })
+        {
+            var before = rows[name];
+            migrated[name].PillSlots.Should().Equal(PictureRules.AssignTimes(before.PillSlots, before.ReminderTimes, before.TimesPerDay), name);
+        }
+        migrated["seconds"].PillSlots.Should().Equal(S("Morning", "08:00"));
+        migrated["an older version moved an evening-only time"].PillSlots.Should().Equal([S("Morning", "21:00"), S("Evening")],
+            "a time an older version moved lands on the slots from the top");
+        foreach (var habit in migrated.Values.Where(h => h.Picture == HabitPicture.Pills && h.TimesPerDay > 0))
+            PictureRules.DeriveReminderTimes(habit.PillSlots, habit.TimesPerDay).Select(t => t.ToString("HH:mm", CultureInfo.InvariantCulture))
+                .Should().Equal(habit.ReminderTimes.Select(t => t.ToString("HH:mm", CultureInfo.InvariantCulture)).Distinct().Take(habit.TimesPerDay),
+                    $"{habit.Name} reminds at its reminder times");
+        migrated.Values.Select(h => h.ReminderTimes.Count).Sum().Should().Be(rows.Values.Sum(h => h.ReminderTimes.Count) + 1,
+            "the reminder times stay as they were");
+        migrated["shelf"].PillSlots.Should().BeEmpty();
+
+        var json = await JsonAsync();
+        json["no slots"].Should().Be("""[{"name": "", "note": "", "time": "09:00"}]""");
+        json["more slots than times"].Should().Be(
+            """[{"name": "Morning", "note": "", "time": "08:00"}, {"name": "Noon", "note": ""}, {"name": "Bedtime", "note": ""}]""");
+        foreach (var (name, slots) in json)
+            System.Text.Json.JsonSerializer.Deserialize<List<OldPillSlot>>(slots, new System.Text.Json.JsonSerializerOptions(
+                System.Text.Json.JsonSerializerDefaults.Web)).Should().NotBeNull(name);
+
+        (await db.Database.ExecuteSqlRawAsync(AssignPillSlotTimes.Sql)).Should().Be(0, "a second run changes nothing");
+        await migrator.MigrateAsync("20261130090000_UseUuidIds");
+        await migrator.MigrateAsync();
+        (await JsonAsync()).Should().Equal(json);
+        shelf.Id.Should().NotBeEmpty();
+    }
 }
