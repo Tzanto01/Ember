@@ -27,7 +27,7 @@ const earlierDate: Intl.DateTimeFormatOptions = {
   day: 'numeric',
   month: 'short',
 };
-const actionRow = 'flex flex-col gap-3 sm:flex-row-reverse';
+const actionRow = 'flex flex-col gap-3 sm:flex-row-reverse sm:flex-wrap';
 
 /** Query key of one habit's notes around `date`, so History and Today read the same cache. */
 export const habitNotesKey = (habitId: string, date: LocalDateString) =>
