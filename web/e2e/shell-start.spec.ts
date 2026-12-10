@@ -74,7 +74,7 @@ for (const { code, locale, strings } of languages) {
       await setAccountLanguage(page, code);
       const offline = page
         .getByRole('status')
-        .filter({ has: page.getByText(tr('update.offline'), { exact: true }) });
+        .filter({ has: page.getByText(tr('update.unreachable'), { exact: true }) });
       const gaps: string[] = [];
       test.info().annotations.push({ type: 'gaps', description: '' });
       const record = (line: string) => {
