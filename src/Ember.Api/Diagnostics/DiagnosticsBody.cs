@@ -34,7 +34,8 @@ internal static class DiagnosticsBody
 
     /// <summary>
     /// The body of a <paramref name="request"/> found valid at <paramref name="createdAt"/> (see
-    /// <see cref="DiagnosticsValidation.Errors"/>), with every launch and exit as sent, so it is exactly the preview the user saw.
+    /// <see cref="DiagnosticsValidation.Errors"/>), with its launches and exits as given: the preview the user saw, less the launch
+    /// events the endpoint left out (<see cref="DiagnosticsValidation.KnownLaunches"/>).
     /// </summary>
     public static byte[] Serialize(string reference, DateTime createdAt, DiagnosticsRequest request)
         => JsonSerializer.SerializeToUtf8Bytes(new DiagnosticsInput(reference, request.Platform!, request.Version, request.Os,
