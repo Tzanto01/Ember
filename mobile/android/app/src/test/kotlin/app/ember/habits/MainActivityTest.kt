@@ -47,7 +47,8 @@ import java.time.Duration
 /**
  * How launches reach the web app: a moment door on a cold start is the pending launch action, on a warm one an
  * `openMoment` event; a validated widget tap is a `widgetTap` event; replayed, restored and foreign launches do
- * nothing; a dead WebView renderer recreates the activity once and then gives up; the launch log names extras but
+ * nothing; a dead WebView renderer recreates the activity once and then gives up; a return whose presented page
+ * doesn't present again within two seconds recreates the activity, at most once in thirty; the launch log names extras but
  * never their values; the WebView fills with Ember's background before content and is redrawn on every return to the
  * foreground and every window focus gain; the on-device launch log records the
  * diagnostics vocabulary, including when the first page became visible, drew and was first touched. Runs the real Capacitor bridge, so the web app's side is a listener on the EmberWidget plugin.
@@ -73,6 +74,8 @@ class MainActivityTest {
     fun setUp() {
         shadowOf(context).declareActionUnbindable("android.support.customtabs.action.CustomTabsService")
         MainActivity.rendererGoneAt = null
+        MainActivity.stuckRecreatedAt = null
+        MainActivity.recoveryPendingAt = null
         File(context.noBackupFilesDir, "diagnostics-launches.json").delete()
         ShadowWebView.setCurrentWebViewPackage(
             PackageInfo().apply {
@@ -502,6 +505,208 @@ class MainActivityTest {
     private fun draw(webView: WebView) {
         ReflectionHelpers.callInstanceMethod<Unit>(webView.viewTreeObserver, "dispatchOnDraw")
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private val looper get() = shadowOf(Looper.getMainLooper())
+
+    /** The activity's first page commits and its visual state is ready, as on a cold start that presented. */
+    private fun ActivityController<MainActivity>.present(): ActivityController<MainActivity> {
+        val bridge = get().bridge
+        bridge.webViewClient.onPageCommitVisible(bridge.webView, "https://localhost/")
+        Shadow.extract<VisualStateWebView>(bridge.webView).ready()
+        looper.idle()
+        return this
+    }
+
+    /** Ember goes to the background and comes back to the same activity. */
+    private fun ActivityController<MainActivity>.leaveAndReturn(): ActivityController<MainActivity> =
+        pause().stop().restart().start().resume()
+
+    private fun stuckEvents() = events().filter { it.startsWith("resume_stuck") }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aReturnWhoseWebViewNeverPresentsIsRecreatedOnceAfterTwoSecondsWithoutReplayingTheLaunch() {
+        val app = start(moment()).start().resume().visible().present()
+        val first = app.get()
+        assertEquals("moment", app.launchAction())
+
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS - 1))
+        assertSame(first, app.get())
+        looper.idleFor(Duration.ofMillis(1))
+
+        assertNotSame(first, app.get())
+        assertTrue(first.isDestroyed)
+        assertFalse(app.get().isFinishing)
+        assertNull(app.launchAction())
+        assertEquals(listOf("resume_stuck then=recreate"), stuckEvents())
+        assertTrue(events().toString(), events().none { it.startsWith("resume_stop") })
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aReturnThatPresentsWithinTwoSecondsKeepsItsActivity() {
+        val app = start(launcher()).start().resume().visible().present()
+        val activity = app.get()
+
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(1_900))
+        Shadow.extract<VisualStateWebView>(activity.bridge.webView).ready()
+        looper.idleFor(Duration.ofMillis(1_100))
+
+        assertSame(activity, app.get())
+        assertEquals(emptyList<String>(), stuckEvents())
+        assertEquals(listOf("resume_visual ms=1900"), events().filter { it.startsWith("resume_visual") })
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aReturnLeftWithinTwoSecondsIsNeverStuck() {
+        val app = start(launcher()).start().resume().visible().present()
+        val activity = app.get()
+
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(1_000))
+        app.pause().stop()
+        looper.idleFor(Duration.ofMillis(3_000))
+
+        assertSame(activity, app.get())
+        assertEquals(emptyList<String>(), stuckEvents())
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aPausedReturnIsCheckedOnlyOnceItIsResumedAgain() {
+        val app = start(launcher()).start().resume().visible().present()
+        val activity = app.get()
+
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(1_000))
+        app.pause()
+        looper.idleFor(Duration.ofMillis(3_000))
+        assertSame(activity, app.get())
+        assertEquals(emptyList<String>(), stuckEvents())
+
+        app.resume()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS))
+        assertNotSame(activity, app.get())
+        assertEquals(listOf("resume_stuck then=recreate"), stuckEvents())
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aReturnToAPageThatNeverPresentedArmsNothing() {
+        val app = start(launcher()).start().resume().visible()
+        val activity = app.get()
+
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(3_000))
+        assertSame(activity, app.get())
+        assertEquals(emptyList<String>(), stuckEvents())
+
+        Shadow.extract<VisualStateWebView>(activity.bridge.webView).ready()
+        looper.idle()
+        assertEquals(listOf("resume_visual ms=3000"), events().filter { it.startsWith("resume_visual") })
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun theActivityRecreatedForAStuckReturnRecordsWhenItsPagePresentedOnce() {
+        val app = start(launcher()).start().resume().visible().present()
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS))
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(300))
+        app.present()
+        app.present()
+
+        assertAtLeastMs(300, events().filter { it.startsWith("resume_recovered") }.single(), "resume_recovered")
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aStuckReturnWithinThirtySecondsOfARendererRecoveryRecordsNoneAndKeepsItsActivity() {
+        val app = start(launcher()).start().resume().visible()
+        assertTrue(app.rendererGone())
+        val recreated = app.get()
+        app.present()
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(10_000))
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS))
+
+        assertSame(recreated, app.get())
+        assertFalse(recreated.isFinishing)
+        assertEquals(listOf("resume_stuck then=none"), stuckEvents())
+        assertTrue(events().toString(), events().none { it.startsWith("resume_recovered") })
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aSecondStuckReturnRecreatesOnlyThirtySecondsAfterTheFirstRecreate() {
+        val app = start(launcher()).start().resume().visible().present()
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS))
+        val recreated = app.get().also { app.present() }
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(10_000))
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS))
+        assertSame(recreated, app.get())
+        assertFalse(recreated.isFinishing)
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(MainActivity.RENDERER_RETRY_WINDOW_MS))
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS))
+        assertNotSame(recreated, app.get())
+        assertEquals(
+            listOf("resume_stuck then=recreate", "resume_stuck then=none", "resume_stuck then=recreate"),
+            stuckEvents(),
+        )
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aRendererDeathAfterAStuckRecreateRecreatesAndOnlyASecondOneFinishes() {
+        val app = start(launcher()).start().resume().visible().present()
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS))
+        val afterStuck = app.get()
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(5_000))
+        assertTrue(app.rendererGone())
+        val afterRenderer = app.get()
+        assertNotSame(afterStuck, afterRenderer)
+        assertFalse(afterRenderer.isFinishing)
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(5_000))
+        assertTrue(app.rendererGone())
+        assertTrue(afterRenderer.isFinishing)
+        assertEquals(
+            listOf("renderer_gone crashed=true priority=0 then=recreate", "renderer_gone crashed=true priority=0 then=finish"),
+            events().filter { it.startsWith("renderer_gone") },
+        )
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aRendererDeathWhileAStuckRecreateIsPendingNeitherFinishesNorRecreatesAgain() {
+        val app = start(launcher()).start().resume().visible().present()
+        val first = app.get()
+        app.leaveAndReturn()
+        looper.idleFor(Duration.ofMillis(MainActivity.STUCK_MS - 1))
+        looper.runOneTask()
+        assertSame(first, app.get())
+        assertEquals(listOf("resume_stuck then=recreate"), stuckEvents())
+
+        assertTrue(app.rendererGone())
+
+        assertNotSame(first, app.get())
+        assertFalse(first.isFinishing)
+        assertFalse(app.get().isFinishing)
+        assertEquals(2, events().count { it.startsWith("launch ") })
+        assertEquals(listOf("renderer_gone crashed=true priority=0 then=none"), events().filter { it.startsWith("renderer_gone") })
     }
 
     @Test
