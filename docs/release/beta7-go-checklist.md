@@ -25,8 +25,8 @@ One page for the production go of `0.10.0-beta.7` (versionCode 15). The commands
 | 1 | 2.0 Deploy the fallback Worker (with the updating state and, if needed, the new `UPDATE_MINUTES`) | Hosting | `GET /_ops/updating` answers `{"updating":false}` |
 | 2 | 2.1 Save the beta.6.1 manifest | Runner | versionCode 14 saved in `~/ember-cutover/` |
 | 3 | 2.3 Merge `<release SHA>` to `main` | Nico | `fast-forward`, plain push, CI green |
-| 4 | 2.4 Before the stop: `main` is the release, clone, migrator image, warm image cache | Nico | `main is the release`, two image ids; production still serves |
-| 5 | 2.4 The stop: flag on, stop bot, API and Lookout sender, dump, migrate, deploy, `/health` | Nico | `updating flag on`, nothing running, a dump, `deploy complete`, `production outage <n> s` close to staging's |
+| 4 | 2.4 Before the stop: `main` is the release, clone, archives, extract into `~/ember`, build the new images, migrator image | Nico | `main is the release`, the migrator's image id; production still serves on the old images |
+| 5 | 2.4 The stop: flag on, stop bot, API and Lookout sender, dump, migrate, `docker compose up -d`, `/health` | Nico | `updating flag on`, nothing running, a dump, the migration applied, `production outage <n> s` close to staging's plus the dump |
 | 6 | 2.4 After: `DEPLOYED_SHA`, flag off, fallback sync | Nico | `updating flag off`, `fallback app synced`, `{"updating":false}` |
 | 7 | 2.5 and 2.6 Migration and API checks | Runner | `20261210130000_AssignPillSlotTimes`; slot-time counts equal; `UPDATE 0` from the pill slot SQL; 401 for beta.6 to beta.7, 426 for beta.5; runtimes 10.0.16; bot without errors |
 | 8 | 2.7 Publish the APK (only after 7) | Hosting | `production signer 5cc4b00d`, `published … 0.10.0-beta.7 (15)` |
@@ -35,7 +35,7 @@ One page for the production go of `0.10.0-beta.7` (versionCode 15). The commands
 | 11 | 2.9 Production smoke | Nico | Sign in with Discord, What's new, policy notice once, campfire, check-in, `/download`, pill times, the bot |
 | 12 | 2.10 Ops checkout, clean up APKs | Runner | `~/ember-ops` at `<release SHA>` |
 
-Stop at the first step that doesn't match and hand the output to Nico. The previous version keeps running, except inside step 5: a failure there leaves the old containers stopped, and they can start again on the migrated data (beta.6.1 ignores slot times; runbook 2.4).
+Stop at the first step that doesn't match and hand the output to Nico. The previous version keeps running, except inside step 5: a failure there leaves the old containers stopped, and they can start again on the migrated data (beta.6.1 ignores slot times). A failure in step 4 after the extract, or in step 5, also needs the old source and image tags put back; runbook 2.4 has the rollback for each point.
 
 ## The two phone checks
 
