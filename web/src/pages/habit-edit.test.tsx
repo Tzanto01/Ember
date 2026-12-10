@@ -138,6 +138,33 @@ describe('HabitEditPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('asks this browser for notifications when a pill box slot gets a time', async () => {
+    push.available.set(true);
+    vi.spyOn(push, 'check').mockResolvedValue();
+    const subscribe = vi
+      .spyOn(push, 'subscribe')
+      .mockImplementation(async () => push.subscribed.set(true));
+    const user = userEvent.setup();
+    const fetch = mockFetch();
+    renderPage();
+    await load(fetch, {
+      ...stretch,
+      name: 'Take vitamins',
+      reminderTime: null,
+      reminderTimes: [],
+      picture: 'pills',
+      pictureOfferAnswered: true,
+    });
+    (await fetch.next('GET', '/api/me/reminder-destinations')).respond(200, [discord]);
+
+    fireEvent.change(screen.getByLabelText('Time for 1st slot'), { target: { value: '07:00' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(patch.body).toEqual({ pillSlots: [{ name: '', note: '', time: '07:00' }] });
+  });
+
   it('sends a changed timer length, clears an emptied one, and leaves it out when unchanged', async () => {
     const user = userEvent.setup();
     const fetch = mockFetch();
@@ -239,55 +266,107 @@ describe('HabitEditPage', () => {
       expect(await save({ ...kindling, picture: null })).toEqual({ clearPicture: true });
     });
 
-    it('opens the slot names when the pill box has some, and sends them only once changed', async () => {
+    describe('pill box slots', () => {
       const pills: Habit = {
         ...stretch,
         name: 'Take vitamins',
         timesPerDay: 2,
+        reminderTime: '08:00',
+        reminderTimes: ['08:00'],
         picture: 'pills',
         pictureOfferAnswered: true,
-        pillSlots: [{ name: 'Morning', note: 'Vitamin D', time: null }],
+        pillSlots: [
+          { name: 'Morning', note: 'Vitamin D', time: '08:00' },
+          { name: '', note: '', time: null },
+        ],
       };
-      const { user, save } = await open(pills);
-      const options = screen
-        .getByText('Name each slot', { selector: 'summary span' })
-        .closest('details');
-      expect(options).toHaveAttribute('open');
-      expect(screen.getByLabelText('Name for 1st slot')).toHaveValue('Morning');
-      expect(screen.getByLabelText('Note for 1st slot')).toHaveValue('Vitamin D');
+      const setTime = (slot: string, value: string) =>
+        fireEvent.change(screen.getByLabelText(`Time for ${slot} slot`), { target: { value } });
 
-      await user.type(screen.getByLabelText('Name', { exact: true }), ' daily');
-      expect(await save({ ...pills, name: 'Take vitamins daily' })).toEqual({
-        name: 'Take vitamins daily',
-      });
+      it('opens with each slot’s time, name and note, and sends the slots with their times once changed', async () => {
+        const { user, save } = await open(pills);
+        expect(screen.getByRole('group', { name: 'Slots (optional)' })).toBeInTheDocument();
+        expect(screen.queryByLabelText(/^Reminder time/)).toBeNull();
+        expect(screen.getByLabelText('Time for 1st slot')).toHaveValue('08:00');
+        expect(screen.getByLabelText('Name for 1st slot')).toHaveValue('Morning');
+        expect(screen.getByLabelText('Note for 1st slot')).toHaveValue('Vitamin D');
+        expect(screen.getByLabelText('Time for 2nd slot')).toHaveValue('');
 
-      await user.type(screen.getByLabelText('Name for 2nd slot'), 'Evening');
-      expect(
-        await save({
+        await user.type(screen.getByLabelText('Name', { exact: true }), ' daily');
+        expect(await save({ ...pills, name: 'Take vitamins daily' })).toEqual({
+          name: 'Take vitamins daily',
+        });
+
+        await user.type(screen.getByLabelText('Name for 2nd slot'), 'Evening');
+        const named: Habit = {
           ...pills,
+          pillSlots: [pills.pillSlots![0]!, { name: 'Evening', note: '', time: null }],
+        };
+        expect(await save(named)).toEqual({
           pillSlots: [
-            { name: 'Morning', note: 'Vitamin D', time: null },
+            { name: 'Morning', note: 'Vitamin D', time: '08:00' },
             { name: 'Evening', note: '', time: null },
           ],
-        }),
-      ).toEqual({
-        pillSlots: [
-          { name: 'Morning', note: 'Vitamin D' },
-          { name: 'Evening', note: '' },
-        ],
-      });
-    });
+        });
 
-    it('keeps the slot names folded for a pill box without any', async () => {
-      await open({
-        ...stretch,
-        name: 'Take vitamins',
-        picture: 'pills',
-        pictureOfferAnswered: true,
+        setTime('2nd', '20:00');
+        expect(
+          await save({
+            ...named,
+            reminderTimes: ['08:00', '20:00'],
+            pillSlots: [pills.pillSlots![0]!, { name: 'Evening', note: '', time: '20:00' }],
+          }),
+        ).toEqual({
+          pillSlots: [
+            { name: 'Morning', note: 'Vitamin D', time: '08:00' },
+            { name: 'Evening', note: '', time: '20:00' },
+          ],
+        });
       });
-      expect(
-        screen.getByText('Name each slot', { selector: 'summary span' }).closest('details'),
-      ).not.toHaveAttribute('open');
+
+      it('sends the rows with no time when every time is cleared', async () => {
+        const { save } = await open(pills);
+        setTime('1st', '');
+        expect(
+          await save({
+            ...pills,
+            reminderTime: null,
+            reminderTimes: [],
+            pillSlots: [{ name: 'Morning', note: 'Vitamin D', time: null }],
+          }),
+        ).toEqual({
+          pillSlots: [
+            { name: 'Morning', note: 'Vitamin D', time: null },
+            { name: '', note: '', time: null },
+          ],
+        });
+      });
+
+      it('shows the server’s slot message in the slots', async () => {
+        const { user, fetch } = await open(pills);
+        setTime('2nd', '20:00');
+        await user.click(screen.getByRole('button', { name: 'Save changes' }));
+        (await fetch.next('PATCH', `/api/habits/${uid(7)}`)).respond(400, {
+          type: 'https://ember/problems/validation',
+          status: 400,
+          errors: { pillSlots: ['Each time must be later than the slot times above it.'] },
+        });
+
+        expect(
+          await within(screen.getByRole('group', { name: 'Slots (optional)' })).findByText(
+            'Each time must be later than the slot times above it.',
+          ),
+        ).toBeInTheDocument();
+      });
+
+      it('moves the slot times to the reminder times when the pill box is switched off', async () => {
+        const { user, save } = await open(pills);
+        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+        expect(screen.getByLabelText('Reminder time 1')).toHaveValue('08:00');
+        expect(await save({ ...pills, picture: null, pillSlots: [] })).toEqual({
+          clearPicture: true,
+        });
+      });
     });
 
     it('offers no picture for a plain habit whose name matches none', async () => {
@@ -522,6 +601,34 @@ describe('HabitEditPage', () => {
     expect(
       screen.getByText('Past days with more check-ins are trimmed to the new number.'),
     ).toBeInTheDocument();
+  });
+
+  it("shows the routine reminder that replaces a pill box's slot times under its slots", async () => {
+    const fetch = mockFetch();
+    renderPage();
+    (await fetch.next('GET', '/api/me')).respond(200, me);
+    (await fetch.next('GET', `/api/habits/${uid(7)}`)).respond(200, {
+      ...stretch,
+      name: 'Take vitamins',
+      picture: 'pills',
+      pictureOfferAnswered: true,
+      pillSlots: [{ name: '', note: '', time: '08:00' }],
+      routineId: uid(5),
+    });
+    (await fetch.next('GET', '/api/routines')).respond(200, [
+      {
+        id: uid(5),
+        name: 'Morning',
+        reminderTime: '07:30',
+        reminderChannels: ['mobile'],
+        habitIds: [uid(7)],
+      },
+    ]);
+
+    expect(
+      await screen.findByText(/Your Morning routine reminds you at 7:30 AM instead/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Time for 1st slot')).toHaveValue('08:00');
   });
 
   it('writes the routine reminder in the German clock when the app is German', async () => {

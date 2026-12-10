@@ -14,7 +14,7 @@ import { NativeSelect } from '@/components/ui/select';
 import { t } from '@/lib/i18n';
 import { formatTime, weekdayLabels } from '@/lib/local-date';
 import { limits } from '@/lib/local/limits';
-import { normalizePillSlots } from '@/lib/local/picture-rules';
+import { deriveReminderTimes, normalizePillSlots, pillSlotsOf } from '@/lib/local/picture-rules';
 import {
   type AnyHabit,
   type Frequency,
@@ -32,9 +32,12 @@ import {
 } from '@/lib/models';
 import { PictureField } from '@/components/habit-visuals/form/picture-field';
 import {
+  fitPillSlotTimes,
   goalForTimes,
   goalText,
   type PictureFormState,
+  pillSlotsToSend,
+  pillSlotTimes,
   plainPicture,
   portionAmount,
   portionText,
@@ -63,7 +66,7 @@ export interface HabitFormState extends PictureFormState {
  * The form read as API-ready values: name trimmed, weekly target only when weekly, days only for set weekdays
  * (all seven become `daily`), times per day 1 when weekly, the timer length null when empty or let-go, the picture
  * and its canonical portion null when plain or let-go, reminder times sorted without blanks or repeats and at
- * most one per check-in (the earliest).
+ * most one per check-in (the earliest); with the pills picture the reminder times are the slot times.
  */
 export interface HabitFormValue {
   name: string;
@@ -76,7 +79,7 @@ export interface HabitFormValue {
   /** Null for pictures without a portion, or when the typed portion isn't a number. */
   portionAmount: number | null;
   portionUnit: PortionUnit | null;
-  /** Null without the pills picture; else stored form (see `normalizePillSlots`), which may be empty. */
+  /** Null without the pills picture; else every check-in row with its time key (see `pillSlotsToSend`). */
   pillSlots: PillSlot[] | null;
   reminderTimes: TimeOfDay[];
 }
@@ -115,7 +118,9 @@ export function habitToForm(habit: AnyHabit, units: UnitSystem = 'metric'): Habi
     timesBeforeGoal: null,
     pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
     pillSlots:
-      (habit.kind === 'letGo' ? undefined : habit.pillSlots)?.map((slot) => ({ ...slot })) ?? [],
+      habit.kind === 'letGo'
+        ? []
+        : pillSlotsOf({ ...habit, reminderTimes: reminderTimesOf(habit) }),
   };
 }
 
@@ -223,6 +228,7 @@ export function habitFormValue(
   const allDays = state.frequency === 'weekdays' && state.days.length === weekdays.length;
   const frequency = allDays ? 'daily' : state.frequency;
   const portion = state.picture ? portionAmount(state, units) : null;
+  const pills = state.picture === 'pills';
   return {
     name: state.name.trim(),
     frequency,
@@ -233,15 +239,23 @@ export function habitFormValue(
     picture: state.picture,
     portionAmount: portion,
     portionUnit: portion === null ? null : state.portionUnit,
-    pillSlots: state.picture === 'pills' ? (normalizePillSlots(state.pillSlots) ?? []) : null,
-    reminderTimes: sortedTimes(state.reminderTimes).slice(
-      0,
-      frequency === 'weekly' ? 1 : state.timesPerDay,
-    ),
+    pillSlots: pills ? pillSlotsToSend(state) : null,
+    reminderTimes: pills
+      ? pillSlotTimes(state)
+      : sortedTimes(state.reminderTimes).slice(0, frequency === 'weekly' ? 1 : state.timesPerDay),
   };
 }
 
-/** The `PATCH /api/habits/{id}` body that brings `habit` to `form`: only the changed fields, empty when nothing changed. */
+/** True when a create or patch body sets reminder times, directly or as pill slot times. */
+export function setsReminderTimes(body: Pick<HabitPatch, 'reminderTimes' | 'pillSlots'>): boolean {
+  return !!body.reminderTimes?.length || !!body.pillSlots?.some((slot) => slot.time);
+}
+
+/**
+ * The `PATCH /api/habits/{id}` body that brings `habit` to `form`: only the changed fields, empty when nothing changed.
+ * A pill box sends its slots with their times whenever they changed or the picture becomes pills, and never
+ * `reminderTimes`.
+ */
 export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSystem): HabitPatch {
   const value = habitFormValue(form, units);
   const patch: HabitPatch = {};
@@ -269,10 +283,12 @@ export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSys
   }
   if (
     value.pillSlots !== null &&
-    JSON.stringify(value.pillSlots) !== JSON.stringify(normalizePillSlots(saved.pillSlots))
+    (patch.picture ||
+      JSON.stringify(normalizePillSlots(value.pillSlots)) !==
+        JSON.stringify(normalizePillSlots(saved.pillSlots)))
   )
     patch.pillSlots = value.pillSlots;
-  if (value.reminderTimes.join() !== reminderTimesOf(habit).join())
+  if (value.picture !== 'pills' && value.reminderTimes.join() !== reminderTimesOf(habit).join())
     patch.reminderTimes = value.reminderTimes;
   return patch;
 }
@@ -320,6 +336,7 @@ export interface HabitFieldsProps {
 /**
  * Name, "How often" (every day, set weekdays or a few times a week), the weekdays, times per day or per week,
  * the optional timer length and the picture on Today (build habits) and the optional reminder times (one per check-in a day, with "Add another time" and a line spelling out the schedule).
+ * With the pill box the reminder times are its slot times, and the schedule and reminder notes follow its slots.
  * Place inside the page's `form`.
  */
 export function HabitFields({
@@ -348,14 +365,20 @@ export function HabitFields({
   const nameEdited = useRef(false);
   const [timerLeft, setTimerLeft] = useState(false);
   const letGo = value.kind === 'letGo';
+  const pills = !letGo && value.picture === 'pills';
   const limit = letGo || value.frequency === 'weekly' ? 1 : value.timesPerDay;
-  const times = sortedTimes(value.reminderTimes);
+  const times = pills ? pillSlotTimes(value) : sortedTimes(value.reminderTimes);
   const timesError = errors['reminderTimes'] ?? errors['reminderTime'] ?? null;
   const schedule = silent
     ? times.length
       ? t('habitFields.silent')
       : null
     : reminderSchedule(times, limit);
+  const slotsSchedule =
+    schedule ??
+    (value.frequency === 'weekly' && times[0] && !silent
+      ? weeklySchedule(times[0], value.weeklyTarget)
+      : null);
   const droppedNote = dropped.length
     ? t(dropped.length === 1 ? 'habitFields.droppedOne' : 'habitFields.droppedMany', {
         times: timeList(dropped),
@@ -364,6 +387,19 @@ export function HabitFields({
     : null;
 
   function changeSchedule(next: HabitFormState): void {
+    if (next.picture === 'pills') {
+      const fitted = fitPillSlotTimes(next);
+      const kept = pillSlotTimes(fitted);
+      setDropped(
+        fitted === next
+          ? []
+          : deriveReminderTimes(next.pillSlots, next.pillSlots.length).filter(
+              (time) => !kept.includes(time),
+            ),
+      );
+      onChange(fitted);
+      return;
+    }
     const nextLimit = next.frequency === 'weekly' ? 1 : next.timesPerDay;
     if (next.reminderTimes.length <= nextLimit) {
       setDropped([]);
@@ -661,7 +697,7 @@ export function HabitFields({
           value={value}
           onChange={changeSchedule}
           startGoal={startBottleGoal}
-          reminderTimes={times}
+          showTimes={showReminder}
           units={units}
           touched={touched}
           errors={errors}
@@ -670,7 +706,11 @@ export function HabitFields({
 
       {showReminder && (
         <>
-          {limit === 1 ? (
+          {pills ? (
+            slotsSchedule && (
+              <p className="-mt-3 text-[0.875rem] text-muted-foreground">{slotsSchedule}</p>
+            )
+          ) : limit === 1 ? (
             <FormField
               label={t(letGo ? 'letgo.form.checkIn' : 'habitFields.reminderTime')}
               optional
@@ -778,7 +818,7 @@ export function HabitFields({
               )}
             </div>
           )}
-          {limit === 1 && silent && schedule && (
+          {!pills && limit === 1 && silent && schedule && (
             <p className="-mt-3 text-[0.875rem] text-muted-foreground">{schedule}</p>
           )}
           {droppedNote && (

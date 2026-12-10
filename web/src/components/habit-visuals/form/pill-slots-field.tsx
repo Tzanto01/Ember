@@ -1,125 +1,152 @@
-import { ChevronRight, CircleAlert } from 'lucide-react';
-import { Fragment, useId, useState } from 'react';
+import { CircleAlert } from 'lucide-react';
+import { Fragment, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { pillSlotText } from '@/components/habit-visuals/pictures/pill-slot-text';
-import { pillSlots } from '@/lib/habit-visuals/progress';
 import { limits } from '@/lib/local/limits';
-import type { TimeOfDay } from '@/lib/models';
+import { cn } from '@/lib/utils';
 import {
   type PictureFieldState,
   pillSlotNameError,
   pillSlotNoteError,
   pillSlotRows,
+  pillSlotTimeError,
   typePillSlot,
 } from './picture-form';
 
 export interface PillSlotsFieldProps<T extends PictureFieldState> {
   value: T;
   onChange: (value: T) => void;
-  /** The habit's reminder times, sorted; with one per slot they label the rows and are the name placeholders. */
-  reminderTimes: readonly TimeOfDay[];
-  /** The server's `pillSlots` message. */
+  /** False hides the slot times, where reminders can't go out. */
+  showTimes?: boolean;
+  /** The server's `pillSlots` or `reminderTimes` message. */
   error?: string | null;
 }
 
 /**
- * The pill box's optional slot names and notes, folded away by default so a plain pill box stays one switch. It
- * opens on its own when a shown slot already has a name or a note, or when the server rejected them. One compact
- * row per check-in a day, labelled like Today labels an unnamed slot (reminder time or "1st", "2nd", …), with the
- * name and note side by side under shared column headers; on a narrow screen the label moves above its inputs.
+ * The pill box slots, always open: one compact row per check-in a day, labelled "1st", "2nd", … (as Today labels a
+ * slot without a name or time), with an optional reminder time, name and note side by side under shared column
+ * headers. On a narrow screen the label moves above its inputs. A time not later than the times above it is flagged
+ * on its row.
  */
 export function PillSlotsField<T extends PictureFieldState>({
   value,
   onChange,
-  reminderTimes,
+  showTimes = true,
   error = null,
 }: PillSlotsFieldProps<T>) {
   const { t } = useTranslation();
   const id = useId();
   const rows = pillSlotRows(value);
-  const [open, setOpen] = useState(() => rows.some((slot) => slot.name || slot.note));
-  const labels = pillSlots({ timesPerDay: rows.length, reminderTimes: [...reminderTimes] }, 0).map(
-    (slot) => pillSlotText(slot.label),
-  );
-
-  const invalid =
-    !!error || rows.some((slot) => pillSlotNameError(slot.name) || pillSlotNoteError(slot.note));
 
   return (
-    <details
-      open={open || invalid}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="group rounded-lg border border-border"
+    <div
+      role="group"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={cn(`${id}-hint`, error && `${id}-error`)}
+      className="@container flex flex-col gap-3"
     >
-      <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        <ChevronRight
-          aria-hidden
-          className="size-[1.125rem] shrink-0 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none"
-        />
-        <span>{t('habitVisuals.form.pillSlots.summary')}</span>
-        <span className="-ml-1 font-normal text-muted-foreground">{t('form.optional')}</span>
-      </summary>
-      <div className="@container flex flex-col gap-3 px-3 pt-1 pb-4">
-        <p className="text-[0.875rem] text-muted-foreground">
-          {t('habitVisuals.form.pillSlots.hint')}
+      <div className="flex flex-col gap-1">
+        <p id={`${id}-title`} className="font-medium">
+          {t('habitVisuals.form.pillSlots.title')}{' '}
+          <span className="font-normal text-muted-foreground">{t('form.optional')}</span>
         </p>
-        <div className="grid grid-cols-[minmax(6rem,2fr)_minmax(0,3fr)] items-center gap-x-2 gap-y-2 @[16rem]:grid-cols-[auto_minmax(6rem,2fr)_minmax(0,3fr)]">
-          <span aria-hidden className="hidden @[16rem]:block" />
-          <span aria-hidden className="text-[0.875rem] font-medium">
-            {t('habitVisuals.form.pillSlots.name')}
-          </span>
-          <span aria-hidden className="text-[0.875rem] font-medium">
-            {t('habitVisuals.form.pillSlots.note')}
-          </span>
-          {rows.map((slot, index) => {
-            const label = labels[index] ?? '';
-            const nameError = pillSlotNameError(slot.name);
-            const noteError = pillSlotNoteError(slot.note);
-            const nameErrorId = `${id}-${index}-name-error`;
-            const noteErrorId = `${id}-${index}-note-error`;
-            return (
-              <Fragment key={index}>
-                <span
-                  aria-hidden
-                  className="col-span-full -mb-1 text-[0.875rem] font-semibold text-muted-foreground @[16rem]:col-span-1 @[16rem]:mb-0"
-                >
-                  {label}
-                </span>
-                <Input
-                  aria-label={t('habitVisuals.form.pillSlots.nameFor', { slot: label })}
-                  aria-describedby={nameError ? nameErrorId : undefined}
-                  aria-invalid={nameError ? true : undefined}
-                  autoComplete="off"
-                  className="px-2.5"
-                  maxLength={limits.pillSlotName}
-                  placeholder={label}
-                  value={slot.name}
-                  onChange={(event) =>
-                    onChange(typePillSlot(value, index, { name: event.target.value }))
-                  }
-                />
-                <Input
-                  aria-label={t('habitVisuals.form.pillSlots.noteFor', { slot: label })}
-                  aria-describedby={noteError ? noteErrorId : undefined}
-                  aria-invalid={noteError ? true : undefined}
-                  autoComplete="off"
-                  className="px-2.5"
-                  maxLength={limits.pillSlotNote}
-                  value={slot.note}
-                  onChange={(event) =>
-                    onChange(typePillSlot(value, index, { note: event.target.value }))
-                  }
-                />
-                {nameError && <SlotError id={nameErrorId} message={nameError} />}
-                {noteError && <SlotError id={noteErrorId} message={noteError} />}
-              </Fragment>
-            );
-          })}
-        </div>
-        {error && <SlotError message={error} />}
+        <p id={`${id}-hint`} className="text-[0.875rem] text-muted-foreground">
+          {t(
+            showTimes
+              ? 'habitVisuals.form.pillSlots.hintTimes'
+              : 'habitVisuals.form.pillSlots.hint',
+          )}
+        </p>
       </div>
-    </details>
+      <div
+        className={cn(
+          'grid items-center gap-x-2 gap-y-2',
+          showTimes
+            ? 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] @[26rem]:grid-cols-[auto_auto_minmax(0,2fr)_minmax(0,3fr)]'
+            : 'grid-cols-[minmax(6rem,2fr)_minmax(0,3fr)] @[16rem]:grid-cols-[auto_minmax(6rem,2fr)_minmax(0,3fr)]',
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn('hidden', showTimes ? '@[26rem]:block' : '@[16rem]:block')}
+        />
+        {showTimes && (
+          <span aria-hidden className="text-[0.875rem] font-medium">
+            {t('habitVisuals.form.pillSlots.time')}
+          </span>
+        )}
+        <span aria-hidden className="text-[0.875rem] font-medium">
+          {t('habitVisuals.form.pillSlots.name')}
+        </span>
+        <span aria-hidden className="text-[0.875rem] font-medium">
+          {t('habitVisuals.form.pillSlots.note')}
+        </span>
+        {rows.map((slot, index) => {
+          const label = pillSlotText({ kind: 'ordinal', position: index + 1 });
+          const timeError = showTimes ? pillSlotTimeError(rows, index) : null;
+          const nameError = pillSlotNameError(slot.name);
+          const noteError = pillSlotNoteError(slot.note);
+          const errorId = (field: string) => `${id}-${index}-${field}-error`;
+          return (
+            <Fragment key={index}>
+              <span
+                aria-hidden
+                className={cn(
+                  'col-span-full -mb-1 text-[0.875rem] font-semibold text-muted-foreground',
+                  showTimes
+                    ? '@[26rem]:col-span-1 @[26rem]:mb-0'
+                    : '@[16rem]:col-span-1 @[16rem]:mb-0',
+                )}
+              >
+                {label}
+              </span>
+              {showTimes && (
+                <Input
+                  type="time"
+                  aria-label={t('habitVisuals.form.pillSlots.timeFor', { slot: label })}
+                  aria-describedby={timeError ? errorId('time') : undefined}
+                  aria-invalid={timeError ? true : undefined}
+                  className="w-auto px-2"
+                  value={slot.time ?? ''}
+                  onChange={(event) =>
+                    onChange(typePillSlot(value, index, { time: event.target.value || null }))
+                  }
+                />
+              )}
+              <Input
+                aria-label={t('habitVisuals.form.pillSlots.nameFor', { slot: label })}
+                aria-describedby={nameError ? errorId('name') : undefined}
+                aria-invalid={nameError ? true : undefined}
+                autoComplete="off"
+                className="px-2.5"
+                maxLength={limits.pillSlotName}
+                value={slot.name}
+                onChange={(event) =>
+                  onChange(typePillSlot(value, index, { name: event.target.value }))
+                }
+              />
+              <Input
+                aria-label={t('habitVisuals.form.pillSlots.noteFor', { slot: label })}
+                aria-describedby={noteError ? errorId('note') : undefined}
+                aria-invalid={noteError ? true : undefined}
+                autoComplete="off"
+                className="px-2.5"
+                maxLength={limits.pillSlotNote}
+                value={slot.note}
+                onChange={(event) =>
+                  onChange(typePillSlot(value, index, { note: event.target.value }))
+                }
+              />
+              {timeError && <SlotError id={errorId('time')} message={timeError} />}
+              {nameError && <SlotError id={errorId('name')} message={nameError} />}
+              {noteError && <SlotError id={errorId('note')} message={noteError} />}
+            </Fragment>
+          );
+        })}
+      </div>
+      {error && <SlotError id={`${id}-error`} message={error} />}
+    </div>
   );
 }
 

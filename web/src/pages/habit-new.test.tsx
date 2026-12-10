@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '@/lib/env';
 import type { HabitTemplate } from '@/lib/models';
-import { auth, localMode, push } from '@/lib/services';
+import { auth, localMode, push, reminders } from '@/lib/services';
 import { type FetchMock, habit, me, mockFetch, newId } from '@/test/test-support';
 import HabitNewPage from './habit-new';
 
@@ -17,6 +17,7 @@ vi.mock('@/lib/services', async (original) => {
   return {
     ...(await original<typeof import('@/lib/services')>()),
     localMode: { mode: new Store('account') },
+    reminders: { requestPermission: vi.fn(async () => true) },
   };
 });
 
@@ -262,84 +263,174 @@ describe('HabitNewPage', () => {
       });
     });
 
-    describe('pill box slot names', () => {
-      const slotOptions = () =>
-        screen.getByText('Name each slot', { selector: 'summary span' }).closest('details')!;
+    describe('pill box slots', () => {
+      const slots = () => screen.getByRole('group', { name: 'Slots (optional)' });
+      const pillsOn = (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+      const setTime = (slot: string, value: string) =>
+        fireEvent.change(screen.getByLabelText(`Time for ${slot} slot`), { target: { value } });
 
-      it('folds them away under the switch only while it is on, and sends the typed ones in full', async () => {
+      it('shows an open row per check-in with a time, a name and a note, in place of the reminder times', async () => {
         const { user, fetch } = await start('Take vitamins');
-        expect(screen.queryByText('Name each slot')).toBeNull();
+        expect(screen.queryByRole('group', { name: 'Slots (optional)' })).toBeNull();
         await user.selectOptions(screen.getByLabelText('Times a day'), '3');
-        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
-        expect(slotOptions()).not.toHaveAttribute('open');
+        expect(screen.getByRole('group', { name: 'Reminder times (optional)' })).toBeInTheDocument();
+        await pillsOn(user);
 
-        await user.click(screen.getByText('Name each slot'));
-        expect(slotOptions()).toHaveAttribute('open');
-        expect(screen.getByLabelText('Name for 2nd slot')).toHaveAttribute('placeholder', '2nd');
+        expect(screen.queryByRole('group', { name: 'Reminder times (optional)' })).toBeNull();
+        expect(screen.queryByLabelText(/^Reminder time/)).toBeNull();
+        expect(slots().closest('details')).toBeNull();
+        expect(slots()).toHaveAccessibleDescription(/Each slot can remind you at its own time\./);
+        const inputs = within(slots()).getAllByLabelText(/ slot$/);
+        expect(inputs.map((input) => input.getAttribute('aria-label'))).toEqual([
+          'Time for 1st slot',
+          'Name for 1st slot',
+          'Note for 1st slot',
+          'Time for 2nd slot',
+          'Name for 2nd slot',
+          'Note for 2nd slot',
+          'Time for 3rd slot',
+          'Name for 3rd slot',
+          'Note for 3rd slot',
+        ]);
+        expect(screen.getByLabelText('Time for 1st slot')).toHaveAttribute('type', 'time');
+        for (const input of inputs) {
+          expect(input).not.toHaveAttribute('placeholder');
+          expect(input).not.toHaveAttribute('aria-required');
+        }
+        expect(within(slots()).getAllByText('(optional)')).toHaveLength(1);
+
         await user.type(screen.getByLabelText('Name for 1st slot'), ' Morning ');
         await user.type(screen.getByLabelText('Name for 3rd slot'), 'Bedtime');
         await user.type(screen.getByLabelText('Note for 3rd slot'), 'Vitamin D');
-
         await user.selectOptions(screen.getByLabelText('Times a day'), '1');
         expect(screen.queryByLabelText('Name for 3rd slot')).toBeNull();
         await user.selectOptions(screen.getByLabelText('Times a day'), '3');
         expect(screen.getByLabelText('Name for 3rd slot')).toHaveValue('Bedtime');
-        await create(user);
-
-        expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
-          picture: 'pills',
-          timesPerDay: 3,
-          pillSlots: [
-            { name: 'Morning', note: '' },
-            { name: '', note: '' },
-            { name: 'Bedtime', note: 'Vitamin D' },
-          ],
-        });
-      });
-
-      it('shows the reminder times as placeholders when there is one per slot, and sends no slots when none are named', async () => {
-        const { user, fetch } = await start('Take vitamins');
-        await user.selectOptions(screen.getByLabelText('Times a day'), '2');
-        fireEvent.change(screen.getByLabelText('Reminder time 1'), { target: { value: '08:00' } });
-        await user.click(screen.getByRole('button', { name: 'Add another time' }));
-        fireEvent.change(screen.getByLabelText('Reminder time 2'), { target: { value: '20:00' } });
-        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
-        await user.click(screen.getByText('Name each slot'));
-        expect(screen.getByLabelText('Name for 8:00 AM slot')).toHaveAttribute(
-          'placeholder',
-          '8:00 AM',
-        );
-        expect(screen.getByLabelText('Note for 8:00 PM slot')).toBeInTheDocument();
+        setTime('2nd', '20:00');
+        expect(
+          screen.getByText(/^Ember reminds you once, at 8:00 PM\./),
+        ).toBeInTheDocument();
         await create(user);
 
         const body = (await fetch.next('POST', '/api/habits')).body;
-        expect(body).toMatchObject({ picture: 'pills' });
+        expect(body).toMatchObject({
+          picture: 'pills',
+          timesPerDay: 3,
+          pillSlots: [
+            { name: 'Morning', note: '', time: null },
+            { name: '', note: '', time: '20:00' },
+            { name: 'Bedtime', note: 'Vitamin D', time: null },
+          ],
+        });
+        expect(body).not.toHaveProperty('reminderTimes');
+      });
+
+      it('sends one row per check-in with a null time when nothing is typed', async () => {
+        const { user, fetch } = await start('Take vitamins');
+        await user.selectOptions(screen.getByLabelText('Times a day'), '2');
+        await pillsOn(user);
+        await create(user);
+
+        const body = (await fetch.next('POST', '/api/habits')).body;
+        expect(body).toMatchObject({
+          pillSlots: [
+            { name: '', note: '', time: null },
+            { name: '', note: '', time: null },
+          ],
+        });
+        expect(body).not.toHaveProperty('reminderTimes');
+      });
+
+      it('moves the reminder times onto the slots when switched on, and back when switched off', async () => {
+        const { user, fetch } = await start('Take vitamins');
+        await user.selectOptions(screen.getByLabelText('Times a day'), '2');
+        fireEvent.change(screen.getByLabelText('Reminder time 1'), { target: { value: '20:00' } });
+        await user.click(screen.getByRole('button', { name: 'Add another time' }));
+        fireEvent.change(screen.getByLabelText('Reminder time 2'), { target: { value: '08:00' } });
+        await pillsOn(user);
+
+        expect(screen.getByLabelText('Time for 1st slot')).toHaveValue('08:00');
+        expect(screen.getByLabelText('Time for 2nd slot')).toHaveValue('20:00');
+        setTime('2nd', '21:00');
+        await pillsOn(user);
+
+        expect(screen.getByLabelText('Reminder time 1')).toHaveValue('08:00');
+        expect(screen.getByLabelText('Reminder time 2')).toHaveValue('21:00');
+        await create(user);
+        const body = (await fetch.next('POST', '/api/habits')).body;
+        expect(body).toMatchObject({ reminderTimes: ['08:00', '21:00'] });
         expect(body).not.toHaveProperty('pillSlots');
       });
 
-      it('names every slot input after its column and the label Today gives the slot', async () => {
+      it('flags a slot time that is not later than the ones above it, and creates nothing', async () => {
+        const { user, fetch } = await start('Take vitamins');
+        await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+        await pillsOn(user);
+        setTime('1st', '20:00');
+        setTime('3rd', '08:00');
+
+        const third = screen.getByLabelText('Time for 3rd slot');
+        expect(third).toHaveAttribute('aria-invalid', 'true');
+        expect(third).toHaveAccessibleDescription('Pick a time later than the slots above.');
+        expect(screen.getByLabelText('Time for 1st slot')).not.toHaveAttribute('aria-invalid');
+        await create(user);
+        expect(third).toHaveFocus();
+        expect(fetch.all.filter((call) => call.method === 'POST')).toHaveLength(0);
+
+        setTime('3rd', '21:00');
+        expect(third).not.toHaveAttribute('aria-invalid');
+      });
+
+      it('drops the latest slot time when check-ins go down, and says so', async () => {
         const { user } = await start('Take vitamins');
         await user.selectOptions(screen.getByLabelText('Times a day'), '3');
-        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
-        await user.click(screen.getByText('Name each slot'));
+        await pillsOn(user);
+        setTime('1st', '08:00');
+        setTime('2nd', '13:00');
+        setTime('3rd', '20:00');
+        await user.type(screen.getByLabelText('Name for 3rd slot'), 'Bedtime');
 
-        const inputs = within(slotOptions()).getAllByRole('textbox');
-        expect(inputs.map((input) => input.getAttribute('aria-label'))).toEqual([
-          'Name for 1st slot',
-          'Note for 1st slot',
-          'Name for 2nd slot',
-          'Note for 2nd slot',
-          'Name for 3rd slot',
-          'Note for 3rd slot',
+        await user.selectOptions(screen.getByLabelText('Times a day'), '2');
+        expect(
+          screen.getAllByText('8:00 PM was taken off, since you now check in 2 times a day.')[0],
+        ).toBeInTheDocument();
+        expect(screen.getByLabelText('Time for 2nd slot')).toHaveValue('13:00');
+        await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+        expect(screen.getByLabelText('Time for 3rd slot')).toHaveValue('');
+        expect(screen.getByLabelText('Name for 3rd slot')).toHaveValue('Bedtime');
+      });
+
+      it("keeps a template's suggested time on the first slot when the offer picks the pill box", async () => {
+        const user = userEvent.setup();
+        const fetch = mockFetch();
+        renderPage();
+        (await fetch.next('GET', '/api/habit-templates')).respond(200, [
+          {
+            ...template,
+            key: 'test-vitamins',
+            name: 'Take vitamins',
+            description: 'One with breakfast.',
+            suggestedReminderTime: '09:00',
+          },
         ]);
-        for (const input of inputs) expect(input).not.toHaveAttribute('aria-required');
-        expect(within(slotOptions()).getAllByText('(optional)')).toHaveLength(1);
+        await user.click(await screen.findByRole('button', { name: /Take vitamins/ }));
+        await user.click(screen.getByRole('button', { name: 'Try the pill box' }));
+
+        expect(screen.getByLabelText('Time for 1st slot')).toHaveValue('09:00');
+        await create(user);
+        const body = (await fetch.next('POST', '/api/habits')).body;
+        expect(body).toMatchObject({
+          picture: 'pills',
+          pictureOfferAnswered: true,
+          pillSlots: [{ name: '', note: '', time: '09:00' }],
+        });
+        expect(body).not.toHaveProperty('reminderTimes');
       });
 
       it('stops a name at 24 characters and flags a note over 80', async () => {
         const { user } = await start('Take vitamins');
-        await user.click(screen.getByRole('switch', { name: 'Show as a pill box' }));
-        await user.click(screen.getByText('Name each slot'));
+        await pillsOn(user);
         const name = screen.getByLabelText('Name for 1st slot');
         await user.type(name, 'a'.repeat(25));
         expect(name).toHaveValue('a'.repeat(24));
@@ -617,6 +708,99 @@ describe('HabitNewPage', () => {
         frequency: 'daily',
         timesPerDay: 1,
         reminderChannels: [],
+      });
+    });
+
+    async function pillBox(fetch: FetchMock, time?: string) {
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+      await user().type(await screen.findByLabelText('Name', { exact: true }), 'Take vitamins');
+      await user().click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+      if (time)
+        fireEvent.change(screen.getByLabelText('Time for 1st slot'), { target: { value: time } });
+    }
+
+    it('asks this browser for a pill box with a slot time, and sends the time on its slot only', async () => {
+      const subscribe = vi
+        .spyOn(push, 'subscribe')
+        .mockImplementation(async () => push.subscribed.set(true));
+      const fetch = mockFetch();
+      renderPage();
+      await pillBox(fetch, '08:00');
+      await user().click(screen.getByRole('button', { name: 'Create habit' }));
+
+      expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+        id: newId,
+        name: 'Take vitamins',
+        frequency: 'daily',
+        timesPerDay: 1,
+        picture: 'pills',
+        pillSlots: [{ name: '', note: '', time: '08:00' }],
+      });
+      expect(subscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask for a pill box without slot times', async () => {
+      const subscribe = vi.spyOn(push, 'subscribe');
+      const fetch = mockFetch();
+      renderPage();
+      await pillBox(fetch);
+      await user().click(screen.getByRole('button', { name: 'Create habit' }));
+
+      await fetch.next('POST', '/api/habits');
+      expect(subscribe).not.toHaveBeenCalled();
+    });
+
+    it('in the app without an account, asks the phone for a pill box with a slot time', async () => {
+      env.native = true;
+      localMode.mode.set('local');
+      const requestPermission = vi.mocked(reminders!.requestPermission).mockClear();
+      const fetch = mockFetch();
+      renderPage();
+      await pillBox(fetch, '08:00');
+      await user().click(screen.getByRole('button', { name: 'Create habit' }));
+
+      expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
+        reminderChannels: ['mobile'],
+        pillSlots: [{ name: '', note: '', time: '08:00' }],
+      });
+      expect(requestPermission).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing will go out for a pill box with the phone turned off, and sends its slots without times', async () => {
+      env.native = true;
+      localMode.mode.set('local');
+      const fetch = mockFetch();
+      renderPage();
+      await pillBox(fetch, '08:00');
+      expect(screen.queryByText(/No reminders will go out for this habit/)).toBeNull();
+      await user().click(screen.getByRole('checkbox', { name: 'Remind me on this phone' }));
+      expect(screen.getByText(/No reminders will go out for this habit/)).toBeInTheDocument();
+      await user().click(screen.getByRole('button', { name: 'Create habit' }));
+
+      const body = (await fetch.next('POST', '/api/habits')).body;
+      expect(body).toMatchObject({
+        reminderChannels: [],
+        pillSlots: [{ name: '', note: '', time: null }],
+      });
+      expect(body).not.toHaveProperty('reminderTimes');
+    });
+
+    it('offers no slot times without an account on the web, keeping the names', async () => {
+      localMode.mode.set('local');
+      const fetch = mockFetch();
+      renderPage();
+      await pillBox(fetch);
+
+      expect(screen.queryByLabelText(/^Time for/)).toBeNull();
+      expect(screen.queryByLabelText(/Reminder time/)).toBeNull();
+      await user().type(screen.getByLabelText('Name for 1st slot'), 'Morning');
+      expect(screen.getByRole('group', { name: 'Slots (optional)' })).toHaveAccessibleDescription(
+        'Today shows the name on the slot and the note under it.',
+      );
+      await user().click(screen.getByRole('button', { name: 'Create habit' }));
+
+      expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
+        pillSlots: [{ name: 'Morning', note: '', time: null }],
       });
     });
   });

@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { createWebUser } from './support/accounts';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Locator, test, type Page } from '@playwright/test';
+import { createWebUser, setAccountLanguage } from './support/accounts';
 
 async function createBottleHabit(page: Page): Promise<void> {
   await page.goto('/habits/new');
@@ -58,9 +59,85 @@ test('a bottle habit goes from the new-habit offer to tapped, topped-up and undo
   );
 });
 
-test('a pill box slot named and noted under the folded options shows on Today', async ({
+async function expectAccessible(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => !document.querySelector('main[data-arrive]'));
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(
+    violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
+  ).toEqual([]);
+}
+
+async function expectSlotRows(slots: Locator, labels: readonly string[], wide: boolean) {
+  await expect(slots).toBeVisible();
+  const box = (await slots.boundingBox())!;
+  const inputs = await slots.locator('input').all();
+  expect(inputs).toHaveLength(labels.length * 3);
+  for (const [row, label] of labels.entries()) {
+    const [time, name, note] = await Promise.all(
+      inputs.slice(row * 3, row * 3 + 3).map(async (input) => (await input.boundingBox())!),
+    );
+    expect(await inputs[row * 3]!.getAttribute('type')).toBe('time');
+    for (const input of [time!, name!, note!]) {
+      expect(input.x).toBeGreaterThanOrEqual(box.x);
+      expect(input.x + input.width).toBeLessThanOrEqual(box.x + box.width);
+      expect(Math.abs(input.y - time!.y)).toBeLessThan(1);
+    }
+    expect(name!.width).toBeGreaterThanOrEqual(56);
+    expect(note!.width).toBeGreaterThanOrEqual(56);
+    const text = (await slots.getByText(label, { exact: true }).boundingBox())!;
+    if (wide) expect(text.x + text.width).toBeLessThanOrEqual(time!.x);
+    else expect(text.y + text.height).toBeLessThanOrEqual(time!.y);
+  }
+  expect(
+    await slots.page().evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+}
+
+test('a pill box slot with its own reminder time keeps it, fits narrow screens and shows on Today', async ({
   page,
 }) => {
+  await createWebUser(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/habits/new');
+  await page.getByRole('button', { name: 'Start from scratch' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Take vitamins');
+  await page.getByLabel('Times a day').selectOption('2');
+  await page.getByRole('button', { name: 'Try the pill box' }).click();
+  await expect(page.getByRole('switch', { name: 'Show as a pill box' })).toBeChecked();
+
+  const slots = page.getByRole('group', { name: 'Slots (optional)' });
+  await expect(page.getByRole('group', { name: 'Reminder times (optional)' })).toHaveCount(0);
+  await expect(slots.getByLabel('Name for 1st slot')).not.toHaveAttribute('placeholder');
+  await slots.getByLabel('Time for 2nd slot').fill('20:00');
+  await expectSlotRows(slots, ['1st', '2nd'], false);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Create habit' }).click();
+  await expect(page).toHaveURL(/\/today$/);
+
+  await page.reload();
+  await page.getByRole('link', { name: 'Edit Take vitamins' }).first().click();
+  await expect(slots.getByLabel('Time for 1st slot')).toHaveValue('');
+  await expect(slots.getByLabel('Time for 2nd slot')).toHaveValue('20:00');
+  await page.setViewportSize({ width: 768, height: 1000 });
+  await expectSlotRows(slots, ['1st', '2nd'], true);
+
+  await setAccountLanguage(page, 'de');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.reload();
+  const fächer = page.getByRole('group', { name: 'Fächer (optional)' });
+  await expect(fächer.getByLabel('Zeit für Fach 2.')).toHaveValue('20:00');
+  await expectSlotRows(fächer, ['1.', '2.'], false);
+  await setAccountLanguage(page, 'en');
+
+  await page.goto('/today');
+  await expect(page.getByRole('button', { name: 'Take vitamins, 1st' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Take vitamins, 8:00 PM' })).toBeVisible();
+});
+
+test('a pill box slot named and noted shows on Today', async ({ page }) => {
   await createWebUser(page);
   await page.goto('/habits/new');
   await page.getByRole('button', { name: 'Start from scratch' }).click();
@@ -69,13 +146,9 @@ test('a pill box slot named and noted under the folded options shows on Today', 
   await page.getByRole('button', { name: 'Try the pill box' }).click();
   await expect(page.getByRole('switch', { name: 'Show as a pill box' })).toBeChecked();
 
-  const options = page.locator('details').filter({ hasText: 'Name each slot' });
-  await expect(options).not.toHaveAttribute('open');
-  await options.getByText('Name each slot').click();
-  const name = options.getByLabel('Name for 1st slot');
-  await expect(name).toHaveAttribute('placeholder', '1st');
-  await name.fill('Morning');
-  await options.getByLabel('Note for 1st slot').fill('Vitamin D and magnesium');
+  const slots = page.getByRole('group', { name: 'Slots (optional)' });
+  await slots.getByLabel('Name for 1st slot').fill('Morning');
+  await slots.getByLabel('Note for 1st slot').fill('Vitamin D and magnesium');
   await page.getByRole('button', { name: 'Create habit' }).click();
   await expect(page).toHaveURL(/\/today$/);
 
