@@ -27,6 +27,7 @@ const earlierDate: Intl.DateTimeFormatOptions = {
   day: 'numeric',
   month: 'short',
 };
+const actionRow = 'flex flex-col gap-3 sm:flex-row-reverse';
 
 /** Query key of one habit's notes around `date`, so History and Today read the same cache. */
 export const habitNotesKey = (habitId: string, date: LocalDateString) =>
@@ -52,7 +53,7 @@ export interface NoteSheetProps {
  * The short note on one habit's day: up to 280 characters with a counter, "Save note" and "Not now" (after a check-in
  * also "Don't ask again"), and the habit's earlier notes. Online only; when the save fails the text stays. Encrypted
  * like day notes while the private journal is on; while it is locked on this device the sheet says so and shows
- * nothing. Mount it with a new `key` each time it opens so it starts from the stored note.
+ * no notes, only "Not now" and "Don't ask again". Mount it with a new `key` each time it opens so it starts from the stored note.
  */
 export function NoteSheet({
   habit,
@@ -131,6 +132,41 @@ export function NoteSheet({
     }
   }
 
+  const problemNotice = problem && (
+    <Notice tone="notice" heading={problem.heading}>
+      <p>{problem.text}</p>
+    </Notice>
+  );
+  const offerActions = (
+    <>
+      <Dialog.Close asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          block
+          className="sm:w-auto"
+          aria-disabled={!!busy || undefined}
+        >
+          {t('habitNote.notNow')}
+        </Button>
+      </Dialog.Close>
+      {afterCheckIn && (
+        <BusyButton
+          type="button"
+          variant="ghost"
+          block
+          className="text-muted-foreground sm:mr-auto sm:w-auto"
+          busy={busy === 'offers'}
+          busyLabel={t('habitNote.saving')}
+          aria-disabled={!!busy || undefined}
+          onClick={() => void stopOffers()}
+        >
+          {t('habitNote.dontAsk')}
+        </BusyButton>
+      )}
+    </>
+  );
+
   return (
     <Dialog.Root open={open} onOpenChange={change}>
       <SheetContent>
@@ -148,7 +184,11 @@ export function NoteSheet({
           <SheetClose label={t('habitNote.close')} aria-disabled={!!busy || undefined} />
         </div>
         {locked ? (
-          <JournalLocked>{t('habitNote.locked')}</JournalLocked>
+          <div className="flex flex-col gap-4">
+            <JournalLocked>{t('habitNote.locked')}</JournalLocked>
+            {problemNotice}
+            <div className={actionRow}>{offerActions}</div>
+          </div>
         ) : (
           <form className="flex flex-col gap-4" onSubmit={(event) => void save(event)}>
             <div className="flex flex-col gap-2">
@@ -184,12 +224,8 @@ export function NoteSheet({
                 </Button>
               </Notice>
             )}
-            {problem && (
-              <Notice tone="notice" heading={problem.heading}>
-                <p>{problem.text}</p>
-              </Notice>
-            )}
-            <div className="flex flex-col gap-3 sm:flex-row-reverse">
+            {problemNotice}
+            <div className={actionRow}>
               <BusyButton
                 type="submit"
                 block
@@ -200,31 +236,7 @@ export function NoteSheet({
               >
                 {t('habitNote.save')}
               </BusyButton>
-              <Dialog.Close asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  block
-                  className="sm:w-auto"
-                  aria-disabled={!!busy || undefined}
-                >
-                  {t('habitNote.notNow')}
-                </Button>
-              </Dialog.Close>
-              {afterCheckIn && (
-                <BusyButton
-                  type="button"
-                  variant="ghost"
-                  block
-                  className="text-muted-foreground sm:mr-auto sm:w-auto"
-                  busy={busy === 'offers'}
-                  busyLabel={t('habitNote.saving')}
-                  aria-disabled={!!busy || undefined}
-                  onClick={() => void stopOffers()}
-                >
-                  {t('habitNote.dontAsk')}
-                </BusyButton>
-              )}
+              {offerActions}
             </div>
             {earlier.length > 0 && (
               <section
