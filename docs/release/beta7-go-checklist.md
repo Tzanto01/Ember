@@ -2,14 +2,19 @@
 
 One page for the production go of `0.10.0-beta.7` (versionCode 15). The commands and every expected output are in [beta7-release.md](beta7-release.md); the step numbers below are its sections. Outgoing production: `02571f32` (beta.6.1, versionCode 14).
 
+## Nico's preconditions
+
+- [ ] **Nico reads the 3.14 privacy text** (`web/public/legal/datenschutzerklaerung.md`, Stand 10 December 2026). The text came from a legal-advisor read and the runner, not from his approval (`docs/legal/README.md`, question 41).
+- [ ] **Hosting merges `feat/ember-updating-state`** (the Worker's `/_ops/updating`, `tools/ember-updating.sh`), so step 1 deploys it with the CORS fix. Without it, 2.4 has no update flag.
+
 ## Ready for "release" when
 
 - [ ] Part 1 passed on staging at `<release SHA>`: 1.1 to 1.9, including the two phone checks.
+- [ ] The staging outage from 1.1 is written down. Above about 60 s, Hosting has set the Worker's `UPDATE_MINUTES` to the production estimate (runbook 2.0), ready for step 1.
 - [ ] CI green on `<release SHA>`; the beta.7 notes date is the release day.
 - [ ] #28's section in the runbook is filled in, and its staging checks passed.
 - [ ] Every guide answer read against `02571f32..<release SHA>`, and the list fixed.
-- [ ] Nico has read the privacy policy change (3.14, Stand 10 December 2026).
-- [ ] Hosting's `main` has the Worker CORS fix and the updating state (`/_ops/updating`, `tools/ember-updating.sh`).
+- [ ] Hosting's `main` has the Worker CORS fix.
 - [ ] `ember-ops` runs ASP.NET Core 10.0.16 or newer (section 0).
 - [ ] The runner built and checked the production APK (2.2), before the go: versionCode 15, beta key, bundle on the production origin. Nothing published.
 
@@ -17,19 +22,20 @@ One page for the production go of `0.10.0-beta.7` (versionCode 15). The commands
 
 | # | Step | Who | Expected |
 |---|---|---|---|
-| 1 | 2.0 Deploy the fallback Worker | Hosting | `GET /_ops/updating` answers `{"updating":false}` |
+| 1 | 2.0 Deploy the fallback Worker (with the updating state and, if needed, the new `UPDATE_MINUTES`) | Hosting | `GET /_ops/updating` answers `{"updating":false}` |
 | 2 | 2.1 Save the beta.6.1 manifest | Runner | versionCode 14 saved in `~/ember-cutover/` |
 | 3 | 2.3 Merge `<release SHA>` to `main` | Nico | `fast-forward`, plain push, CI green |
-| 4 | 2.4 `main` is the release; update flag on; stop bot, API and Lookout sender | Nico | `main is the release`, `updating flag on`; nothing running |
-| 5 | 2.4 `tools/ember-release.sh <release SHA>` (dump, migrate, deploy) | Nico | `production live on <short SHA>`, healthy, flag off, fallback synced |
-| 6 | 2.5 and 2.6 Migration and API checks | Runner | #28's migration id; 401 for beta.6 to beta.7, 426 for beta.5; runtimes 10.0.16; bot without errors |
-| 7 | 2.7 Publish the APK (only after 6) | Hosting | `production signer 5cc4b00d`, `published … 0.10.0-beta.7 (15)` |
-| 8 | 2.8 Gate Part 2 | Nico | Manifest 15 with a matching APK; his beta.6.1 phone takes the offer and runs beta.7 |
-| 9 | 2.8 Two phone checks | Nico | See below |
-| 10 | 2.9 Production smoke | Nico | Sign in with Discord, What's new, policy notice once, campfire, check-in, `/download`, pill times, the bot |
-| 11 | 2.10 Ops checkout, clean up APKs | Runner | `~/ember-ops` at `<release SHA>` |
+| 4 | 2.4 Before the stop: `main` is the release, clone, migrator image, warm image cache | Nico | `main is the release`, two image ids; production still serves |
+| 5 | 2.4 The stop: flag on, stop bot, API and Lookout sender, dump, migrate, deploy, `/health` | Nico | `updating flag on`, nothing running, a dump, `deploy complete`, `production outage <n> s` close to staging's |
+| 6 | 2.4 After: `DEPLOYED_SHA`, flag off, fallback sync | Nico | `updating flag off`, `fallback app synced`, `{"updating":false}` |
+| 7 | 2.5 and 2.6 Migration and API checks | Runner | #28's migration id; 401 for beta.6 to beta.7, 426 for beta.5; runtimes 10.0.16; bot without errors |
+| 8 | 2.7 Publish the APK (only after 7) | Hosting | `production signer 5cc4b00d`, `published … 0.10.0-beta.7 (15)` |
+| 9 | 2.8 Gate Part 2 | Nico | Manifest 15 with a matching APK; his beta.6.1 phone takes the offer and runs beta.7 |
+| 10 | 2.8 Two phone checks | Nico | See below |
+| 11 | 2.9 Production smoke | Nico | Sign in with Discord, What's new, policy notice once, campfire, check-in, `/download`, pill times, the bot |
+| 12 | 2.10 Ops checkout, clean up APKs | Runner | `~/ember-ops` at `<release SHA>` |
 
-Stop at the first step that doesn't match and hand the output to Nico. The previous version keeps running, except after step 4: then the old containers stay stopped, and a same-SHA re-run of step 5 needs Hosting to clear `production.tried` first (runbook 2.4).
+Stop at the first step that doesn't match and hand the output to Nico. The previous version keeps running, except inside step 5: a failure before the migration starts the old containers again; a failure after it leaves them stopped until #28's section says the old code runs on the new schema (runbook 2.4).
 
 ## The two phone checks
 
