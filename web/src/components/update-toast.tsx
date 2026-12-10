@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
+import { unreachableKind } from '@/lib/problem';
 import { publishHeight } from '@/lib/publish-height';
 import { http } from '@/lib/services';
 import { updateReady } from '@/lib/startup';
@@ -31,13 +32,14 @@ function subscribeOnline(onChange: () => void): () => void {
 /**
  * App-wide toasts above the bottom tab bar, each dismissible: "A new version is ready" with Reload when an update
  * waits ({@link updateReady}), and a note while a screen shows habits saved on this device (`Http.offlineData`),
- * saying whether the device is offline or Ember can't reach its server. While any shows, the stack's height is `--toast-stack` on the root element, so the signed-in
+ * saying whether the device is offline, Ember is updating or it can't reach its server (`Http.offlineError`). While any shows, the stack's height is `--toast-stack` on the root element, so the signed-in
  * shell can keep the end of a page clear of it and keyboard focus scrolls clear of it (`scroll-padding-bottom`).
  */
 export function UpdateToast() {
   const { t } = useTranslation();
   const reload = useStore(updateReady);
   const offline = useStore(http.offlineData);
+  const offlineError = useStore(http.offlineError);
   const deviceOffline = useSyncExternalStore(subscribeOnline, () => !navigator.onLine);
   const [updateHidden, setUpdateHidden] = useState(false);
   const [offlineHidden, setOfflineHidden] = useState(false);
@@ -56,7 +58,15 @@ export function UpdateToast() {
       {showOffline && (
         <Notice tone="info" className="pointer-events-auto w-full max-w-[28rem] bg-card shadow-md">
           <div className="flex w-full items-start gap-2">
-            <p>{t(deviceOffline ? 'update.offline' : 'update.unreachable')}</p>
+            <p>
+              {t(
+                deviceOffline
+                  ? 'update.offline'
+                  : offlineError && unreachableKind(offlineError) === 'updating'
+                    ? 'update.updating'
+                    : 'update.unreachable',
+              )}
+            </p>
             <Dismiss onClick={() => setOfflineHidden(true)} />
           </div>
         </Notice>

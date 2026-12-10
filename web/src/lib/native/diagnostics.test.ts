@@ -116,12 +116,15 @@ describe('sendDiagnostics', () => {
     await expect(offline).rejects.toMatchObject({ kind: 'offline' });
   });
 
-  it("turns the maintenance fallback's 503 into an unreachable failure, not a busy one", async () => {
+  it("turns the maintenance fallback's 503 into an updating or unreachable failure by its reason, not a busy one", async () => {
     const fetch = mockFetch();
 
-    const sent = sendDiagnostics(device);
+    const updating = sendDiagnostics(device);
     (await fetch.next('POST', '/api/diagnostics')).respond(503, { type: 'maintenance', status: 503, reason: 'updating', minutes: 3 });
+    await expect(updating).rejects.toMatchObject({ kind: 'updating' });
 
-    await expect(sent).rejects.toMatchObject({ kind: 'unreachable' });
+    const down = sendDiagnostics(device);
+    (await fetch.next('POST', '/api/diagnostics')).respond(503, { type: 'maintenance', status: 503, reason: 'unreachable' });
+    await expect(down).rejects.toMatchObject({ kind: 'unreachable' });
   });
 });

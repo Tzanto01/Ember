@@ -639,6 +639,7 @@ describe('Http maintenance fallback', () => {
     (await mock.next('GET', '/api/habits')).respond(503, maintenance, { 'Content-Type': 'application/problem+json' });
     expect(await resting).toEqual([{ id: uid(1) }]);
     expect(http.offlineData.get()).toBe(true);
+    expect(http.offlineError.get()?.maintenance).toBe(true);
     expect(unreachable).toHaveBeenCalledTimes(1);
 
     const broken = http.request('GET', '/api/habits').catch((e: unknown) => e);

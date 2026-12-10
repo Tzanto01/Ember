@@ -129,6 +129,8 @@ export class Http {
   offlineCache: OfflineCache | null = null;
   /** True while a screen shows an answer from {@link offlineCache}; false again once that URL loads from the server. */
   readonly offlineData = new Store(false);
+  /** The unreachable answer behind the latest answer from {@link offlineCache}; null after {@link clearOfflineData}. */
+  readonly offlineError = new Store<ApiError | null>(null);
   /** True once the server answered 426 `update_required`: this app is below the minimum version and shows the update screen. */
   readonly updateRequired = new Store(false);
   private readonly staleUrls = new Set<string>();
@@ -141,6 +143,7 @@ export class Http {
   clearOfflineData(): void {
     this.staleUrls.clear();
     this.offlineData.set(false);
+    this.offlineError.set(null);
   }
 
   /** Sends a request and resolves with the parsed JSON body (undefined when empty). */
@@ -158,6 +161,7 @@ export class Http {
       const cached = await cache.load(url).catch(() => undefined);
       if (cached === undefined) throw error;
       this.staleUrls.add(url);
+      this.offlineError.set(error);
       this.offlineData.set(true);
       return cached as T;
     }

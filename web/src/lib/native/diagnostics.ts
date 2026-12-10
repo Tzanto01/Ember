@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { env } from '../env';
 import { requestTimeoutMs } from '../http';
-import { toApiError } from '../problem';
+import { toApiError, unreachableKind } from '../problem';
 
 /** One app start or lifecycle event, newest first; `event` uses Ember's fixed launch vocabulary. */
 export interface DiagnosticsLaunch {
@@ -43,11 +43,11 @@ export interface DiagnosticsBody {
 
 /**
  * Why sending a report failed: 429, a 400 `clock` (a time outside the server's window, so the phone's clock is off),
- * any other 400 or 413, a 503 from the server, the device being offline, no answer or the maintenance fallback's
- * answer, anything else.
+ * any other 400 or 413, a 503 from the server, the device being offline, the maintenance fallback's answer during an
+ * update, no answer or the fallback's answer while the server is down, anything else.
  */
 export type DiagnosticsFailure =
-  'rateLimited' | 'clock' | 'refused' | 'busy' | 'offline' | 'unreachable' | 'failed';
+  'rateLimited' | 'clock' | 'refused' | 'busy' | 'offline' | 'updating' | 'unreachable' | 'failed';
 
 /** A failed {@link sendDiagnostics}, with its {@link DiagnosticsFailure} kind. */
 export class DiagnosticsError extends Error {
@@ -128,7 +128,11 @@ function failureOf(status: number, body: unknown): DiagnosticsFailure {
   if (status === 429) return 'rateLimited';
   if (status === 400 && toApiError(status, body).problem?.errors?.['clock']) return 'clock';
   if (status === 400 || status === 413) return 'refused';
-  if (status === 503) return toApiError(status, body).maintenance ? 'unreachable' : 'busy';
+  if (status === 503) {
+    const error = toApiError(status, body);
+    if (!error.maintenance) return 'busy';
+    return unreachableKind(error) === 'updating' ? 'updating' : 'unreachable';
+  }
   return 'failed';
 }
 
