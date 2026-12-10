@@ -12,7 +12,7 @@ namespace Ember.Api.Tests;
 /// </summary>
 public class PillSlotTimesApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
-    private static JsonElement Body(string json) => JsonDocument.Parse(json).RootElement;
+    private static JsonElement Body(string json) => JsonElement.Parse(json);
 
     private static async Task<string> CreateAsync(ApiClient user, string json)
     {
