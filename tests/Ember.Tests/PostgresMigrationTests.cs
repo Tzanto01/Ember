@@ -737,6 +737,9 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         Add("an older version moved an evening-only time", 2, [S("Morning"), S("Evening", "20:00")], "21:00");
         Add("an older version cleared the times", 2, [S("Morning", "08:00"), S("", "20:00")]);
         Add("an older version lowered the count", 2, [S("Morning", "08:00"), S("Lunch"), S("Bedtime", "21:00")], "08:00", "21:00");
+        Add("an older version added a time", 3, [S("A"), S("B"), S("C", "22:00")], "20:00", "22:00");
+        Add("an older version added a time above", 3, [S("A", "22:00"), S("B"), S("C")], "20:00", "22:00");
+        Add("an older version edited an unnamed last slot", 3, [S("Morning"), S(""), S("", "20:00")], "21:00");
         var shelf = db.Habits.Add(new Habit
         {
             UserId = userId, Name = "shelf", Picture = HabitPicture.Shelf, PortionAmount = 15, PortionUnit = PortionUnit.Minutes,
@@ -752,16 +755,11 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         await migrator.MigrateAsync();
 
         var migrated = await db.Habits.AsNoTracking().ToDictionaryAsync(h => h.Name);
-        foreach (var name in new[] { "more times than slots", "more slots than times", "times past the count", "count of zero", "no slots", "a duplicate",
-                     "already migrated", "no reminder", "an older version edited the times", "an older version cleared the times",
-                     "an older version lowered the count" })
-        {
-            var before = rows[name];
+        foreach (var (name, before) in rows.Where(row => row.Key != "seconds"))
             migrated[name].PillSlots.Should().Equal(PictureRules.AssignTimes(before.PillSlots, before.ReminderTimes, before.TimesPerDay), name);
-        }
         migrated["seconds"].PillSlots.Should().Equal(S("Morning", "08:00"));
-        migrated["an older version moved an evening-only time"].PillSlots.Should().Equal([S("Morning", "21:00"), S("Evening")],
-            "a time an older version moved lands on the slots from the top");
+        migrated["an older version moved an evening-only time"].PillSlots.Should().Equal([S("Morning"), S("Evening", "21:00")],
+            "a time an older version moved stays on its slot");
         foreach (var habit in migrated.Values.Where(h => h.Picture == HabitPicture.Pills && h.TimesPerDay > 0))
             PictureRules.DeriveReminderTimes(habit.PillSlots, habit.TimesPerDay).Select(t => t.ToString("HH:mm", CultureInfo.InvariantCulture))
                 .Should().Equal(habit.ReminderTimes.Select(t => t.ToString("HH:mm", CultureInfo.InvariantCulture)).Distinct().Take(habit.TimesPerDay),

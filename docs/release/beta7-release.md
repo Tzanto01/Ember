@@ -268,7 +268,7 @@ Then remove `~/ember-apk-staging/ember-beta-0.10.0-beta.7.apk` once 2.7 passed.
 
 Nico's go. Nothing to restore in the database: the pill slot migration stays applied (an older migrator only applies its own pending ids), and beta.6.1 reads the slots and ignores their `time`.
 
-**Pill slot times while rolled back to `02571f32`.** Beta.6.1 keeps reminding from each pill habit's reminder times, so no reminder is lost. A pill habit edited there gets out of step with its slot times: a slot name edit drops the slot times, a reminder time edit leaves the old ones. Beta.7 reads such a row with its stored reminder times winning, so after a roll forward every reminder is right without any step. To also bring the stored slots in line, run "Pill slot times SQL" once after the roll forward (expect `UPDATE` with the number of pill habits edited while rolled back). One visible drift: such a habit's times land on its slots from the top, so an evening-only slot (slot 1 empty, slot 2 at 20:00) whose time was edited on beta.6.1 shows that time on slot 1; the reminder time itself is right.
+**Pill slot times while rolled back to `02571f32`.** Beta.6.1 keeps reminding from each pill habit's reminder times, so no reminder is lost. A pill habit edited there gets out of step with its slot times: a slot name edit drops the slot times, a reminder time edit leaves the old ones. Beta.7 reads such a row with its stored reminder times winning, so after a roll forward every reminder is right without any step. To also bring the stored slots in line, run "Pill slot times SQL" once after the roll forward (expect `UPDATE` with the number of pill habits edited while rolled back). It stores each slot's time where beta.7 already shows it: a slot keeps its time when the count of times is the same or its time is still set, so an evening-only slot whose time was edited on beta.6.1 stays evening. Only a slot name edit on beta.6.1, which dropped the slot times, brings that habit's times back from the top.
 
 1. **Server back to beta.6.1.** Run the shim from a clean clone of `02571f32` (`beta6-cutover.md` 6.2, with `<release SHA>` replaced by `02571f32`; `ember-release.sh` and the timer refuse a rollback), then:
    ```bash
@@ -288,7 +288,7 @@ Nico's go. Nothing to restore in the database: the pill slot migration stays app
 
 ## Pill slot times SQL
 
-`AssignPillSlotTimes.Sql` (`src/Ember.Core/Data/Migrations/20261210130000_AssignPillSlotTimes.cs`), word for word; a test keeps this copy equal to it. It puts the reminder times on the slots from the top for every pill habit whose slot times disagree with them, and leaves every other row alone.
+`AssignPillSlotTimes.Sql` (`src/Ember.Core/Data/Migrations/20261210130000_AssignPillSlotTimes.cs`), word for word; a test keeps this copy equal to it. For every pill habit whose slot times disagree with its reminder times, it puts the reminder times on the slots where beta.7 already shows them (a slot keeps its own time where it can, else from the top), and leaves every other row alone.
 
 ```bash
 docker exec -i homeserver-postgres sh -c 'psql -U "$POSTGRES_USER" -d emberdb -v ON_ERROR_STOP=1' <<'SQL'
@@ -296,13 +296,33 @@ UPDATE "Habits" AS h SET "PillSlots" = coalesce((
     SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                'name', coalesce(h."PillSlots" -> (i - 1) ->> 'name', ''),
                'note', coalesce(h."PillSlots" -> (i - 1) ->> 'note', ''),
-               'time', CASE WHEN i <= h."TimesPerDay" THEN s.t[i] END)) ORDER BY i)
-    FROM (SELECT array_agg(DISTINCT to_char(x, 'HH24:MI') ORDER BY to_char(x, 'HH24:MI')) AS t
-          FROM unnest(h."ReminderTimes") AS x) AS s,
-         generate_series(1, greatest(
-             (SELECT coalesce(max(e.n), 0)::int FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS e(slot, n)
-              WHERE e.slot ->> 'name' <> '' OR e.slot ->> 'note' <> ''),
-             least(coalesce(cardinality(s.t), 0), h."TimesPerDay"))) AS i
+               'time', r.t[i])) ORDER BY i)
+    FROM (SELECT greatest(h."TimesPerDay", 0) AS n) AS c
+    CROSS JOIN LATERAL (
+        SELECT coalesce(((SELECT array_agg(DISTINCT to_char(x, 'HH24:MI') ORDER BY to_char(x, 'HH24:MI'))
+                          FROM unnest(h."ReminderTimes") AS x))[1:c.n], ARRAY[]::text[]) AS tt,
+               ARRAY(SELECT h."PillSlots" -> (j - 1) ->> 'time' FROM generate_series(1, c.n) AS j ORDER BY j) AS st) AS a
+    CROSS JOIN LATERAL (
+        SELECT ARRAY(SELECT j FROM generate_series(1, c.n) AS j WHERE a.st[j] IS NOT NULL ORDER BY j) AS timed,
+               ARRAY(SELECT CASE WHEN a.st[j] = ANY(a.tt) THEN a.st[j] END FROM generate_series(1, c.n) AS j ORDER BY j) AS kept) AS k
+    CROSS JOIN LATERAL (
+        SELECT ARRAY(SELECT x FROM unnest(a.tt) WITH ORDINALITY AS u(x, o)
+                     WHERE x <> ALL(array_remove(k.kept, NULL)) ORDER BY o) AS rest) AS m
+    CROSS JOIN LATERAL (
+        SELECT ARRAY(SELECT coalesce(k.kept[j], m.rest[(SELECT count(*) FROM generate_series(1, j) AS g WHERE k.kept[g] IS NULL)::int])
+                     FROM generate_series(1, c.n) AS j ORDER BY j) AS filled) AS f
+    CROSS JOIN LATERAL (
+        SELECT CASE
+            WHEN cardinality(k.timed) = cardinality(a.tt)
+                THEN ARRAY(SELECT a.tt[array_position(k.timed, j)] FROM generate_series(1, c.n) AS j ORDER BY j)
+            WHEN coalesce((SELECT bool_and(q.v > q.p) FROM (SELECT u.v, lag(u.v) OVER (ORDER BY u.o) AS p
+                           FROM unnest(f.filled) WITH ORDINALITY AS u(v, o) WHERE u.v IS NOT NULL) AS q), true)
+                THEN f.filled
+            ELSE a.tt END AS t) AS r
+    CROSS JOIN LATERAL generate_series(1, greatest(
+        (SELECT coalesce(max(e.n), 0)::int FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS e(slot, n)
+         WHERE e.slot ->> 'name' <> '' OR e.slot ->> 'note' <> ''),
+        (SELECT coalesce(max(u.o), 0)::int FROM unnest(r.t) WITH ORDINALITY AS u(v, o) WHERE u.v IS NOT NULL))) AS i
 ), '[]')
 WHERE h."Picture" = 1 AND (
     ARRAY(SELECT e.slot ->> 'time' FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS e(slot, n)
