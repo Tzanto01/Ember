@@ -23,6 +23,7 @@ import app.ember.habits.diagnostics.LaunchEvents
 import app.ember.habits.diagnostics.LaunchSource
 import app.ember.habits.diagnostics.RecordFile
 import app.ember.habits.diagnostics.RendererThen
+import app.ember.habits.diagnostics.ResumeMain
 import app.ember.habits.diagnostics.ReturnWatch
 import app.ember.habits.diagnostics.StuckThen
 import app.ember.habits.plugin.BackupFilePlugin
@@ -227,6 +228,11 @@ class MainActivity : BridgeActivity() {
             watch.touch(SystemClock.elapsedRealtime())?.let(::recordAfterDispatch)
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    /** Records what the web app's page showed after the current return ([EmberDiagnosticsPlugin.markResume]), once. */
+    internal fun webResumed(frame: Boolean, main: ResumeMain, visible: Boolean) {
+        watch.web(SystemClock.elapsedRealtime(), frame, main, visible)?.let(::record)
     }
 
     /** Ends the return; a recreate's stop is already said by its `resume_stuck` or `renderer_gone` and `destroy`. */

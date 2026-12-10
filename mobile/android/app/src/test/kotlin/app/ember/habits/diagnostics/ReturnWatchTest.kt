@@ -73,6 +73,22 @@ class ReturnWatchTest {
     }
 
     @Test
+    fun theWebsMarkIsRecordedOncePerRunningReturn() {
+        assertNull(watch.web(0, frame = true, main = ResumeMain.FILLED, visible = true))
+
+        watch.returned(1_000, watched = true)
+        assertEquals(
+            "resume_web ms=120 frame=true main=filled visible=true",
+            watch.web(1_120, frame = true, main = ResumeMain.FILLED, visible = true),
+        )
+        assertNull(watch.web(1_200, frame = false, main = ResumeMain.EMPTY, visible = false))
+
+        watch.returned(2_000, watched = true)
+        watch.stop(2_100)
+        assertNull(watch.web(2_200, frame = true, main = ResumeMain.FILLED, visible = true))
+    }
+
+    @Test
     fun aWatchedReturnWithoutItsVisualStateIsStuckOnceAndTheNextReturnCanBeAgain() {
         watch.returned(0, watched = true)
 

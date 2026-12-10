@@ -29,6 +29,9 @@ class LaunchEventsTest {
                 add(LaunchEvents.resumeRecovered(ms))
             }
             StuckThen.entries.forEach { add(LaunchEvents.resumeStuck(it)) }
+            for (frame in bools) for (visible in bools) for (main in ResumeMain.entries) for (ms in listOf(0L, -1L)) {
+                add(LaunchEvents.resumeWeb(ms, frame, main, visible))
+            }
             for (crashed in listOf(true, false, null)) for (priority in listOf(0, 2, null, -1)) {
                 RendererThen.entries.forEach { add(LaunchEvents.rendererGone(crashed, priority, it)) }
             }
@@ -57,11 +60,15 @@ class LaunchEventsTest {
             listOf(
                 "resume_focus ms=40", "resume_touch ms=1200", "resume_stop ms=60000", "resume_stuck then=recreate",
                 "resume_stuck then=none", "resume_recovered ms=850",
+                "resume_web ms=120 frame=true main=filled visible=true",
+                "resume_web ms=1000 frame=false main=none visible=false",
             ),
             listOf(
                 LaunchEvents.resumeFocus(40), LaunchEvents.resumeTouch(1_200), LaunchEvents.resumeStop(60_000),
                 LaunchEvents.resumeStuck(StuckThen.RECREATE), LaunchEvents.resumeStuck(StuckThen.NONE),
                 LaunchEvents.resumeRecovered(850),
+                LaunchEvents.resumeWeb(120, frame = true, main = ResumeMain.FILLED, visible = true),
+                LaunchEvents.resumeWeb(1_000, frame = false, main = ResumeMain.NONE, visible = false),
             ),
         )
     }
@@ -84,6 +91,7 @@ class LaunchEventsTest {
             "resume_stop( ms=$INT)?",
             "resume_stuck( then=(recreate|none))?",
             "resume_recovered( ms=$INT)?",
+            "resume_web( ms=$INT)?( frame=$BOOL)?( main=(filled|empty|none))?( visible=$BOOL)?",
             "renderer_gone( crashed=$BOOL)?( priority=$INT)?( then=(recreate|finish|none))?",
             "route_ignored( reason=(restoring|no_bridge|from_history|rejected))?",
             "destroy( finishing=$BOOL)?( config_change=$BOOL)?",

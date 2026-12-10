@@ -13,6 +13,7 @@ import android.webkit.ServiceWorkerWebSettings
 import android.webkit.WebView
 import app.ember.habits.diagnostics.LaunchEventsTest
 import app.ember.habits.diagnostics.RecordFile
+import app.ember.habits.plugin.EmberDiagnosticsPlugin
 import app.ember.habits.plugin.EmberWidgetPlugin
 import app.ember.habits.widget.WidgetStore
 import com.getcapacitor.JSObject
@@ -707,6 +708,27 @@ class MainActivityTest {
         assertFalse(app.get().isFinishing)
         assertEquals(2, events().count { it.startsWith("launch ") })
         assertEquals(listOf("renderer_gone crashed=true priority=0 then=none"), events().filter { it.startsWith("renderer_gone") })
+    }
+
+    @Test
+    fun theWebsMarkThroughThePluginIsRecordedOncePerReturnAndOnlyWithKnownValues() {
+        val app = start(launcher()).start().resume().visible()
+        val plugin = app.get().bridge.getPlugin("EmberDiagnostics").instance as EmberDiagnosticsPlugin
+        fun mark(main: Any, frame: Any = true, visible: Any = true): Call {
+            val call = Call(JSObject().put("frame", frame).put("main", main).put("visible", visible))
+            plugin.markResume(call)
+            looper.idle()
+            return call
+        }
+
+        val beforeAnyReturn = mark("filled")
+        app.pause().stop().restart()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(120))
+        app.start().resume()
+        val calls = listOf(mark("/today"), mark("filled", frame = "maybe"), mark("filled"), mark("empty", frame = false))
+
+        assertEquals(listOf("resume_web ms=120 frame=true main=filled visible=true"), events().filter { it.startsWith("resume_web") })
+        (calls + beforeAnyReturn).forEach { assertEquals(1, it.resolved.size) }
     }
 
     @Test
