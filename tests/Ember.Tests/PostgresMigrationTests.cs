@@ -695,6 +695,15 @@ public class PostgresMigrationTests(PostgresFixture postgres)
 
     private sealed record OldPillSlot(string Name, string Note);
 
+    [Fact]
+    public void TheBeta7RunbookCarriesThePillSlotTimesSqlWordForWord()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(dir!.FullName, "Ember.slnx"))) dir = dir.Parent;
+        File.ReadAllText(Path.Combine(dir.FullName, "docs", "release", "beta7-release.md")).ReplaceLineEndings("\n")
+            .Should().Contain(AssignPillSlotTimes.Sql.ReplaceLineEndings("\n"));
+    }
+
     [DockerFact]
     public async Task AssignPillSlotTimesMigration_PutsTheReminderTimesOnPillSlotsAsCoreDoes_OnceAndReadableByOldAndNewCode()
     {
