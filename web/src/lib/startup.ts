@@ -6,6 +6,7 @@ import { deviceToday, forgetUnreachable, rememberMe } from './guards';
 import type { OfflineCache } from './http';
 import { type AnyHabit, isLetGo, type Me, type Routine } from './models';
 import { listenForMoment, takeMomentLaunch } from './native/moment-launch';
+import { startResumeMark } from './native/resume-mark';
 import { capacitorWidget } from './native/widget';
 import { applyLanguage, currentLanguage, deviceLanguage, heldLanguage, isLanguage, type Language, onLanguageChange, rememberDeviceLanguage } from './i18n';
 import { navigate } from './navigation';
@@ -226,7 +227,8 @@ function followCalm(): void {
  * has loaded (offering a reload when a new version waits), reloads (at most once a minute, and never while the browser is
  * offline) when a lazy chunk of a replaced version fails to load, and re-claims this browser's push subscription for whoever
  * signs in to an account. In the Android app, a moment door's launch opens `/moment` before the router exists and a
- * warm start navigates there. Never throws.
+ * warm start navigates there, and each return from the background marks what the page showed (`resume-mark.ts`).
+ * Never throws.
  */
 export async function startApp(): Promise<void> {
   await migrateDevice(deviceStore, localStore);
@@ -239,6 +241,7 @@ export async function startApp(): Promise<void> {
   habitTimer.listen();
   http.onUnreachable = refreshNoticesUnreachable;
   startNotices(env.native);
+  startResumeMark();
   await takeMomentLaunch(env.native);
   void listenForMoment(env.native, () => navigate('/moment'));
   if (env.native) return;

@@ -55,9 +55,20 @@ export class DiagnosticsError extends Error {
   }
 }
 
+/**
+ * What the page showed after a return from the background: whether it drew a frame, whether `<main>` had content
+ * (`none` without a `<main>`), and whether the page was visible. Fixed values only, never a route or text.
+ */
+export interface ResumeMark {
+  frame: boolean;
+  main: 'filled' | 'empty' | 'none';
+  visible: boolean;
+}
+
 /** The custom native plugin (`EmberDiagnostics`, Android only). */
 export interface EmberDiagnosticsPlugin {
   collect(): Promise<DeviceDiagnostics>;
+  markResume(mark: ResumeMark): Promise<void>;
 }
 
 const EmberDiagnostics = registerPlugin<EmberDiagnosticsPlugin>('EmberDiagnostics');
@@ -77,6 +88,11 @@ export const diagnosticsAvailable = (): boolean =>
 /** Reads this device's report from the native plugin. Hold the result in memory only. */
 export function collectDiagnostics(): Promise<DeviceDiagnostics> {
   return EmberDiagnostics.collect();
+}
+
+/** Adds `mark` to this device's launch log; an app shell without the method rejects. */
+export function markResume(mark: ResumeMark): Promise<void> {
+  return EmberDiagnostics.markResume(mark);
 }
 
 /**

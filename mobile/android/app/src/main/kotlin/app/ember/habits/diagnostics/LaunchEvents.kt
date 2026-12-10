@@ -58,6 +58,21 @@ internal enum class StuckThen {
     val code get() = name.lowercase()
 }
 
+/** What the page's `<main>` held when the web app marked a return: content, nothing, or no `<main>` at all. */
+internal enum class ResumeMain {
+    FILLED,
+    EMPTY,
+    NONE,
+    ;
+
+    val code get() = name.lowercase()
+
+    companion object {
+        /** The value for [code], or null for anything else the web sent. */
+        fun of(code: String?): ResumeMain? = entries.firstOrNull { it.code == code }
+    }
+}
+
 /**
  * The fixed launch event vocabulary (spec section 2): `name key=value ...` with the keys in a fixed order and a key
  * whose value is unknown left out. Only these builders produce launch events.
@@ -96,6 +111,14 @@ internal object LaunchEvents {
     fun resumeStuck(then: StuckThen) = event("resume_stuck", "then" to then.code)
 
     fun resumeRecovered(ms: Long) = event("resume_recovered", "ms" to int(ms))
+
+    fun resumeWeb(ms: Long, frame: Boolean, main: ResumeMain, visible: Boolean) = event(
+        "resume_web",
+        "ms" to int(ms),
+        "frame" to frame.toString(),
+        "main" to main.code,
+        "visible" to visible.toString(),
+    )
 
     fun rendererGone(crashed: Boolean?, priority: Int?, then: RendererThen) = event(
         "renderer_gone",

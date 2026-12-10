@@ -2,8 +2,8 @@ package app.ember.habits.diagnostics
 
 /**
  * What one activity's returns from the background did, as launch events: each return records when its visual state was
- * ready, when its window got focus, when it was first touched and when it stopped, each at most once and in ms since
- * the return. A return ends when it stops or the next return starts; a visual state that arrives after a later return
+ * ready, when its window got focus, when it was first touched, what the web app saw, and when it stopped, each at most
+ * once and in ms since the return. A return ends when it stops or the next return starts; a visual state that arrives after a later return
  * started records nothing, one that arrives after its own return stopped still records. A watched return whose visual
  * state never came is [stuck] once. Times are on one monotonic clock, `SystemClock.elapsedRealtime` in the app.
  */
@@ -15,6 +15,7 @@ internal class ReturnWatch {
     private var visualFired = false
     private var focused = false
     private var touched = false
+    private var webMarked = false
     private var stopped = false
     private var stuckFired = false
 
@@ -29,6 +30,7 @@ internal class ReturnWatch {
         visualFired = false
         focused = false
         touched = false
+        webMarked = false
         stopped = false
         stuckFired = false
         return generation
@@ -63,6 +65,13 @@ internal class ReturnWatch {
         if (!open() || touched) return null
         touched = true
         return LaunchEvents.resumeTouch(now - returnedAt)
+    }
+
+    /** `resume_web` the first time the web app marks what this return's page showed. */
+    fun web(now: Long, frame: Boolean, main: ResumeMain, visible: Boolean): String? {
+        if (!open() || webMarked) return null
+        webMarked = true
+        return LaunchEvents.resumeWeb(now - returnedAt, frame, main, visible)
     }
 
     /** `resume_stop` when this return stops, which ends it. */
