@@ -79,53 +79,59 @@ Owner: runner, under "push test". Staging is deployed the way 2.4 deploys produc
 - the release is cloned and archived on the host itself (no upload);
 - no remote test run: section 0 requires CI's `build-and-test` green on `<release SHA>`, which runs `dotnet test` over the whole solution, a superset of the engine's remote `tests/Ember.Tests` run, and a second run would only spend the server's CPU next to the live services;
 - the archive is extracted into the deploy path after the same prune (the running containers keep the images they started from; their bind mounts, `deletion-ledger` and `lookout-deleted-refs`, are not pruned);
-- `docker compose build` builds the images the engine's `up -d --build` would build, under the same tags. The running containers keep their old images until the swap;
+- `docker compose build` builds the new images under the compose tags. The running containers keep their old images until the swap, and those old images get a `:rollback` tag first (taken from the running containers, since a compose tag can already point elsewhere), so a rollback is a re-tag, not a rebuild;
 - the migrator image is built from the clone.
 
-Then the stop only stops, migrates and runs `docker compose up -d` without `--build`, which recreates the containers on the new images. Between the extract and the stop, nothing else may run `docker compose` in the deploy path: it would start the new images before the migration. The staging timer deploys only a new `test` commit, which is why 1.2 comes after 1.1.
+Then the stop only stops, migrates and runs `docker compose up -d` without `--build`, which recreates the containers on the new images. Between the extract and the stop, nothing else may run `docker compose` in the deploy path: it would start the new images before the migration. So the first line takes the autodeploy timer's lock (`ember-autodeploy.sh` exits while it is held) and the last line of "After" frees it. If it prints nothing, the timer is running: wait for it to finish and run the line again. `nice` only lowers the `docker` command itself; the build runs in Docker at normal priority, next to the live services.
 
-Run each block in one shell, line by line, and stop at the first line that fails.
+Run each block in one shell (the lock and the variables live in it), line by line, and stop at the first line that fails. The stop is one chained command, so it stops by itself at a failure.
 
 **Before the stop** (staging still serves). First the "before" counts of 1.6. Then:
 
 ```bash
+exec 9>~/ember-autodeploy/lock && flock -n 9 && echo "timer held"
 REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
 work=$(mktemp -d)
 git clone -q "$REPO" "$work/src" && git -C "$work/src" checkout -q <release SHA>
 short=$(git -C "$work/src" rev-parse HEAD | cut -c1-7)
 live=$(cat ~/ember-staging/DEPLOYED_SHA) && git -C "$work/src" archive --format=tar.gz "$live" -o "$work/live.tar.gz"
 git -C "$work/src" archive --format=tar.gz HEAD -o "$work/release.tar.gz"
+docker tag "$(docker inspect -f '{{.Image}}' ember-staging-api-1)" ember-staging-api:rollback
 cd ~/ember-staging && rm -rf src tests docker web mobile tools && tar -xzf "$work/release.tar.gz"
-nice -n 15 docker compose build -q
+nice -n 15 docker compose --profile api build -q api
 nice -n 15 docker build -q -f "$work/src/docker/bot.Dockerfile" -t ember-migrate:staging "$work/src"
 printf 'services:\n  ember:\n    image: ember-migrate:staging\n    pull_policy: never\n' > "$work/migrate.yml"
 ```
 
-Expected: no output from the clone, the archives and the extract; then the migrator's image id. `live.tar.gz` is the version staging runs, for the rollback.
+Expected: `timer held`, then no output until the migrator's image id. `live.tar.gz` and `ember-staging-api:rollback` are the version staging runs, for the rollback.
 
 **The stop** (timed). Staging runs no bot and no Lookout sender, so only the API stops; it takes no dump (synthetic data):
 
 ```bash
 t0=$(date +%s)
-cd ~/ember-staging && docker compose --profile api stop api
-docker compose -p ember-staging-migrate -f docker-compose.yml -f docker-compose.override.yml -f "$work/migrate.yml" run --rm --no-deps ember --migrate-only
-docker compose up -d
-timeout 300 sh -c 'until curl -fsS http://127.0.0.1:5081/health >/dev/null 2>&1; do sleep 1; done'; echo "staging outage $(( $(date +%s) - t0 )) s"
+cd ~/ember-staging && docker compose --profile api stop api \
+  && docker compose -p ember-staging-migrate -f docker-compose.yml -f docker-compose.override.yml -f "$work/migrate.yml" run --rm --no-deps ember --migrate-only \
+  && docker compose --profile api up -d api \
+  && timeout 300 sh -c 'until curl -fsS http://127.0.0.1:5081/health >/dev/null 2>&1; do sleep 1; done' \
+  && echo "staging outage $(( $(date +%s) - t0 )) s" || echo "FAILED after $(( $(date +%s) - t0 )) s"
 ```
 
 **After:**
 
 ```bash
 echo "$short" > ~/ember-staging/DEPLOYED_SHA
-docker rmi -f ember-migrate:staging >/dev/null; rm -rf "$work"
+docker rmi -f ember-staging-api:rollback >/dev/null; docker rmi -f ember-migrate:staging >/dev/null; rm -rf "$work"
+exec 9>&-
 ```
 
-Expected: the migrator applies #28's migration, `up -d` recreates `ember-staging-api-1`, and a `staging outage <n> s` line. Write `<n>` into the release log; Part 2 needs it (2.0). The window holds the stop, the migration, the container start and the API's start-up. Production adds the dump and the bot and Lookout sender restarts. Then the "after" checks in 1.6.
+Expected: the migrator applies #28's migration (or "No migrations were applied" when staging already has it), `up -d` recreates `ember-staging-api-1` (or only starts it when the image didn't change), and a `staging outage <n> s` line. Write `<n>` into the release log; Part 2 needs it (2.0). The window holds the stop, the migration, the container start and the API's start-up. Production adds the dump and the bot and Lookout sender restarts. Then the "after" checks in 1.6.
 
-**If a line fails** (give Nico the output in every case):
-- **Before the stop:** staging still serves the old containers. If the extract ran, put the old source and image tags back, so a later `docker compose up -d` can't start the release unmigrated: `cd ~/ember-staging && rm -rf src tests docker web mobile tools && tar -xzf "$work/live.tar.gz" && nice -n 15 docker compose build -q`. Then `docker rmi -f ember-migrate:staging; rm -rf "$work"`.
-- **The stop or the migrator:** `docker compose --profile api start api` starts the old container again (`start` keeps its image); the old version runs on the migrated data too (it ignores slot times). Then put the old source and tags back as above.
-- **`up -d` or no `/health` within the 300 s:** `up -d` may already have replaced the old container. Look at `docker compose ps -a` and `docker logs --tail 50 ember-staging-api-1`. To go back, put the old source and tags back as above, then `docker compose up -d`; the migration stays.
+**If a line fails** (give Nico the output in every case). "Old version back" means `cd ~/ember-staging && rm -rf src tests docker web mobile tools && tar -xzf "$work/live.tar.gz" && docker tag ember-staging-api:rollback ember-staging-api`: the old source and the old image under the compose tag, so a later `docker compose up -d` can't start the release unmigrated.
+- **Before the stop:** staging still serves the old container. If the extract ran, old version back.
+- **The stop or the migrator** (the chain ended before `up -d`): `docker compose --profile api start api` starts the old container again (`start` keeps its image); the old version runs on the migrated data too (it ignores slot times). Then old version back.
+- **`up -d` or no `/health` within the 300 s:** `up -d` may already have replaced the old container. Look at `docker compose --profile api ps -a` and `docker logs --tail 50 ember-staging-api-1`. To go back: old version back, then `docker compose --profile api up -d api`; the migration stays.
+
+Then the cleanup of "After" without the `DEPLOYED_SHA` line.
 
 ### 1.2 Push test
 
@@ -322,61 +328,65 @@ Expected: `flag absent` (otherwise the timer deploys `main` at once; stop and as
 
 ### 2.4 Maintenance stop, migrate, deploy
 
-Owner: Nico runs it (the auto-mode classifier refuses production deploys from an agent). Run the three blocks in one shell, line by line, and stop at the first line that fails.
+Owner: Nico runs it (the auto-mode classifier refuses production deploys from an agent). Run the three blocks in one shell (the lock and the variables live in it), line by line, and stop at the first line that fails. The stop is one chained command, so it stops by itself at a failure.
 
 The same steps as `tools/ember-release.sh` and the autodeploy, with one change: everything that doesn't need the database quiet runs before the stop, by hand as in 1.1 ("The deploy by hand": no upload, no remote test run, the extract and the image build before the stop). The release script can't do that today (it stops nothing, and its deploy runs the bot tests and builds the images inside the window); see [Requests to Hosting](#requests-to-hosting). Once Hosting ships them, this section goes back to one script call.
 
-**Before the stop** (production still serves). This checks that `main` is the release, clones and archives it, keeps an archive of the live version, extracts the release into `~/ember` after the engine's prune, builds the new images under their compose tags and the migrator image:
+**Before the stop** (production still serves). This holds the autodeploy timer off (1.1, "The deploy by hand"), checks that `main` is the release, clones and archives it, keeps an archive and `:rollback` tags of the live version, extracts the release into `~/ember` after the engine's prune, and builds the new images under their compose tags and the migrator image:
 
 ```bash
+exec 9>~/ember-autodeploy/lock && flock -n 9 && echo "timer held"
 git -C ~/ember-autodeploy/src fetch -q origin '+refs/heads/main:refs/remotes/origin/main'
 sha=$(git -C ~/ember-autodeploy/src rev-parse origin/main); short=${sha:0:7}
 [ "$sha" = "$(git -C ~/ember-autodeploy/src rev-parse <release SHA>)" ] && echo "main is the release"
 REPO=$(git -C ~/ember-autodeploy/src remote get-url origin)
 work=$(mktemp -d)
-git clone -q "$REPO" "$work/src" && git -C "$work/src" checkout -q "$sha"
+git clone -q "$REPO" "$work/src" && git -C "$work/src" checkout -q <release SHA>
 live=$(cat ~/ember/DEPLOYED_SHA) && git -C "$work/src" archive --format=tar.gz "$live" -o "$work/live.tar.gz"
 git -C "$work/src" archive --format=tar.gz HEAD -o "$work/release.tar.gz"
+docker tag "$(docker inspect -f '{{.Image}}' ember-ember-1)" ember-ember:rollback && docker tag "$(docker inspect -f '{{.Image}}' ember-api-1)" ember-api:rollback
 cd ~/ember && rm -rf src tests docker web mobile tools && tar -xzf "$work/release.tar.gz"
-nice -n 15 docker compose build -q
+nice -n 15 docker compose --profile api --profile lookout build -q ember api
 nice -n 15 docker build -q -f "$work/src/docker/bot.Dockerfile" -t "ember-migrate:$short" "$work/src"
 printf 'services:\n  ember:\n    image: ember-migrate:%s\n    pull_policy: never\n' "$short" > "$work/migrate.yml"
 ```
 
-Expected: `main is the release` (otherwise stop: 2.3 has not landed), then the migrator's image id. `live.tar.gz` holds the version production runs (`DEPLOYED_SHA`, `02571f3`), for the rollback. From the extract on, nothing else may run `docker compose` in `~/ember` until the stop (1.1, "The deploy by hand").
-
-If a line here fails, production still serves the old containers. If the extract ran, put the old source and image tags back, so a later `docker compose up -d` can't start the release on the old schema: `cd ~/ember && rm -rf src tests docker web mobile tools && tar -xzf "$work/live.tar.gz" && nice -n 15 docker compose build -q`. Then `docker rmi -f "ember-migrate:$short"; rm -rf "$work"`, and give Nico the output.
+Expected: `timer held` (if nothing prints, the timer is running: wait and run the line again), `main is the release` (otherwise stop: 2.3 has not landed), then the migrator's image id. `live.tar.gz` and the `:rollback` tags hold the version production runs (`DEPLOYED_SHA`, `02571f3`); the Lookout sender runs the API image.
 
 **The stop** (timed). The update flag goes on first, so phones say "Ember is updating" instead of "can't be reached". The old bot, API and Lookout sender stop before the dump, so nothing writes after it and no old code runs on the new schema:
 
 ```bash
-t0=$(date +%s)
-(cd <hosting repo> && tools/ember-updating.sh on)
-cd ~/ember && docker compose --profile api --profile lookout stop ember api lookout-sender
-docker compose --profile api --profile lookout ps --status running --services ember api lookout-sender
-dump=~/backups/ember/emberdb-$(date +%Y%m%d-%H%M)-pre-release-$short.dump
-docker exec homeserver-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc --exclude-table-data="$1" emberdb' sh 'public."LookoutDiagnostics"' > "$dump" && ls -l "$dump"
-docker compose -p ember-migrate -f docker-compose.yml -f docker-compose.override.yml -f "$work/migrate.yml" run --rm --no-deps ember --migrate-only
-docker compose up -d
-timeout 300 sh -c 'until curl -fsS http://127.0.0.1:5080/health >/dev/null 2>&1; do sleep 1; done'; echo "production outage $(( $(date +%s) - t0 )) s"
+t0=$(date +%s); dump=~/backups/ember/emberdb-$(date +%Y%m%d-%H%M)-pre-release-$short.dump
+(cd <hosting repo> && tools/ember-updating.sh on) \
+  && cd ~/ember && docker compose --profile api --profile lookout stop ember api lookout-sender \
+  && [ -z "$(docker compose --profile api --profile lookout ps --status running --services ember api lookout-sender)" ] && echo "all three stopped" \
+  && docker exec homeserver-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc --exclude-table-data="$1" emberdb' sh 'public."LookoutDiagnostics"' > "$dump" && [ -s "$dump" ] && ls -l "$dump" \
+  && docker compose -p ember-migrate -f docker-compose.yml -f docker-compose.override.yml -f "$work/migrate.yml" run --rm --no-deps ember --migrate-only \
+  && docker compose --profile api --profile lookout up -d ember api lookout-sender \
+  && timeout 300 sh -c 'until curl -fsS http://127.0.0.1:5080/health >/dev/null 2>&1; do sleep 1; done' \
+  && echo "production outage $(( $(date +%s) - t0 )) s" || echo "FAILED after $(( $(date +%s) - t0 )) s"
 ```
 
-Expected: `updating flag on`; no output from `ps`; a non-empty dump (the one from before the migration); the migrator applies #28's migration; `up -d` recreates the bot, API and Lookout sender on the new images (the same services the engine's `up -d --build` starts); a `production outage <n> s` line close to 1.1's plus the dump. The flag expires by itself after 30 minutes.
+Expected: `updating flag on`; `all three stopped`; a non-empty dump (the one from before the migration); the migrator applies #28's migration; `up -d` recreates the bot, API and Lookout sender on the new images; a `production outage <n> s` line close to 1.1's plus the dump. The flag expires by itself after 30 minutes.
 
 **After:**
 
 ```bash
 echo "$short" > ~/ember/DEPLOYED_SHA
-cd <hosting repo> && tools/ember-updating.sh off && tools/sync-ember-fallback.sh && tools/ember-updating.sh status
-docker rmi -f "ember-migrate:$short" >/dev/null; rm -rf "$work"
+(cd <hosting repo> && tools/ember-updating.sh off && tools/sync-ember-fallback.sh && tools/ember-updating.sh status)
+docker rmi -f ember-ember:rollback ember-api:rollback >/dev/null; docker rmi -f "ember-migrate:$short" >/dev/null; rm -rf "$work"
+exec 9>&-
 ```
 
 Expected: `updating flag off`, `fallback app synced: assets/index-….js`, `{"updating":false}`. `DEPLOYED_SHA` tells the timer that `main` is live, so it never deploys it again.
 
-If a line in the stop fails, give Nico the output in every case. "Old source back" below means: `cd ~/ember && rm -rf src tests docker web mobile tools && tar -xzf "$work/live.tar.gz" && nice -n 15 docker compose build -q`, which points the image tags at beta.6.1 again.
-- **Before `up -d`, and the history table (2.5) shows no new migration** (the stop, the dump or the migrator failed): start the old containers (`cd ~/ember && docker compose --profile api --profile lookout start ember api lookout-sender`; `start` keeps their images), run `tools/ember-updating.sh off`, then old source back.
-- **Before `up -d`, after the migration:** the old containers can start the same way, since beta.6.1 runs on the migrated data (it ignores slot times; see "Part 2 rollback" for what its pill edits do). Nico decides between that, a fix and the rollback. Starting the old containers needs the old source back too.
-- **`up -d` failed, or no `/health` within the 300 s:** `up -d` may already have replaced the old containers, so `start` has nothing to start. Look at `docker compose --profile api --profile lookout ps -a` and `docker logs --tail 50 ember-api-1`. Going back to beta.6.1 is old source back, then `docker compose up -d`, then `tools/ember-updating.sh off`; the migration stays.
+**If a line fails**, give Nico the output in every case. "Old version back" means `cd ~/ember && rm -rf src tests docker web mobile tools && tar -xzf "$work/live.tar.gz" && docker tag ember-ember:rollback ember-ember && docker tag ember-api:rollback ember-api`: beta.6.1's source and images under the compose tags again, with no rebuild, so a later `docker compose up -d` can't start the release on the old schema. "Flag off" means `(cd <hosting repo> && tools/ember-updating.sh off)`.
+- **Before the stop:** production still serves the old containers. If the extract ran, old version back.
+- **The chain ended before `up -d`, and the history table (2.5) shows no new migration** (the flag, the stop, the dump or the migrator failed): start the old containers (`cd ~/ember && docker compose --profile api --profile lookout start ember api lookout-sender`; `start` keeps their images), flag off, then old version back.
+- **The chain ended before `up -d`, after the migration:** the old containers can start the same way, since beta.6.1 runs on the migrated data (it ignores slot times; see "Part 2 rollback" for what its pill edits do). Nico decides between that, a fix and the rollback. Either way, flag off once the containers serve, and old version back when the old containers start.
+- **`up -d` failed, or no `/health` within the 300 s:** `up -d` may already have replaced the old containers, so `start` has nothing to start. Look at `docker compose --profile api --profile lookout ps -a` and `docker logs --tail 50 ember-api-1`. Going back to beta.6.1: old version back, then `docker compose --profile api --profile lookout up -d ember api lookout-sender`, then flag off; the migration stays.
+
+Then the cleanup of "After" without the `DEPLOYED_SHA` and fallback lines (the `:rollback` tags, the migrator image, `$work`, the lock).
 
 A fix makes a new SHA, which goes through 2.3 again; then run [Pill slot times SQL](#pill-slot-times-sql) once after it.
 
@@ -579,7 +589,6 @@ What 1.1 and 2.4 do by hand because the scripts can't do it yet. None of it bloc
 
 ## Not verified in this runbook
 
-- That `docker compose up -d` in 2.4 starts the `ember`, `api` and `lookout-sender` services it stopped (the same command and profiles as the engine's `up -d --build`). 2.6's `docker compose ps` shows it.
 - The staging minimums and `COMPOSE_PROFILES` on staging (1.4 prints the minimums).
 - That `dotnet --list-runtimes` exists in the runtime-only API image (the ASP.NET image ships the `dotnet` host; not run here).
 - How long the production stop in 2.4 lasts. 1.1 measures it on staging; production adds the dump and the bot and Lookout sender restarts.
