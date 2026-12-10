@@ -2,7 +2,7 @@
 
 The outgoing release must reach the in-app update offer against the new server. This gate proves it in two parts: Part 1 on staging before the production go, Part 2 with the real outgoing APK right after the production deploy and before announcing. It holds for beta.7 and every later production go.
 
-Why two parts: a released APK has its server address built in (`env.apiBase` is the build-time `VITE_API_BASE`, `web/src/lib/env.ts`, `https://beta.ember-glow.app` for every published APK), and `parseManifest` accepts only an https update URL on that same origin (`web/src/lib/native/updater.ts`). So the real outgoing APK can never talk to staging. Part 1 uses staging builds of the outgoing and the candidate SHA; Part 2 uses the real artifact against production.
+Why two parts: a released APK has its server address built in (`env.apiBase` is the build-time `VITE_API_BASE`, `web/src/lib/env.ts`, the production origin for every published APK), and `parseManifest` accepts only an https update URL on that same origin (`web/src/lib/native/updater.ts`). So the real outgoing APK can never talk to staging. Part 1 uses staging builds of the outgoing and the candidate SHA; Part 2 uses the real artifact against production.
 
 ## Release-order rule
 
@@ -23,15 +23,19 @@ Beta.7 keeps the minimum, so old apps get the in-app offer through the update ba
    - `nice -n 15`, Gradle `--max-workers=2`.
    - Check each APK's signer with `apksigner verify --print-certs`: expect the debug certificate (compare its SHA-256 with `keytool -list -v` on the debug keystore), never the beta release certificate. Remove the build folders after.
 
-3. **Staging manifest.** Hosting publishes the candidate APK and its `latest.json` on the staging `/download/` lane. Check it before any device step:
+3. **Staging manifest.** The candidate APK and its `latest.json` go on the staging `/download/` lane through Hosting's `tools/publish-ember-apk.sh --staging`, which accepts only the debug key. Check it before any device step:
    - `curl -sD -` on the staging `latest.json` shows `Cache-Control: no-cache`, `Access-Control-Allow-Origin: *`, versionCode 15 and an https `url` on the staging origin.
    - Download the APK at that `url` and compare its `sha256sum` and byte size with the manifest.
 
-4. **Device**, only after step 3 passes (the old app's banner checks on launch and on return, at most once an hour per process). On a device or emulator that is not the homeserver (an emulator on the maintainer's PC or a spare phone; never the maintainer's daily phone, which has the release-signed app): install the old staging APK, or force-stop it if it was already installed, then sign in with a synthetic staging account and open it. Expect the in-app offer in the banner; tap "Update now"; Android's installer opens; the app reopens as beta.7 and Today loads. Record screenshots, and remove them after the check.
+4. **Device**, only after step 3 passes (the old app's banner checks on launch and on return, at most once an hour per process). On a device or emulator that is not the homeserver (an emulator on the maintainer's PC or a spare phone; never the maintainer's daily phone, which has the release-signed app): install the old staging APK, or force-stop it if it was already installed, then sign in with a synthetic staging account and open it. Expect the in-app offer in the banner; tap "Update now"; Android's installer opens; the app reopens as beta.7 and Today loads. Then, with the candidate signed in, two manual checks, each after a force-stop:
+   - **Airplane mode on:** the offline view ("You're offline, so this is what Ember saved on this device." above the cached Today, or "You may be offline" on the sign-in page).
+   - **Airplane mode off, mobile data off, a Wi-Fi without internet:** the server-down copy ("Ember can't reach its server right now…" above the cached Today, or "The Ember server can't be reached right now" on the sign-in page), never the offline view.
+
+   Record screenshots, and remove them after the check.
 
 ## Part 2: production, right after the deploy, before announcing
 
-5. **Production manifest.** `curl -sD - https://beta.ember-glow.app/download/latest.json` shows `Cache-Control: no-cache` and the beta.7 versionCode and versionName. Download the APK at its `url` and compare its `sha256sum` and byte size with the manifest.
+5. **Production manifest.** `curl -sD -` on the production `latest.json` (`<production origin>/download/latest.json`) shows `Cache-Control: no-cache` and the beta.7 versionCode and versionName. Download the APK at its `url` and compare its `sha256sum` and byte size with the manifest.
 
 6. **Real outgoing APK**, after step 5 passes. On a phone with the real outgoing release APK (the maintainer's), force-stop Ember first, then open it. It gets the in-app offer and installs beta.7. This is the only check with the real artifact.
 
