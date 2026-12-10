@@ -1,5 +1,51 @@
 [
   {
+    "version": "0.10.0-beta.7",
+    "date": "2026-12-10",
+    "notes": {
+      "en": [
+        "Today has a campfire next to its title. It glows as embers before your first check-in, catches with each check-in, burns full once everything is done, and stays banked on a low day. Every check-in gives it a small flare, and after about 20 seconds it settles down.",
+        "Today's cards are laid out in two rows, so the streak always fits, and “New habit” sits in the For today header. “I need a moment” is a slim button on Today now.",
+        "On a low day, a habit you checked in stays checked and counts on the campfire. A second tap clears it, the same as on any other day.",
+        "Warmth from your friends shows on Today as one banner at a time, with “Okay” to put it away. The “Could use some warmth today” switch moved to the Fireside page.",
+        "Habits to let go of: tap a card's name to fold it down to its name and days without. This device remembers which cards you keep folded. “Made it today” now comes first on the card, and the buttons have their own row.",
+        "When you've typed a note in a moment, “Done for now” and the links at the end ask first before they drop it.",
+        "Offline, Today still groups your habits by routine when you open Ember. The line about changes waiting to sync stays at the top where you check in, and the offline sign-in page offers “I need a moment” too.",
+        "Android: if the screen stays blank after you come back to Ember, Ember now brings it back by itself. The technical report also notes how each return went, so Nico can find what still goes wrong.",
+        "Android: “Please update Ember” keeps looking for the new version by itself, each time you come back to the app and once a minute, and tells you while it looks.",
+        "While Ember's server is being updated, Today and the sign-in page say so and try again by themselves, instead of saying Ember can't be reached.",
+        "When Ember asks for your consent, the page is shorter now: one question, a few short points on what Ember saves, the US services it runs on, who can reach your data and how to withdraw, and the full text one tap away. Tapping “I agree” is your explicit consent.",
+        "Reminder times in a habit's form follow your clock format, 12 or 24 hours.",
+        "The weekly recap, on the web and in Discord, no longer grades your week. It says what you did in calmer words.",
+        "History: in the day panel, Done has the same weight as Not done and Clear. The days without tile reads “4 days” like its neighbours, and the year view names the month of its newest week.",
+        "Privacy, Terms and Imprint are at the end of the Settings list now, and signed-in pages no longer have a footer. The link to tip Nico a coffee is on the web only, not in the Android app.",
+        "The start page is calmer: “Welcome to Ember”, with “Start without an account” as the main way in and “I need a moment” close by. The download page shows the APK's SHA-256, so you can check the file you got.",
+        "Sheets dim the page in dark mode too, delete buttons carry a trash icon, and pages arrive with a shorter, gentler motion.",
+        "Ember's server runs on an updated version of its framework, which fixes a security issue. Sending a technical report also keeps working when your app is newer than the server."
+      ],
+      "de": [
+        "Neben dem Titel unter Heute brennt jetzt ein Lagerfeuer. Vor deinem ersten Check-in glimmt nur die Glut, mit jedem Check-in fängt es Feuer, wenn alles erledigt ist, brennt es ganz, und an einem Tief glimmt es ruhig weiter. Jeder Check-in lässt es kurz auflodern, und nach etwa 20 Sekunden kommt es zur Ruhe.",
+        "Die Karten unter Heute haben zwei Zeilen, damit die Streak immer ganz zu sehen ist, und „Neuer Habit“ steht jetzt im Kopf von „Für heute“. „Ich brauche einen Moment“ ist unter Heute jetzt ein schmaler Button.",
+        "An einem Tief bleibt ein Habit, den du abgehakt hast, abgehakt und zählt beim Lagerfeuer mit. Ein zweites Tippen nimmt den Haken wieder weg, wie an jedem anderen Tag.",
+        "Wärme von deinen Freunden zeigt Ember unter Heute als ein Banner nach dem anderen, mit „Okay“ zum Wegräumen. Der Schalter „Könnte heute etwas Wärme gebrauchen“ ist auf die Seite „Am Lagerfeuer“ umgezogen.",
+        "Habits zum Loslassen: Tipp auf den Namen einer Karte, um sie auf Namen und Tage ohne einzuklappen. Dieses Gerät merkt sich, welche Karten du eingeklappt lässt. „Heute geschafft“ steht jetzt zuerst auf der Karte, und die Buttons haben eine eigene Zeile.",
+        "Hast du in einem Moment eine Notiz getippt, fragen „Fürs Erste fertig“ und die Links am Ende erst nach, bevor sie verworfen wird.",
+        "Offline ordnet Heute deine Habits auch beim Öffnen von Ember nach Routinen. Die Zeile zu Änderungen, die noch auf den Abgleich warten, bleibt oben, wo du abhakst, und auch die Anmeldeseite ohne Verbindung bietet „Ich brauche einen Moment“ an.",
+        "Android: Bleibt der Bildschirm leer, wenn du zu Ember zurückkehrst, holt Ember ihn jetzt von selbst zurück. Der technische Bericht hält außerdem fest, wie jede Rückkehr lief, damit Nico findet, was noch hakt.",
+        "Android: „Bitte aktualisiere Ember“ sucht jetzt von selbst weiter nach der neuen Version, jedes Mal, wenn du zur App zurückkehrst, und einmal pro Minute, und zeigt dir, dass es sucht.",
+        "Während Embers Server aktualisiert wird, sagen Heute und die Anmeldeseite das und versuchen es von selbst wieder, statt zu melden, dass Ember nicht erreichbar ist.",
+        "Wenn Ember um deine Einwilligung bittet, ist die Seite jetzt kürzer: eine Frage und ein paar kurze Punkte dazu, was Ember speichert, mit welchen US-Diensten es läuft, wer an deine Daten kommt und wie du widerrufst. Der ganze Text ist einen Tipp entfernt. Mit „Ich stimme zu“ willigst du ausdrücklich ein.",
+        "Erinnerungszeiten im Formular eines Habits folgen deinem Uhrzeitformat, 12 oder 24 Stunden.",
+        "Der Wochenrückblick, im Web und auf Discord, benotet deine Woche nicht mehr. Er sagt in ruhigeren Worten, was du getan hast.",
+        "Verlauf: Im Tagesfeld hat „Erledigt“ dasselbe Gewicht wie „Nicht erledigt“ und „Leeren“. Die Kachel mit den Tagen ohne zeigt „4 Tage“ wie ihre Nachbarn, und die Jahresansicht nennt den Monat ihrer neuesten Woche.",
+        "Datenschutz, Nutzungsbedingungen und Impressum stehen jetzt am Ende der Einstellungen, und angemeldete Seiten haben keine Fußzeile mehr. Der Link, um Nico einen Kaffee auszugeben, ist nur noch im Web, nicht in der Android-App.",
+        "Die Startseite ist ruhiger: „Willkommen bei Ember“, mit „Ohne Konto starten“ als wichtigstem Weg hinein und „Ich brauche einen Moment“ gleich daneben. Die Download-Seite zeigt den SHA-256 der APK, damit du die Datei prüfen kannst.",
+        "Eingeblendete Fenster dunkeln die Seite jetzt auch im dunklen Modus ab, Löschen-Buttons tragen ein Papierkorb-Symbol, und Seiten erscheinen mit einer kürzeren, sanfteren Bewegung.",
+        "Embers Server läuft auf einer neueren Version seines Frameworks, die eine Sicherheitslücke schließt. Einen technischen Bericht zu senden klappt jetzt auch, wenn deine App neuer ist als der Server."
+      ]
+    }
+  },
+  {
     "version": "0.10.0-beta.6",
     "date": "2026-12-03",
     "notes": {
