@@ -196,8 +196,10 @@ for (const { code, locale, strings } of languages) {
             });
             expect(pillHabit.ok(), await pillHabit.text()).toBeTruthy();
             await useLanguage(page);
+            await page.evaluate(() => localStorage.removeItem('ember.dismissedNotices'));
 
             await visitPage(page, '/today', tr('today.title'), found);
+            await expect(page.getByText(tr('policyUpdate.text'))).toBeVisible();
             await expect(page.getByRole('button', { name: /^Take morning meds, Vitamin D, with breakfast/ })).toBeVisible();
             const checkIn = page.getByRole('button', { name: tr('today.checkIn', { name: 'Journal' }) });
             await checkIn.click();
