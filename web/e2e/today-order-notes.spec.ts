@@ -160,7 +160,7 @@ test('"Don\'t ask again" on the note offer turns the Settings switch off for the
   const sheet = page.getByRole('dialog', { name: 'Stretch' });
   await sheet.getByRole('button', { name: "Don't ask again" }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByText('Okay, no more note offers.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Okay, no more note offers.' })).toBeVisible();
 
   await page.goto('/settings/habits');
   await expect(page.getByRole('switch', { name: 'Offer a note after check-in' })).not.toBeChecked();
