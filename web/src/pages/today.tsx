@@ -659,7 +659,7 @@ export default function TodayPage() {
         </Notice>
       )}
       {offersOff && (
-        <Notice tone="info">
+        <Notice tone="info" aria-live="off">
           <p>{t('habitNote.offersOff')}</p>
         </Notice>
       )}

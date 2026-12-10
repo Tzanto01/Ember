@@ -1544,8 +1544,10 @@ describe('TodayPage habit notes', () => {
       sent.respond(200, { ...me, offerHabitNote: false });
 
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(screen.getByText(confirmation, { selector: '[role="status"] p' })).toBeVisible();
-      expect(screen.getByText(confirmation, { selector: '[aria-live]' })).toBeInTheDocument();
+      const shown = screen.getByText(confirmation, { selector: '[role="status"] p' });
+      expect(shown).toBeVisible();
+      expect(shown.closest('[role="status"]')).toHaveAttribute('aria-live', 'off');
+      expect(screen.getByText(confirmation, { selector: '[aria-live="polite"]' })).toBeInTheDocument();
       expect(auth.me.get()?.offerHabitNote).toBe(false);
 
       await userEvent.click(screen.getByRole('button', { name: 'Check in Read for today' }));
