@@ -87,16 +87,29 @@ describe('startResumeMark', () => {
     expect(native.marks).toEqual([{ frame: false, main: 'filled', visible: true }]);
   });
 
-  it('ignores a return while the last one still waits for its frame', async () => {
+  it('gives each return its own wait: a newer return replaces a waiting mark', async () => {
     vi.stubGlobal('requestAnimationFrame', () => 1);
     await start();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     await resume(frameWaitMs / 2);
     await resume(frameWaitMs / 2);
-    await resume(frameWaitMs);
+    expect(native.marks).toEqual([]);
+    await vi.advanceTimersByTimeAsync(frameWaitMs / 2);
 
-    expect(native.marks).toHaveLength(2);
+    expect(native.marks).toEqual([{ frame: false, main: 'filled', visible: true }]);
+  });
+
+  it('drops a waiting mark when the app leaves, so it never lands on the next return', async () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    await start();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    await resume(frameWaitMs / 2);
+    native.listeners.get('pause')!();
+    await vi.advanceTimersByTimeAsync(frameWaitMs);
+
+    expect(native.marks).toEqual([]);
   });
 
   it('keeps marking when the shell rejects or never answers', async () => {
