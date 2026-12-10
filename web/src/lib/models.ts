@@ -138,8 +138,8 @@ export type HabitStats = Schemas['StatsDto'];
  * `timesPerDay`); `reminderChannels` empty means no reminders, derived by the server in the account mode (v1.14);
  * `reminderExclusions` the ids of the caller's {@link ReminderDestination}s this habit does not remind on;
  * `serverReminders` true when a server destination (Discord or a browser) reminds for this habit, so the phone skips
- * its second reminder; `pillSlots` (v1.31) the pill box slots' names and notes, entry i for slot i, empty unless the
- * picture is pills.
+ * its second reminder; `pillSlots` (v1.31) the pill box slots' names and notes and (v1.39) their own times, which give
+ * `reminderTimes`, entry i for slot i, empty unless the picture is pills.
  */
 type HabitFields = Narrowed<
   Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,
