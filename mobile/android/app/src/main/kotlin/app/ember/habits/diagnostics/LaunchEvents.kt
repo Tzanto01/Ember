@@ -49,6 +49,15 @@ internal enum class RendererThen {
     val code get() = name.lowercase()
 }
 
+/** What [MainActivity] does about a return whose WebView never presented. */
+internal enum class StuckThen {
+    RECREATE,
+    NONE,
+    ;
+
+    val code get() = name.lowercase()
+}
+
 /**
  * The fixed launch event vocabulary (spec section 2): `name key=value ...` with the keys in a fixed order and a key
  * whose value is unknown left out. Only these builders produce launch events.
@@ -83,6 +92,10 @@ internal object LaunchEvents {
     fun resumeTouch(ms: Long) = event("resume_touch", "ms" to int(ms))
 
     fun resumeStop(ms: Long) = event("resume_stop", "ms" to int(ms))
+
+    fun resumeStuck(then: StuckThen) = event("resume_stuck", "then" to then.code)
+
+    fun resumeRecovered(ms: Long) = event("resume_recovered", "ms" to int(ms))
 
     fun rendererGone(crashed: Boolean?, priority: Int?, then: RendererThen) = event(
         "renderer_gone",

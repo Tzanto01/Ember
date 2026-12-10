@@ -1,17 +1,22 @@
 package app.ember.habits.diagnostics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Each return records its visual state, first focus, first touch and stop once, in ms since the return. */
+/**
+ * Each return records its visual state, first focus, first touch and stop once, in ms since the return; a watched
+ * return whose visual state never came is stuck once.
+ */
 class ReturnWatchTest {
 
     private val watch = ReturnWatch()
 
     @Test
     fun aReturnRecordsEachKindOnceInMsSinceTheReturn() {
-        val generation = watch.returned(1_000)
+        val generation = watch.returned(1_000, watched = true)
 
         assertEquals("resume_visual ms=20", watch.visual(generation, 1_020))
         assertEquals("resume_focus ms=100", watch.focus(1_100))
@@ -24,17 +29,18 @@ class ReturnWatchTest {
     }
 
     @Test
-    fun nothingIsRecordedBeforeTheFirstReturn() {
+    fun nothingIsRecordedOrStuckBeforeTheFirstReturn() {
         assertNull(watch.visual(0, 10))
         assertNull(watch.focus(10))
         assertNull(watch.touch(10))
         assertNull(watch.stop(10))
+        assertFalse(watch.stuck())
     }
 
     @Test
     fun aVisualStateArrivingAfterALaterReturnStartedRecordsNothing() {
-        val first = watch.returned(0)
-        val second = watch.returned(5_000)
+        val first = watch.returned(0, watched = true)
+        val second = watch.returned(5_000, watched = true)
 
         assertNull(watch.visual(first, 5_300))
         assertEquals("resume_visual ms=300", watch.visual(second, 5_300))
@@ -42,7 +48,7 @@ class ReturnWatchTest {
 
     @Test
     fun aStoppedReturnRecordsNoMoreFocusOrTouchButStillItsLateVisualState() {
-        val generation = watch.returned(0)
+        val generation = watch.returned(0, watched = true)
         watch.stop(400)
 
         assertNull(watch.focus(500))
@@ -52,17 +58,55 @@ class ReturnWatchTest {
 
     @Test
     fun theNextReturnRecordsEveryKindAgain() {
-        val first = watch.returned(0)
+        val first = watch.returned(0, watched = true)
         watch.visual(first, 10)
         watch.focus(10)
         watch.touch(10)
         watch.stop(10)
 
-        val second = watch.returned(100)
+        val second = watch.returned(100, watched = true)
 
         assertEquals(
             listOf("resume_visual ms=5", "resume_focus ms=6", "resume_touch ms=7", "resume_stop ms=8"),
             listOf(watch.visual(second, 105), watch.focus(106), watch.touch(107), watch.stop(108)),
         )
+    }
+
+    @Test
+    fun aWatchedReturnWithoutItsVisualStateIsStuckOnceAndTheNextReturnCanBeAgain() {
+        watch.returned(0, watched = true)
+
+        assertTrue(watch.pending())
+        assertTrue(watch.stuck())
+        assertFalse(watch.pending())
+        assertFalse(watch.stuck())
+
+        watch.returned(100, watched = true)
+        assertTrue(watch.stuck())
+    }
+
+    @Test
+    fun aReturnIsNeverStuckOnceItsVisualStateCameOrItStoppedOrWhenUnwatched() {
+        val presented = watch.returned(0, watched = true)
+        watch.visual(presented, 10)
+        assertFalse(watch.stuck())
+
+        watch.returned(100, watched = true)
+        watch.stop(200)
+        assertFalse(watch.stuck())
+
+        watch.returned(300, watched = false)
+        assertFalse(watch.pending())
+        assertFalse(watch.stuck())
+    }
+
+    @Test
+    fun aSupersededReturnsLateVisualStateDoesNotClearTheCurrentOnesWait() {
+        val first = watch.returned(0, watched = true)
+        watch.returned(100, watched = true)
+
+        watch.visual(first, 150)
+
+        assertTrue(watch.stuck())
     }
 }

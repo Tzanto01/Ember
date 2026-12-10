@@ -4,27 +4,44 @@ package app.ember.habits.diagnostics
  * What one activity's returns from the background did, as launch events: each return records when its visual state was
  * ready, when its window got focus, when it was first touched and when it stopped, each at most once and in ms since
  * the return. A return ends when it stops or the next return starts; a visual state that arrives after a later return
- * started records nothing, one that arrives after its own return stopped still records. Times are on one monotonic
- * clock, `SystemClock.elapsedRealtime` in the app.
+ * started records nothing, one that arrives after its own return stopped still records. A watched return whose visual
+ * state never came is [stuck] once. Times are on one monotonic clock, `SystemClock.elapsedRealtime` in the app.
  */
 internal class ReturnWatch {
 
     private var generation = 0
     private var returnedAt = 0L
+    private var watched = false
     private var visualFired = false
     private var focused = false
     private var touched = false
     private var stopped = false
+    private var stuckFired = false
 
-    /** Starts a return at [now] and answers its generation, which [visual] needs. */
-    fun returned(now: Long): Int {
+    /**
+     * Starts a return at [now] and answers its generation, which [visual] needs. Only a [watched] return, one whose
+     * visual state was asked for on a page that had already presented, can be [pending] and [stuck].
+     */
+    fun returned(now: Long, watched: Boolean): Int {
         generation++
         returnedAt = now
+        this.watched = watched
         visualFired = false
         focused = false
         touched = false
         stopped = false
+        stuckFired = false
         return generation
+    }
+
+    /** True while the current return is watched, still waits for its visual state, runs and was not found stuck. */
+    fun pending(): Boolean = generation > 0 && watched && !visualFired && !stopped && !stuckFired
+
+    /** True once for the current return while it is [pending]: its visual state is overdue. */
+    fun stuck(): Boolean {
+        if (!pending()) return false
+        stuckFired = true
+        return true
     }
 
     /** `resume_visual` the first time return [generation]'s visual state is ready, while no later return started. */

@@ -3,6 +3,8 @@ package app.ember.habits
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
@@ -22,6 +24,7 @@ import app.ember.habits.diagnostics.LaunchSource
 import app.ember.habits.diagnostics.RecordFile
 import app.ember.habits.diagnostics.RendererThen
 import app.ember.habits.diagnostics.ReturnWatch
+import app.ember.habits.diagnostics.StuckThen
 import app.ember.habits.plugin.BackupFilePlugin
 import app.ember.habits.plugin.EmberDiagnosticsPlugin
 import app.ember.habits.plugin.EmberWidgetPlugin
@@ -42,11 +45,17 @@ class MainActivity : BridgeActivity() {
     private var committed = false
     private val watch = ReturnWatch()
     private var touched = false
+    private var recreating = false
+    private var recoveringSince: Long? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val stuckCheck = Runnable(::checkStuck)
     private val launches by lazy { RecordFile.launches(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashRecorder.install(this)
         createdAt = SystemClock.elapsedRealtime()
+        recoveringSince = recoveryPendingAt?.takeIf { createdAt - it < RENDERER_RETRY_WINDOW_MS }
+        recoveryPendingAt = null
         val cold = !processStarted
         Log.i(LOG_TAG, describe("launch", intent, cold = cold, saved = savedInstanceState != null))
         record(
@@ -97,8 +106,9 @@ class MainActivity : BridgeActivity() {
 
     /**
      * On the first page commit after create, nudges [webView] to redraw ([nudgeRedraw]) and records when its visual
-     * state was ready and when the window first drew a frame after the commit, the nudged one included. Records are
-     * written after the frame, never inside its draw pass.
+     * state was ready and when the window first drew a frame after the commit, the nudged one included. An activity
+     * recreated for a stuck return also records how long after that recreate its page presented. Records are written
+     * after the frame, never inside its draw pass.
      */
     private fun presentFirstCommit(webView: WebView) {
         if (committed) return
@@ -118,7 +128,13 @@ class MainActivity : BridgeActivity() {
                 }
             },
         )
-        nudgeRedraw(webView) { record(LaunchEvents.visualState(sinceCreate())) }
+        nudgeRedraw(webView) {
+            record(LaunchEvents.visualState(sinceCreate()))
+            val since = recoveringSince ?: return@nudgeRedraw
+            recoveringSince = null
+            val event = LaunchEvents.resumeRecovered(SystemClock.elapsedRealtime() - since)
+            webView.post { record(event) }
+        }
     }
 
     /**
@@ -127,24 +143,70 @@ class MainActivity : BridgeActivity() {
      */
     private fun nudgeRedraw(webView: WebView, ready: () -> Unit) {
         webView.postInvalidate()
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)) return
+        if (!visualStateCallbacks()) return
         WebViewCompat.postVisualStateCallback(webView, 0L) {
             ready()
             webView.postInvalidate()
         }
     }
 
+    private fun visualStateCallbacks() = WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)
+
     /**
      * On every return from the background, nudges the WebView to redraw and records when its visual state was ready
-     * ([ReturnWatch]), after that frame.
+     * ([ReturnWatch]), after that frame. A return to a page that had presented is watched: [onResume] arms [checkStuck]
+     * until that visual state comes.
      */
     override fun onRestart() {
         super.onRestart()
-        val generation = watch.returned(SystemClock.elapsedRealtime())
-        val webView = bridge?.webView ?: return
+        val webView = bridge?.webView
+        val watched = webView != null && committed && visualStateCallbacks()
+        val generation = watch.returned(SystemClock.elapsedRealtime(), watched)
+        webView ?: return
         nudgeRedraw(webView) {
-            watch.visual(generation, SystemClock.elapsedRealtime())?.let { event -> webView.post { record(event) } }
+            val event = watch.visual(generation, SystemClock.elapsedRealtime()) ?: return@nudgeRedraw
+            main.removeCallbacks(stuckCheck)
+            webView.post { record(event) }
         }
+    }
+
+    /** While resumed, a watched return gets [STUCK_MS] for its visual state; leaving, pausing or a fresh resume resets it. */
+    override fun onResume() {
+        super.onResume()
+        main.removeCallbacks(stuckCheck)
+        if (watch.pending()) main.postDelayed(stuckCheck, STUCK_MS)
+    }
+
+    override fun onPause() {
+        main.removeCallbacks(stuckCheck)
+        super.onPause()
+    }
+
+    /**
+     * A return whose visual state is overdue: recreates the activity so a fresh WebView presents, unless it is finishing,
+     * already recreating, changing configuration or its WebView isn't shown, or the process recovered from a stuck
+     * return or a renderer death within [RENDERER_RETRY_WINDOW_MS]. Never finishes; records what it did.
+     */
+    private fun checkStuck() {
+        if (!watch.stuck()) return
+        val now = SystemClock.elapsedRealtime()
+        val webView = bridge?.webView
+        val recovered = listOfNotNull(rendererGoneAt, stuckRecreatedAt).any { now - it < RENDERER_RETRY_WINDOW_MS }
+        val then = if (!isFinishing && !recreating && !isChangingConfigurations && webView != null &&
+            webView.isAttachedToWindow && webView.isShown && !recovered
+        ) StuckThen.RECREATE else StuckThen.NONE
+        Log.i(LOG_TAG, "resume stuck then=${then.code}")
+        record(LaunchEvents.resumeStuck(then))
+        if (then == StuckThen.NONE) return
+        stuckRecreatedAt = now
+        recoveryPendingAt = now
+        recreateOnce()
+    }
+
+    /** Recreates this activity; a recreating activity never finishes or recreates again ([recover], [checkStuck]). */
+    private fun recreateOnce() {
+        recreating = true
+        ActivityCompat.recreate(this)
     }
 
     /** Redraws the WebView on every focus gain and records a return's first one. */
@@ -167,9 +229,12 @@ class MainActivity : BridgeActivity() {
         return super.dispatchTouchEvent(event)
     }
 
+    /** Ends the return; a recreate's stop is already said by its `resume_stuck` or `renderer_gone` and `destroy`. */
     override fun onStop() {
         super.onStop()
-        watch.stop(SystemClock.elapsedRealtime())?.let(::record)
+        main.removeCallbacks(stuckCheck)
+        val stop = watch.stop(SystemClock.elapsedRealtime())
+        if (!recreating) stop?.let(::record)
     }
 
     private fun recordAfterDispatch(event: String) {
@@ -180,8 +245,8 @@ class MainActivity : BridgeActivity() {
 
     /**
      * Replaces a WebView whose render process died or was killed by recreating the activity, so Ember never stays
-     * blank. A second death within [RENDERER_RETRY_WINDOW_MS] of the last one finishes the activity instead of looping,
-     * and an activity that is already finishing is left to finish.
+     * blank. A second renderer death within [RENDERER_RETRY_WINDOW_MS] of the last one finishes the activity instead of
+     * looping, and an activity that is already finishing or recreating is left to it.
      */
     private fun recover(webView: WebView, detail: RenderProcessGoneDetail?): Boolean {
         val now = SystemClock.elapsedRealtime()
@@ -190,15 +255,18 @@ class MainActivity : BridgeActivity() {
         val crashed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) detail?.didCrash() else null
         val priority = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) detail?.rendererPriorityAtExit() else null
         val then = when {
-            isFinishing -> RendererThen.NONE
+            isFinishing || recreating -> RendererThen.NONE
             again -> RendererThen.FINISH
             else -> RendererThen.RECREATE
         }
         Log.i(LOG_TAG, "renderer gone crashed=$crashed priorityAtExit=$priority then=${then.code}")
         record(LaunchEvents.rendererGone(crashed, priority, then))
         (webView.parent as? ViewGroup)?.removeView(webView)
-        if (isFinishing) return true
-        if (again) finish() else ActivityCompat.recreate(this)
+        when (then) {
+            RendererThen.RECREATE -> recreateOnce()
+            RendererThen.FINISH -> finish()
+            RendererThen.NONE -> Unit
+        }
         return true
     }
 
@@ -213,6 +281,8 @@ class MainActivity : BridgeActivity() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(stuckCheck)
+        if (isFinishing) recoveryPendingAt = null
         Log.i(LOG_TAG, "destroy finishing=$isFinishing changingConfigurations=$isChangingConfigurations")
         record(LaunchEvents.destroy(finishing = isFinishing, configChange = isChangingConfigurations))
         super.onDestroy()
@@ -270,6 +340,7 @@ class MainActivity : BridgeActivity() {
     companion object {
         internal const val ACTION_OPEN_MOMENT = "app.ember.habits.OPEN_MOMENT"
         internal const val RENDERER_RETRY_WINDOW_MS = 30_000L
+        internal const val STUCK_MS = 2_000L
         internal const val LOG_TAG = "EmberLaunch"
         private const val MAX_LOGGED_LENGTH = 120
 
@@ -278,6 +349,14 @@ class MainActivity : BridgeActivity() {
         /** When this process last saw Ember's renderer die, on the [SystemClock.elapsedRealtime] clock. */
         @VisibleForTesting
         internal var rendererGoneAt: Long? = null
+
+        /** When this process last recreated the activity for a stuck return, on the same clock. */
+        @VisibleForTesting
+        internal var stuckRecreatedAt: Long? = null
+
+        /** When a stuck return's recreate was asked for that no new activity has taken yet, on the same clock. */
+        @VisibleForTesting
+        internal var recoveryPendingAt: Long? = null
 
         private fun fromHistory(intent: Intent) = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
 
