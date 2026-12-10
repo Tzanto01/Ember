@@ -207,7 +207,7 @@ export const guides: Record<GuideScreen, Guide> = {
         answerKey: 'guide.habit.pictures.a',
         covers: [
           'web/src/components/habit-visuals/form/picture-field.tsx',
-          'web/src/components/habit-visuals/pictures/shared.tsx',
+          'web/src/components/habit-visuals/form/pill-slots-field.tsx',
           'web/src/lib/habit-visuals/keywords.ts',
         ],
       },
