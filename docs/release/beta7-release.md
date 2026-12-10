@@ -22,14 +22,16 @@ Owners:
 ## What this release changes on the server
 
 - **No migrations.** `src/Ember.Core/Data/Migrations` is unchanged since `02571f32` (newest is still `20261130090000_UseUuidIds`). The migrator in `tools/ember-release.sh` finds nothing to apply. CI's `migration-order` job passes trivially.
-- **API contract v1.37 and v1.38, both additive** (`docs/contracts/api-v1.md`): `POST /api/diagnostics` leaves out launch events it doesn't know instead of refusing the upload (v1.37), and knows six new return events (v1.38: `resume_focus`, `resume_touch`, `resume_stop`, `resume_recovered`, `resume_stuck`, `resume_web`). Nothing else in the API changed.
+- **API contract v1.37 and v1.38, both additive** (`docs/contracts/api-v1.md`): `POST /api/diagnostics` leaves out launch events it doesn't know instead of refusing the upload (v1.37), and knows six new return events (v1.38: `resume_focus`, `resume_touch`, `resume_stop`, `resume_recovered`, `resume_stuck`, `resume_web`). No other endpoint changed.
 - **ASP.NET Core 10.0.16** (packages and the .NET base images) for CVE-2026-136581 / GHSA-47j5-f64q-w7xc, a medium denial-of-service fix in ASP.NET Core. Nico chose to ship it with beta.7 rather than as a server-only hotfix.
+- **The bot** gets the .NET 10.0.16 runtime image, Discord.Net 3.19.1 to 3.20.2, and a gentler weekly recap text in Discord (`WeeklySummary.cs`, `Strings*.resx`). The Discord.Net bump is the riskiest bot change; 2.5 and 2.8 check the bot.
+- **Both API and bot** get the Npgsql EF Core provider 10.0.4 (was 10.0.3) and EF Core 10.0.16.
 - **Minimum versions stay** at `ANDROID_MIN_VERSION=0.10.0-beta.6` and `WEB_MIN_VERSION=0.10.0-beta.6`. No API change breaks a beta.6 or beta.6.1 client: the diagnostics changes only accept more, the web wire format is unchanged (`WIRE_VERSION` 2 in `web/src/sw-handlers.ts`), and the offline cache only gained an optional `routines` field that an older bundle ignores. Raising the Android minimum would put every beta.6.1 phone on the update screen for nothing.
 - **Lookout** needs no change: its ingest checks only the event grammar (`TicketIngest.Diagnostics.cs` in the Lookout repo), which the new events follow.
 
 ## Release order: API before APK
 
-Deploy the API, check it, then publish the APK. A beta.7 app sends the new return events in its technical report. A beta.6.1 server knows none of them and refuses the whole upload with 400, so "Send" would fail on every beta.7 phone until the API is deployed. The other way round is safe: a beta.6.1 app against the beta.7 API works exactly as before (the gate probes in 1.3 and 2.5 prove it).
+Deploy the API, check it, then publish the APK. A beta.7 app sends the new return events in its technical report. A beta.6.1 server knows none of them and refuses the whole upload with 400, so "Send" would fail on every beta.7 phone until the API is deployed. The other way round is safe: no endpoint a beta.6.1 app calls changed, and the gate probes in 1.3 and 2.5 show it still passes the version gate.
 
 The gate's old rule "publish the APK before or together with the server deploy" is for a release that raises the Android minimum. Beta.7 doesn't, so old apps reach the update through the banner, which checks on every return.
 
@@ -44,12 +46,17 @@ The gate's old rule "publish the APK before or together with the server deploy" 
   ```bash
   git -C ~/ember-autodeploy/src fetch -q https://github.com/Tzanto01/Ember.git v2/next && git -C ~/ember-autodeploy/src show <release SHA>:web/public/release-notes.json | jq -r '.[0] | .version, .date'
   ```
-  Expected: `0.10.0-beta.7`, then the release day. If production goes out on another day than `2026-12-10`, change the `date` on `v2/next` before Part 2 (it shows in "What's new").
+  Expected: `0.10.0-beta.7`, then the release day. If production goes out on another day than `2026-12-10`, change the `date` on `v2/next` before Part 1 (it shows in "What's new"). A change after Part 1 makes a new `<release SHA>`, and Part 1 runs again on it.
 - [ ] **Guide answers checked.** A reviewer read every guide answer against `02571f32..<release SHA>`, and the list is fixed (`AGENTS.md`, "In-app guide").
 - [ ] **Hosting dependencies live**, each in Hosting's batch on Nico's go, through the hosting thread (`personal/hosting/CLAUDE.md`, "Reaching this thread"):
-  - `fix/worker-cors-ember-client`: the fallback Worker's CORS preflight allows `X-Ember-Client`. Needed for gate step 7 and for the native "Application upgrade in progress" screen during any later deploy.
+  - `fix/worker-cors-ember-client`: the fallback Worker's CORS preflight allows `X-Ember-Client`. **Required before Part 2.** Without it the beta.7 app shows "Ember can't be reached" instead of "Application upgrade in progress" during a deploy, and the beta.7 release notes promise the latter.
   - `feat/ember-staging-downloads`: the staging `/download/` lane, `publish-ember-apk.sh --staging` and the staging maintenance preflight. Needed for gate steps 2 to 4.
   As of 10 December both branches were not merged into the hosting `main`. Without the staging lane, Part 1 can still run 1.1 to 1.5, and gate steps 2 to 4 wait.
+- [ ] **Ops container runtime.** `ops/Dockerfile` uses the floating `aspnet:10.0` image, and `ember-ops` is an ASP.NET Core server too. Check its runtime:
+  ```bash
+  docker exec ember-ops dotnet --list-runtimes | grep AspNetCore
+  ```
+  Below `10.0.16`, rebuild it from `~/ember-ops` with a fresh base image (Nico's go): `BUILD_SHA=$(git -C ~/ember-ops rev-parse --short HEAD) docker compose -f ~/ember-ops/ops/compose.yml build --pull && BUILD_SHA=$(git -C ~/ember-ops rev-parse --short HEAD) docker compose -f ~/ember-ops/ops/compose.yml up -d`, then the health check of `beta6-cutover.md` section 7.
 - [ ] **Privacy policy 3.14.** The policy describes the report's launch entries as "App-Starts". Beta.7 also records returns to the app and whether the screen showed something then (the in-app description already says so: `diagnostics.description`). Nico decides whether 3.14 needs a sentence before Part 2; a change goes through the legal process in `docs/legal/README.md`.
 
 ## Part 1: push test (staging)
@@ -72,11 +79,15 @@ Expected: `fast-forward`, and a plain push (never a force push). The staging aut
 
 ```bash
 short=$(git rev-parse --short <release SHA>)
-until [ "$(cat ~/ember-staging/DEPLOYED_SHA 2>/dev/null)" = "$short" ]; do sleep 30; grep -q "staging: FAILED $short" ~/ember-autodeploy/logs/autodeploy.log && break; done
+for i in $(seq 60); do
+  [ "$(cat ~/ember-staging/DEPLOYED_SHA 2>/dev/null)" = "$short" ] && break
+  grep -qE "staging: (FAILED|skip|checkout) $short" ~/ember-autodeploy/logs/autodeploy.log && break
+  sleep 30
+done
 tail -3 ~/ember-autodeploy/logs/autodeploy.log
 ```
 
-Expected: `staging: live <short SHA>`. On `staging: FAILED`, read `~/ember-autodeploy/logs/staging-<short SHA>.log`; the previous staging version keeps running.
+Expected: `staging: live <short SHA>` (the loop gives up after 30 minutes). On `staging: FAILED`, read `~/ember-autodeploy/logs/staging-<short SHA>.log`; the previous staging version keeps running. On `skip` (not a descendant of the live staging SHA) or `checkout ... failed`, stop and ask Nico.
 
 ### 1.3 Check the staging API
 
@@ -98,7 +109,9 @@ Expected:
 
 ### 1.4 Diagnostics on staging
 
-A synthetic upload with one new beta.7 event and one event no server knows, from the repo root of a checkout at `<release SHA>`:
+First check that staging sends nothing to Lookout, so the upload never becomes a ticket: `(cd ~/ember-staging && docker compose ps --services)` lists no `lookout-sender`. If it does, skip 1.4; CI's `DiagnosticsTests` cover the contract.
+
+Then a synthetic upload with one new beta.7 event and one event no server knows, from the repo root of a checkout at `<release SHA>`:
 
 ```bash
 now=$(date -u +%Y-%m-%dT%H:%M:00Z)
@@ -108,8 +121,7 @@ jq --arg at "$now" '.version = "0.10.0-beta.7" | .installation = "stagingProbe00
 | curl -sS -X POST -H 'Content-Type: application/json' -H 'X-Ember-Client: android/0.10.0-beta.7' --data-binary @- http://127.0.0.1:5081/api/diagnostics; echo
 ```
 
-Expected: `{"ref":"EMB-…","dropped":1}`. A 400 means staging still runs an API before v1.38.
-
+Expected: `{"ref":"EMB-…","dropped":1}`. `"dropped":2` means staging runs v1.37 without v1.38 (it drops `resume_web` too); a 400 means an API before v1.37.
 ### 1.5 Staging smoke
 
 Owner: Nico, or an agent with a synthetic staging account, in a browser on the staging origin (tailnet only, `hosting/README.md`, "Ember staging and auto-deploy"). Mail goes to staging's Mailpit.
@@ -177,6 +189,14 @@ tools/ember-release.sh <release SHA>
 
 Expected last line: `production live on <short SHA>`. The script checks `origin/main`, takes a dump into `~/backups/ember/`, runs the migrator (nothing to apply), then deploys. Its log is `~/ember-autodeploy/logs/production-<short SHA>.log`. If it fails, the previous version keeps running; give Nico the output.
 
+"production live" also prints when the fallback Worker's copy of the web app failed to sync. Check it:
+
+```bash
+grep 'production: fallback' ~/ember-autodeploy/logs/autodeploy.log | tail -1
+```
+
+Expected: `production: fallback app synced`. On `FAILED`, run `tools/sync-ember-fallback.sh` in `<hosting repo>` and expect `fallback app synced: assets/index-….js`.
+
 ### 2.5 Check the API
 
 ```bash
@@ -184,6 +204,7 @@ cat ~/ember/DEPLOYED_SHA
 curl -fsS http://127.0.0.1:5080/health; echo " rc=$?"
 docker exec ember-api-1 sh -c 'echo "$Ember__Android__MinVersion $Ember__Web__MinVersion"'
 docker exec ember-api-1 dotnet --list-runtimes | grep AspNetCore
+docker exec ember-ember-1 dotnet --list-runtimes | grep NETCore
 for c in android/0.10.0-beta.6.1 web/0.10.0-beta.6 web/0.10.0-beta.7 android/0.10.0-beta.5; do
   printf '%s ' "$c"; curl -s -o /dev/null -w '%{http_code}\n' -H "X-Ember-Client: $c" http://127.0.0.1:5080/api/habits
 done
@@ -191,7 +212,7 @@ done
 docker logs --tail 100 ember-ember-1 2>&1 | grep -iE 'error|exception' || echo "no errors in the bot's last 100 lines"
 ```
 
-Expected: `<short SHA>`, `rc=0`, `0.10.0-beta.6 0.10.0-beta.6`, `Microsoft.AspNetCore.App 10.0.16`, 401 for beta.6.1, beta.6 and beta.7, 426 for beta.5, `ember`, `api` and `lookout-sender` running, no bot errors. No diagnostics probe on production: an upload would become a Lookout ticket; 1.4 proved the contract.
+Expected: `<short SHA>`, `rc=0`, `0.10.0-beta.6 0.10.0-beta.6`, `Microsoft.AspNetCore.App 10.0.16`, `Microsoft.NETCore.App 10.0.16`, 401 for beta.6.1, beta.6 and beta.7, 426 for beta.5, `ember`, `api` and `lookout-sender` running, no bot errors. No diagnostics probe on production: an upload would become a Lookout ticket; 1.4 proved the contract.
 
 ### 2.6 Publish the APK
 
@@ -202,7 +223,7 @@ cd ~/Workspace/personal/hosting
 tools/publish-ember-apk.sh ~/ember-apk-staging/ember-beta-0.10.0-beta.7.apk
 ```
 
-Expected: `published app.ember.habits 0.10.0-beta.7 (15): https://beta.ember-glow.app/download/ember-beta-0.10.0-beta.7.apk, sha256 ..., <bytes> bytes`. It refuses a versionCode not above 14 and a bundle that doesn't name `https://beta.ember-glow.app`.
+Expected: `published app.ember.habits 0.10.0-beta.7 (15): https://beta.ember-glow.app/download/ember-beta-0.10.0-beta.7.apk, sha256 ..., <bytes> bytes`. It refuses a versionCode not above 14 and a bundle that doesn't name `https://beta.ember-glow.app`. If it fails only at its last step, the Worker deploy, `latest.json` is already published: run `tools/deploy-ember-fallback.sh` again, do not re-publish.
 
 ### 2.7 Gate Part 2
 
@@ -217,7 +238,7 @@ Owner: Nico, on `https://beta.ember-glow.app`.
 | Open the site, signed in | "What's new" shows beta.7; Today shows the campfire; a check-in works |
 | `/download` | "Version 0.10.0-beta.7", the size, and the APK's SHA-256 equal to 2.6 |
 | Beta.7 on the phone | Today loads; Settings, "Help right now", the technical report preview opens (no need to send) |
-| Discord | A reminder button still answers |
+| Discord | The bot shows online; `/habit list` answers; a reminder button still answers |
 
 ### 2.9 Ops checkout
 
@@ -236,8 +257,9 @@ Nico's go. Nothing to restore in the database: beta.7 adds no migration and stor
 1. **Server back to beta.6.1.** Run the shim from a clean clone of `02571f32` (`beta6-cutover.md` 6.2, with `<release SHA>` replaced by `02571f32`; `ember-release.sh` and the timer refuse a rollback), then:
    ```bash
    echo 02571f3 > ~/ember/DEPLOYED_SHA
+   cd ~/Workspace/personal/hosting && tools/sync-ember-fallback.sh
    ```
-   This also takes ASP.NET Core back to the version with the DoS issue; prefer a forward fix when the problem allows it.
+   Expected: `fallback app synced: assets/index-….js`, so the Worker's copy of the web app is beta.6.1's again. This also takes ASP.NET Core back to the version with the DoS issue; prefer a forward fix when the problem allows it.
 2. **The APK, only if it was published and is itself the problem.** The hosting thread copies `~/ember-cutover/latest-beta6.1.json` back to `latest.json` and `ember-beta-0.10.0-beta.6.1.apk` to the `ember-beta.apk` alias, then runs `tools/deploy-ember-fallback.sh` (as in `beta6-cutover.md` 10.2, step 7). Phones that installed beta.7 keep it: Android can't go down a versionCode.
 3. **Who is affected.** Beta.7 phones keep working against beta.6.1, except "Send" on the technical report, which the old API refuses (400) because of the new events. Browsers on the beta.7 bundle keep working (`web/0.10.0-beta.7` is above the minimum).
 4. **Verify.**
