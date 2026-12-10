@@ -172,7 +172,7 @@ public class DiagnosticsVocabularyTests
 
         ErrorsWithEvent(name).Should().BeEmpty();
         dropped.Should().Be(1);
-        known.Should().Equal(request.Launches!.Where(l => l != sent));
+        known.Should().Equal(request.Launches!.Where(l => l != sent).Select(l => l!));
     }
 }
 
