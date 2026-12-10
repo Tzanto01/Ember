@@ -254,6 +254,7 @@ export default function TodayPage() {
     const pending = pendingNote.current;
     if (pending?.id !== id) return;
     pendingNote.current = null;
+    if (!auth.me.get()?.offerHabitNote) return;
     openNote(pending, true);
   };
 
@@ -286,6 +287,7 @@ export default function TodayPage() {
     if (!checkIn) dropPendingNote(habit.id);
     const offeredBefore = noteOffer.current;
     const offer = checkIn && reaches ? ++noteOffer.current : null;
+    if (offer !== null) pendingNote.current = null;
     const refetching = queryClient.isFetching({ queryKey: todayKey }) > 0;
     await queryClient.cancelQueries({ queryKey: todayKey });
     updateHabit(habit.id, () => optimistic);
@@ -904,6 +906,7 @@ export default function TodayPage() {
                 )
               }
               onOffersOff={() => {
+                pendingNote.current = null;
                 setOffersOff(true);
                 setAnnouncement(t('habitNote.offersOff'));
               }}

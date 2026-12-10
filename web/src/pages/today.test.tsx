@@ -2455,6 +2455,34 @@ describe('TodayPage note offer after the reward', () => {
     expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
   });
 
+  it("drops an earlier habit's waiting offer once a later check-in starts, so one Don't ask again ends the offers", async () => {
+    const read: Habit = { ...habit, id: uid(3), name: 'Read' };
+    await load([habit, read]);
+
+    const walkButton = await checkButton();
+    await userEvent.click(walkButton);
+    (await f.next('PUT', day)).respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+
+    const readButton = screen.getByRole('button', { name: /^Check in Read for today/ });
+    await userEvent.click(readButton);
+    const readSave = await f.next('PUT', dayOf(3));
+    rewardEnds(walkButton);
+    noDialog();
+
+    readSave.respond(200, { ...read, today: doneHabit.today });
+    expect(await screen.findByText('Read: checked in for today.')).toBeInTheDocument();
+    rewardEnds(readButton);
+    const dialog = await screen.findByRole('dialog', { name: 'Read' });
+    await userEvent.click(within(dialog).getByRole('button', { name: "Don't ask again" }));
+    (await f.next('PATCH', '/api/me')).respond(200, { ...me, offerHabitNote: false });
+    await waitFor(noDialog);
+
+    rewardEnds(walkButton);
+    rewardEnds(readButton);
+    noDialog();
+  });
+
   it('opens the offered sheet when the routine holding the habit is collapsed (guard: its reward cannot end while hidden)', async () => {
     const member: Habit = { ...habit, name: 'Stretch' };
     const routine: Routine = {
