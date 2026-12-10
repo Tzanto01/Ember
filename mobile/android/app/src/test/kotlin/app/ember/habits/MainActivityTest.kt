@@ -627,6 +627,18 @@ class MainActivityTest {
 
     @Test
     @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
+    fun aRendererDeathDuringAReturnRecreatesWithoutRecordingTheReturnsStop() {
+        val app = start(launcher()).start().resume().visible().present()
+        app.leaveAndReturn()
+
+        assertTrue(app.rendererGone())
+
+        assertEquals(1, events().count { it.startsWith("renderer_gone") })
+        assertTrue(events().toString(), events().none { it.startsWith("resume_stop") })
+    }
+
+    @Test
+    @Config(shadows = [NoServiceWorkers::class, VisualStateWebView::class])
     fun aStuckReturnWithinThirtySecondsOfARendererRecoveryRecordsNoneAndKeepsItsActivity() {
         val app = start(launcher()).start().resume().visible()
         assertTrue(app.rendererGone())
