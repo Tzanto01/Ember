@@ -60,8 +60,7 @@ internal static class HabitEndpoints
             }
         }
 
-        [JsonIgnore]
-        public bool TimeSent { get; private init; }
+        internal bool TimeSent { get; private init; }
 
         /// <summary>
         /// The slots of a request in Core types, a missing name or note as empty, with whether some slot sent a time (the shape of a
