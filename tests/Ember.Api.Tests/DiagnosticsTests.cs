@@ -111,6 +111,37 @@ public class DiagnosticsVocabularyTests
     [InlineData("resume_visual")]
     public void The_presentation_events_are_accepted(string name) => ErrorsWithEvent(name).Should().BeEmpty();
 
+    /// <summary>The same literal strings as the app's builders produce in <c>LaunchEventsTest.theResumeEventsHaveTheApisKeyOrder</c>.</summary>
+    [Theory]
+    [InlineData("resume_focus ms=40")]
+    [InlineData("resume_touch ms=1200")]
+    [InlineData("resume_stop ms=60000")]
+    [InlineData("resume_stuck then=recreate")]
+    [InlineData("resume_stuck then=none")]
+    [InlineData("resume_recovered ms=850")]
+    [InlineData("resume_web ms=120 frame=true main=filled visible=true")]
+    [InlineData("resume_web ms=1000 frame=false main=none visible=false")]
+    [InlineData("resume_web frame=true main=empty")]
+    public void The_resume_events_are_kept(string name)
+    {
+        var request = JsonSerializer.Deserialize<DiagnosticsRequest>(DiagnosticsFixtures.Read("request.json"), JsonSerializerOptions.Web)!;
+        var launches = request.Launches!.ToArray();
+        launches[0] = launches[0]! with { Event = name };
+
+        ErrorsWithEvent(name).Should().BeEmpty();
+        DiagnosticsValidation.KnownLaunches(launches).Dropped.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("resume_stuck then=finish")]
+    [InlineData("resume_web main=/today")]
+    [InlineData("resume_web main=x")]
+    [InlineData("resume_web visible=true ms=1")]
+    [InlineData("resume_web ms=1 frame=yes")]
+    [InlineData("resume_recovered ms=-5")]
+    public void Resume_events_with_a_bad_value_or_key_order_are_refused(string name)
+        => ErrorsWithEvent(name).Should().ContainKey("launches[0].event");
+
     [Theory]
     [InlineData("first_touch ms=31.5")]
     [InlineData("visual_state ms=1234567890")]
