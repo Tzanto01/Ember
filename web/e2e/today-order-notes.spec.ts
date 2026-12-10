@@ -146,6 +146,26 @@ test('a habit note is written from the row menu, read again in the sheet and in 
   await expect(card.getByRole('button', { name: 'Edit note' })).toBeVisible();
 });
 
+test('"Don\'t ask again" on the note offer turns the Settings switch off for the account', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await createWebUser(page);
+  await createHabit(page, 'Stretch');
+  await page.goto('/settings/habits');
+  const offer = page.getByRole('switch', { name: 'Offer a note after check-in' });
+  await offer.click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.goto('/today');
+
+  await page.getByRole('button', { name: 'Check in Stretch for today' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Stretch' });
+  await sheet.getByRole('button', { name: "Don't ask again" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('Okay, no more note offers.', { exact: false })).toBeVisible();
+
+  await page.goto('/settings/habits');
+  await expect(page.getByRole('switch', { name: 'Offer a note after check-in' })).not.toBeChecked();
+});
+
 test('with the private journal on, a habit note is stored encrypted with no plaintext', async ({ page }) => {
   await createWebUser(page);
   await createHabit(page, 'Stretch');

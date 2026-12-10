@@ -1015,6 +1015,8 @@
   "habitNote.save": "Save note",
   "habitNote.saving": "Saving…",
   "habitNote.notNow": "Not now",
+  "habitNote.dontAsk": "Don't ask again",
+  "habitNote.offersOff": "Okay, no more note offers. You can turn “Offer a note after check-in” back on in Settings.",
   "habitNote.close": "Close",
   "habitNote.earlier": "Earlier notes on {{name}}",
   "habitNote.loadFailed": "Your notes didn't load",

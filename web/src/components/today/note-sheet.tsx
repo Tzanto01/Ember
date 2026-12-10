@@ -13,9 +13,9 @@ import { maxHabitNote } from '@/lib/journal/journal';
 import { JournalLockedError } from '@/lib/journal/types';
 import { addDays, formatDate } from '@/lib/local-date';
 import type { LocalDateString } from '@/lib/models';
-import { asApiError } from '@/lib/problem';
+import { asApiError, problemToMessage } from '@/lib/problem';
 import { journalKey } from '@/lib/query-keys';
-import { auth } from '@/lib/services';
+import { api, auth } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
@@ -37,15 +37,20 @@ export interface NoteSheetProps {
   date: LocalDateString;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Opened right after a check-in ("Offer a note after check-in"): adds the gentle "you can skip this" line. */
+  /**
+   * Opened right after a check-in ("Offer a note after check-in"): adds the gentle "you can skip this" line and
+   * "Don't ask again", which turns that setting off.
+   */
   afterCheckIn?: boolean;
   /** Called after the note was saved (`saved: true`) or deleted. */
   onSaved?: (saved: boolean) => void;
+  /** Called after "Don't ask again" turned note offers off, just before the sheet closes. */
+  onOffersOff?: () => void;
 }
 
 /**
- * The short note on one habit's day: up to 280 characters with a counter, "Save note" and "Not now", and the habit's
- * earlier notes. Online only; when the save fails the text stays. Encrypted like day notes while the private journal
+ * The short note on one habit's day: up to 280 characters with a counter, "Save note" and "Not now" (after a check-in
+ * also "Don't ask again"), and the habit's earlier notes. Online only; when the save fails the text stays. Encrypted like day notes while the private journal
  * is on; while it is locked on this device the sheet says so and shows nothing. Mount it with a new `key` each time it
  * opens so it starts from the stored note.
  */
@@ -56,13 +61,14 @@ export function NoteSheet({
   onOpenChange,
   afterCheckIn = false,
   onSaved,
+  onOffersOff,
 }: NoteSheetProps) {
   const { t } = useTranslation();
   const journal = useJournal();
   const state = useStore(journal.state);
   const changed = useStore(journal.changed);
   const [draft, setDraft] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'note' | 'offers' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const query = useQuery({
     queryKey: [...habitNotesKey(habit.id, date), changed],
@@ -89,7 +95,7 @@ export function NoteSheet({
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (busy || !canSave) return;
-    setBusy(true);
+    setBusy('note');
     setProblem(null);
     try {
       await journal.saveHabitNote(habit.id, date, text);
@@ -100,7 +106,23 @@ export function NoteSheet({
         setProblem(error.message);
       else if (!asApiError(error).handled) setProblem(t('habitNote.saveFailed'));
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function stopOffers(): Promise<void> {
+    if (busy) return;
+    setBusy('offers');
+    setProblem(null);
+    try {
+      auth.setMe(await api.updateMe({ offerHabitNote: false }));
+      onOffersOff?.();
+      onOpenChange(false);
+    } catch (error) {
+      const apiError = asApiError(error);
+      if (!apiError.handled) setProblem(problemToMessage(apiError).message);
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -118,7 +140,7 @@ export function NoteSheet({
                 : formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}
             </Dialog.Description>
           </div>
-          <SheetClose label={t('habitNote.close')} aria-disabled={busy || undefined} />
+          <SheetClose label={t('habitNote.close')} aria-disabled={!!busy || undefined} />
         </div>
         {locked ? (
           <JournalLocked>{t('habitNote.locked')}</JournalLocked>
@@ -167,9 +189,9 @@ export function NoteSheet({
                 type="submit"
                 block
                 className="sm:w-auto"
-                busy={busy}
+                busy={busy === 'note'}
                 busyLabel={t('habitNote.saving')}
-                aria-disabled={!canSave || undefined}
+                aria-disabled={!canSave || !!busy || undefined}
               >
                 {t('habitNote.save')}
               </BusyButton>
@@ -179,11 +201,25 @@ export function NoteSheet({
                   variant="ghost"
                   block
                   className="sm:w-auto"
-                  aria-disabled={busy || undefined}
+                  aria-disabled={!!busy || undefined}
                 >
                   {t('habitNote.notNow')}
                 </Button>
               </Dialog.Close>
+              {afterCheckIn && (
+                <BusyButton
+                  type="button"
+                  variant="ghost"
+                  block
+                  className="text-muted-foreground sm:mr-auto sm:w-auto"
+                  busy={busy === 'offers'}
+                  busyLabel={t('habitNote.saving')}
+                  aria-disabled={!!busy || undefined}
+                  onClick={() => void stopOffers()}
+                >
+                  {t('habitNote.dontAsk')}
+                </BusyButton>
+              )}
             </div>
             {earlier.length > 0 && (
               <section

@@ -149,6 +149,7 @@ export default function TodayPage() {
   const [rewards, setRewards] = useState<ReadonlyMap<string, RewardKeyword>>(new Map());
   const [lowDayBusy, setLowDayBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [offersOff, setOffersOff] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const openHabit = searchParams.get('habit');
@@ -280,6 +281,7 @@ export default function TodayPage() {
     const optimistic = withDayEdit(habit, edit, data.lowDayToday === true);
     mark(habit.id, true);
     setProblem(null);
+    setOffersOff(false);
     setReward(habit.id, checkIn ? readReward(reduceMotion) : null);
     if (!checkIn) dropPendingNote(habit.id);
     const offeredBefore = noteOffer.current;
@@ -654,6 +656,11 @@ export default function TodayPage() {
           <p>{problem.message}</p>
         </Notice>
       )}
+      {offersOff && (
+        <Notice tone="info">
+          <p>{t('habitNote.offersOff')}</p>
+        </Notice>
+      )}
       <DeviceNotices />
       <WhatsNewCard />
       <TipSlot
@@ -896,6 +903,7 @@ export default function TodayPage() {
                   t(saved ? 'habitNote.saved' : 'habitNote.deleted', { name: note.habit.name }),
                 )
               }
+              onOffersOff={() => setOffersOff(true)}
             />
           )}
           {data.lowDayToday === false && (
