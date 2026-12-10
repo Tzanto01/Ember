@@ -18,8 +18,8 @@ android {
         applicationId "app.ember.habits"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode((project.findProperty('emberVersionCode') ?: '13') as int)
-        versionName(project.findProperty('emberVersionName') ?: '0.10.0-beta.6')
+        versionCode((project.findProperty('emberVersionCode') ?: '15') as int)
+        versionName(project.findProperty('emberVersionName') ?: '0.10.0-beta.7')
     }
     androidResources {
         // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
