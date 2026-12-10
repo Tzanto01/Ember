@@ -27,6 +27,7 @@ Owners:
 - **The bot** gets the .NET 10.0.16 runtime image, Discord.Net 3.19.1 to 3.20.2, and a gentler weekly recap text in Discord (`WeeklySummary.cs`, `Strings*.resx`). The Discord.Net bump is the riskiest bot change; 2.5 and 2.8 check the bot.
 - **Both API and bot** get the Npgsql EF Core provider 10.0.4 (was 10.0.3) and EF Core 10.0.16.
 - **Minimum versions stay** at `ANDROID_MIN_VERSION=0.10.0-beta.6` and `WEB_MIN_VERSION=0.10.0-beta.6`. No API change breaks a beta.6 or beta.6.1 client: the diagnostics changes only accept more, the web wire format is unchanged (`WIRE_VERSION` 2 in `web/src/sw-handlers.ts`), and the offline cache only gained an optional `routines` field that an older bundle ignores. Raising the Android minimum would put every beta.6.1 phone on the update screen for nothing.
+- **The fallback Worker** adds `reason` and `minutes` to its maintenance answer and serves `/_ops/updating` (2.0). The app tells an update, a server that is down and an offline device apart from it.
 - **Lookout** needs no change: its ingest checks only the event grammar (`TicketIngest.Diagnostics.cs` in the Lookout repo), which the new events follow.
 
 ## Release order: API before APK
@@ -145,7 +146,16 @@ Staging only, and nothing to restore: there is no migration. Fix forward on `v2/
 
 ## Part 2: production (after Nico's go)
 
-Go needed for: the merge to `main`, the deploy, the APK build with the beta key, and the APK publish. Part 1 has passed.
+Go needed for: the fallback Worker deploy, the merge to `main`, the deploy, the APK build with the beta key, and the APK publish. Part 1 has passed.
+
+### 2.0 Deploy the fallback Worker
+
+Owner: the hosting thread, under Nico's production go (one approval, part of this go). It runs before any API, migration or APK step, so the release's own autodeploy can already set the update flag.
+
+1. Hosting deploys the updated fallback Worker with Hosting's deploy script. While the origin is down, it answers `/api/*` with a `reason` (`updating` with `minutes`, or `unreachable`; `docs/contracts/api-v1.md`, "Fallback answer"), and it serves `/_ops/updating`.
+2. Hosting checks the flag with `GET /_ops/updating`.
+
+Expected: `{"updating":false}`. On anything else, stop before 2.1 and give Nico the output. Beta.7 also works with the old Worker: a maintenance answer without `reason` reads as an update.
 
 ### 2.1 Save the current manifest
 
