@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import legalStamps from '@/lib/legal-stamps.json';
 import { dismissedNotices, dismissNotice } from '@/lib/notices';
-import { auth } from '@/lib/services';
+import { auth, localMode } from '@/lib/services';
 import { useStore } from '@/lib/store';
 
 /** The dismissed-notice id of the privacy policy with this `**Stand:**` date, so every new Stand shows the notice once. */
@@ -17,15 +17,16 @@ export function policyNoticeId(stand: string): string {
 export const currentPolicyNoticeId = policyNoticeId(legalStamps['datenschutzerklaerung.md'].stand);
 
 /**
- * "We updated the privacy policy" for a signed-in account whose consent is current, until "Okay" hides it on this
+ * "We updated the privacy policy" for a signed-in account (never in no-account mode) whose consent is current, until "Okay" hides it on this
  * device for the policy's current Stand. Agreeing on the consent page marks it seen, so a fresh consent skips it.
  * Asks for nothing: the consent step stays tied to the server's consent policy version.
  */
 export function PolicyUpdateNotice() {
   const { t } = useTranslation();
+  const account = useStore(localMode.mode) === 'account';
   const consent = useStore(auth.me)?.consent;
   const seen = useStore(dismissedNotices).includes(currentPolicyNoticeId);
-  if (seen || !consent?.given || consent.policyVersion !== consent.currentPolicyVersion)
+  if (!account || seen || !consent?.given || consent.policyVersion !== consent.currentPolicyVersion)
     return null;
 
   function okay(): void {

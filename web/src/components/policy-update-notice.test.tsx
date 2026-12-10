@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dismissedNotices } from '@/lib/notices';
-import { auth } from '@/lib/services';
+import { devicePolicyVersion } from '@/lib/local/backend';
+import { auth, localMode } from '@/lib/services';
 import { type FetchMock, me, mockFetch } from '@/test/test-support';
 import { AppShell } from './app-shell';
 import { currentPolicyNoticeId, policyNoticeId } from './policy-update-notice';
@@ -34,6 +35,7 @@ describe('PolicyUpdateNotice', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     auth.clearSession();
+    localMode.mode.set('account');
     dismissedNotices.set([]);
     localStorage.removeItem('ember.dismissedNotices');
   });
@@ -67,7 +69,7 @@ describe('PolicyUpdateNotice', () => {
   });
 
   it.each([
-    ['signed out or without an account', null],
+    ['a signed-out visitor', null],
     [
       'an account that never agreed',
       { ...me, consent: { ...me.consent, given: false, policyVersion: null } },
@@ -78,6 +80,22 @@ describe('PolicyUpdateNotice', () => {
     ],
   ])('stays away for %s', async (_, user) => {
     if (user) auth.setMe(user);
+    renderShell();
+
+    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.queryByText(updated)).toBeNull();
+  });
+
+  it('stays away in no-account mode, whose device profile counts as agreed', async () => {
+    localMode.mode.set('local');
+    auth.setMe({
+      ...me,
+      consent: {
+        ...me.consent,
+        policyVersion: devicePolicyVersion,
+        currentPolicyVersion: devicePolicyVersion,
+      },
+    });
     renderShell();
 
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
