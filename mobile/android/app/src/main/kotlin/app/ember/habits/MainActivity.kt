@@ -48,7 +48,7 @@ class MainActivity : BridgeActivity() {
     private var touched = false
     private var recreating = false
     private var recoveringSince: Long? = null
-    private val main = Handler(Looper.getMainLooper())
+    private val handler = Handler(Looper.getMainLooper())
     private val stuckCheck = Runnable(::checkStuck)
     private val launches by lazy { RecordFile.launches(applicationContext) }
 
@@ -166,7 +166,7 @@ class MainActivity : BridgeActivity() {
         webView ?: return
         nudgeRedraw(webView) {
             val event = watch.visual(generation, SystemClock.elapsedRealtime()) ?: return@nudgeRedraw
-            main.removeCallbacks(stuckCheck)
+            handler.removeCallbacks(stuckCheck)
             webView.post { record(event) }
         }
     }
@@ -174,12 +174,12 @@ class MainActivity : BridgeActivity() {
     /** While resumed, a watched return gets [STUCK_MS] for its visual state; leaving, pausing or a fresh resume resets it. */
     override fun onResume() {
         super.onResume()
-        main.removeCallbacks(stuckCheck)
-        if (watch.pending()) main.postDelayed(stuckCheck, STUCK_MS)
+        handler.removeCallbacks(stuckCheck)
+        if (watch.pending()) handler.postDelayed(stuckCheck, STUCK_MS)
     }
 
     override fun onPause() {
-        main.removeCallbacks(stuckCheck)
+        handler.removeCallbacks(stuckCheck)
         super.onPause()
     }
 
@@ -238,7 +238,7 @@ class MainActivity : BridgeActivity() {
     /** Ends the return; a recreate's stop is already said by its `resume_stuck` or `renderer_gone` and `destroy`. */
     override fun onStop() {
         super.onStop()
-        main.removeCallbacks(stuckCheck)
+        handler.removeCallbacks(stuckCheck)
         val stop = watch.stop(SystemClock.elapsedRealtime())
         if (!recreating) stop?.let(::record)
     }
@@ -287,7 +287,7 @@ class MainActivity : BridgeActivity() {
     }
 
     override fun onDestroy() {
-        main.removeCallbacks(stuckCheck)
+        handler.removeCallbacks(stuckCheck)
         if (isFinishing) recoveryPendingAt = null
         Log.i(LOG_TAG, "destroy finishing=$isFinishing changingConfigurations=$isChangingConfigurations")
         record(LaunchEvents.destroy(finishing = isFinishing, configChange = isChangingConfigurations))
