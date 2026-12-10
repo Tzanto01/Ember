@@ -2144,6 +2144,16 @@ describe('TodayPage while Ember is being upgraded', () => {
     expect(screen.getByRole('button', { name: 'Check in Walk for today' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: down })).toBeNull();
   });
+
+  it('shows "Your habits didn\'t load" instead of waiting when loading fails without a server answer', async () => {
+    renderToday();
+    await flush();
+    await serve((url) => (url === '/api/habits' ? { status: 200, body: {}, headers: {} } : healthy(url)));
+
+    expect(screen.getByText("Your habits didn't load")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: "The Ember server can't be reached right now" })).toBeNull();
+  });
 });
 
 describe('TodayPage moment door', () => {

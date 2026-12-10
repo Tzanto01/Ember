@@ -47,7 +47,7 @@ import {
   type LocalDateString,
   type Routine,
 } from '@/lib/models';
-import { type ApiError, asApiError, problemToMessage, unreachableKind } from '@/lib/problem';
+import { ApiError, asApiError, problemToMessage, unreachableKind } from '@/lib/problem';
 import { routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { loadFreshMe } from '@/components/today/fresh-me';
 import { api, auth, deviceSync } from '@/lib/services';
@@ -115,13 +115,13 @@ export default function TodayPage() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: todayKey, queryFn: loadToday, structuralSharing: false });
   const { data, refetch } = query;
-  const loadError = query.error ? asApiError(query.error) : null;
+  const loadError = query.error instanceof ApiError ? query.error : null;
   const [heldWait, setHeldWait] = useState<{ error: ApiError; wait: ServerWait } | null>(null);
   const loadKind = loadError && unreachableKind(loadError);
   const waiting = data
     ? null
-    : loadError
-      ? loadKind === 'updating' || loadKind === 'unreachable'
+    : query.error
+      ? loadError && (loadKind === 'updating' || loadKind === 'unreachable')
         ? { error: loadError, wait: loadKind }
         : null
       : heldWait;
