@@ -101,7 +101,13 @@ for (const { code, locale, strings } of languages) {
         await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
         const nav = page.getByRole('navigation', { name: tr('nav.main') });
         await nav.getByRole('link', { name: tr('nav.history') }).click();
+        await expect(
+          page.getByRole('heading', { level: 1, name: tr('history.title'), exact: true }),
+        ).toBeVisible();
         await nav.getByRole('link', { name: tr('nav.today') }).click();
+        await expect(
+          page.getByRole('heading', { level: 1, name: tr('today.title'), exact: true }),
+        ).toBeVisible();
         await expect(offline).toBeVisible();
         expect(
           await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight),
