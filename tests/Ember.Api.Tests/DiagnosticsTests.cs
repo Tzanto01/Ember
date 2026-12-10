@@ -160,6 +160,7 @@ public class DiagnosticsVocabularyTests
     [InlineData("first_touch x=123 ms=3100")]
     [InlineData("resume_visual ms=450 x=1")]
     [InlineData("resume_visual x=-1:2.b")]
+    [InlineData("launch cold=true cold=false x=1")]
     public void An_event_in_the_grammar_with_a_name_or_key_this_server_does_not_know_is_valid_and_left_out(string name)
     {
         var request = JsonSerializer.Deserialize<DiagnosticsRequest>(DiagnosticsFixtures.Read("request.json"), JsonSerializerOptions.Web)!;

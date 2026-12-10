@@ -203,8 +203,8 @@ internal static partial class DiagnosticsValidation
 
     /// <summary>
     /// <see cref="EventClass.Invalid"/> outside the event grammar, <see cref="EventClass.Unknown"/> for a name or a key this server
-    /// doesn't have, <see cref="EventClass.Invalid"/> for a bad value, a repeated key or keys out of order, else
-    /// <see cref="EventClass.Known"/>.
+    /// doesn't have (whatever else the event carries: it only leaves data out), <see cref="EventClass.Invalid"/> for a bad value, a
+    /// repeated key or keys out of order, else <see cref="EventClass.Known"/>.
     /// </summary>
     private static EventClass Classify(string text)
     {
