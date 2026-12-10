@@ -36,7 +36,7 @@ describe('AppShell', () => {
     (await f.next('POST', '/api/auth/logout')).respond(503);
 
     expect(
-      await screen.findByText("Ember couldn't sign you out. Check your connection and try again."),
+      await screen.findByText("Ember couldn't sign you out. Please try again."),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();

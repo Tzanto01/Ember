@@ -3,7 +3,7 @@ import { env } from './env';
 import type { LocalDateString, Me } from './models';
 import type { AppMode } from './local/types';
 import { queryString } from './navigation';
-import { ApiError, asApiError } from './problem';
+import { ApiError, asApiError, unreachableKind } from './problem';
 import { auth, localMode } from './services';
 import type { Store } from './store';
 
@@ -63,8 +63,9 @@ export function rememberedMe(now = new Date()): Me | null {
 
 /**
  * Signed-in route guard for `url` (path plus query): null lets the user through (loads `me` once).
- * Signed out → `/login?returnUrl=…` (forgetting the {@link rememberedMe}); API unreachable → the same with
- * `reason=offline`, or `reason=maintenance` while the maintenance fallback answers. While consent is withdrawn (export-only), Today, History, Habits, Routines and Moments go to
+ * Signed out → `/login?returnUrl=…` (forgetting the {@link rememberedMe}); `me` failing → the same with a `reason`:
+ * `offline` while the device is offline, `maintenance` while Ember is updating, else `unreachable` (see
+ * {@link unreachableKind}). While consent is withdrawn (export-only), Today, History, Habits, Routines and Moments go to
  * `/consent`. Offers the consent step
  * once per app session when consent is missing, which also covers the return from Discord sign-in. While device
  * data waits for the account (mode `upgrading`), sends the user to `/keep-data` (after the consent step).
@@ -106,7 +107,8 @@ export async function signedIn(
     }
     const cached = !env.native && unreachable ? (session.me.get() ?? rememberedMe()) : null;
     if (!cached) {
-      const reason = apiError.maintenance ? 'maintenance' : 'offline';
+      const kind = unreachableKind(apiError);
+      const reason = kind === 'updating' ? 'maintenance' : (kind ?? 'unreachable');
       return `/login?${queryString({ returnUrl: url, reason })}`;
     }
     session.me.set(cached);

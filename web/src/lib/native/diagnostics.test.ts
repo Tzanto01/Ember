@@ -103,12 +103,28 @@ describe('sendDiagnostics', () => {
     await expect(sent).rejects.toEqual(new DiagnosticsError(kind as DiagnosticsError['kind']));
   });
 
-  it('turns a network failure into an unreachable failure', async () => {
+  it('turns a network failure into an unreachable failure, or an offline one while the device is offline', async () => {
     const fetch = mockFetch();
 
     const sent = sendDiagnostics(device);
     (await fetch.next('POST', '/api/diagnostics')).fail();
-
     await expect(sent).rejects.toMatchObject({ kind: 'unreachable' });
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const offline = sendDiagnostics(device);
+    (await fetch.next('POST', '/api/diagnostics')).fail();
+    await expect(offline).rejects.toMatchObject({ kind: 'offline' });
+  });
+
+  it("turns the maintenance fallback's 503 into an updating or unreachable failure by its reason, not a busy one", async () => {
+    const fetch = mockFetch();
+
+    const updating = sendDiagnostics(device);
+    (await fetch.next('POST', '/api/diagnostics')).respond(503, { type: 'maintenance', status: 503, reason: 'updating', minutes: 3 });
+    await expect(updating).rejects.toMatchObject({ kind: 'updating' });
+
+    const down = sendDiagnostics(device);
+    (await fetch.next('POST', '/api/diagnostics')).respond(503, { type: 'maintenance', status: 503, reason: 'unreachable' });
+    await expect(down).rejects.toMatchObject({ kind: 'unreachable' });
   });
 });

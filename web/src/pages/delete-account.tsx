@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
 import { PageHeader } from '@/components/page-header';
 import { DeleteCard } from '@/components/settings/delete-card';
+import { SupportEmailLink } from '@/components/support-email';
 import {
   SettingsStatusProvider,
   useSettingsStatusState,
@@ -17,7 +18,6 @@ import { deleteAccountPath } from '@/lib/return-url';
 import { auth, localMode } from '@/lib/services';
 import { useStore } from '@/lib/store';
 
-const supportEmail = 'contact@nicowoellnitz.de';
 const list = 'flex list-outside flex-col gap-2 pl-5 [overflow-wrap:anywhere]';
 const heading = 'text-[1.375rem]';
 const stays = ['backups', 'logs', 'feedback', 'anonymous', 'emails', 'devices', 'discord'] as const;
@@ -55,13 +55,7 @@ function SignedOut() {
           </li>
           <li>{t('deleteAccount.stuck.discord', { button: t(env.native ? 'auth.discordContinue' : 'login.discord') })}</li>
           <li>
-            {t('deleteAccount.stuck.contact')}{' '}
-            <a
-              href={`mailto:${supportEmail}`}
-              className="inline-flex min-h-[44px] items-center font-medium text-primary underline underline-offset-4"
-            >
-              {supportEmail}
-            </a>
+            {t('deleteAccount.stuck.contact')} <SupportEmailLink />
           </li>
         </ul>
       </section>

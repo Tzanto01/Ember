@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { toApiError } from '@/lib/problem';
 import { http } from '@/lib/services';
 import { updateReady } from '@/lib/startup';
 import { UpdateToast } from './update-toast';
@@ -12,6 +13,7 @@ describe('UpdateToast', () => {
   afterEach(() => {
     updateReady.set(null);
     http.offlineData.set(false);
+    http.offlineError.set(null);
   });
 
   it('offers a reload when a new version waits, and can be dismissed', async () => {
@@ -50,11 +52,33 @@ describe('UpdateToast', () => {
     expect(stack()).toBe('');
   });
 
-  it('says the habits on screen come from this device while offline', () => {
+  it("says the habits on screen come from this device, because the device is offline, Ember is updating or the server can't be reached", () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     render(<UpdateToast />);
 
     act(() => http.offlineData.set(true));
-    expect(screen.getByRole('status')).toHaveTextContent("You're offline, so this is what Ember saved on this device.");
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "You're offline, so this is what Ember saved on this device.",
+    );
+
+    online.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Ember can't reach its server right now, so this is what it saved on this device.",
+    );
+    expect(screen.getByRole('status')).not.toHaveTextContent(/offline/);
+
+    act(() => http.offlineError.set(toApiError(503, { type: 'maintenance', reason: 'updating' })));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Ember is updating right now, so this is what it saved on this device.',
+    );
+
+    act(() =>
+      http.offlineError.set(toApiError(503, { type: 'maintenance', reason: 'unreachable' })),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent("Ember can't reach its server right now");
 
     act(() => http.offlineData.set(false));
     expect(screen.queryByRole('status')).toBeNull();

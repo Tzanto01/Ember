@@ -1,7 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '@/lib/env';
-import { UpgradeInProgress } from './upgrade-in-progress';
+import { toApiError } from '@/lib/problem';
+import { type ServerWait, UpgradeInProgress } from './upgrade-in-progress';
 
 const native = vi.hoisted(() => ({ resume: null as (() => void) | null, listening: new Set<() => void>() }));
 
@@ -51,12 +52,27 @@ describe('UpgradeInProgress', () => {
     Reflect.deleteProperty(document, 'visibilityState');
   });
 
-  function show(options: { retry?: () => Promise<unknown>; seconds?: () => number | null; withHeading?: boolean } = {}) {
+  function fallback(seconds: number | null, body: object = { reason: 'updating' }) {
+    const headers = new Headers({ 'X-Ember-Fallback': '1', ...(seconds === null ? {} : { 'Retry-After': String(seconds) }) });
+    return toApiError(503, { type: 'maintenance', status: 503, ...body }, headers);
+  }
+
+  function show(
+    options: {
+      retry?: () => Promise<unknown>;
+      seconds?: () => number | null;
+      wait?: ServerWait;
+      body?: object;
+      withHeading?: boolean;
+    } = {},
+  ) {
     const retry = options.retry ?? vi.fn(async () => undefined);
+    const seconds = options.seconds ?? (() => null);
     const view = render(
       <UpgradeInProgress
+        wait={options.wait ?? 'updating'}
         retry={retry}
-        retryAfterSeconds={options.seconds ?? (() => null)}
+        error={() => fallback(seconds(), options.body)}
         withHeading={options.withHeading}
       />,
     );
@@ -64,18 +80,51 @@ describe('UpgradeInProgress', () => {
   }
 
   it('shows a status for screen readers and no buttons, with the heading and body only when asked', () => {
-    const { unmount } = show({ withHeading: true });
+    const { unmount } = show({ withHeading: true, body: { reason: 'updating', minutes: 3 } });
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
-    expect(screen.getByText('Ember carries on by itself as soon as the upgrade is done. Your habits are safe.')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for Ember to finish the upgrade');
+    expect(screen.getByRole('heading', { level: 2, name: 'Ember is updating' })).toBeInTheDocument();
+    expect(screen.getByText("Please be patient, it's usually back within 3 minutes.")).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for the update to finish. Your habits are safe.');
     expect(screen.queryByRole('button')).toBeNull();
     unmount();
 
     show();
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(screen.queryByText(/Your habits are safe/)).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for Ember to finish the upgrade');
+    expect(screen.queryByText(/Please be patient/)).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for the update to finish');
+  });
+
+  it('names one minute in the singular, and drops the number when an older fallback sent none', () => {
+    const { unmount } = show({ withHeading: true, body: { reason: 'updating', minutes: 1 } });
+    expect(screen.getByText("Please be patient, it's usually back within 1 minute.")).toBeInTheDocument();
+    unmount();
+
+    show({ withHeading: true, body: {} });
+    expect(screen.getByRole('heading', { level: 2, name: 'Ember is updating' })).toBeInTheDocument();
+    expect(screen.getByText("Please be patient, it's usually back soon.")).toBeInTheDocument();
+  });
+
+  it('says the server can\'t be reached and where to write, never that the device may be offline', () => {
+    show({ withHeading: true, wait: 'unreachable', body: { reason: 'unreachable' } });
+
+    expect(screen.getByRole('heading', { level: 2, name: "The Ember server can't be reached right now" })).toBeInTheDocument();
+    expect(screen.getByText(/If this keeps happening, please let us know at/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'contact@nicowoellnitz.de' });
+    expect(link).toHaveAttribute('href', 'mailto:contact@nicowoellnitz.de');
+    expect(link.parentElement).toHaveTextContent(/please let us know at contact@nicowoellnitz\.de\.$/);
+    expect(screen.getByRole('status')).toHaveTextContent('Ember keeps trying by itself until the server answers again.');
+    expect(document.body.textContent).not.toMatch(/offline|connection|updating/i);
+  });
+
+  it('retries a server that can\'t be reached by itself too', async () => {
+    const { retry } = show({ wait: 'unreachable', body: { reason: 'unreachable' }, seconds: () => 10 });
+
+    await advance(9_999);
+    expect(retry).not.toHaveBeenCalled();
+    await advance(1);
+    expect(retry).toHaveBeenCalledTimes(1);
+    await advance(10_000);
+    expect(retry).toHaveBeenCalledTimes(2);
   });
 
   it('retries by itself after the Retry-After delay and keeps going, without a tap', async () => {

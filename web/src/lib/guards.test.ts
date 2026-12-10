@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, toApiError } from './problem';
 import type { AuthService } from './auth';
 import { env } from './env';
@@ -33,10 +33,13 @@ describe('signedIn guard', () => {
     );
   });
 
-  it('sends the user to /login with reason=offline when me cannot be loaded', async () => {
-    const session = fakeSession(async () => Promise.reject(new ApiError(0, null)));
+  it('sends the user to /login with reason=unreachable when me gets no answer, and reason=offline while the device is offline', async () => {
+    const failing = () => Promise.reject(new ApiError(0, null));
 
-    expect(await signedIn('/today', session)).toBe('/login?returnUrl=%2Ftoday&reason=offline');
+    expect(await signedIn('/today', fakeSession(failing))).toBe('/login?returnUrl=%2Ftoday&reason=unreachable');
+    forgetUnreachable();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await signedIn('/today', fakeSession(failing))).toBe('/login?returnUrl=%2Ftoday&reason=offline');
   });
 
   it('offers the consent step once per session, then lets the user through', async () => {
@@ -74,6 +77,9 @@ describe('signedIn guard', () => {
 });
 
 describe('signedIn guard offline', () => {
+  beforeEach(() => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  });
   afterEach(() => {
     vi.useRealTimers();
     localStorage.clear();
@@ -136,7 +142,7 @@ describe('signedIn guard offline', () => {
     vi.setSystemTime(new Date('2026-11-01T12:00:00Z'));
     forgetUnreachable();
     expect(await signedIn('/today', fakeSession(() => Promise.reject(new ApiError(500, null))))).toBe(
-      '/login?returnUrl=%2Ftoday&reason=offline',
+      '/login?returnUrl=%2Ftoday&reason=unreachable',
     );
     rememberMe(null);
     forgetUnreachable();
@@ -193,16 +199,27 @@ describe('signedIn guard during maintenance', () => {
     expect(await signedIn('/today', session)).toBe('/login?returnUrl=%2Ftoday');
   });
 
-  it('keeps reason=offline for a plain network failure and forgets the maintenance answer', async () => {
+  it('gives a plain network failure reason=unreachable and forgets the maintenance answer', async () => {
     const session = fakeSession(upgrading(7));
     await signedIn('/today', session);
     forgetUnreachable();
     expect(lastUnreachable()).toBeNull();
 
     expect(await signedIn('/today', fakeSession(async () => Promise.reject(new ApiError(0, null))))).toBe(
-      '/login?returnUrl=%2Ftoday&reason=offline',
+      '/login?returnUrl=%2Ftoday&reason=unreachable',
     );
     expect(lastUnreachable()?.maintenance).toBe(false);
+  });
+
+  it('sends a fallback that finds no update under way to reason=unreachable, and any fallback to reason=offline while offline', async () => {
+    const serverDown = () =>
+      Promise.reject(toApiError(503, { type: 'maintenance', reason: 'unreachable' }, new Headers({ 'X-Ember-Fallback': '1' })));
+
+    expect(await signedIn('/today', fakeSession(serverDown))).toBe('/login?returnUrl=%2Ftoday&reason=unreachable');
+    expect(lastUnreachable()?.maintenance).toBe(true);
+    forgetUnreachable();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await signedIn('/today', fakeSession(upgrading(7)))).toBe('/login?returnUrl=%2Ftoday&reason=offline');
   });
 });
 

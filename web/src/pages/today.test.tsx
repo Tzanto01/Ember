@@ -1590,7 +1590,7 @@ describe('TodayPage habit notes', () => {
 
       expect(
         await within(dialog).findByText(
-          "Ember can't be reached right now. Check your connection and try again.",
+          "The Ember server can't be reached right now. Please try again in a little while.",
         ),
       ).toBeInTheDocument();
       expect(within(dialog).getByText('Note offers are still on')).toBeInTheDocument();
@@ -2095,7 +2095,7 @@ describe('TodayPage while Ember is being upgraded', () => {
     await flush();
     await serve(() => upgrade(7));
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ember is updating' })).toBeInTheDocument();
     expect(screen.queryByText(/can't be reached/)).toBeNull();
     expect(screen.queryByText("Your habits didn't load")).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
@@ -2108,11 +2108,11 @@ describe('TodayPage while Ember is being upgraded', () => {
     expect(apiCalls()).toBe(sent);
     await flush(1);
     expect(apiCalls()).toBeGreaterThan(sent);
-    expect(screen.getByRole('heading', { level: 2, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ember is updating' })).toBeInTheDocument();
     expect(screen.queryByText(/Loading/)).toBeNull();
     await serve(() => upgrade(7));
     expect(habitCalls()).toBe(firstRun + 1);
-    expect(screen.getByRole('heading', { level: 2, name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ember is updating' })).toBeInTheDocument();
     expect(screen.queryByText(/Loading/)).toBeNull();
 
     const sentAgain = apiCalls();
@@ -2124,21 +2124,56 @@ describe('TodayPage while Ember is being upgraded', () => {
     expect(habitCalls()).toBe(firstRun + 2);
 
     expect(screen.getByRole('button', { name: 'Check in Walk for today' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Ember is updating' })).toBeNull();
   });
 
-  it('says "Your habits didn\'t load" with the network text once a maintenance answer is followed by a plain network failure', async () => {
+  it('says "Your habits didn\'t load" with the offline text once the device goes offline after a maintenance answer', async () => {
     renderToday();
     await flush();
     await serve(() => upgrade(5));
-    expect(screen.getByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ember is updating' })).toBeInTheDocument();
 
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await flush(5_000);
     await serve(() => unplugged);
 
     expect(screen.getByText("Your habits didn't load")).toBeInTheDocument();
-    expect(screen.getByText("Ember can't be reached right now. Check your connection and try again.")).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeNull();
+    expect(screen.getByText('You may be offline. Check your connection and try again.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ember is updating' })).toBeNull();
+  });
+
+  it('waits by itself with the server-down copy while the server is down, and shows the habits once it answers', async () => {
+    renderToday();
+    await flush();
+    await serve(() => unplugged);
+
+    const down = "The Ember server can't be reached right now";
+    expect(screen.getByRole('heading', { level: 2, name: down })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'contact@nicowoellnitz.de' })).toBeInTheDocument();
+    expect(screen.queryByText("Your habits didn't load")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByText(/offline/)).toBeNull();
+
+    const sent = apiCalls();
+    await flush(20_000);
+    expect(apiCalls()).toBeGreaterThan(sent);
+    await serve(() => ({ status: 503, body: { type: 'maintenance', reason: 'unreachable' }, headers: { 'X-Ember-Fallback': '1' } }));
+    expect(screen.getByRole('heading', { level: 2, name: down })).toBeInTheDocument();
+
+    await flush(20_000);
+    await serve(healthy);
+    expect(screen.getByRole('button', { name: 'Check in Walk for today' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: down })).toBeNull();
+  });
+
+  it('shows "Your habits didn\'t load" instead of waiting when loading fails without a server answer', async () => {
+    renderToday();
+    await flush();
+    await serve((url) => (url === '/api/habits' ? { status: 200, body: {}, headers: {} } : healthy(url)));
+
+    expect(screen.getByText("Your habits didn't load")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: "The Ember server can't be reached right now" })).toBeNull();
   });
 });
 

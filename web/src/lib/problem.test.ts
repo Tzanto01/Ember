@@ -1,6 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { unreachable } from './api-client';
 import type { ProblemDetails } from './models';
-import { ApiError, asApiError, problemToMessage, requiresTwoFactor, toApiError } from './problem';
+import {
+  ApiError,
+  asApiError,
+  problemToMessage,
+  requiresTwoFactor,
+  toApiError,
+  unreachableKind,
+  updateMinutes,
+} from './problem';
 
 const err = (status: number, problem: ProblemDetails | null = null, retry: number | null = null) =>
   new ApiError(status, problem, retry);
@@ -163,9 +172,7 @@ describe('toApiError', () => {
     expect(byType.status).toBe(0);
     expect(byHeader.maintenance).toBe(true);
     expect(byType.maintenance).toBe(true);
-    expect(problemToMessage(byType).message).toBe(
-      'Ember is being upgraded right now and will be back in a moment.',
-    );
+    expect(problemToMessage(byType).message).toBe('Ember is updating right now and will be back in a moment.');
     expect(problemToMessage(byHeader).message).toBe(problemToMessage(byType).message);
     expect(plain.status).toBe(503);
     expect(plain.maintenance).toBe(false);
@@ -177,7 +184,7 @@ describe('toApiError', () => {
 
     expect(network.maintenance).toBe(false);
     expect(problemToMessage(network).message).toBe(
-      "Ember can't be reached right now. Check your connection and try again.",
+      "The Ember server can't be reached right now. Please try again in a little while.",
     );
     expect(asApiError(new TypeError('Failed to fetch')).maintenance).toBe(false);
   });
@@ -187,6 +194,66 @@ describe('toApiError', () => {
 
     expect(error.maintenance).toBe(true);
     expect(error.retryAfterSeconds).toBe(7);
+  });
+});
+
+describe('unreachableKind', () => {
+  const fallback = (body: object | null) => toApiError(503, body, new Headers({ 'X-Ember-Fallback': '1', 'Retry-After': '60' }));
+  const answers = {
+    updating: fallback({ type: 'maintenance', status: 503, reason: 'updating', minutes: 3 }),
+    unreachable: fallback({ type: 'maintenance', status: 503, reason: 'unreachable' }),
+    noReason: fallback({ type: 'maintenance', status: 503 }),
+    headerOnly: fallback(null),
+    network: asApiError(new TypeError('Failed to fetch')),
+    origin503: toApiError(503, { type: 'unavailable', status: 503 }, new Headers()),
+    origin500: toApiError(500, null, new Headers()),
+  };
+
+  it.each([
+    [true, { updating: 'updating', unreachable: 'unreachable', noReason: 'updating', headerOnly: 'updating', network: 'unreachable' }],
+    [false, { updating: 'offline', unreachable: 'offline', noReason: 'offline', headerOnly: 'offline', network: 'offline' }],
+  ])('reads each answer while navigator.onLine is %s', (online, expected) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+
+    expect(Object.fromEntries(Object.entries(answers).map(([name, error]) => [name, unreachableKind(error)]))).toEqual({
+      ...expected,
+      origin503: null,
+      origin500: null,
+    });
+  });
+
+  it('keeps every fallback answer unreachable for the offline queue, whatever its reason', () => {
+    for (const error of [answers.updating, answers.unreachable, answers.noReason, answers.headerOnly]) {
+      expect(error.status).toBe(0);
+      expect(unreachable(error)).toBe(true);
+    }
+    expect(unreachable(answers.origin503)).toBe(false);
+  });
+
+  it('gives each kind its own message, and only the offline one says the device may be offline', () => {
+    const online = {
+      updating: problemToMessage(answers.updating).message,
+      unreachable: problemToMessage(answers.unreachable).message,
+      network: problemToMessage(answers.network).message,
+    };
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const offline = problemToMessage(answers.updating).message;
+
+    expect(online.updating).toBe('Ember is updating right now and will be back in a moment.');
+    expect(online.unreachable).toBe("The Ember server can't be reached right now. Please try again in a little while.");
+    expect(online.network).toBe(online.unreachable);
+    expect(offline).toBe('You may be offline. Check your connection and try again.');
+    expect(Object.values(online).some((message) => /offline|connection/i.test(message))).toBe(false);
+    expect(problemToMessage(answers.origin503).message).toBe(problemToMessage(answers.origin500).message);
+  });
+
+  it('reads the minutes of an update only when the fallback sent a whole positive number', () => {
+    const withMinutes = (minutes: unknown) => updateMinutes(fallback({ type: 'maintenance', reason: 'updating', minutes }));
+
+    expect(updateMinutes(answers.updating)).toBe(3);
+    expect([withMinutes(0), withMinutes(2.5), withMinutes('3'), withMinutes(null)]).toEqual([null, null, null, null]);
+    expect(updateMinutes(answers.noReason)).toBeNull();
+    expect(updateMinutes(err(503, { type: 'maintenance', minutes: 3 } as ProblemDetails))).toBeNull();
   });
 });
 

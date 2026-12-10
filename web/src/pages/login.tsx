@@ -25,7 +25,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input, PasswordInput } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Notice } from '@/components/ui/notice';
-import { UpgradeInProgress } from '@/components/upgrade-in-progress';
+import { type ServerWait, serverWaitText, UpgradeInProgress } from '@/components/upgrade-in-progress';
 import { env } from '@/lib/env';
 import { forgetUnreachable, lastUnreachable } from '@/lib/guards';
 import { type DiscordCode, listenForDiscord, startDiscordSignIn } from '@/lib/native/discord';
@@ -173,7 +173,9 @@ export default function LoginPage() {
   const [discordCode, setDiscordCode] = useState<DiscordCode | null>(null);
   const [discordError, setDiscordError] = useState(false);
   const onDiscord = useRef<(result: DiscordCode | 'error') => void>(() => undefined);
-  const view = reason === 'maintenance' || (reason === 'offline' && !offlineForm) ? reason : 'form';
+  const wait: ServerWait | null =
+    reason === 'maintenance' ? 'updating' : reason === 'unreachable' ? 'unreachable' : null;
+  const view = wait ?? (reason === 'offline' && !offlineForm ? 'offline' : 'form');
   useFocusHeadingOnChange(view);
 
   useEffect(() => {
@@ -269,16 +271,18 @@ export default function LoginPage() {
     );
   }
 
-  if (reason === 'maintenance') {
+  if (wait) {
+    const text = serverWaitText(t, wait, lastUnreachable());
     return (
       <>
-        <PageHeader title={t('maintenance.title')} lede={t('maintenance.body')} />
+        <PageHeader title={text.title} lede={text.body} />
         <UpgradeInProgress
+          wait={wait}
           retry={async () => {
             forgetUnreachable();
             await navigate(returnUrl, { replace: true });
           }}
-          retryAfterSeconds={() => lastUnreachable()?.retryAfterSeconds ?? null}
+          error={lastUnreachable}
         />
         <MaintenanceNotice />
         <MomentDoor variant="quiet" />

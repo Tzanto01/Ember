@@ -83,7 +83,7 @@ describe('AccountCard', { timeout: 15_000 }, () => {
     (await fetch.next('POST', '/api/auth/logout')).respond(503);
 
     expect(
-      await screen.findByText("Ember couldn't sign you out. Check your connection and try again."),
+      await screen.findByText("Ember couldn't sign you out. Please try again."),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/settings/account');
     expect(auth.me.get()).not.toBeNull();
