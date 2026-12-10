@@ -541,6 +541,8 @@
   "updateRequired.reload": "Ember neu laden",
   "liveNotice.label": "Hinweis von Ember",
   "liveNotice.dismiss": "Hinweis ausblenden",
+  "policyUpdate.text": "Wir haben die Datenschutzerklärung aktualisiert.",
+  "policyUpdate.read": "Lesen",
   "update.dismiss": "Ausblenden",
   "update.offline": "Du bist offline, das hier hat Ember auf diesem Gerät gespeichert. Änderungen werden synchronisiert, sobald du wieder online bist.",
   "update.ready": "Eine neue Version ist bereit.",
