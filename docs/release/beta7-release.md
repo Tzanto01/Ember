@@ -30,6 +30,7 @@ Owners:
 - **ASP.NET Core 10.0.16** (packages and the .NET base images) for CVE-2026-136581 / GHSA-47j5-f64q-w7xc, a medium denial-of-service fix in ASP.NET Core. Nico chose to ship it with beta.7 rather than as a server-only hotfix.
 - **The bot** gets the .NET 10.0.16 runtime image, Discord.Net 3.19.1 to 3.20.2, and a gentler weekly recap text in Discord (`WeeklySummary.cs`, `Strings*.resx`). The Discord.Net bump is the riskiest bot change; 2.6 and 2.9 check the bot.
 - **Both API and bot** get the Npgsql EF Core provider 10.0.4 (was 10.0.3) and EF Core 10.0.16.
+- **Sign-in:** the API's Discord sign-in library `AspNet.Security.OAuth.Discord` goes from 10.0.0 to 10.1.0, and the web build image `oven/bun` from 1.3.14 to 1.4.5. The smokes in 1.7 and 2.9 sign in with Discord.
 - **Minimum versions stay** at `ANDROID_MIN_VERSION=0.10.0-beta.6` and `WEB_MIN_VERSION=0.10.0-beta.6` (the production `.env`, passed to the API as `Ember__Android__MinVersion` and `Ember__Web__MinVersion` by `docker-compose.yml`, read by `ClientVersionGate`). No API change breaks a beta.6 or beta.6.1 client: the diagnostics changes only accept more, the web wire format is unchanged (`WIRE_VERSION` 2 in `web/src/sw-handlers.ts`), the offline cache only gained an optional `routines` field that an older bundle ignores, and #28 keeps the old pill-slot shape working. Raising the Android minimum would put every beta.6.1 phone on the update screen for nothing.
 - **The fallback Worker** adds `reason` and `minutes` to its maintenance answer, serves `/_ops/updating`, and its CORS preflight allows `X-Ember-Client` (2.0). The app tells an update, a server that is down and an offline device apart from it.
 - **Privacy policy, Stand 10 December 2026:** section 3.14 names the returns to the app in the technical report (`docs/legal/README.md`, question 41). Signed-in accounts see a one-time "We updated the privacy policy" notice per Stand, kept on the device. No new consent.
@@ -103,7 +104,7 @@ Expected: `fast-forward`, and a plain push (never a force push). The staging aut
 `ember-autodeploy.timer` checks every 2 minutes. It deploys `origin/test` to `~/ember-staging` (which starts the new API), then runs `--migrate-only` (nothing left after 1.1) and restarts the API.
 
 ```bash
-short=$(git rev-parse --short <release SHA>)
+short=$(git rev-parse <release SHA> | cut -c1-7)
 for i in $(seq 60); do
   [ "$(cat ~/ember-staging/DEPLOYED_SHA 2>/dev/null)" = "$short" ] && break
   grep -qE "staging: (FAILED|skip|checkout) $short" ~/ember-autodeploy/logs/autodeploy.log && break
@@ -160,6 +161,7 @@ Owner: Nico, or the runner with a synthetic staging account, in a browser on `<s
 |---|---|
 | Open the site | "What's new" shows the beta.7 notes |
 | Sign up a new synthetic account | The consent page asks one question, with the full text behind "What exactly Ember saves and who sees it" |
+| Sign out, then "Sign in with Discord" with a test Discord account | Discord's consent page, then back in Ember, signed in |
 | Signed in, first page | "We updated the privacy policy." once, with a link to it; after "Okay", a reload doesn't show it again |
 | Today | The campfire next to the title, "New habit" in the For today header, two-row cards |
 | Check in, then mark a low day | The check-in stays pressed and counts; a second tap clears it |
@@ -235,7 +237,7 @@ Staging only. Fix forward on `v2/next` and push `test` again (1.2). #28's migrat
 
 ## Part 2: production (after Nico's go)
 
-Go needed for: the fallback Worker deploy, the merge to `main`, the maintenance stop and deploy, the APK build with the beta key, and the APK publish. Part 1 has passed.
+Go needed for: the fallback Worker deploy, the merge to `main`, the maintenance stop and deploy, and the APK publish. Part 1 has passed. The runner builds and checks the production APK (2.2) before the go, once `<release SHA>` is fixed; building publishes nothing.
 
 ### 2.0 Deploy the fallback Worker
 
@@ -256,7 +258,7 @@ Expected: `versionCode` 14, `versionName` `0.10.0-beta.6.1`. Keep it until beta.
 
 ### 2.2 Build and check the APK
 
-Before the deploy, so the publish in 2.7 follows the deploy at once. Follow `beta6-cutover.md` 2.3 and 2.4 with:
+Owner: the runner, before the go, so the publish in 2.7 follows the deploy at once. Follow `beta6-cutover.md` 2.3 and 2.4 with:
 - the clean clone at `<release SHA>` (clone `REPO`);
 - `VITE_API_BASE` and `VITE_WEB_ORIGIN` set to `<production origin>`;
 - `-PemberVersionCode=15 -PemberVersionName=0.10.0-beta.7`;
@@ -282,7 +284,16 @@ Expected: `flag absent` (otherwise the timer deploys `main` at once; stop and as
 
 Owner: Nico runs it (the auto-mode classifier refuses production deploys from an agent).
 
-Set the update flag first, so phones say "Ember is updating" instead of "can't be reached" while the bot and API are stopped. Then stop the old bot, API and Lookout sender, so nothing writes after the dump and no old code runs on the new schema:
+First check that the release script will accept the SHA, so nothing stops for a script that refuses at once:
+
+```bash
+git -C ~/ember-autodeploy/src fetch -q origin '+refs/heads/main:refs/remotes/origin/main'
+[ "$(git -C ~/ember-autodeploy/src rev-parse origin/main)" = "$(git -C ~/ember-autodeploy/src rev-parse <release SHA>)" ] && echo "main is the release"
+```
+
+Expected: `main is the release`. Otherwise stop: 2.3 has not landed.
+
+Set the update flag, so phones say "Ember is updating" instead of "can't be reached" while the bot and API are stopped. Then stop the old bot, API and Lookout sender, so nothing writes after the dump and no old code runs on the new schema:
 
 ```bash
 cd <hosting repo> && tools/ember-updating.sh on
@@ -300,11 +311,11 @@ cd <hosting repo>
 tools/ember-release.sh <release SHA>
 ```
 
-What it does, in order: checks that `origin/main` is `<release SHA>`; builds `ember-migrate:<short SHA>` from a clean clone; dumps into `~/backups/ember/` (without the data of `LookoutDiagnostics`); runs the migrator (`--migrate-only`); then `EMBER_DEPLOY_PRODUCTION=1 tools/ember-autodeploy.sh`, which sets the flag again, runs the shim (bot tests, then `docker compose up -d --build`, which starts the new bot, API and Lookout sender), writes `DEPLOYED_SHA`, waits up to 120 s for `/health`, clears the flag and syncs the fallback Worker's copy of the web app.
+What it does, in order: checks that `origin/main` is `<release SHA>`; builds `ember-migrate:<short SHA>` from a clean clone; dumps into `~/backups/ember/emberdb-<date>-pre-release-<short SHA>.dump` (without the data of `LookoutDiagnostics`; this is the dump from before the migration); runs the migrator (`--migrate-only`); then `EMBER_DEPLOY_PRODUCTION=1 tools/ember-autodeploy.sh`, which sets the flag again, runs the shim (bot tests, then `docker compose up -d --build`, which starts the new bot, API and Lookout sender), writes `DEPLOYED_SHA`, waits up to 120 s for `/health`, clears the flag and syncs the fallback Worker's copy of the web app.
 
 Expected last line: `production live on <short SHA>`. Its log is `~/ember-autodeploy/logs/production-<short SHA>.log`. The stop lasts the dump, the migration, the image build and the bot tests. Not measured; the flag covers 30 minutes.
 
-If the script fails, the old containers stay stopped. Do not start them on a migrated schema without reading [#28's section](#pill-slot-times-28); give Nico the script output and the autodeploy log, and decide between a fix and re-run and the rollback.
+If the script fails, the old containers stay stopped. Do not start them on a migrated schema without reading [#28's section](#pill-slot-times-28); give Nico the script output and the autodeploy log, and decide between a fix and the rollback. A re-run with the same SHA deploys nothing: the autodeploy records each SHA it tried in `~/ember-autodeploy/production.tried` and skips it after that, so the script re-dumps, re-migrates (nothing left) and ends with "production is not on …". For a same-SHA re-run, Hosting removes `production.tried` first; a fix makes a new SHA, which goes through 2.3 again.
 
 Then check the flag and the fallback sync:
 
@@ -361,6 +372,7 @@ Owner: Nico, on `<production origin>`.
 
 | Check | Expected |
 |---|---|
+| Sign out, then "Sign in with Discord" | Back in Ember, signed in |
 | Open the site, signed in | "What's new" shows beta.7; the privacy policy notice shows once; Today shows the campfire; a check-in works |
 | `/download` | "Version 0.10.0-beta.7", the size, and the APK's SHA-256 equal to 2.7 |
 | Beta.7 on the phone | Today loads; Settings, "Help right now", the technical report preview opens (no need to send) |
@@ -411,5 +423,7 @@ Not filled yet: #28 is still building on `v2/next-pill-slot-times`.
 - The staging minimums and `COMPOSE_PROFILES` on staging (1.4 prints the minimums).
 - That `dotnet --list-runtimes` exists in the runtime-only API image (the ASP.NET image ships the `dotnet` host; not run here).
 - How long the production stop in 2.4 lasts.
+- Whether `ember-autodeploy.timer` can hold the autodeploy lock when `ember-release.sh` calls the autodeploy in 2.4. Then the call deploys nothing and the script ends with "production is not on …"; Hosting confirms.
+- The #28 facts in "What this release changes on the server" (one migration, v1.39, the old slot shape still accepted) come from its unmerged branch.
 - That Android keeps a Wi-Fi without internet as its network with mobile data off, so the app sees it as online (1.9, step 3).
 - The Hosting branch states on the release day.
