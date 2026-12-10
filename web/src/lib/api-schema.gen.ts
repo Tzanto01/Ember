@@ -4889,6 +4889,7 @@ export interface components {
         PillSlotRequest: {
             name?: null | string;
             note?: null | string;
+            time?: null | string;
         };
         /** @enum {unknown} */
         PortionUnit: "ml" | "min" | "pages" | "m" | null;

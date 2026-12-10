@@ -5622,6 +5622,12 @@
               "null",
               "string"
             ]
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -1,4 +1,6 @@
-# Habit pictures contract v1.1 (API v1.31)
+# Habit pictures contract v1.2 (API v1.39)
+
+v1.2 (API v1.39), Nico on the pill box: "Honestly, separate time per slot, now. We still bring this into beta 7." Each pill box slot has its own optional reminder time, and a pill habit's reminder times are its slot times. See "Slot times (v1.2, API v1.39)".
 
 Nico, 2026-11-28, on the habit visuals concept: "Both look conceptually good, build them as is please." A build habit can show an optional picture on Today that you tap to check in once. Taps, not real amounts; free; five pictures. This file is the contract for the data, the API, the stores and the export. `api-v1.md` v1.30 points here.
 
@@ -20,7 +22,7 @@ v1.1 (API v1.31), Nico on the pill box: "you'd need a way to customize each part
 | `PortionAmount` / `portionAmount` / `portion_amount` | `int?` | null | What one tap means, in the canonical unit below. |
 | `PortionUnit` / `portionUnit` / `portion_unit` | `PortionUnit?` stored as nullable integer; wire `"ml" \| "min" \| "pages" \| "m" \| null` | null | Milliliters 0, Minutes 1, Pages 2, Meters 3. |
 | `PictureOfferAnswered` / `pictureOfferAnswered` / `picture_offer_answered` | `bool`, not null | false | The picture offer for this habit was answered (either way); it is never offered again on any device. |
-| `PillSlots` / `pillSlots` / `pill_slots` | `List<PillSlot>` (`{ name, note }`) stored as `jsonb`, not null | empty | v1.1: the pill box slot names and notes; see "Pill slots (v1.1)". |
+| `PillSlots` / `pillSlots` / `pill_slots` | `List<PillSlot>` (`{ name, note, time? }`) stored as `jsonb`, not null | empty | v1.1: the pill box slot names and notes; see "Pill slots (v1.1)". v1.2: each slot's optional reminder time; see "Slot times (v1.2, API v1.39)". |
 
 Portion rules (the server enforces them; amount and unit are always set together or both null):
 
@@ -92,7 +94,7 @@ One migration `AddHabitPictures`: `Habits` gains nullable integer `Picture`, `Po
 - The picture replaces nothing: the row keeps its name, check button and undo-one; the picture sits beside them like `TimerControl`. Paused habits and let-go habits show no picture.
 - **Tap** on the picture = one check-in: `count + 1`, never above `timesPerDay`. At `timesPerDay` the picture is full and a tap does nothing but say so in its label. Every count the client sends is clamped to 0 to `timesPerDay` before it is sent or queued offline (`offline-queue.ts` drops 400s).
 - **Bottle hold** (press and hold about 500 ms, or a separate small "More" button that is in the tab order, for keyboard and screen readers): a small picker with `+1`, `+2`, `+3` portions labelled in the display unit ("+250 ml", "+500 ml", "+750 ml"), only those that fit what's left, and Close. Escape closes it and returns focus. One choice sends one count write.
-- **Pill box**: `timesPerDay` slots. Slot `i` with a non-empty `pillSlots[i].name` (v1.1) is labelled with that name and shows its note, if any; the other slots are labelled with the habit's reminder times (locale time format) when `reminderTimes.length === timesPerDay`, otherwise ordinals ("1st, 2nd, 3rd" / "1., 2., 3."). Tapping an open slot is one check-in (fills the next open slot, `count + 1`). Tapping a taken slot `i` (0 based) undoes back to it: `count = i`. Each slot is a toggle button with `aria-pressed`.
+- **Pill box**: `timesPerDay` slots. Slot `i` with a non-empty `pillSlots[i].name` (v1.1) is labelled with that name and shows its note, if any; the other slots are labelled with their own `time` (v1.2, locale time format) when they have one, otherwise ordinals ("1st, 2nd, 3rd" / "1., 2., 3."). Before v1.2 a slot without a name took the habit's reminder time `i` when `reminderTimes.length === timesPerDay`; times that rise from slot to slot keep that older label right. Tapping an open slot is one check-in (fills the next open slot, `count + 1`). Tapping a taken slot `i` (0 based) undoes back to it: `count = i`. Each slot is a toggle button with `aria-pressed`.
 - **Kindling, shelf, trail**: one tap = one check-in, as above.
 - **Text progress**, always visible, `aria-live="polite"`: `"{count} of {timesPerDay}"`, plus the total for pictures with a portion: bottle `"5 of 8, 1.25 L"`, shelf `"2 of 3, 30 min"` or `"2 of 3, 40 pages"`, trail `"1 of 2, 10 min"` or `"1 of 2, 1.5 km"`. Pills and kindling show the count only. The total is converted once from `count × portion` in the canonical unit, never per tap (4 × 250 ml = 1000 ml = "1 L" = "34 fl oz"). Metric volume: ml below 1000, else L with up to two decimals, trailing zeros dropped ("1 L", "1.25 L"). Metric distance: m below 1000 rounded to 10 m, else km with one decimal. Imperial volume: whole fl oz. Imperial distance: mi with two decimals below 1 mi, one decimal above.
 - **Label**: the picture button's accessible name says what it is, the progress and what a tap does ("Drink water, 5 of 8 glasses. Add 250 ml.").
@@ -141,6 +143,33 @@ Export and import:
 Migration `AddPillSlots`: `Habits.PillSlots jsonb NOT NULL DEFAULT '[]'`, the slots as a JSON array of `{"name","note"}`. One `jsonb` column rather than two parallel `text[]` columns (the `ReminderExclusions` pattern), so a name and its note can never get out of step and the stored shape is the wire shape. EF maps `List<PillSlot>` to it with a JSON value converter and comparer in `EmberDbContext`; the SQLite test and dev hosts store the same JSON as text. `PostgresMigrationTests` covers the default on existing rows.
 
 Web: `models.ts` gains `PillSlot = { name: string; note: string }`; `Habit` gains `pillSlots?: PillSlot[]` (missing from older servers and caches: empty); the create and patch bodies take `pillSlots?: PillSlot[]`. `LocalHabit` gets `pillSlots` with the same rules in `lib/local/backend.ts`; backups carry `pill_slots` (older backups restore with none, `damaged()` rejects slots that break a rule); moving device data into an account sends them. `lib/habit-visuals/progress.ts` `pillSlots` labels a slot with kind `'name'` when its name is non-empty, before reminder time and ordinal, and gives every slot `note: string | null` (null when empty).
+
+## Slot times (v1.2, API v1.39)
+
+Each slot has an optional `time` (`HH:mm`, null for none): the reminder time of that check-in. For a habit with the `pills` picture the slot times are the reminder schedule and the habit's `reminderTimes` are derived from them: the times of slots `0` to `timesPerDay - 1`, in order. Other pictures keep editing `reminderTimes` directly.
+
+Rules (`PictureRules.ValidatePillSlots`, after the v1.1 rules, first failure only, on `pillSlots`):
+
+- a time on a slot at or past `timesPerDay` → "Only the first {timesPerDay} slots can have a time, one per check-in."
+- a time not later than every time above it (gaps are fine) → "Each time must be later than the slot times above it."
+- a `time` that isn't `HH:mm` → "Each time must be a time as HH:mm."
+
+Times must rise from slot to slot so taps fill the earliest slot first and older apps, which label slot `i` with `reminderTimes[i]`, still label them right. A trailing slot with only a time is kept.
+
+API (`PictureRules.ApplyPillSlots`, the same for `POST` and `PATCH`, the bot and imports):
+
+- Read: every `pillSlots` entry has `time` (string or null). For a pills habit whose stored slot times don't match its `reminderTimes` (rows from before v1.39, or edited by an older server after a rollback), the response puts the `reminderTimes` on the slots: the reminder times win.
+- New shape: a request in which some slot has a `time` key, even null. The sent slots are the whole new state, and a slot without a time has none. `reminderTimes` or `reminderTime`, when sent too, must equal the times the slots give, else 400 on `reminderTimes` "Must be the pill slots' times."; `clearReminder` with any slot time is 400 on `pillSlots` "Can't hold times with clearReminder."; `clearReminder` with every time null clears both.
+- Old shape: no slot has a `time` key, or no slots are sent (apps before v1.39, the Discord bot). Sent names and notes replace the stored ones by index, and every slot keeps its time, also past the end of the sent list (with an empty name and note there). Then `reminderTimes`/`reminderTime` are placed on the slots: when as many times are sent as slots have times now, they replace those times in order (an evening-only slot stays in the evening); otherwise a slot whose time is still sent keeps it and the other times fill the free slots from the top (all from the top when that would break the rising order). `clearReminder` clears every slot time. So the Discord "set reminder" replaces all slot times with its one time, as it replaces all reminder times of any habit.
+- The write is checked against the count after the request (`timesPerDay`, 1 for weekly). A lower count first drops the reminder times past it, keeping the earliest, and puts the rest on the slots as above, so an old app that lowers the count and renames a slot in one request keeps both times when they still fit.
+- Leaving the pills picture keeps `reminderTimes` and clears the slots. Choosing it puts the current `reminderTimes` on the slots from the top.
+- A time is not slot text: a write that changes only slot times needs no health-data consent.
+
+Storage: the `PillSlots` jsonb entries gain `"time": "HH:mm"`, left out when null, so rows without times are byte-identical. Migration `AssignPillSlotTimes` (data only) puts each pill habit's `reminderTimes` on its slots from the top; its SQL (`AssignPillSlotTimes.Sql`) is safe to run again and the release runbook re-runs it after a rollback and roll forward. Older versions read the slots and ignore `time`; they keep reminding from `ReminderTimes`.
+
+Export and import (format stays v3): each `pillSlots` entry has `time` when set. The export writes the slots as the reminder times say, so a file's slot times always match its `reminderTimes`. A habit whose slots have no time but whose `reminderTimes` are not empty (files from before v1.39) gets its reminder times on its slots from the top on import, exactly as the migration does, so the re-import check compares equal.
+
+Web: `PillSlot` gains `time?: string | null`. The editor sends every check-in row with a `time` key and never sends `reminderTimes` for a pills habit; Today labels a slot by its name, then its own time, then its ordinal. The local store keeps the same rules (`lib/local/picture-rules.ts`), checked against `fixtures/pictures-v1.json` `pillSlotWriteCases` by both Core and the client.
 
 ## Other places that carry the fields
 
