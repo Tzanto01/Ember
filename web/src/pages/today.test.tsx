@@ -2038,17 +2038,18 @@ describe('TodayPage while Ember is being upgraded', () => {
     expect(screen.queryByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeNull();
   });
 
-  it('says "Your habits didn\'t load" with the network text once a maintenance answer is followed by a plain network failure', async () => {
+  it('says "Your habits didn\'t load" with the offline text once the device goes offline after a maintenance answer', async () => {
     renderToday();
     await flush();
     await serve(() => upgrade(5));
     expect(screen.getByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeInTheDocument();
 
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await flush(5_000);
     await serve(() => unplugged);
 
     expect(screen.getByText("Your habits didn't load")).toBeInTheDocument();
-    expect(screen.getByText("Ember can't be reached right now. Check your connection and try again.")).toBeInTheDocument();
+    expect(screen.getByText('You may be offline. Check your connection and try again.')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Application upgrade in progress, please wait' })).toBeNull();
   });
 });

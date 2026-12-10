@@ -24,10 +24,38 @@ export class ApiError extends Error {
     return this.problem?.type ?? null;
   }
 
-  /** True for the maintenance fallback's answer: unreachable (status 0) because the server is being upgraded. */
+  /** True for the maintenance fallback's answer: unreachable (status 0) because the origin server is down. */
   get maintenance(): boolean {
     return this.status === 0 && this.type === 'maintenance';
   }
+}
+
+/** Why the server can't be reached: the device is offline, Ember is updating, or the server is down. */
+export type UnreachableKind = 'offline' | 'updating' | 'unreachable';
+
+/** The maintenance fallback's extra problem fields: `reason` (`updating` or `unreachable`) and `minutes` while updating. */
+interface FallbackProblem {
+  reason?: unknown;
+  minutes?: unknown;
+}
+
+/**
+ * Why `error` got no answer from the server, or null when the server answered (status other than 0). The device being
+ * offline wins; the maintenance fallback says `unreachable` when no update is under way, and an older fallback without
+ * a `reason` means an update. Any other status 0 while online is the server not answering.
+ */
+export function unreachableKind(error: ApiError): UnreachableKind | null {
+  if (error.status !== 0) return null;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return 'offline';
+  if (!error.maintenance) return 'unreachable';
+  return (error.problem as FallbackProblem | null)?.reason === 'unreachable' ? 'unreachable' : 'updating';
+}
+
+/** The minutes an update usually takes, from the maintenance fallback; null when it sent no whole positive number. */
+export function updateMinutes(error: ApiError): number | null {
+  if (!error.maintenance) return null;
+  const minutes = (error.problem as FallbackProblem | null)?.minutes;
+  return typeof minutes === 'number' && Number.isInteger(minutes) && minutes > 0 ? minutes : null;
 }
 
 /**
@@ -125,9 +153,16 @@ export function problemToMessage(
   const detail = problem?.detail;
 
   switch (error.status) {
-    case 0:
-      result.message = error.maintenance ? t('errors.maintenance') : t('errors.network');
+    case 0: {
+      const kind = unreachableKind(error);
+      result.message =
+        kind === 'offline'
+          ? t('errors.offline')
+          : kind === 'updating'
+            ? t('errors.maintenance')
+            : t('errors.unreachable');
       return result;
+    }
     case 400: {
       for (const [key, messages] of Object.entries(problem?.errors ?? {})) {
         const identity = identityCodes[key];

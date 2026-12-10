@@ -94,7 +94,8 @@ describe('router guards', () => {
     expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull();
   });
 
-  it('sends an unreachable /today to the offline login with a single wait for the API', async () => {
+  it('sends /today on an offline device to the offline login with a single wait for the API', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const router = await visit('/today');
 
     (await mock.next('GET', '/api/me')).fail();
@@ -105,6 +106,7 @@ describe('router guards', () => {
   });
 
   it('Try again on the offline login asks the API again right away, says when it still fails, and goes on once it answers', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const router = await visit('/today');
     (await mock.next('GET', '/api/me')).fail();
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
@@ -204,12 +206,13 @@ describe('router guards', () => {
       expect(url(router)).toBe('/login?returnUrl=%2Ftoday');
     });
 
-    it('shows the offline state when the retry fails as a plain network error', async () => {
+    it('shows the offline state when the retry fails while the device went offline', async () => {
       const router = await visit('/today');
       await flush();
       await serve(() => upgrade(5));
       expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
 
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
       await flush(5_000);
       await serve(() => 'fail');
 
