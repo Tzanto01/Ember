@@ -2,6 +2,7 @@ using System.Globalization;
 using Ember.Core.Data;
 using Ember.Core.Models;
 using Ember.Core.Privacy;
+using Ember.Core.Rules;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -104,10 +105,10 @@ public static class DataDocumentBuilder
     internal static MoodRecord MoodRecordOf(Mood m)
         => new(m.Id, m.Label, m.Emoji, m.Archived, Encrypted(m.CipherVersion, m.CipherIv, m.CipherText), Utc(m.CreatedAt));
 
-    /// <summary>The record of a stored habit.</summary>
+    /// <summary>The record of a stored habit, its pill slots with their times as its reminder times say (<see cref="PictureRules.PillSlotsOf"/>).</summary>
     internal static HabitRecord HabitRecordOf(Habit h) => new(
         h.Id, h.Name, h.Kind, h.FrequencyType, h.WeeklyTarget, h.Days is { } days ? ScheduleDayNames.ToNames(days) : null, h.TimesPerDay,
-        h.ReminderTimes.ToList(), h.TimerMinutes, h.Picture, h.PortionAmount, h.PortionUnit, h.PictureOfferAnswered, h.PillSlots.ToList(),
+        h.ReminderTimes.ToList(), h.TimerMinutes, h.Picture, h.PortionAmount, h.PortionUnit, h.PictureOfferAnswered, PictureRules.PillSlotsOf(h),
         h.RoutineId, h.RoutineId is null ? null : h.RoutinePosition, h.ReminderExclusions.ToList(), h.PausedFrom, h.PausedUntil,
         Utc(h.CreatedAt), Utc(h.NextReminderUtc));
 

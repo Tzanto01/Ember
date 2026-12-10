@@ -39,9 +39,11 @@ export interface SettingsRecord {
   discordWeeklySummary: boolean;
 }
 
+/** One pill box slot; `time` (HH:mm) is left out when the slot has none. */
 export interface PillSlotRecord {
   name: string;
   note: string;
+  time?: string;
 }
 
 export interface HabitRecord {

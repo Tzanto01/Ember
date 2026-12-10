@@ -93,7 +93,7 @@ export function deviceDocument(data: LocalData): DataDocument {
       portionAmount: h.portionAmount ?? null,
       portionUnit: h.portionUnit ?? null,
       pictureOfferAnswered: h.pictureOfferAnswered ?? false,
-      pillSlots: h.pillSlots ?? [],
+      pillSlots: (h.pillSlots ?? []).map(({ time, ...slot }) => (time ? { ...slot, time } : slot)),
       routineId: h.routineId,
       routinePosition: h.routinePosition,
       reminderExclusions: exclusions(h.reminderChannels),

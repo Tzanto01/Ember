@@ -33,13 +33,17 @@ function list(check: Check): Check {
   };
 }
 
-function record(members: Record<string, Check>): Check {
+/** An object with exactly the `members` and any of the `optional` ones, each passing its check. */
+function record(members: Record<string, Check>, optional: Record<string, Check> = {}): Check {
   const names = Object.keys(members);
   return (value, path) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) fail(path);
     const fields = value as Record<string, unknown>;
     const at = (name: string) => (path ? `${path}.${name}` : name);
-    for (const name of Object.keys(fields)) if (!Object.hasOwn(members, name)) fail(at(name));
+    for (const name of Object.keys(fields)) {
+      if (Object.hasOwn(optional, name)) optional[name]!(fields[name], at(name));
+      else if (!Object.hasOwn(members, name)) fail(at(name));
+    }
     for (const name of names) {
       if (!Object.hasOwn(fields, name)) fail(at(name));
       members[name]!(fields[name], at(name));
@@ -84,7 +88,7 @@ const document = record({
       portionAmount: nullable(int),
       portionUnit: nullable(string),
       pictureOfferAnswered: bool,
-      pillSlots: list(record({ name: string, note: string })),
+      pillSlots: list(record({ name: string, note: string }, { time: string })),
       routineId: nullable(id),
       routinePosition: nullable(int),
       reminderExclusions: strings,

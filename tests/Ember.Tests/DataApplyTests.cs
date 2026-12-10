@@ -308,6 +308,40 @@ public class DataApplyTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task Pill_slot_times_export_as_the_reminder_times_say_and_import_back_unchanged_also_when_retried()
+    {
+        var source = FilledSource();
+        var evening = new Habit
+        {
+            Name = "Vitamins", CreatedAt = Created.AddMinutes(2), TimesPerDay = 2, Picture = HabitPicture.Pills,
+            PillSlots = [new("Morning", ""), new("Evening", "Zinc", new TimeOnly(20, 0))], ReminderTimes = [new TimeOnly(20, 0)],
+        };
+        var beforeSlotTimes = new Habit
+        {
+            Name = "Iron", CreatedAt = Created.AddMinutes(3), TimesPerDay = 2, Picture = HabitPicture.Pills,
+            PillSlots = [new("Breakfast", "")], ReminderTimes = [new TimeOnly(8, 0)],
+        };
+        source.Habits.Add(evening);
+        source.Habits.Add(beforeSlotTimes);
+        await using var host = await HostAsync(source, Target());
+        var document = await TakeDocumentAsync(host);
+        document.Habits.Single(h => h.Name == "Iron").PillSlots.Should().Equal(new PillSlot("Breakfast", "", new TimeOnly(8, 0)));
+
+        var first = await ImportAsync(host, document);
+        var afterFirst = await ExportAsync(host, TargetId);
+        var retry = await ImportAsync(host, document);
+
+        (first.Outcome, retry.Outcome).Should().Be((ApplyOutcome.Applied, ApplyOutcome.Applied));
+        (await ExportAsync(host, TargetId)).Should().Be(afterFirst);
+        var stored = await Db(host, db => db.Habits.AsNoTracking().Where(h => h.UserId == TargetId && h.Picture == HabitPicture.Pills)
+            .OrderBy(h => h.CreatedAt).ToListAsync());
+        stored.Select(h => h.PillSlots).Should().BeEquivalentTo(new[] { evening.PillSlots, [new("Breakfast", "", new TimeOnly(8, 0))] },
+            o => o.WithStrictOrdering());
+        stored.Select(h => h.ReminderTimes).Should().BeEquivalentTo(new[] { [new TimeOnly(20, 0)], new List<TimeOnly> { new(8, 0) } },
+            o => o.WithStrictOrdering());
+    }
+
+    [DockerFact]
     public async Task A_made_it_day_on_a_day_the_file_has_a_slip_for_is_left_out_and_the_rest_imports()
     {
         await using var host = await HostAsync(Target());

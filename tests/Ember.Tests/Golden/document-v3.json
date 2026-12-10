@@ -62,7 +62,9 @@
       "weeklyTarget": 3,
       "days": null,
       "timesPerDay": 1,
-      "reminderTimes": [],
+      "reminderTimes": [
+        "07:30"
+      ],
       "timerMinutes": null,
       "picture": "pills",
       "portionAmount": null,
@@ -71,7 +73,8 @@
       "pillSlots": [
         {
           "name": "",
-          "note": "Iron"
+          "note": "Iron",
+          "time": "07:30"
         },
         {
           "name": "Früh \"one\"",
