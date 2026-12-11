@@ -247,11 +247,12 @@ export function EnableForm({
     event.preventDefault();
     const fields = [...(withPassphrase ? [passphrase, confirm] : []), ...(me.hasPassword ? [password] : [])];
     if (busy || !validateAll(form.current, fields)) return;
+    setBusy(true);
     if (withPassphrase && !(await newPassphrase.strong())) {
+      setBusy(false);
       focusFirstInvalid(form.current);
       return;
     }
-    setBusy(true);
     setMismatch(false);
     setProblem(null);
     try {
@@ -525,11 +526,12 @@ export function PassphraseForm({
       ...(me.hasPassword ? [password] : []),
     ];
     if (busy || !validateAll(form.current, fields)) return;
+    setBusy(true);
     if (!(await newPassphrase.strong())) {
+      setBusy(false);
       focusFirstInvalid(form.current);
       return;
     }
-    setBusy(true);
     setWrong(null);
     setProblem(null);
     try {

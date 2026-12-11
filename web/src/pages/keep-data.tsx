@@ -87,7 +87,9 @@ export default function KeepDataPage() {
     if (privateMode) {
       const fields = [...(withPassphrase ? [passphrase, confirm] : []), password];
       if (!validateAll(form.current, fields)) return;
+      setBusy(true);
       if (withPassphrase && !(await newPassphrase.strong())) {
+        setBusy(false);
         focusFirstInvalid(form.current);
         return;
       }
