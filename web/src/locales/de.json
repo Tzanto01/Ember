@@ -1107,7 +1107,7 @@
   "weekly.some.half": "Das ist mehr als die Hälfte von dem, was du dir vorgenommen hast.",
   "weekly.some.small": "Kleine Schritte sind auch Schritte. Ganz ohne Eile.",
   "history.title": "Verlauf",
-  "history.lede": "Jeden Tag kannst du auch später ausfüllen. Tipp auf einen Tag, um ihn zu ändern.",
+  "history.lede": "Jeden Tag seit dem Start des Habits kannst du auch später ausfüllen. Tipp auf einen Tag, um ihn zu ändern. Willst du weiter zurück, wähl im Formular des Habits einen früheren Tag bei „Begonnen am“.",
   "history.habitsError": "Deine Habits wurden nicht geladen",
   "history.tryAgain": "Noch mal versuchen",
   "history.loading": "Dein Verlauf wird geladen…",
