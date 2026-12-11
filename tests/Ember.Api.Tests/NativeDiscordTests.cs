@@ -158,4 +158,29 @@ public class NativeDiscordTests(PostgresFixture postgres) : ApiTestBase(postgres
         (await Host.DiscordAsync(Host.NewClient(), NativeLogin(Pkce().Challenge), deny: true)).Should().Be(Error);
         (await Host.DiscordAsync(Host.NewClient(), NativeLogin(Pkce().Challenge))).Should().Be(Error);
     }
+
+    [DockerFact]
+    public async Task The_staging_app_gets_its_code_and_its_errors_at_its_own_scheme()
+    {
+        const string staging = "app.ember.habits.staging://auth/discord";
+        var (verifier, challenge) = Pkce();
+
+        var target = await Host.DiscordAsync(Host.NewClient(), $"{NativeLogin(challenge)}&scheme=app.ember.habits.staging", ApiHost.NewDiscordId());
+        target.Should().StartWith(staging + "?code=");
+        var code = QueryHelpers.ParseQuery(new Uri(target).Query)["code"].ToString();
+        await (await ExchangeAsync(code, verifier)).Expect(HttpStatusCode.OK);
+
+        (await Host.NewClient().Get($"{Login}?client=native&challenge=short&scheme=app.ember.habits.staging")).Headers.Location!.OriginalString
+            .Should().Be(staging + "?error=discord");
+        (await Host.DiscordAsync(Host.NewClient(), $"{NativeLogin(Pkce().Challenge)}&scheme=app.ember.habits.staging", deny: true))
+            .Should().Be(staging + "?error=discord");
+    }
+
+    [DockerFact]
+    public async Task An_unknown_scheme_ends_at_the_app_scheme()
+    {
+        var target = await Host.DiscordAsync(Host.NewClient(), $"{NativeLogin(Pkce().Challenge)}&scheme=evil.app", ApiHost.NewDiscordId());
+
+        target.Should().StartWith(Redirect + "?code=");
+    }
 }

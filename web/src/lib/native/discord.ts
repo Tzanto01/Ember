@@ -7,10 +7,10 @@ export interface DiscordCode {
   verifier: string;
 }
 
-const redirect = 'app.ember.habits://auth/discord?';
 const codePattern = /^[A-Za-z0-9_-]{43}$/;
 
-let pendingVerifier: string | null = null;
+/** The sign-in this app started: its verifier and the app URL prefix (`{application ID}://auth/discord?`) it ends at. */
+let pending: { verifier: string; redirect: string } | null = null;
 
 function base64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
@@ -21,34 +21,39 @@ function base64Url(bytes: Uint8Array): string {
 
 /**
  * Starts the native Discord sign-in (contract "Native Discord sign-in"): a fresh PKCE verifier stays in memory, and the
- * system browser opens `/api/auth/discord/login?client=native` with its S256 challenge.
+ * system browser opens `/api/auth/discord/login?client=native` with its S256 challenge and the app's scheme (its
+ * application ID, so the staging app's sign-in comes back to the staging app).
  */
 export async function startDiscordSignIn(): Promise<void> {
+  const { App } = await import('@capacitor/app');
+  const scheme = (await App.getInfo()).id;
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = base64Url(
     new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))),
   );
-  pendingVerifier = verifier;
-  await openOnWeb(`/api/auth/discord/login?client=native&challenge=${challenge}&language=${currentLanguage()}`);
+  pending = { verifier, redirect: `${scheme}://auth/discord?` };
+  await openOnWeb(
+    `/api/auth/discord/login?client=native&challenge=${challenge}&scheme=${encodeURIComponent(scheme)}&language=${currentLanguage()}`,
+  );
 }
 
 /**
- * Reads an app URL: `app.ember.habits://auth/discord?code=…` gives the code with the pending verifier, `…?error=…` gives
- * `'error'`, and both end the pending sign-in. Any other URL, extra parameters, a malformed code or no pending sign-in
- * give null and change nothing.
+ * Reads an app URL: `{scheme}://auth/discord?code=…` of the pending sign-in gives the code with its verifier, `…?error=…`
+ * gives `'error'`, and both end the pending sign-in. Any other URL, extra parameters, a malformed code or no pending
+ * sign-in give null and change nothing.
  */
 export function takeDiscordRedirect(url: string): DiscordCode | 'error' | null {
-  if (!pendingVerifier || !url.startsWith(redirect)) return null;
-  const params = [...new URLSearchParams(url.slice(redirect.length))];
+  if (!pending || !url.startsWith(pending.redirect)) return null;
+  const params = [...new URLSearchParams(url.slice(pending.redirect.length))];
   if (params.length !== 1) return null;
   const [[name, value]] = params;
-  const verifier = pendingVerifier;
+  const { verifier } = pending;
   if (name === 'error') {
-    pendingVerifier = null;
+    pending = null;
     return 'error';
   }
   if (name !== 'code' || !codePattern.test(value)) return null;
-  pendingVerifier = null;
+  pending = null;
   return { code: value, verifier };
 }
 
