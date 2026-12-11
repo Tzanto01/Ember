@@ -168,7 +168,10 @@ Two product flavors, both with the application ID `app.ember.habits`:
 
 The web bundle is the same in both flavors. It shows the Ko-fi tip link only on the web, so never in either Android build (`web/src/lib/tip-jar.ts`). Play's [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) says apps "may not lead users to a payment method other than Google Play's billing system", including through buttons and links. Its [FAQ](https://support.google.com/googleplay/android-developer/answer/10281818) exempts tips only when all of the money reaches the creator and nothing digital is unlocked, which leaves room for argument, so the Play build has no link.
 
+The build type `staging` (beta flavor only; `playStaging` is off) makes the **staging app**, which installs next to the beta app: application ID `app.ember.habits.staging`, label "Ember Staging", a blue launcher background, Discord sign-in back at the `app.ember.habits.staging` scheme (`src/staging/`), and the release signing config. It updates from its own lane, `{API base}/download/staging-app/latest.json`, never from the beta APKs on the staging server. Its `versionName` is `emberVersionName` plus `.staging.<versionCode>`. Its `versionCode` is the build's minutes since the Unix epoch (`-PemberVersionCode=$(( $(date +%s) / 60 ))`), so every staging build is above every earlier one and the beta codes don't matter.
+
 - Sideload: `./gradlew assembleBetaRelease`, APK in `app/build/outputs/apk/beta/release/`.
+- Staging app: build the web bundle with the staging origin as `VITE_API_BASE` and `VITE_WEB_ORIGIN`, then `./gradlew assembleBetaStaging -PemberVersionCode=$(( $(date +%s) / 60 ))`, APK in `app/build/outputs/apk/beta/staging/`.
 - Play: `./gradlew bundlePlayRelease`, AAB in `app/build/outputs/bundle/playRelease/`.
 - Every beta APK must be signed with the same beta key and have a higher `versionCode` than the last one, or Android refuses the update.
 
@@ -185,7 +188,7 @@ The version and the upload key come from Gradle properties, never from the repo.
 | `emberUploadKeyPassword` | Release builds, unless `emberUploadStorePasswordFile` is set (then the key password is read from the same file) | none |
 
 - Debug builds need none of them.
-- `assembleBetaRelease`, `bundleBetaRelease`, `bundlePlayRelease`, `assembleRelease` or `bundleRelease` without the store file, alias and both passwords stops before building with "Release signing is not set up. Missing Gradle properties: ...". `assemblePlayRelease` builds an unsigned APK instead, for checks.
+- `assembleBetaRelease`, `bundleBetaRelease`, `bundlePlayRelease`, `assembleRelease`, `bundleRelease`, `assembleBetaStaging` or `assembleStaging` without the store file, alias and both passwords stops before building with "Release signing is not set up. Missing Gradle properties: ...". `assemblePlayRelease` builds an unsigned APK instead, for checks.
 - Build the AAB for Play: `cd web && bun run build:mobile && bun run cap:sync`, then `cd mobile/android && ./gradlew bundlePlayRelease -PemberVersionCode=<n> -PemberVersionName=<x.y.z>`.
 - Build the beta APK the same way with `./gradlew assembleBetaRelease -PemberUploadStoreFile=<beta keystore> -PemberUploadStorePasswordFile=<password file> -PemberUploadKeyAlias=<beta alias>`, then upload it so hosting rewrites `latest.json`.
 - Create the upload key once with `keytool -genkeypair -keystore <path outside the repo> -alias upload -keyalg RSA -keysize 2048 -validity 10000`, then enrol in Play App Signing on the first upload.

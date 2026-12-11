@@ -10,6 +10,7 @@ def signing = [
     emberUploadKeyPassword: project.findProperty('emberUploadKeyPassword') ?: signingFilePassword,
 ]
 def missingSigning = signing.findAll { !it.value }.keySet()
+def emberVersionCode = (project.findProperty('emberVersionCode') ?: '15') as int
 
 android {
     namespace = "app.ember.habits"
@@ -18,7 +19,7 @@ android {
         applicationId "app.ember.habits"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode((project.findProperty('emberVersionCode') ?: '15') as int)
+        versionCode emberVersionCode
         versionName(project.findProperty('emberVersionName') ?: '0.10.0-beta.7')
     }
     androidResources {
@@ -51,6 +52,13 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        // The staging app (beta flavor only): installs next to the beta app, talks to the staging server, updates from its own lane.
+        staging {
+            initWith release
+            applicationIdSuffix '.staging'
+            versionNameSuffix ".staging.${emberVersionCode}"
+            matchingFallbacks = ['release']
+        }
     }
     testOptions {
         unitTests.returnDefaultValues = true
@@ -69,7 +77,11 @@ android {
     }
 }
 
-def releaseRequested = gradle.startParameter.taskNames.any { it.tokenize(':').last() in ['assembleRelease', 'bundleRelease', 'assembleBetaRelease', 'bundleBetaRelease', 'bundlePlayRelease'] }
+androidComponents {
+    beforeVariants(selector().withName('playStaging')) { it.enable = false }
+}
+
+def releaseRequested = gradle.startParameter.taskNames.any { it.tokenize(':').last() in ['assembleRelease', 'bundleRelease', 'assembleBetaRelease', 'bundleBetaRelease', 'bundlePlayRelease', 'assembleStaging', 'assembleBetaStaging'] }
 if (releaseRequested && !missingSigning.isEmpty()) {
     throw new GradleException("Release signing is not set up. Missing Gradle properties: ${missingSigning.join(', ')}. " +
         "Set them in ~/.gradle/gradle.properties or as ORG_GRADLE_PROJECT_<name> environment variables (see mobile/STORE.md).")
