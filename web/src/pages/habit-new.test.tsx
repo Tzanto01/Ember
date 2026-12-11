@@ -1024,6 +1024,71 @@ describe('HabitNewPage', () => {
     expect(router.state.location.pathname).toBe('/today');
   });
 
+  it('creates a monthly habit with its reminder day and one check-in a day, after 3 times a day was chosen', async () => {
+    const user = userEvent.setup();
+    const fetch = mockFetch();
+    renderPage();
+    (await fetch.next('GET', '/api/habit-templates')).respond(200, [template]);
+    await user.click(await screen.findByRole('button', { name: 'Start from scratch' }));
+    await user.type(screen.getByLabelText('Name', { exact: true }), 'Water plants');
+    await user.selectOptions(screen.getByLabelText('Times a day'), '3');
+
+    await user.click(screen.getByRole('radio', { name: 'Once a month' }));
+    expect(screen.queryByLabelText('Times a day')).toBeNull();
+    expect(screen.queryByLabelText('Times per week')).toBeNull();
+    expect(screen.queryByLabelText('Reminder day of the month')).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Reminder time/), { target: { value: '07:30' } });
+    const day = screen.getByLabelText('Reminder day of the month');
+    expect(day).toHaveValue('1');
+    await user.selectOptions(day, '31');
+    expect(day).toHaveAccessibleDescription(
+      'In shorter months, Ember reminds you on the last day instead.',
+    );
+    expect(screen.getByLabelText(/Reminder time/)).toHaveAccessibleDescription(
+      "Ember reminds you on day 31 of the month at 7:30 AM, unless you've already done it that month.",
+    );
+    await user.click(screen.getByRole('button', { name: 'Create habit' }));
+
+    expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+      id: newId,
+      name: 'Water plants',
+      frequency: 'monthly',
+      reminderTimes: ['07:30'],
+      reminderDay: 31,
+    });
+  });
+
+  it('creates an every-few-weeks habit with its weeks and no weekly target, reminding on Monday unless another day is picked', async () => {
+    const user = userEvent.setup();
+    const fetch = mockFetch();
+    renderPage();
+    (await fetch.next('GET', '/api/habit-templates')).respond(200, [template]);
+    await user.click(await screen.findByRole('button', { name: 'Start from scratch' }));
+    await user.type(screen.getByLabelText('Name', { exact: true }), 'Clean the fridge');
+
+    await user.click(screen.getByRole('radio', { name: 'Every few weeks' }));
+    expect(screen.queryByLabelText('Times per week')).toBeNull();
+    const weeks = screen.getByLabelText('Once every');
+    expect(weeks).toHaveValue('2');
+    await user.selectOptions(weeks, '3');
+    fireEvent.change(screen.getByLabelText(/Reminder time/), { target: { value: '18:00' } });
+    const day = screen.getByLabelText('Reminder day');
+    expect(day).toHaveValue('1');
+    expect(within(day).queryByRole('option', { name: 'Every day until done' })).toBeNull();
+    expect(screen.getByLabelText(/Reminder time/)).toHaveAccessibleDescription(
+      "Ember reminds you every Monday at 6:00 PM until you've done it once in these 3 weeks. Then it's quiet until the next 3 weeks start.",
+    );
+    await user.click(screen.getByRole('button', { name: 'Create habit' }));
+
+    expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+      id: newId,
+      name: 'Clean the fridge',
+      frequency: 'weekly',
+      periodWeeks: 3,
+      reminderTimes: ['18:00'],
+    });
+  });
+
   it('sends the same new id again when a create is tried again, so the habit is stored once', async () => {
     const user = userEvent.setup();
     const fetch = mockFetch();

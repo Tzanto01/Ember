@@ -567,6 +567,94 @@ describe('HabitEditPage', () => {
     expect(await screen.findByText('Saved.')).toBeInTheDocument();
   });
 
+  describe('weekly and monthly schedules', () => {
+    const weekly: Habit = {
+      ...stretch,
+      frequency: 'weekly',
+      weeklyTarget: 3,
+      periodWeeks: 1,
+      stats: { ...stretch.stats, streak: null, week: { done: 0, target: 3 } },
+    };
+
+    async function save(user: ReturnType<typeof userEvent.setup>, fetch: FetchMock) {
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      return (await fetch.next('PATCH', `/api/habits/${uid(7)}`)).body;
+    }
+
+    it('sends one check-in a day when 3 times a day becomes once a month', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      await load(fetch, { ...stretch, timesPerDay: 3 });
+
+      await user.click(screen.getByRole('radio', { name: 'Once a month' }));
+
+      expect(await save(user, fetch)).toEqual({ frequency: 'monthly', timesPerDay: 1 });
+    });
+
+    it('sends only the weeks, without a weekly target, when every week becomes every 3 weeks', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      await load(fetch, weekly);
+      expect(screen.getByRole('radio', { name: 'A few times a week' })).toBeChecked();
+
+      await user.click(screen.getByRole('radio', { name: 'Every few weeks' }));
+      await user.selectOptions(screen.getByLabelText('Once every'), '3');
+
+      expect(await save(user, fetch)).toEqual({ periodWeeks: 3 });
+    });
+
+    it('opens an every-few-weeks habit on its choice and sends the weekly target when it goes back to every week', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      await load(fetch, { ...weekly, weeklyTarget: null, periodWeeks: 2 });
+      expect(screen.getByRole('radio', { name: 'Every few weeks' })).toBeChecked();
+      expect(screen.getByLabelText('Once every')).toHaveValue('2');
+
+      await user.click(screen.getByRole('radio', { name: 'A few times a week' }));
+
+      expect(await save(user, fetch)).toEqual({ periodWeeks: 1, weeklyTarget: 3 });
+    });
+
+    it('starts a weekly habit without a reminder day on "Every day until done" and sends a picked day', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      await load(fetch, weekly);
+      const day = screen.getByLabelText('Reminder day');
+      expect(day).toHaveValue('');
+
+      await user.selectOptions(day, 'Thursday');
+      expect(await save(user, fetch)).toEqual({ reminderDay: 4 });
+    });
+
+    it('clears a saved reminder day with "Every day until done"', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      await load(fetch, { ...weekly, reminderDay: 4 });
+
+      await user.selectOptions(screen.getByLabelText('Reminder day'), 'Every day until done');
+
+      expect(await save(user, fetch)).toEqual({ clearReminderDay: true });
+    });
+
+    it('drops the weekday when a weekly habit becomes monthly, so the day of the month starts at the 1st', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      await load(fetch, { ...weekly, reminderDay: 4 });
+
+      await user.click(screen.getByRole('radio', { name: 'Once a month' }));
+      expect(screen.queryByLabelText('Reminder day')).toBeNull();
+      expect(screen.getByLabelText('Reminder day of the month')).toHaveValue('1');
+
+      expect(await save(user, fetch)).toEqual({ frequency: 'monthly' });
+    });
+  });
+
   it('cancels the delete confirm with Escape, but ignores Escape while the delete is in flight', async () => {
     const user = userEvent.setup();
     const fetch = mockFetch();

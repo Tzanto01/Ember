@@ -13,6 +13,7 @@ import { currentLanguage, t } from '@/lib/i18n';
 import { limits } from '@/lib/local/limits';
 import { assignTimes, deriveReminderTimes, portionRanges } from '@/lib/local/picture-rules';
 import type { Frequency, HabitPicture, PillSlot, PortionUnit, UnitSystem } from '@/lib/models';
+import { isPeriodic } from '@/lib/periods';
 import { fieldMessages } from '@/components/form-field';
 
 /** The unit a portion is typed in on the form: {@link inputUnit}, with metric distance in km. */
@@ -62,9 +63,9 @@ export const plainPicture: PictureFormState = {
 
 const emptySlot: PillSlot = { name: '', note: '', time: null };
 
-/** Check-ins a day as the form counts them: 1 for weekly habits. */
+/** Check-ins a day as the form counts them: 1 for weekly and monthly habits. */
 function checkIns(state: Pick<PictureFieldState, 'frequency' | 'timesPerDay'>): number {
-  return state.frequency === 'weekly' ? 1 : state.timesPerDay;
+  return isPeriodic(state.frequency) ? 1 : state.timesPerDay;
 }
 
 /** The pill box rows the form shows: one per check-in a day, empty where nothing is typed yet. */
@@ -252,7 +253,7 @@ function currentGoal(state: PictureFormState, units: UnitSystem): number | null 
 }
 
 function applyGoal<T extends PictureFieldState>(state: T, units: UnitSystem): T {
-  if (state.picture !== 'bottle' || state.frequency === 'weekly') return state;
+  if (state.picture !== 'bottle' || isPeriodic(state.frequency)) return state;
   const goal = currentGoal(state, units);
   const portion = portionAmount(state, units);
   if (!goal || !portion) return state;
@@ -318,7 +319,7 @@ export function choosePicture<T extends PictureFieldState>(
   };
   if (picture !== 'bottle') return next;
   const portion = portionAmount(next, units) ?? 250;
-  if (startGoal && next.frequency !== 'weekly' && next.timesPerDay === 1) {
+  if (startGoal && !isPeriodic(next.frequency) && next.timesPerDay === 1) {
     const goal = units === 'metric' ? defaultBottleGoal : toCanonical(64, 'ml', units);
     return applyGoal({ ...next, goal: goalText(goal, units), goalMl: goal }, units);
   }
@@ -392,12 +393,12 @@ export function habitPictureError(
   return null;
 }
 
-/** Null when the bottle goal is a positive amount, or isn't asked for (other pictures, weekly habits). */
+/** Null when the bottle goal is a positive amount, or isn't asked for (other pictures, weekly and monthly habits). */
 export function habitGoalError(
   state: PictureFieldState & { kind: string },
   units: UnitSystem,
 ): string | null {
-  if (state.kind === 'letGo' || state.picture !== 'bottle' || state.frequency === 'weekly')
+  if (state.kind === 'letGo' || state.picture !== 'bottle' || isPeriodic(state.frequency))
     return null;
   return currentGoal(state, units)
     ? null
@@ -414,7 +415,7 @@ export function goalSummary(
   state: PictureFieldState,
   units: UnitSystem,
 ): { text: string; capped: boolean } | null {
-  if (state.picture !== 'bottle' || state.frequency === 'weekly') return null;
+  if (state.picture !== 'bottle' || isPeriodic(state.frequency)) return null;
   const goal = currentGoal(state, units);
   const portion = portionAmount(state, units);
   if (!goal || !portion) return null;

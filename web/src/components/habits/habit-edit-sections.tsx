@@ -49,6 +49,7 @@ import {
 import { env } from '@/lib/env';
 import { t } from '@/lib/i18n';
 import { formatDate, formatTime } from '@/lib/local-date';
+import { isPeriodic } from '@/lib/periods';
 import {
   type AnyHabit,
   type HabitPatch,
@@ -179,7 +180,7 @@ export function DetailsSection({
         touched={touched}
         onTouched={() => setTouched(true)}
         errors={fieldErrors}
-        savedTimesPerDay={habit.frequency === 'weekly' ? undefined : habit.timesPerDay}
+        savedTimesPerDay={isPeriodic(habit.frequency) ? undefined : habit.timesPerDay}
         kindLocked
         showReminder={!localWeb}
         silent={habit.reminderChannels?.length === 0}

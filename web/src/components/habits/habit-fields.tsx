@@ -32,6 +32,7 @@ import {
   type Weekday,
   weekdays,
 } from '@/lib/models';
+import { isPeriodic } from '@/lib/periods';
 import { auth } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { PictureField } from '@/components/habit-visuals/form/picture-field';
@@ -56,6 +57,10 @@ export interface HabitFormState extends PictureFormState {
   name: string;
   frequency: Frequency;
   weeklyTarget: number;
+  /** Weekly habits: 1 is every week, 2 to 4 every that many weeks. */
+  periodWeeks: number;
+  /** Weekly: 1 (Monday) to 7; monthly: day 1 to 31; null for none. Reset when the kind of schedule changes. */
+  reminderDay: number | null;
   /** The chosen weekdays (for `weekdays`), Monday first. */
   days: Weekday[];
   /** 1 to 10 (for `daily` and `weekdays`). */
@@ -69,8 +74,9 @@ export interface HabitFormState extends PictureFormState {
 }
 
 /**
- * The form read as API-ready values: name trimmed, weekly target only when weekly, days only for set weekdays
- * (all seven become `daily`), times per day 1 when weekly, the timer length null when empty or let-go, the picture
+ * The form read as API-ready values: name trimmed, weekly target only when weekly every week, period weeks only when
+ * weekly, days only for set weekdays (all seven become `daily`), times per day 1 when weekly or monthly, the reminder
+ * day only for those with a reminder time, the timer length null when empty or let-go, the picture
  * and its canonical portion null when plain or let-go, reminder times sorted without blanks or repeats and at
  * most one per check-in (the earliest); with the pills picture the reminder times are the slot times; the note offer
  * null for let-go habits, which never send it.
@@ -79,6 +85,8 @@ export interface HabitFormValue {
   name: string;
   frequency: Frequency;
   weeklyTarget: number | null;
+  periodWeeks: number | null;
+  reminderDay: number | null;
   days: Weekday[] | null;
   timesPerDay: number;
   timerMinutes: number | null;
@@ -97,6 +105,8 @@ export const emptyHabitForm: HabitFormState = {
   name: '',
   frequency: 'daily',
   weeklyTarget: 3,
+  periodWeeks: 1,
+  reminderDay: null,
   days: [],
   timesPerDay: 1,
   timerMinutes: '',
@@ -115,6 +125,8 @@ export function habitToForm(habit: AnyHabit, units: UnitSystem = 'metric'): Habi
     name: habit.name,
     frequency: habit.frequency,
     weeklyTarget: habit.weeklyTarget ?? 3,
+    periodWeeks: habit.periodWeeks ?? 1,
+    reminderDay: habit.reminderDay ?? null,
     days: habit.days ?? [],
     timesPerDay: habit.timesPerDay,
     timerMinutes: String(habit.timerMinutes ?? ''),
@@ -159,13 +171,20 @@ export function habitTimerError({ kind, timerMinutes }: HabitFormState): string 
     : t('habitFields.timerInvalid', { max: limits.timerMinutes });
 }
 
-/** "Every day", "Mon, Wed, Fri", "Once a week" or "3 times a week", with ", 3 times a day" when more than once. */
+/**
+ * "Every day", "Mon, Wed, Fri", "Once a week", "3 times a week", "Every 2 weeks" or "Once a month", with
+ * ", 3 times a day" when more than once.
+ */
 export function cadenceText(
   frequency: Frequency,
   weeklyTarget: number | null,
   days: readonly Weekday[] | null = null,
   timesPerDay = 1,
+  periodWeeks: number | null = null,
 ): string {
+  if (frequency === 'monthly') return t('habitFields.cadence.monthly');
+  if (frequency === 'weekly' && periodWeeks !== null && periodWeeks > 1)
+    return t('habitFields.cadence.everyWeeks', { weeks: periodWeeks });
   if (frequency === 'weekly') return t('habitFields.cadence.weekly', { count: weeklyTarget ?? 1 });
   const perDay = timesPerDay > 1 ? t('habitFields.cadence.perDay', { count: timesPerDay }) : null;
   if (frequency === 'weekdays' && days?.length) {
@@ -180,7 +199,13 @@ export function cadenceText(
 
 /** {@link cadenceText} for a saved habit. */
 export function habitCadence(habit: Habit): string {
-  return cadenceText(habit.frequency, habit.weeklyTarget, habit.days, habit.timesPerDay);
+  return cadenceText(
+    habit.frequency,
+    habit.weeklyTarget,
+    habit.days,
+    habit.timesPerDay,
+    habit.periodWeeks,
+  );
 }
 
 /** The filled rows, sorted, without repeats. */
@@ -214,11 +239,24 @@ export function reminderSchedule(
 }
 
 /**
- * The line under a weekly habit's reminder time: Ember reminds on days without a check-in until the week's target
- * is met, then stays quiet until Monday.
+ * The line under a weekly or monthly habit's reminder time, on the server's reminder days: every week without a
+ * reminder day on each day without a check-in until the week's target is met; every week with one, and every few
+ * weeks, on that weekday (Monday when none) until the period is done; monthly on that day of the month (the 1st when
+ * none).
  */
-export function weeklySchedule(time: TimeOfDay, weeklyTarget: number): string {
-  return t('habitFields.weeklySchedule', { time: formatTime(time), count: weeklyTarget });
+export function periodSchedule(
+  state: Pick<HabitFormState, 'frequency' | 'periodWeeks' | 'reminderDay' | 'weeklyTarget'>,
+  time: TimeOfDay,
+): string {
+  const at = formatTime(time);
+  if (state.frequency === 'monthly')
+    return t('habitFields.monthSchedule', { day: state.reminderDay ?? 1, time: at });
+  const day = weekdayLabels(undefined, 'long')[(state.reminderDay ?? 1) - 1];
+  if (state.periodWeeks > 1)
+    return t('habitFields.weeksSchedule', { day, time: at, weeks: state.periodWeeks });
+  if (state.reminderDay !== null)
+    return t('habitFields.weekDaySchedule', { day, time: at, count: state.weeklyTarget });
+  return t('habitFields.weeklySchedule', { time: at, count: state.weeklyTarget });
 }
 
 export function habitFormValue(
@@ -230,6 +268,8 @@ export function habitFormValue(
       name: state.name.trim(),
       frequency: 'daily',
       weeklyTarget: null,
+      periodWeeks: null,
+      reminderDay: null,
       days: null,
       timesPerDay: 1,
       timerMinutes: null,
@@ -245,20 +285,25 @@ export function habitFormValue(
   const frequency = allDays ? 'daily' : state.frequency;
   const portion = state.picture ? portionAmount(state, units) : null;
   const pills = state.picture === 'pills';
+  const periodic = isPeriodic(frequency);
+  const weekly = frequency === 'weekly';
+  const reminderTimes = pills
+    ? pillSlotTimes(state)
+    : sortedTimes(state.reminderTimes).slice(0, periodic ? 1 : state.timesPerDay);
   return {
     name: state.name.trim(),
     frequency,
-    weeklyTarget: frequency === 'weekly' ? state.weeklyTarget : null,
+    weeklyTarget: weekly && state.periodWeeks <= 1 ? state.weeklyTarget : null,
+    periodWeeks: weekly ? state.periodWeeks : null,
+    reminderDay: periodic && reminderTimes.length ? state.reminderDay : null,
     days: frequency === 'weekdays' ? weekdays.filter((day) => state.days.includes(day)) : null,
-    timesPerDay: frequency === 'weekly' ? 1 : state.timesPerDay,
+    timesPerDay: periodic ? 1 : state.timesPerDay,
     timerMinutes: state.timerMinutes.trim() ? Number(state.timerMinutes) : null,
     picture: state.picture,
     portionAmount: portion,
     portionUnit: portion === null ? null : state.portionUnit,
     pillSlots: pills ? pillSlotsToSend(state) : null,
-    reminderTimes: pills
-      ? pillSlotTimes(state)
-      : sortedTimes(state.reminderTimes).slice(0, frequency === 'weekly' ? 1 : state.timesPerDay),
+    reminderTimes,
     offerNote: state.offerNote,
   };
 }
@@ -277,9 +322,19 @@ export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSys
   const value = habitFormValue(form, units);
   const patch: HabitPatch = {};
   if (value.name !== habit.name) patch.name = value.name;
-  if (value.frequency !== habit.frequency) patch.frequency = value.frequency;
-  if (value.frequency === 'weekly' && value.weeklyTarget !== habit.weeklyTarget)
+  const sameFrequency = value.frequency === habit.frequency;
+  if (!sameFrequency) patch.frequency = value.frequency;
+  if (
+    value.periodWeeks !== null &&
+    value.periodWeeks !== (sameFrequency ? (habit.periodWeeks ?? 1) : 1)
+  )
+    patch.periodWeeks = value.periodWeeks;
+  if (value.weeklyTarget !== null && value.weeklyTarget !== habit.weeklyTarget)
     patch.weeklyTarget = value.weeklyTarget;
+  const savedDay = sameFrequency ? (habit.reminderDay ?? null) : null;
+  if (value.reminderDay !== null && value.reminderDay !== savedDay)
+    patch.reminderDay = value.reminderDay;
+  else if (value.reminderDay === null && savedDay !== null) patch.clearReminderDay = true;
   if (value.days !== null ? value.days.join() !== (habit.days ?? []).join() : habit.days !== null)
     patch.days = value.days;
   if (value.timesPerDay !== habit.timesPerDay) patch.timesPerDay = value.timesPerDay;
@@ -316,11 +371,41 @@ export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSys
   return patch;
 }
 
+/** A "How often" choice: a frequency, or `everyWeeks`, a weekly habit due every 2 to 4 weeks. */
+type FrequencyChoice = Frequency | 'everyWeeks';
+
 const frequencies = [
   { value: 'daily', label: 'habitFields.frequency.daily' },
   { value: 'weekdays', label: 'habitFields.frequency.weekdays' },
   { value: 'weekly', label: 'habitFields.frequency.weekly' },
-] as const satisfies readonly { value: Frequency; label: string }[];
+  { value: 'everyWeeks', label: 'habitFields.frequency.everyWeeks' },
+  { value: 'monthly', label: 'habitFields.frequency.monthly' },
+] as const satisfies readonly { value: FrequencyChoice; label: string }[];
+
+function frequencyChoice({ frequency, periodWeeks }: HabitFormState): FrequencyChoice {
+  return frequency === 'weekly' && periodWeeks > 1 ? 'everyWeeks' : frequency;
+}
+
+/**
+ * The state with the "How often" choice applied. Every few weeks starts at 2 weeks or keeps its number; the reminder
+ * day stays only while the habit stays weekly or monthly, since it means a weekday for one and a day of the month for
+ * the other.
+ */
+function chooseFrequency(state: HabitFormState, choice: FrequencyChoice): HabitFormState {
+  const frequency: Frequency = choice === 'everyWeeks' ? 'weekly' : choice;
+  const periodWeeks =
+    choice === 'everyWeeks'
+      ? Math.max(state.periodWeeks, 2)
+      : frequency === 'weekly'
+        ? 1
+        : state.periodWeeks;
+  return {
+    ...state,
+    frequency,
+    periodWeeks,
+    reminderDay: frequency === state.frequency ? state.reminderDay : null,
+  };
+}
 
 const kinds = [
   { value: 'build', label: 'letgo.kind.build' },
@@ -328,6 +413,8 @@ const kinds = [
 ] as const satisfies readonly { value: HabitKind; label: string }[];
 
 const targets = Array.from({ length: limits.weeklyTarget }, (_, i) => i + 1);
+const weekOptions = Array.from({ length: limits.periodWeeks - 1 }, (_, i) => i + 2);
+const monthDays = Array.from({ length: 31 }, (_, i) => i + 1);
 const perDayOptions = Array.from({ length: limits.timesPerDay }, (_, i) => i + 1);
 
 export interface HabitFieldsProps {
@@ -361,8 +448,10 @@ export interface HabitFieldsProps {
 }
 
 /**
- * Name, "How often" (every day, set weekdays or a few times a week), the weekdays, times per day or per week,
- * the optional timer length, the picture on Today and "Ask for a note after check-in" (build habits) and the optional reminder times (one per check-in a day, with "Add another time" and a line spelling out the schedule).
+ * Name, "How often" (every day, set weekdays, a few times a week, every few weeks or once a month), the weekdays, times
+ * per day, per week or the weeks, the optional timer length, the picture on Today and "Ask for a note after check-in"
+ * (build habits) and the optional reminder times (one per check-in a day, with "Add another time" and a line spelling
+ * out the schedule); weekly and monthly habits with a reminder time also pick their reminder day.
  * With the pill box the reminder times are its slot times, and the schedule and reminder notes follow its slots; the
  * timer length is hidden then unless one is set, so it can still be cleared.
  * Place inside the page's `form`.
@@ -399,7 +488,8 @@ export function HabitFields({
   const pills = !letGo && value.picture === 'pills';
   const showTimer = !letGo && (!pills || timerFocused || value.timerMinutes.trim() !== '');
   const notesOff = useStore(auth.me)?.offerHabitNote === false;
-  const limit = letGo || value.frequency === 'weekly' ? 1 : value.timesPerDay;
+  const periodic = !letGo && isPeriodic(value.frequency);
+  const limit = letGo || periodic ? 1 : value.timesPerDay;
   const times = pills ? pillSlotTimes(value) : sortedTimes(value.reminderTimes);
   const timesError = errors['reminderTimes'] ?? errors['reminderTime'] ?? null;
   const ifReachable = (line: string): string =>
@@ -409,11 +499,11 @@ export function HabitFields({
       ? t('habitFields.silent')
       : null
     : reminderSchedule(times, limit, ifReachable);
-  const slotsSchedule =
-    schedule ??
-    (value.frequency === 'weekly' && times[0] && !silent
-      ? ifReachable(weeklySchedule(times[0], value.weeklyTarget))
-      : null);
+  const periodLine =
+    periodic && times[0] && !silent ? ifReachable(periodSchedule(value, times[0])) : null;
+  const slotsSchedule = schedule ?? periodLine;
+  const showDay = showReminder && periodic && !!times[0];
+  const dayError = errors['reminderDay'] ?? null;
   const droppedNote = dropped.length
     ? t(dropped.length === 1 ? 'habitFields.droppedOne' : 'habitFields.droppedMany', {
         times: timeList(dropped),
@@ -435,7 +525,7 @@ export function HabitFields({
       onChange(fitted);
       return;
     }
-    const nextLimit = next.frequency === 'weekly' ? 1 : next.timesPerDay;
+    const nextLimit = isPeriodic(next.frequency) ? 1 : next.timesPerDay;
     if (next.reminderTimes.length <= nextLimit) {
       setDropped([]);
       onChange(next);
@@ -582,9 +672,9 @@ export function HabitFields({
           </p>
           <RadioGroup
             aria-labelledby={legendId}
-            value={value.frequency}
-            onValueChange={(frequency) =>
-              changeSchedule(goalForTimes({ ...value, frequency: frequency as Frequency }, units))
+            value={frequencyChoice(value)}
+            onValueChange={(choice) =>
+              changeSchedule(goalForTimes(chooseFrequency(value, choice as FrequencyChoice), units))
             }
             className="sm:grid-cols-3"
           >
@@ -649,7 +739,7 @@ export function HabitFields({
         </div>
       )}
 
-      {!letGo && value.frequency !== 'weekly' && (
+      {!letGo && !periodic && (
         <FormField
           label={t('habitFields.timesPerDay')}
           hint={t('habitFields.timesPerDayHint')}
@@ -686,7 +776,26 @@ export function HabitFields({
         </FormField>
       )}
 
-      {!letGo && value.frequency === 'weekly' && (
+      {!letGo && value.frequency === 'weekly' && value.periodWeeks > 1 && (
+        <FormField label={t('habitFields.periodWeeks')} error={errors['periodWeeks'] ?? null}>
+          {(field) => (
+            <NativeSelect
+              {...field}
+              className="max-w-[12rem]"
+              value={value.periodWeeks}
+              onChange={(event) => onChange({ ...value, periodWeeks: Number(event.target.value) })}
+            >
+              {weekOptions.map((n) => (
+                <option key={n} value={n}>
+                  {t('habitFields.weeks', { count: n })}
+                </option>
+              ))}
+            </NativeSelect>
+          )}
+        </FormField>
+      )}
+
+      {!letGo && value.frequency === 'weekly' && value.periodWeeks <= 1 && (
         <FormField label={t('habitFields.timesPerWeek')} error={errors['weeklyTarget'] ?? null}>
           {(field) => (
             <NativeSelect
@@ -773,9 +882,7 @@ export function HabitFields({
               hint={
                 letGo
                   ? t('letgo.form.checkInHint')
-                  : value.frequency === 'weekly' && times[0] && !silent
-                    ? ifReachable(weeklySchedule(times[0], value.weeklyTarget))
-                    : ifReachable(t('habitFields.reminderTimeHint'))
+                  : (periodLine ?? ifReachable(t('habitFields.reminderTimeHint')))
               }
               error={timesError}
             >
@@ -883,6 +990,58 @@ export function HabitFields({
           <LiveRegion message={droppedNote ?? ''} />
           {reminderNote && (
             <p className="-mt-3 text-[0.875rem] text-muted-foreground">{reminderNote}</p>
+          )}
+          {showDay && value.frequency === 'monthly' && (
+            <FormField
+              label={t('habitFields.reminderDayOfMonth')}
+              hint={
+                (value.reminderDay ?? 1) > 28 ? t('habitFields.reminderDayShortMonths') : undefined
+              }
+              error={dayError}
+            >
+              {(field) => (
+                <NativeSelect
+                  {...field}
+                  className="max-w-[12rem]"
+                  value={value.reminderDay ?? 1}
+                  onChange={(event) =>
+                    onChange({ ...value, reminderDay: Number(event.target.value) })
+                  }
+                >
+                  {monthDays.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </FormField>
+          )}
+          {showDay && value.frequency === 'weekly' && (
+            <FormField label={t('habitFields.reminderDay')} error={dayError}>
+              {(field) => (
+                <NativeSelect
+                  {...field}
+                  className="max-w-[16rem]"
+                  value={value.reminderDay ?? (value.periodWeeks > 1 ? 1 : '')}
+                  onChange={(event) =>
+                    onChange({
+                      ...value,
+                      reminderDay: event.target.value ? Number(event.target.value) : null,
+                    })
+                  }
+                >
+                  {value.periodWeeks <= 1 && (
+                    <option value="">{t('habitFields.reminderDayAny')}</option>
+                  )}
+                  {longDays.map((name, i) => (
+                    <option key={name} value={i + 1}>
+                      {name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </FormField>
           )}
         </>
       )}
