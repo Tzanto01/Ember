@@ -14,20 +14,23 @@ public static class ReminderPolicy
 
     /// <summary>
     /// Whether the habit's reminder due at <paramref name="dueAt"/> is sent on the user's local <paramref name="today"/>: not when its
-    /// routine has its own reminder time, when it is stale, or when the habit is paused or not scheduled today. A let-go habit's quiet
-    /// check-in needs nothing more; any other habit must also still be open today (<see cref="IsStillOpen"/>).
+    /// routine has its own reminder time, when it is stale, or when the habit is paused, not scheduled today or today is not its reminder
+    /// day (<see cref="HabitRules.IsReminderDay"/>). A let-go habit's quiet check-in needs nothing more; any other habit must also still
+    /// be open today (<see cref="IsStillOpen"/>).
     /// </summary>
     public static bool ShouldSendReminder(Habit habit, DateTime dueAt, DateTime now, DateOnly today, ReminderDayFacts facts)
         => habit.Routine?.ReminderTime is null
             && !IsStale(dueAt, now)
             && !HabitRules.IsPausedOn(habit, today)
             && HabitRules.IsScheduledOn(habit, today)
+            && HabitRules.IsReminderDay(habit, today)
             && (habit.Kind == HabitKind.LetGo || IsStillOpen(habit, facts));
 
     /// <summary>
     /// Whether the habit's second reminder due at <paramref name="dueAt"/> is sent: never for a let-go habit, a habit without a reminder
     /// time or one whose routine has its own; otherwise only while it <see cref="IsSecondStillDue"/> and the habit is not paused,
-    /// scheduled and still open on the user's local <paramref name="today"/> (<see cref="IsStillOpen"/>).
+    /// scheduled, on its reminder day (<see cref="HabitRules.IsReminderDay"/>) and still open on the user's local <paramref name="today"/>
+    /// (<see cref="IsStillOpen"/>).
     /// </summary>
     public static bool ShouldSendSecondReminder(Habit habit, int secondReminderMinutes, DateTime dueAt, DateTime now, DateOnly today,
         TimeZoneInfo tz, ReminderDayFacts facts)
@@ -37,6 +40,7 @@ public static class ReminderPolicy
             && IsSecondStillDue(secondReminderMinutes, dueAt, now, today, tz)
             && !HabitRules.IsPausedOn(habit, today)
             && HabitRules.IsScheduledOn(habit, today)
+            && HabitRules.IsReminderDay(habit, today)
             && IsStillOpen(habit, facts);
 
     /// <summary>

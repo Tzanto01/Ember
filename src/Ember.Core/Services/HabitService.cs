@@ -65,7 +65,9 @@ public partial class HabitService
         SetPillSlotCipher(habit, pillSlotText);
         habit.ReminderExclusions = reminderExclusions?.Distinct().ToList() ?? [];
         habit.CreatedAt = _time.GetUtcNow().UtcDateTime;
-        habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
+        var tz = await _settings.GetTimeZoneAsync(userId);
+        if (habit.PeriodWeeks is not null) habit.PeriodAnchor ??= HabitRules.WeekStart(HabitRules.StartDate(habit, tz));
+        habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, tz, _time.GetUtcNow().UtcDateTime);
         _db.Habits.Add(habit);
         try
         {
@@ -135,7 +137,8 @@ public partial class HabitService
 
     /// <summary>
     /// The user's habits in creation order with only their logs from the local <paramref name="from"/> on, without slips or
-    /// made-it days: for <see cref="WidgetDays.On"/> with <paramref name="from"/> the Monday of today's week.
+    /// made-it days: for <see cref="WidgetDays.On"/> with <paramref name="from"/> the start of today's longest period
+    /// (<see cref="HabitRules.PeriodLogsFrom"/>).
     /// </summary>
     public Task<List<Habit>> GetHabitsWithLogsFromAsync(Guid userId, DateOnly from)
         => _db.Habits
@@ -420,8 +423,11 @@ public partial class HabitService
     }
 
     /// <summary>
-    /// Sets the habit's schedule: <paramref name="weeklyTarget"/> (default 3) is kept for weekly habits only, <paramref name="days"/>
-    /// for <see cref="FrequencyType.Weekdays"/> habits only, and weekly habits always get <paramref name="timesPerDay"/> 1.
+    /// Sets the habit's schedule: <paramref name="periodWeeks"/> of 2 or more is kept for weekly habits only (null or 1 is every week),
+    /// <paramref name="weeklyTarget"/> (default 3) for weekly habits due every week only, <paramref name="days"/> for
+    /// <see cref="FrequencyType.Weekdays"/> habits only, <paramref name="reminderDay"/> for periodic habits only, and periodic habits
+    /// always get <paramref name="timesPerDay"/> 1. An every-few-weeks habit starts counting its periods (<see cref="Habit.PeriodAnchor"/>)
+    /// from the Monday of the user's local today when it becomes one or its weeks change, and keeps counting otherwise.
     /// A day that was done stays done: when the target per day changes, days whose count reaches the new target become done, counts
     /// above a lowered target are clamped to it, and only the user's local today is recomputed against it. Reminder times beyond the
     /// new target are dropped, keeping the earliest; a pills habit's slot times follow (<see cref="PictureRules.ApplyPillSlots"/>).
@@ -429,7 +435,7 @@ public partial class HabitService
     /// </summary>
     /// <exception cref="ArgumentException">The schedule fails <see cref="HabitValidation.CheckSchedule"/>; nothing is written.</exception>
     public async Task<Habit?> SetScheduleAsync(Guid userId, Guid habitId, FrequencyType type, int? weeklyTarget, ScheduleDays? days,
-        int timesPerDay)
+        int timesPerDay, int? periodWeeks = null, int? reminderDay = null)
     {
         var habit = await _db.Habits
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
@@ -437,12 +443,19 @@ public partial class HabitService
         if (habit is null) return null;
         await using var transaction = await _db.Database.BeginTransactionAsync();
         await LockAndReloadAsync(habit);
-        ThrowIfInvalid(HabitValidation.CheckSchedule(habit.Kind, type, weeklyTarget, days, timesPerDay));
+        ThrowIfInvalid(HabitValidation.CheckSchedule(habit.Kind, type, weeklyTarget, days, timesPerDay, periodWeeks, reminderDay));
 
         var target = HabitRules.IsPeriodic(type) ? 1 : timesPerDay;
         var recompute = target != habit.TimesPerDay;
+        var weeks = type == FrequencyType.Weekly && periodWeeks >= 2 ? periodWeeks : null;
+        if (weeks is null)
+            habit.PeriodAnchor = null;
+        else if (type != habit.FrequencyType || weeks != habit.PeriodWeeks || habit.PeriodAnchor is null)
+            habit.PeriodAnchor = HabitRules.WeekStart(await _settings.GetLocalTodayAsync(userId));
         habit.FrequencyType = type;
-        habit.WeeklyTarget = type == FrequencyType.Weekly ? (weeklyTarget ?? HabitRules.DefaultWeeklyTarget) : null;
+        habit.PeriodWeeks = weeks;
+        habit.WeeklyTarget = type == FrequencyType.Weekly && weeks is null ? (weeklyTarget ?? HabitRules.DefaultWeeklyTarget) : null;
+        habit.ReminderDay = HabitRules.IsPeriodic(type) ? reminderDay : null;
         habit.Days = type == FrequencyType.Weekdays ? days : null;
         habit.TimesPerDay = target;
         await ApplyPillSlotsAsync(habit, PictureRules.ApplyPillSlots(habit.PillSlots, habit.ReminderTimes, habit.Picture, target,
@@ -482,7 +495,7 @@ public partial class HabitService
     /// <summary>
     /// Edits the user's habit; null arguments keep the current value. <paramref name="newReminderTime"/> replaces all reminder times
     /// with that one; <paramref name="newReminderTimes"/> replaces them with those (empty clears the reminder), kept as
-    /// <see cref="HabitRules.NormalizeReminderTimes"/> does. <paramref name="reminderExclusions"/> replaces <see cref="Habit.ReminderExclusions"/>.
+    /// <see cref="HabitRules.NormalizeReminderTimes"/> does; <paramref name="clearReminder"/> also clears <see cref="Habit.ReminderDay"/>. <paramref name="reminderExclusions"/> replaces <see cref="Habit.ReminderExclusions"/>.
     /// <paramref name="timerMinutes"/> sets <see cref="Habit.TimerMinutes"/>, <paramref name="clearTimer"/> removes it.
     /// <paramref name="offerNote"/> sets <see cref="Habit.OfferNote"/>.
     /// <see cref="HabitWriteResult.NotFound"/> when the habit isn't the user's; <see cref="HabitWriteResult.ConsentRequired"/>, writing
@@ -543,6 +556,7 @@ public partial class HabitService
         }
         if (pictureOfferAnswered) habit.PictureOfferAnswered = true;
         if (offerNote is { } offer) habit.OfferNote = offer;
+        if (clearReminder) habit.ReminderDay = null;
         await ApplyPillSlotsAsync(habit, slotWrite, clearReminder || sentTimes is not null);
         if (pillSlotText is { } sealedText) SetPillSlotCipher(habit, sealedText.Cipher);
 

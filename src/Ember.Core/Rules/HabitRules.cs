@@ -169,26 +169,78 @@ public static class HabitRules
 
     /// <summary>
     /// Whether habits of <paramref name="frequency"/> are done once per period (<see cref="PeriodOf"/>) instead of every scheduled day:
-    /// weekly ones. They have no streak, one check-in a day and at most one reminder time.
+    /// weekly and monthly ones. They have no streak, one check-in a day and at most one reminder time.
     /// </summary>
-    public static bool IsPeriodic(FrequencyType? frequency) => frequency == FrequencyType.Weekly;
+    public static bool IsPeriodic(FrequencyType? frequency) => frequency is FrequencyType.Weekly or FrequencyType.Monthly;
 
     /// <summary>Whether the habit is done once per period (<see cref="IsPeriodic(FrequencyType?)"/>).</summary>
     public static bool IsPeriodic(Habit habit) => IsPeriodic(habit.FrequencyType);
 
-    /// <summary>The first and last day of the period of a periodic habit that holds <paramref name="date"/>: its Monday–Sunday week.</summary>
+    /// <summary>Whether the habit is weekly and due every week: no <see cref="Habit.PeriodWeeks"/> of 2 or more.</summary>
+    public static bool IsEveryWeek(Habit habit) => habit.FrequencyType == FrequencyType.Weekly && !(habit.PeriodWeeks >= 2);
+
+    /// <summary>The most days one period spans (<see cref="PeriodOf"/>): a 31-day month; every 4 weeks is 28.</summary>
+    public const int LongestPeriodDays = 31;
+
+    /// <summary>
+    /// The earliest day whose logs any period holding <paramref name="today"/> or a later day can need: load logs from here to judge
+    /// periods (<see cref="PeriodProgress"/>, <see cref="IsPeriodDone"/>).
+    /// </summary>
+    public static DateOnly PeriodLogsFrom(DateOnly today) => today.AddDays(-(LongestPeriodDays - 1));
+
+    /// <summary>
+    /// The first and last day of the period of a periodic habit that holds <paramref name="date"/>. Every week: the Monday–Sunday week.
+    /// Every N weeks (<see cref="Habit.PeriodWeeks"/>): the block of 7N days, counted from <see cref="Habit.PeriodAnchor"/> forwards and
+    /// backwards; a row without an anchor counts from the Monday of its creation week. Monthly: the calendar month. Any other habit
+    /// gets the Monday–Sunday week.
+    /// </summary>
     public static (DateOnly Start, DateOnly End) PeriodOf(Habit habit, DateOnly date)
     {
-        var monday = WeekStart(date);
-        return (monday, monday.AddDays(6));
+        if (habit.FrequencyType == FrequencyType.Monthly)
+        {
+            var first = new DateOnly(date.Year, date.Month, 1);
+            return (first, first.AddMonths(1).AddDays(-1));
+        }
+
+        if (habit.FrequencyType != FrequencyType.Weekly || habit.PeriodWeeks is not (>= 2 and var weeks))
+        {
+            var monday = WeekStart(date);
+            return (monday, monday.AddDays(6));
+        }
+
+        var length = 7 * weeks;
+        var anchor = WeekStart(habit.PeriodAnchor ?? DateOnly.FromDateTime(habit.CreatedAt));
+        var into = ((date.DayNumber - anchor.DayNumber) % length + length) % length;
+        var start = date.AddDays(-into);
+        return (start, start.AddDays(length - 1));
     }
 
-    /// <summary>Completed check-ins a periodic habit needs per period: its <see cref="Habit.WeeklyTarget"/> or <see cref="DefaultWeeklyTarget"/>.</summary>
-    public static int PeriodTarget(Habit habit) => habit.WeeklyTarget ?? DefaultWeeklyTarget;
+    /// <summary>
+    /// Completed check-ins a periodic habit needs per period: for every week its <see cref="Habit.WeeklyTarget"/> or
+    /// <see cref="DefaultWeeklyTarget"/>, for every few weeks and monthly one.
+    /// </summary>
+    public static int PeriodTarget(Habit habit) => IsEveryWeek(habit) ? habit.WeeklyTarget ?? DefaultWeeklyTarget : 1;
+
+    /// <summary>
+    /// Whether a reminder of the habit is for <paramref name="date"/>. Always for a habit that isn't periodic. A weekly habit due every
+    /// week: on its <see cref="Habit.ReminderDay"/> weekday, or every day without one. Every few weeks: on its reminder weekday, Monday
+    /// without one, in each week of the period. Monthly: on its reminder day of the month (the 1st without one), the month's last day
+    /// when the month is shorter.
+    /// </summary>
+    public static bool IsReminderDay(Habit habit, DateOnly date)
+    {
+        if (!IsPeriodic(habit)) return true;
+        if (habit.FrequencyType == FrequencyType.Monthly)
+            return date.Day == Math.Min(habit.ReminderDay ?? 1, DateTime.DaysInMonth(date.Year, date.Month));
+        var weekday = ((int)date.DayOfWeek + 6) % 7 + 1;
+        return IsEveryWeek(habit)
+            ? habit.ReminderDay is not { } day || weekday == day
+            : weekday == (habit.ReminderDay ?? 1);
+    }
 
     /// <summary>
     /// For periodic habits: the period (<see cref="PeriodOf"/>) holding the user's local <paramref name="today"/>, its completed
-    /// check-ins and its <see cref="PeriodTarget"/>.
+    /// check-ins and its <see cref="PeriodTarget"/>. A check-in counts on any day, a low or paused one too.
     /// </summary>
     public static (DateOnly From, DateOnly To, int Done, int Target) PeriodProgress(Habit habit, DateOnly today)
     {
@@ -214,7 +266,7 @@ public static class HabitRules
         if (IsPeriodic(habit))
         {
             var period = PeriodProgress(habit, today);
-            return new HabitStats(null, null, null, last7, (period.Done, period.Target), period);
+            return new HabitStats(null, null, null, last7, IsEveryWeek(habit) ? (period.Done, period.Target) : null, period);
         }
 
         var (streak, graceUsed) = ConsecutiveStreak(habit, today, graceDays, lowDays);
@@ -268,26 +320,38 @@ public static class HabitRules
     /// <summary>
     /// The routine members a reminder on the user's local <paramref name="today"/> is for: those whose day (<see cref="DayOn"/>)
     /// is pending or partial, in <see cref="Habit.RoutinePosition"/> order. Done, skipped (<see cref="HabitLog.Skipped"/>), offday, paused,
-    /// low and not-started days and let-go habits are left out. Needs each habit's log of <paramref name="today"/> loaded, if there is one.
+    /// low and not-started days and let-go habits are left out, and so are periodic habits whose period is done or that aren't on a
+    /// reminder day (<see cref="IsPeriodSettledOn"/>). Needs each habit's logs of <paramref name="today"/>'s period
+    /// (<see cref="PeriodLogsFrom"/>) loaded.
     /// </summary>
     public static List<Habit> PendingRoutineHabits(IEnumerable<Habit> members, DateOnly today, TimeZoneInfo tz, IReadOnlySet<DateOnly> lowDays)
         => members
             .OrderBy(h => h.RoutinePosition)
             .Where(h => h.Kind == HabitKind.Build
+                && !IsPeriodSettledOn(h, today)
                 && DayOn(h, today, today, tz, lowDays) is { State: DayState.Pending or DayState.Partial, Skipped: false })
             .ToList();
 
     /// <summary>
     /// Whether a routine reminder for the user's local <paramref name="date"/> has nothing left to remind of, given the user's local
     /// <paramref name="today"/>: the routine has build members and every one is settled that day. A member is settled when its day
-    /// (<see cref="DayOn"/>) is done, offday, paused, low or not started, or when its log of <paramref name="date"/> is a skip
-    /// (<see cref="HabitLog.Skipped"/>) whatever its state; a pending, partial or not-done day that isn't skipped is still due.
-    /// Needs each habit's log of <paramref name="date"/> loaded, if there is one.
+    /// (<see cref="DayOn"/>) is done, offday, paused, low or not started, when its log of <paramref name="date"/> is a skip
+    /// (<see cref="HabitLog.Skipped"/>) whatever its state, or when it is a periodic habit settled that day
+    /// (<see cref="IsPeriodSettledOn"/>); a pending, partial or not-done day that isn't skipped is still due.
+    /// Needs each habit's logs of <paramref name="date"/>'s period (<see cref="PeriodLogsFrom"/>) loaded.
     /// </summary>
     public static bool IsRoutineDone(IEnumerable<Habit> members, DateOnly date, DateOnly today, TimeZoneInfo tz, IReadOnlySet<DateOnly> lowDays)
         => members.Where(h => h.Kind == HabitKind.Build).ToList() is { Count: > 0 } build
-            && build.All(h => DayOn(h, date, today, tz, lowDays) is { Skipped: true }
-                or { State: not (DayState.Pending or DayState.Partial or DayState.NotDone) });
+            && build.All(h => IsPeriodSettledOn(h, date)
+                || DayOn(h, date, today, tz, lowDays) is { Skipped: true }
+                    or { State: not (DayState.Pending or DayState.Partial or DayState.NotDone) });
+
+    /// <summary>
+    /// Whether a periodic habit has nothing to be reminded of on <paramref name="date"/>: its period holding that day is done
+    /// (<see cref="IsPeriodDone"/>), or the day is no reminder day (<see cref="IsReminderDay"/>). False for other habits.
+    /// </summary>
+    public static bool IsPeriodSettledOn(Habit habit, DateOnly date)
+        => IsPeriodic(habit) && (!IsReminderDay(habit, date) || IsPeriodDone(habit, PeriodProgress(habit, date).Done));
 
     /// <summary>
     /// Whether a daily or weekdays habit is active, scheduled and unpaused on <paramref name="date"/> but not logged as done yet

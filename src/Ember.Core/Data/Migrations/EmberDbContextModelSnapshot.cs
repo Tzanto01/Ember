@@ -331,6 +331,12 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateOnly?>("PausedUntil")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("PeriodAnchor")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("PeriodWeeks")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("Picture")
                         .HasColumnType("integer");
 
@@ -358,6 +364,9 @@ namespace Ember.Core.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int?>("PortionUnit")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ReminderDay")
                         .HasColumnType("integer");
 
                     b.PrimitiveCollection<List<string>>("ReminderExclusions")

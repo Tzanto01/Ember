@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Shared rules fixtures for clients that reimplement Ember Core\u0027s day rules without a server (web/src/lib/local/). Generated from Core by tests/Ember.Tests/RulesFixtureTests.cs, which fails when Core and this file disagree; after a deliberate rule change, regenerate the expected values with EMBER_WRITE_FIXTURES=1 dotnet test --filter RulesFixtureTests (inputs are kept, expected is rewritten). Each case: name, today (the user\u0027s local day), from (first day of the expected days and dayStats ranges, which run through today), timezone, graceDaysPerWeek, lowDays (the user\u0027s low days), habits, routines and expected. A habit: id, frequency (daily|weekly|weekdays), weeklyTarget (weekly only, else null), days (weekdays only: mon..sun, else null), timesPerDay, startDate (the habit was created at 12:00 UTC on this day), pausedFrom and pausedUntil (inclusive pause range; pausedFrom null with pausedUntil set pauses every day up to pausedUntil), routineId, and logs { date, count, completed, skipped } (skipped optional, false when missing) where completed is the stored done flag: set when count reached timesPerDay at the time of the check-in, so a day stays done after the target rises (only today is recomputed on a target change, and past days whose count reaches a lowered target become done, with counts above it clamped to it). A routine: id and habitIds in routine order. expected.days[habitId]: one { date, state, completed, count, skipped } per day from..today; state is the first that applies of beforestart, paused, lowday, done, partial, offday, pending (today or yesterday), notdone; completed is the log\u0027s flag (null without a log or when partial); skipped is the log\u0027s skip marker (true for a day written by a skip, false without a log; a skipped day is never done); a skipped day keeps its state (pending on an open day, notdone on a closed one, partial when the skip kept some check-ins). expected.stats[habitId]: exactly the API Habit DTO stats { streak, graceUsed, bestStreak, last7, week }: weekly habits have streak, graceUsed and bestStreak null and week { done, target }; other habits week null. expected.dayStats: one { date, scheduled, done, partial, showedUp } per day from..today. expected.routinePending[routineId]: ids of the member habits a routine reminder today lists (pending or partial today and not skipped today), in routine order. expected.routineDone[routineId]: whether a routine reminder for today has nothing left to remind of: the routine has build members and every one is settled today: done, or skipped today whatever its state (a member pending, partial or not done and not skipped keeps the routine open), so its Discord reminder closes as logged and its notifications clear. expected.weekly: what GET /api/stats/weekly returns on today (the 7 days ending yesterday): { totalDone, totalPossible, headline, footer, habits [{ habitId, name, done, possible, streak }] } in English with Discord markdown stripped; habit names are \u0022Habit {id}\u0022, streak is null for weekly habits, and headline and footer are empty when totalPossible is 0. A weekly habit with weeklyTarget null uses the default target 3 in stats.week and expected.weekly. edits: single-habit edits run through Core\u0027s HabitService on edits.today (UTC), on a daily habit created on 2027-01-01 at 12:00 UTC (habit id 1 on the client side). edits.pause: { name, pausedFrom, pausedUntil (the habit before), until (POST /api/habits/{id}/pause; null resumes), expected { pausedFrom, pausedUntil } }. edits.writeDay: { name, timesPerDay, date, log (the day\u0027s log before, or null), edit ({ completed: true|false } checks in done or not done (a skip: count 0, skipped true), { completed: null } clears the day, { count } sets the count and clears skipped, also for 0), expected (the day\u0027s log after { date, count, completed, skipped }, or null) }. edits.retarget: { name, timesPerDay, newTimesPerDay (the schedule change), logs (before), expected (logs after { date, count, completed, skipped }, by date) }. limits.local: the limits web/src/lib/local/limits.ts enforces like the API (all of them except rangeDays, an API constant Core doesn\u0027t hold), from Core constants and the database model\u0027s column lengths; limits.fireside: web/src/lib/fireside-limits.ts, from FiresideService. widgetDays: the home screen widget\u0027s day by the Today rules (web/src/lib/today-plan.ts widgetDay, web/src/lib/native/widget.ts widgetSnapshot; Core WidgetDays). Each case: name, today, timezone, graceDaysPerWeek, lowDays, todayOrder (the account\u0027s saved order of h:\u003Cid\u003E and r:\u003Cid\u003E keys, null for automatic), habits (as in cases, plus name, kind (build|letGo) and reminderTimes, sorted HH:mm), routines { id, name, reminderTime (HH:mm or null), habitIds in routine order } in the user\u0027s order, and expected { today, next }: the widget day on today and on the day after, each { date, habits (at most 25 rows { id, name, state (done|partial|open|rest), count, timesPerDay }), more, done, total }; every row of next is open with count 0. Core also treats an unlogged day on its timezone switchover date (2026-10-11) as protected in streaks; the fixtures use 2027 dates and avoid it.",
+  "about": "Shared rules fixtures for clients that reimplement Ember Core\u0027s day rules without a server (web/src/lib/local/). Generated from Core by tests/Ember.Tests/RulesFixtureTests.cs, which fails when Core and this file disagree; after a deliberate rule change, regenerate the expected values with EMBER_WRITE_FIXTURES=1 dotnet test --filter RulesFixtureTests (inputs are kept, expected is rewritten). Each case: name, today (the user\u0027s local day), from (first day of the expected days and dayStats ranges, which run through today), timezone, graceDaysPerWeek, lowDays (the user\u0027s low days), habits, routines and expected. A habit: id, frequency (daily|weekly|weekdays|monthly), weeklyTarget (weekly due every week only, else null), periodWeeks, periodAnchor and reminderDay (optional, null when missing: periodWeeks 2 to 4 for a weekly habit due every few weeks, periodAnchor the Monday its periods of 7 x periodWeeks days are counted from, forwards and backwards; reminderDay the ISO weekday 1 (Monday) to 7 of a weekly habit or the day of the month 1 to 31 of a monthly one), days (weekdays only: mon..sun, else null), timesPerDay, startDate (the habit was created at 12:00 UTC on this day), pausedFrom and pausedUntil (inclusive pause range; pausedFrom null with pausedUntil set pauses every day up to pausedUntil), routineId, and logs { date, count, completed, skipped } (skipped optional, false when missing) where completed is the stored done flag: set when count reached timesPerDay at the time of the check-in, so a day stays done after the target rises (only today is recomputed on a target change, and past days whose count reaches a lowered target become done, with counts above it clamped to it). A routine: id and habitIds in routine order. expected.days[habitId]: one { date, state, completed, count, skipped } per day from..today; state is the first that applies of beforestart, paused, lowday, done, partial, offday, pending (today or yesterday), notdone; completed is the log\u0027s flag (null without a log or when partial); skipped is the log\u0027s skip marker (true for a day written by a skip, false without a log; a skipped day is never done); a skipped day keeps its state (pending on an open day, notdone on a closed one, partial when the skip kept some check-ins). expected.stats[habitId]: exactly the API Habit DTO stats { streak, graceUsed, bestStreak, last7, week, period }: periodic (weekly and monthly) habits have streak, graceUsed and bestStreak null and period { from, to, done, target } (the period holding today: the Monday to Sunday week, the block of 7 x periodWeeks days, or the calendar month, and its completed check-ins on any day, low and paused days included; target is weeklyTarget for a weekly habit due every week, else 1); weekly habits due every week also have week { done, target }; other habits have week null and no period member (the API sends period null). expected.dayStats: one { date, scheduled, done, partial, showedUp } per day from..today. expected.routinePending[routineId]: ids of the member habits a routine reminder today lists (pending or partial today and not skipped today; a periodic member only on a reminder day of it, see periods, and while its period\u0027s target isn\u0027t reached), in routine order. expected.routineDone[routineId]: whether a routine reminder for today has nothing left to remind of: the routine has build members and every one is settled today: done, skipped today whatever its state, or a periodic member off its reminder day or with its period\u0027s target reached (a member pending, partial or not done and not skipped keeps the routine open), so its Discord reminder closes as logged and its notifications clear. expected.weekly: what GET /api/stats/weekly returns on today (the 7 days ending yesterday): { totalDone, totalPossible, headline, footer, habits [{ habitId, name, done, possible, streak }] } in English with Discord markdown stripped; habit names are \u0022Habit {id}\u0022, streak is null for periodic habits, a habit due every few weeks or monthly is never short (possible is its done count in the window), and headline and footer are empty when totalPossible is 0. A weekly habit with weeklyTarget null uses the default target 3 in stats.week and expected.weekly. edits: single-habit edits run through Core\u0027s HabitService on edits.today (UTC), on a daily habit created on 2027-01-01 at 12:00 UTC (habit id 1 on the client side). edits.pause: { name, pausedFrom, pausedUntil (the habit before), until (POST /api/habits/{id}/pause; null resumes), expected { pausedFrom, pausedUntil } }. edits.writeDay: { name, timesPerDay, date, log (the day\u0027s log before, or null), edit ({ completed: true|false } checks in done or not done (a skip: count 0, skipped true), { completed: null } clears the day, { count } sets the count and clears skipped, also for 0), expected (the day\u0027s log after { date, count, completed, skipped }, or null) }. edits.retarget: { name, timesPerDay, newTimesPerDay (the schedule change), logs (before), expected (logs after { date, count, completed, skipped }, by date) }. limits.local: the limits web/src/lib/local/limits.ts enforces like the API (all of them except rangeDays, an API constant Core doesn\u0027t hold), from Core constants and the database model\u0027s column lengths; limits.fireside: web/src/lib/fireside-limits.ts, from FiresideService. widgetDays: the home screen widget\u0027s day by the Today rules (web/src/lib/today-plan.ts widgetDay, web/src/lib/native/widget.ts widgetSnapshot; Core WidgetDays). Each case: name, today, timezone, graceDaysPerWeek, lowDays, todayOrder (the account\u0027s saved order of h:\u003Cid\u003E and r:\u003Cid\u003E keys, null for automatic), habits (as in cases, plus name, kind (build|letGo) and reminderTimes, sorted HH:mm), routines { id, name, reminderTime (HH:mm or null), habitIds in routine order } in the user\u0027s order, and expected { today, next }: the widget day on today and on the day after, each { date, habits (at most 25 rows { id, name, state (done|partial|open|rest), count, timesPerDay }), more, done, total }; every row of next is open with count 0. periods: one periodic habit on several days. Each case: name, timezone, habit (as in cases, without routineId), dates, and expected: one { date, period { from, to, done, target } (as stats.period on that date), reminderDay, catchUp } per date; reminderDay says whether a reminder is for that day (always for a weekly habit due every week without reminderDay; else its weekday, Monday without one, in every week of the period; monthly: its day of the month, the 1st without one, the month\u0027s last day when the month is shorter); catchUp is what the missed-day reflection the morning after the date shows ({ done, target } when the period still needs check-ins, has one or two days left after the date, wasn\u0027t done on the date, which lies after the start day and isn\u0027t paused; else null). Core also treats an unlogged day on its timezone switchover date (2026-10-11) as protected in streaks; the fixtures use 2027 dates and avoid it.",
   "cases": [
     {
       "name": "daily streak with one grace day used",
@@ -3946,6 +3946,12 @@
             "week": {
               "done": 2,
               "target": 3
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
+              "done": 2,
+              "target": 3
             }
           },
           "bf041d7b-c3bc-8510-919e-2da40462efb9": {
@@ -3954,6 +3960,12 @@
             "bestStreak": null,
             "last7": 0,
             "week": {
+              "done": 0,
+              "target": 2
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
               "done": 0,
               "target": 2
             }
@@ -4652,6 +4664,12 @@
             "week": {
               "done": 1,
               "target": 2
+            },
+            "period": {
+              "from": "2027-03-08",
+              "to": "2027-03-14",
+              "done": 1,
+              "target": 2
             }
           },
           "fde3d181-c679-876d-80a4-f88d69a22465": {
@@ -5037,6 +5055,12 @@
             "bestStreak": null,
             "last7": 0,
             "week": {
+              "done": 0,
+              "target": 2
+            },
+            "period": {
+              "from": "2027-03-08",
+              "to": "2027-03-14",
               "done": 0,
               "target": 2
             }
@@ -5769,6 +5793,12 @@
             "week": {
               "done": 1,
               "target": 3
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
+              "done": 1,
+              "target": 3
             }
           },
           "bf041d7b-c3bc-8510-919e-2da40462efb9": {
@@ -5777,6 +5807,12 @@
             "bestStreak": null,
             "last7": 3,
             "week": {
+              "done": 0,
+              "target": 2
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
               "done": 0,
               "target": 2
             }
@@ -6046,6 +6082,12 @@
             "week": {
               "done": 4,
               "target": 2
+            },
+            "period": {
+              "from": "2027-03-08",
+              "to": "2027-03-14",
+              "done": 4,
+              "target": 2
             }
           },
           "bf041d7b-c3bc-8510-919e-2da40462efb9": {
@@ -6054,6 +6096,12 @@
             "bestStreak": null,
             "last7": 1,
             "week": {
+              "done": 1,
+              "target": 4
+            },
+            "period": {
+              "from": "2027-03-08",
+              "to": "2027-03-14",
               "done": 1,
               "target": 4
             }
@@ -7936,6 +7984,12 @@
             "week": {
               "done": 2,
               "target": 3
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
+              "done": 2,
+              "target": 3
             }
           },
           "bf041d7b-c3bc-8510-919e-2da40462efb9": {
@@ -7944,6 +7998,12 @@
             "bestStreak": null,
             "last7": 1,
             "week": {
+              "done": 1,
+              "target": 3
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
               "done": 1,
               "target": 3
             }
@@ -8364,6 +8424,12 @@
             "week": {
               "done": 0,
               "target": 3
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
+              "done": 0,
+              "target": 3
             }
           }
         },
@@ -8673,6 +8739,12 @@
             "bestStreak": null,
             "last7": 4,
             "week": {
+              "done": 1,
+              "target": 3
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
               "done": 1,
               "target": 3
             }
@@ -9287,6 +9359,1002 @@
               "done": 0,
               "possible": 7,
               "streak": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "periodic habits: a check-in on a low day or in a pause completes the period, day stats count check-in days only, routines skip done periods and days that aren\u0027t reminder days, and the recap never shows a longer period short",
+      "today": "2027-03-17",
+      "from": "2027-03-08",
+      "timezone": "UTC",
+      "graceDaysPerWeek": 1,
+      "lowDays": [
+        "2027-03-09"
+      ],
+      "habits": [
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000a1",
+          "frequency": "monthly",
+          "weeklyTarget": null,
+          "reminderDay": 17,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": "3f1c2a10-0001-7000-8000-0000000000f1",
+          "logs": [
+            {
+              "date": "2027-03-09",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000a2",
+          "frequency": "weekly",
+          "weeklyTarget": null,
+          "periodWeeks": 2,
+          "periodAnchor": "2027-03-15",
+          "reminderDay": 3,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": "2027-03-16",
+          "pausedUntil": "2027-03-16",
+          "routineId": "3f1c2a10-0001-7000-8000-0000000000f1",
+          "logs": [
+            {
+              "date": "2027-03-16",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000a3",
+          "frequency": "weekly",
+          "weeklyTarget": null,
+          "periodWeeks": 2,
+          "periodAnchor": "2027-03-15",
+          "reminderDay": 3,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": "3f1c2a10-0001-7000-8000-0000000000f1",
+          "logs": []
+        },
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000a4",
+          "frequency": "monthly",
+          "weeklyTarget": null,
+          "reminderDay": 20,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": "3f1c2a10-0001-7000-8000-0000000000f1",
+          "logs": []
+        },
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000a5",
+          "frequency": "daily",
+          "weeklyTarget": null,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": "3f1c2a10-0001-7000-8000-0000000000f1",
+          "logs": []
+        },
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000a6",
+          "frequency": "weekly",
+          "weeklyTarget": 2,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": "3f1c2a10-0001-7000-8000-0000000000f1",
+          "logs": [
+            {
+              "date": "2027-03-15",
+              "count": 1,
+              "completed": true
+            },
+            {
+              "date": "2027-03-16",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000a7",
+          "frequency": "monthly",
+          "weeklyTarget": null,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": "3f1c2a10-0001-7000-8000-0000000000f2",
+          "logs": [
+            {
+              "date": "2027-03-02",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000a8",
+          "frequency": "monthly",
+          "weeklyTarget": null,
+          "reminderDay": 20,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": "3f1c2a10-0001-7000-8000-0000000000f2",
+          "logs": []
+        }
+      ],
+      "routines": [
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000f1",
+          "habitIds": [
+            "3f1c2a10-0001-7000-8000-0000000000a1",
+            "3f1c2a10-0001-7000-8000-0000000000a2",
+            "3f1c2a10-0001-7000-8000-0000000000a3",
+            "3f1c2a10-0001-7000-8000-0000000000a4",
+            "3f1c2a10-0001-7000-8000-0000000000a5",
+            "3f1c2a10-0001-7000-8000-0000000000a6"
+          ]
+        },
+        {
+          "id": "3f1c2a10-0001-7000-8000-0000000000f2",
+          "habitIds": [
+            "3f1c2a10-0001-7000-8000-0000000000a7",
+            "3f1c2a10-0001-7000-8000-0000000000a8"
+          ]
+        }
+      ],
+      "expected": {
+        "days": {
+          "3f1c2a10-0001-7000-8000-0000000000a1": [
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "lowday",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-15",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-16",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-17",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ],
+          "3f1c2a10-0001-7000-8000-0000000000a2": [
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "lowday",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-15",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-16",
+              "state": "paused",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-17",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ],
+          "3f1c2a10-0001-7000-8000-0000000000a3": [
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "lowday",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-15",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-16",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-17",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ],
+          "3f1c2a10-0001-7000-8000-0000000000a4": [
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "lowday",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-15",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-16",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-17",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ],
+          "3f1c2a10-0001-7000-8000-0000000000a5": [
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "lowday",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-15",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-16",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-17",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ],
+          "3f1c2a10-0001-7000-8000-0000000000a6": [
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "lowday",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-15",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-16",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-17",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ],
+          "3f1c2a10-0001-7000-8000-0000000000a7": [
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "lowday",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-15",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-16",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-17",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ],
+          "3f1c2a10-0001-7000-8000-0000000000a8": [
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "lowday",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-15",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-16",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-17",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ]
+        },
+        "stats": {
+          "3f1c2a10-0001-7000-8000-0000000000a1": {
+            "streak": null,
+            "graceUsed": null,
+            "bestStreak": null,
+            "last7": 0,
+            "week": null,
+            "period": {
+              "from": "2027-03-01",
+              "to": "2027-03-31",
+              "done": 1,
+              "target": 1
+            }
+          },
+          "3f1c2a10-0001-7000-8000-0000000000a2": {
+            "streak": null,
+            "graceUsed": null,
+            "bestStreak": null,
+            "last7": 1,
+            "week": null,
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-28",
+              "done": 1,
+              "target": 1
+            }
+          },
+          "3f1c2a10-0001-7000-8000-0000000000a3": {
+            "streak": null,
+            "graceUsed": null,
+            "bestStreak": null,
+            "last7": 0,
+            "week": null,
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-28",
+              "done": 0,
+              "target": 1
+            }
+          },
+          "3f1c2a10-0001-7000-8000-0000000000a4": {
+            "streak": null,
+            "graceUsed": null,
+            "bestStreak": null,
+            "last7": 0,
+            "week": null,
+            "period": {
+              "from": "2027-03-01",
+              "to": "2027-03-31",
+              "done": 0,
+              "target": 1
+            }
+          },
+          "3f1c2a10-0001-7000-8000-0000000000a5": {
+            "streak": 0,
+            "graceUsed": 0,
+            "bestStreak": 0,
+            "last7": 0,
+            "week": null
+          },
+          "3f1c2a10-0001-7000-8000-0000000000a6": {
+            "streak": null,
+            "graceUsed": null,
+            "bestStreak": null,
+            "last7": 2,
+            "week": {
+              "done": 2,
+              "target": 2
+            },
+            "period": {
+              "from": "2027-03-15",
+              "to": "2027-03-21",
+              "done": 2,
+              "target": 2
+            }
+          },
+          "3f1c2a10-0001-7000-8000-0000000000a7": {
+            "streak": null,
+            "graceUsed": null,
+            "bestStreak": null,
+            "last7": 0,
+            "week": null,
+            "period": {
+              "from": "2027-03-01",
+              "to": "2027-03-31",
+              "done": 1,
+              "target": 1
+            }
+          },
+          "3f1c2a10-0001-7000-8000-0000000000a8": {
+            "streak": null,
+            "graceUsed": null,
+            "bestStreak": null,
+            "last7": 0,
+            "week": null,
+            "period": {
+              "from": "2027-03-01",
+              "to": "2027-03-31",
+              "done": 0,
+              "target": 1
+            }
+          }
+        },
+        "dayStats": [
+          {
+            "date": "2027-03-08",
+            "scheduled": 1,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-09",
+            "scheduled": 2,
+            "done": 1,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-10",
+            "scheduled": 1,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-11",
+            "scheduled": 1,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-12",
+            "scheduled": 1,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-13",
+            "scheduled": 1,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-14",
+            "scheduled": 1,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-15",
+            "scheduled": 2,
+            "done": 1,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-16",
+            "scheduled": 2,
+            "done": 2,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-17",
+            "scheduled": 1,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          }
+        ],
+        "routinePending": {
+          "3f1c2a10-0001-7000-8000-0000000000f1": [
+            "3f1c2a10-0001-7000-8000-0000000000a3",
+            "3f1c2a10-0001-7000-8000-0000000000a5"
+          ],
+          "3f1c2a10-0001-7000-8000-0000000000f2": []
+        },
+        "routineDone": {
+          "3f1c2a10-0001-7000-8000-0000000000f1": false,
+          "3f1c2a10-0001-7000-8000-0000000000f2": true
+        },
+        "weekly": {
+          "totalDone": 3,
+          "totalPossible": 10,
+          "headline": "This week you showed up for 3 check-ins. Every one of those counts. \uD83D\uDCAA",
+          "footer": "Small steps are still steps. No rush.",
+          "habits": [
+            {
+              "habitId": "3f1c2a10-0001-7000-8000-0000000000a1",
+              "name": "Habit 3f1c2a10-0001-7000-8000-0000000000a1",
+              "done": 0,
+              "possible": 0,
+              "streak": null
+            },
+            {
+              "habitId": "3f1c2a10-0001-7000-8000-0000000000a2",
+              "name": "Habit 3f1c2a10-0001-7000-8000-0000000000a2",
+              "done": 1,
+              "possible": 1,
+              "streak": null
+            },
+            {
+              "habitId": "3f1c2a10-0001-7000-8000-0000000000a3",
+              "name": "Habit 3f1c2a10-0001-7000-8000-0000000000a3",
+              "done": 0,
+              "possible": 0,
+              "streak": null
+            },
+            {
+              "habitId": "3f1c2a10-0001-7000-8000-0000000000a4",
+              "name": "Habit 3f1c2a10-0001-7000-8000-0000000000a4",
+              "done": 0,
+              "possible": 0,
+              "streak": null
+            },
+            {
+              "habitId": "3f1c2a10-0001-7000-8000-0000000000a5",
+              "name": "Habit 3f1c2a10-0001-7000-8000-0000000000a5",
+              "done": 0,
+              "possible": 7,
+              "streak": 0
+            },
+            {
+              "habitId": "3f1c2a10-0001-7000-8000-0000000000a6",
+              "name": "Habit 3f1c2a10-0001-7000-8000-0000000000a6",
+              "done": 2,
+              "possible": 2,
+              "streak": null
+            },
+            {
+              "habitId": "3f1c2a10-0001-7000-8000-0000000000a7",
+              "name": "Habit 3f1c2a10-0001-7000-8000-0000000000a7",
+              "done": 0,
+              "possible": 0,
+              "streak": null
+            },
+            {
+              "habitId": "3f1c2a10-0001-7000-8000-0000000000a8",
+              "name": "Habit 3f1c2a10-0001-7000-8000-0000000000a8",
+              "done": 0,
+              "possible": 0,
+              "streak": null
             }
           ]
         }
@@ -9947,7 +11015,8 @@
       "pillSlotName": 24,
       "pillSlotNote": 80,
       "timerMinutes": 240,
-      "weeklyTarget": 6
+      "weeklyTarget": 6,
+      "periodWeeks": 4
     },
     "fireside": {
       "name": 32,
@@ -12650,6 +13719,755 @@
           "total": 3
         }
       }
+    },
+    {
+      "name": "periodic habits stay for today until their period is done, and a new period brings them back",
+      "today": "2027-03-31",
+      "timezone": "UTC",
+      "graceDaysPerWeek": 1,
+      "lowDays": [],
+      "todayOrder": null,
+      "habits": [
+        {
+          "id": "3f1c2a10-0002-7000-8000-0000000000b1",
+          "name": "Haircut",
+          "kind": "build",
+          "frequency": "monthly",
+          "weeklyTarget": null,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": null,
+          "reminderTimes": [],
+          "logs": []
+        },
+        {
+          "id": "3f1c2a10-0002-7000-8000-0000000000b2",
+          "name": "Plants",
+          "kind": "build",
+          "frequency": "monthly",
+          "weeklyTarget": null,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": null,
+          "reminderTimes": [],
+          "logs": [
+            {
+              "date": "2027-03-05",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "id": "3f1c2a10-0002-7000-8000-0000000000b3",
+          "name": "Sheets",
+          "kind": "build",
+          "frequency": "weekly",
+          "weeklyTarget": null,
+          "periodWeeks": 2,
+          "periodAnchor": "2027-03-22",
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": null,
+          "reminderTimes": [],
+          "logs": [
+            {
+              "date": "2027-03-23",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "id": "3f1c2a10-0002-7000-8000-0000000000b4",
+          "name": "Windows",
+          "kind": "build",
+          "frequency": "weekly",
+          "weeklyTarget": null,
+          "periodWeeks": 4,
+          "periodAnchor": "2027-03-08",
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-02-01",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": null,
+          "reminderTimes": [],
+          "logs": [
+            {
+              "date": "2027-03-10",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        }
+      ],
+      "routines": [],
+      "expected": {
+        "today": {
+          "date": "2027-03-31",
+          "habits": [
+            {
+              "id": "3f1c2a10-0002-7000-8000-0000000000b1",
+              "name": "Haircut",
+              "state": "open",
+              "count": 0,
+              "timesPerDay": 1
+            }
+          ],
+          "more": 0,
+          "done": 0,
+          "total": 1
+        },
+        "next": {
+          "date": "2027-04-01",
+          "habits": [
+            {
+              "id": "3f1c2a10-0002-7000-8000-0000000000b1",
+              "name": "Haircut",
+              "state": "open",
+              "count": 0,
+              "timesPerDay": 1
+            },
+            {
+              "id": "3f1c2a10-0002-7000-8000-0000000000b2",
+              "name": "Plants",
+              "state": "open",
+              "count": 0,
+              "timesPerDay": 1
+            }
+          ],
+          "more": 0,
+          "done": 0,
+          "total": 2
+        }
+      }
+    }
+  ],
+  "periods": [
+    {
+      "name": "monthly: calendar months of 31, 30, 29 and 28 days, and reminder day 31 falls on each month\u0027s last day",
+      "timezone": "UTC",
+      "habit": {
+        "id": "3f1c2a10-0003-7000-8000-0000000000c1",
+        "frequency": "monthly",
+        "weeklyTarget": null,
+        "reminderDay": 31,
+        "days": null,
+        "timesPerDay": 1,
+        "startDate": "2027-12-15",
+        "pausedFrom": null,
+        "pausedUntil": null,
+        "logs": []
+      },
+      "dates": [
+        "2028-01-30",
+        "2028-01-31",
+        "2028-02-28",
+        "2028-02-29",
+        "2028-04-29",
+        "2028-04-30",
+        "2029-02-28"
+      ],
+      "expected": [
+        {
+          "date": "2028-01-30",
+          "period": {
+            "from": "2028-01-01",
+            "to": "2028-01-31",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": {
+            "done": 0,
+            "target": 1
+          }
+        },
+        {
+          "date": "2028-01-31",
+          "period": {
+            "from": "2028-01-01",
+            "to": "2028-01-31",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2028-02-28",
+          "period": {
+            "from": "2028-02-01",
+            "to": "2028-02-29",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": {
+            "done": 0,
+            "target": 1
+          }
+        },
+        {
+          "date": "2028-02-29",
+          "period": {
+            "from": "2028-02-01",
+            "to": "2028-02-29",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2028-04-29",
+          "period": {
+            "from": "2028-04-01",
+            "to": "2028-04-30",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": {
+            "done": 0,
+            "target": 1
+          }
+        },
+        {
+          "date": "2028-04-30",
+          "period": {
+            "from": "2028-04-01",
+            "to": "2028-04-30",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2029-02-28",
+          "period": {
+            "from": "2029-02-01",
+            "to": "2029-02-28",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        }
+      ]
+    },
+    {
+      "name": "monthly: a check-in in a pause completes the month, the reminder is on the 1st without a reminder day, and the next month starts unmet",
+      "timezone": "UTC",
+      "habit": {
+        "id": "3f1c2a10-0003-7000-8000-0000000000c2",
+        "frequency": "monthly",
+        "weeklyTarget": null,
+        "days": null,
+        "timesPerDay": 1,
+        "startDate": "2027-03-01",
+        "pausedFrom": "2027-03-10",
+        "pausedUntil": "2027-03-12",
+        "logs": [
+          {
+            "date": "2027-03-11",
+            "count": 1,
+            "completed": true
+          }
+        ]
+      },
+      "dates": [
+        "2027-03-11",
+        "2027-03-29",
+        "2027-04-01",
+        "2027-04-02",
+        "2027-04-29"
+      ],
+      "expected": [
+        {
+          "date": "2027-03-11",
+          "period": {
+            "from": "2027-03-01",
+            "to": "2027-03-31",
+            "done": 1,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-29",
+          "period": {
+            "from": "2027-03-01",
+            "to": "2027-03-31",
+            "done": 1,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-04-01",
+          "period": {
+            "from": "2027-04-01",
+            "to": "2027-04-30",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2027-04-02",
+          "period": {
+            "from": "2027-04-01",
+            "to": "2027-04-30",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-04-29",
+          "period": {
+            "from": "2027-04-01",
+            "to": "2027-04-30",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": {
+            "done": 0,
+            "target": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "every 2 weeks: blocks of 14 days from the anchor, before it too, reminded on the reminder weekday in each week of the block",
+      "timezone": "UTC",
+      "habit": {
+        "id": "3f1c2a10-0003-7000-8000-0000000000c3",
+        "frequency": "weekly",
+        "weeklyTarget": null,
+        "periodWeeks": 2,
+        "periodAnchor": "2027-03-01",
+        "reminderDay": 3,
+        "days": null,
+        "timesPerDay": 1,
+        "startDate": "2027-01-04",
+        "pausedFrom": null,
+        "pausedUntil": null,
+        "logs": [
+          {
+            "date": "2027-03-18",
+            "count": 1,
+            "completed": true
+          }
+        ]
+      },
+      "dates": [
+        "2027-02-14",
+        "2027-02-15",
+        "2027-03-03",
+        "2027-03-10",
+        "2027-03-12",
+        "2027-03-15",
+        "2027-03-18",
+        "2027-03-26"
+      ],
+      "expected": [
+        {
+          "date": "2027-02-14",
+          "period": {
+            "from": "2027-02-01",
+            "to": "2027-02-14",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-02-15",
+          "period": {
+            "from": "2027-02-15",
+            "to": "2027-02-28",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-03",
+          "period": {
+            "from": "2027-03-01",
+            "to": "2027-03-14",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-10",
+          "period": {
+            "from": "2027-03-01",
+            "to": "2027-03-14",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-12",
+          "period": {
+            "from": "2027-03-01",
+            "to": "2027-03-14",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": {
+            "done": 0,
+            "target": 1
+          }
+        },
+        {
+          "date": "2027-03-15",
+          "period": {
+            "from": "2027-03-15",
+            "to": "2027-03-28",
+            "done": 1,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-18",
+          "period": {
+            "from": "2027-03-15",
+            "to": "2027-03-28",
+            "done": 1,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-26",
+          "period": {
+            "from": "2027-03-15",
+            "to": "2027-03-28",
+            "done": 1,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        }
+      ]
+    },
+    {
+      "name": "every 3 weeks without a reminder day: reminded on Mondays, the anchor moved mid-history keeps earlier check-ins in their block",
+      "timezone": "UTC",
+      "habit": {
+        "id": "3f1c2a10-0003-7000-8000-0000000000c4",
+        "frequency": "weekly",
+        "weeklyTarget": null,
+        "periodWeeks": 3,
+        "periodAnchor": "2027-03-15",
+        "days": null,
+        "timesPerDay": 1,
+        "startDate": "2027-01-04",
+        "pausedFrom": null,
+        "pausedUntil": null,
+        "logs": [
+          {
+            "date": "2027-03-10",
+            "count": 1,
+            "completed": true
+          }
+        ]
+      },
+      "dates": [
+        "2027-03-08",
+        "2027-03-14",
+        "2027-03-15",
+        "2027-03-22",
+        "2027-03-23",
+        "2027-04-02"
+      ],
+      "expected": [
+        {
+          "date": "2027-03-08",
+          "period": {
+            "from": "2027-02-22",
+            "to": "2027-03-14",
+            "done": 1,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-14",
+          "period": {
+            "from": "2027-02-22",
+            "to": "2027-03-14",
+            "done": 1,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-15",
+          "period": {
+            "from": "2027-03-15",
+            "to": "2027-04-04",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-22",
+          "period": {
+            "from": "2027-03-15",
+            "to": "2027-04-04",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-23",
+          "period": {
+            "from": "2027-03-15",
+            "to": "2027-04-04",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-04-02",
+          "period": {
+            "from": "2027-03-15",
+            "to": "2027-04-04",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": {
+            "done": 0,
+            "target": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "every 4 weeks on Sundays: the block\u0027s last day is a reminder day with no catch-up left",
+      "timezone": "UTC",
+      "habit": {
+        "id": "3f1c2a10-0003-7000-8000-0000000000c5",
+        "frequency": "weekly",
+        "weeklyTarget": null,
+        "periodWeeks": 4,
+        "periodAnchor": "2027-01-04",
+        "reminderDay": 7,
+        "days": null,
+        "timesPerDay": 1,
+        "startDate": "2027-01-04",
+        "pausedFrom": null,
+        "pausedUntil": null,
+        "logs": []
+      },
+      "dates": [
+        "2027-01-24",
+        "2027-01-29",
+        "2027-01-31",
+        "2027-02-01",
+        "2027-02-26"
+      ],
+      "expected": [
+        {
+          "date": "2027-01-24",
+          "period": {
+            "from": "2027-01-04",
+            "to": "2027-01-31",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2027-01-29",
+          "period": {
+            "from": "2027-01-04",
+            "to": "2027-01-31",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": {
+            "done": 0,
+            "target": 1
+          }
+        },
+        {
+          "date": "2027-01-31",
+          "period": {
+            "from": "2027-01-04",
+            "to": "2027-01-31",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        },
+        {
+          "date": "2027-02-01",
+          "period": {
+            "from": "2027-02-01",
+            "to": "2027-02-28",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-02-26",
+          "period": {
+            "from": "2027-02-01",
+            "to": "2027-02-28",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": {
+            "done": 0,
+            "target": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "every 2 weeks without an anchor counts from the Monday of the creation week",
+      "timezone": "UTC",
+      "habit": {
+        "id": "3f1c2a10-0003-7000-8000-0000000000c6",
+        "frequency": "weekly",
+        "weeklyTarget": null,
+        "periodWeeks": 2,
+        "days": null,
+        "timesPerDay": 1,
+        "startDate": "2027-03-03",
+        "pausedFrom": null,
+        "pausedUntil": null,
+        "logs": []
+      },
+      "dates": [
+        "2027-03-14",
+        "2027-03-15"
+      ],
+      "expected": [
+        {
+          "date": "2027-03-14",
+          "period": {
+            "from": "2027-03-01",
+            "to": "2027-03-14",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-15",
+          "period": {
+            "from": "2027-03-15",
+            "to": "2027-03-28",
+            "done": 0,
+            "target": 1
+          },
+          "reminderDay": true,
+          "catchUp": null
+        }
+      ]
+    },
+    {
+      "name": "weekly every week: a reminder day narrows reminders to its weekday, and the target stays the weekly target",
+      "timezone": "UTC",
+      "habit": {
+        "id": "3f1c2a10-0003-7000-8000-0000000000c7",
+        "frequency": "weekly",
+        "weeklyTarget": 2,
+        "reminderDay": 5,
+        "days": null,
+        "timesPerDay": 1,
+        "startDate": "2027-03-01",
+        "pausedFrom": null,
+        "pausedUntil": null,
+        "logs": [
+          {
+            "date": "2027-03-02",
+            "count": 1,
+            "completed": true
+          }
+        ]
+      },
+      "dates": [
+        "2027-03-04",
+        "2027-03-05"
+      ],
+      "expected": [
+        {
+          "date": "2027-03-04",
+          "period": {
+            "from": "2027-03-01",
+            "to": "2027-03-07",
+            "done": 1,
+            "target": 2
+          },
+          "reminderDay": false,
+          "catchUp": null
+        },
+        {
+          "date": "2027-03-05",
+          "period": {
+            "from": "2027-03-01",
+            "to": "2027-03-07",
+            "done": 1,
+            "target": 2
+          },
+          "reminderDay": true,
+          "catchUp": {
+            "done": 1,
+            "target": 2
+          }
+        }
+      ]
     }
   ]
 }

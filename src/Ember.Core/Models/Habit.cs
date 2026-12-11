@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace Ember.Core.Models;
 
-public enum FrequencyType { Daily, Weekly, Weekdays }
+/// <summary>How often a habit is due; stored as its integer value, so new members are only ever appended.</summary>
+public enum FrequencyType { Daily, Weekly, Weekdays, Monthly }
 
 /// <summary>Build = a habit to build up (check-ins, streaks). LetGo = something to stop or do less (slips, days free); set at creation, never changed.</summary>
 public enum HabitKind { Build, LetGo }
@@ -93,16 +94,40 @@ public class Habit
     /// <summary>First local day of the pause. Null with a <see cref="PausedUntil"/> means every day up to it is paused (pauses from before this field existed).</summary>
     public DateOnly? PausedFrom { get; set; }
 
-    /// <summary>Daily = check in every day. Weekly = check in WeeklyTarget times per week. Weekdays = check in on the <see cref="Days"/> only.</summary>
+    /// <summary>
+    /// Daily = check in every day. Weekly = check in WeeklyTarget times per week, or once every <see cref="PeriodWeeks"/> weeks.
+    /// Weekdays = check in on the <see cref="Days"/> only. Monthly = check in once per calendar month.
+    /// </summary>
     public FrequencyType FrequencyType { get; set; } = FrequencyType.Daily;
 
-    /// <summary>Target number of check-ins per week when FrequencyType = Weekly. Null for daily habits.</summary>
+    /// <summary>
+    /// Target number of check-ins per week of a weekly habit that is due every week. Null for other habits, every-few-weeks ones
+    /// (<see cref="PeriodWeeks"/>) included: they need one check-in per period.
+    /// </summary>
     public int? WeeklyTarget { get; set; }
+
+    /// <summary>
+    /// How many weeks one period of a weekly habit spans, 2 to <see cref="Rules.Limits.PeriodWeeks"/>; null for every week and for
+    /// any other frequency.
+    /// </summary>
+    public int? PeriodWeeks { get; set; }
+
+    /// <summary>
+    /// The Monday the periods of an every-few-weeks habit (<see cref="PeriodWeeks"/>) are counted from; set by the server whenever
+    /// <see cref="PeriodWeeks"/> is set and null otherwise (<see cref="Rules.HabitRules.PeriodOf"/>).
+    /// </summary>
+    public DateOnly? PeriodAnchor { get; set; }
+
+    /// <summary>
+    /// The day a periodic habit's reminder is for (<see cref="Rules.HabitRules.IsReminderDay"/>): for a weekly habit the ISO weekday,
+    /// 1 (Monday) to 7, for a monthly one the day of the month, 1 to 31. Null for none and for any other frequency.
+    /// </summary>
+    public int? ReminderDay { get; set; }
 
     /// <summary>The weekdays a <see cref="FrequencyType.Weekdays"/> habit is scheduled on. Null for daily and weekly habits.</summary>
     public ScheduleDays? Days { get; set; }
 
-    /// <summary>Check-ins needed for a day to be done (always 1 for weekly habits).</summary>
+    /// <summary>Check-ins needed for a day to be done (always 1 for weekly and monthly habits).</summary>
     public int TimesPerDay { get; set; } = 1;
 
     /// <summary>

@@ -92,12 +92,13 @@ public partial class ReminderService
             .Select(r => (r.Id, r.DueAt)).ToList();
 
     /// <summary>
-    /// The routine (tracked) with its member habits and their logs of the last two UTC days onward (enough for any local today),
-    /// and its user with logins and push subscriptions, regardless of owner. Persist edits with <see cref="SaveChangesAsync"/>.
+    /// The routine (tracked) with its member habits and their logs from the period start (<see cref="HabitRules.PeriodLogsFrom"/>) of
+    /// the day two UTC days back onward (enough for the period of any local today or yesterday), and its user with logins and push
+    /// subscriptions, regardless of owner. Persist edits with <see cref="SaveChangesAsync"/>.
     /// </summary>
     public Task<Routine?> GetRoutineWithUserAsync(Guid routineId, CancellationToken cancellationToken = default)
     {
-        var since = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).AddDays(-2);
+        var since = HabitRules.PeriodLogsFrom(DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).AddDays(-2));
         return _db.Routines
             .Include(r => r.Habits).ThenInclude(h => h.Logs.Where(l => l.Date >= since))
             .Include(r => r.User).ThenInclude(u => u.Logins)

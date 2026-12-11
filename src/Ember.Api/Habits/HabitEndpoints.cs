@@ -192,7 +192,7 @@ internal static class HabitEndpoints
             var clearPicture = request.ClearPicture == true;
             var slotErrors = new Dictionary<string, string[]>();
             var (slots, slotTimesSent) = PillSlotRequest.ToSlots(request.PillSlots, slotErrors);
-            var ((name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit, nextPicture, pillSlots), errors) =
+            var ((name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit, nextPicture, pillSlots, _, _), errors) =
                 HabitValidation.ValidateChange(new HabitChange(request.Name, request.ReminderTime, request.ClearReminder == true,
                     request.Frequency, request.WeeklyTarget, request.Days, request.TimesPerDay, request.ReminderTimes, request.Kind,
                     request.TimerMinutes, request.ClearTimer == true, request.Picture, request.PortionAmount, request.PortionUnit, clearPicture,

@@ -219,6 +219,41 @@ public class ReminderDispatchTests
     }
 
     [DockerFact]
+    public async Task PeriodHabits_RemindOnlyOnTheirReminderDay_InPeriodsNotDoneYet()
+    {
+        Habit Periodic(int id, FrequencyType frequency, int reminderDay, int? periodWeeks, params DateOnly[] done)
+        {
+            var habit = DueHabit(id, 10);
+            habit.FrequencyType = frequency;
+            habit.PeriodWeeks = periodWeeks;
+            habit.PeriodAnchor = periodWeeks is null ? null : new DateOnly(2027, 1, 4);
+            habit.ReminderDay = reminderDay;
+            foreach (var day in done) habit.Logs.Add(new HabitLog { Date = day, Count = 1, Completed = true });
+            return habit;
+        }
+        var time = new FakeTimeProvider(Now);
+        await using var host = await CreateHostAsync(time,
+            Periodic(1, FrequencyType.Monthly, 15, null, new DateOnly(2027, 1, 3)),
+            Periodic(2, FrequencyType.Monthly, 31, null),
+            Periodic(3, FrequencyType.Weekly, 5, 2, new DateOnly(2027, 1, 23)));
+        var sent = Enumerable.Range(1, 3).ToDictionary(id => id, _ => new List<DateOnly>());
+
+        for (var day = Today; day <= new DateOnly(2027, 2, 28); day = day.AddDays(1))
+        {
+            var before = host.Discord.Messages.Count;
+            await RunJobAsync(host);
+            foreach (var message in host.Discord.Messages.Skip(before))
+                sent[int.Parse(message.Text!.Split("Habit ")[1][..1])].Add(day);
+            time.Advance(TimeSpan.FromDays(1));
+        }
+
+        sent[1].Should().Equal(new DateOnly(2027, 2, 15));
+        sent[2].Should().Equal(new DateOnly(2027, 1, 31), new DateOnly(2027, 2, 28));
+        sent[3].Should().Equal(Today, new DateOnly(2027, 2, 5), new DateOnly(2027, 2, 12), new DateOnly(2027, 2, 19),
+            new DateOnly(2027, 2, 26));
+    }
+
+    [DockerFact]
     public async Task Snooze_SendsAgainAfterAnHour_ThenReturnsToTheDailyTime()
     {
         var time = new FakeTimeProvider(Now);

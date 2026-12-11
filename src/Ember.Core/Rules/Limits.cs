@@ -18,6 +18,9 @@ public static class Limits
     /// <summary>Most check-ins per week a weekly habit can target (<see cref="Models.Habit.WeeklyTarget"/>), from 1.</summary>
     public const int WeeklyTarget = 6;
 
+    /// <summary>Most weeks one period of an every-few-weeks habit can span (<see cref="Models.Habit.PeriodWeeks"/>), from 2.</summary>
+    public const int PeriodWeeks = 4;
+
     /// <summary>Longest timer a build habit can have, in minutes (<see cref="Models.Habit.TimerMinutes"/>), from 1.</summary>
     public const int TimerMinutes = 240;
 

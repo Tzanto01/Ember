@@ -278,6 +278,35 @@ public class JobIntegrationTests
     }
 
     [DockerFact]
+    public async Task MissedDayReflectionJob_MonthlyHabit_IsNudgedNearMonthEndOnlyWhileTheMonthIsNotDone()
+    {
+        // Friday Jan 30, 10:00 UTC: yesterday left two days in January.
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 30, 10, 0, 0, TimeSpan.Zero));
+        await using var host = await IntegrationTestHost.CreateAsync(time: time);
+
+        await host.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<EmberDbContext>();
+            var created = new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+            var doneEarly = new User { Id = TestUsers.Id(1251), Logins = TestUsers.Discord(1251), Settings = new() { Timezone = "UTC" } };
+            var haircut = new Habit { Name = "Haircut", FrequencyType = FrequencyType.Monthly, CreatedAt = created };
+            haircut.Logs.Add(new HabitLog { Date = new DateOnly(2026, 1, 8), Count = 1, Completed = true });
+            doneEarly.Habits.Add(haircut);
+            var notDone = new User { Id = TestUsers.Id(1252), Logins = TestUsers.Discord(1252), Settings = new() { Timezone = "UTC" } };
+            notDone.Habits.Add(new Habit { Name = "Plants", FrequencyType = FrequencyType.Monthly, CreatedAt = created });
+            db.Users.AddRange(doneEarly, notDone);
+            await db.SaveChangesAsync();
+        });
+
+        await host.RunJobAsync(MissedDayReflectionJob.Key);
+
+        var message = host.Discord.Messages.Should().ContainSingle().Subject;
+        message.UserId.Should().Be(1252);
+        message.Embed!.Description.Should().Contain("0/1").And.Contain("**Plants**");
+        CustomIds(message).Should().NotContain(id => id.StartsWith("reflect:log:"));
+    }
+
+    [DockerFact]
     public async Task MissedDayReflectionJob_OnLocalMonday_DoesNotNudgeAboutTheFinishedWeek()
     {
         // 00:00 UTC Mon Jan 19 = 10:00 Monday in Brisbane (UTC+10); yesterday closed last week.

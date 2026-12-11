@@ -65,7 +65,7 @@ public class MissedDayReflectionJob : IJob
         if (dueIds.Count == 0) return;
 
         var users = await habits.GetUsersWithHabitsAsync(dueIds, context.CancellationToken,
-            logsSince: DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).AddDays(-8));
+            logsSince: HabitRules.PeriodLogsFrom(DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).AddDays(-2)));
 
         foreach (var user in users)
         {

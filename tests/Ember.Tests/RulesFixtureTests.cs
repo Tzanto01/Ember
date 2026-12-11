@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Ember.Core.Data;
 using Ember.Core.Localization;
@@ -26,7 +27,8 @@ public partial class RulesFixtureTests
     private sealed record LogInput(DateOnly Date, int Count, bool Completed, bool Skipped = false);
 
     private sealed record HabitInput(Guid Id, string Frequency, int? WeeklyTarget, List<string>? Days, int TimesPerDay, DateOnly StartDate,
-        DateOnly? PausedFrom, DateOnly? PausedUntil, Guid? RoutineId, List<LogInput> Logs);
+        DateOnly? PausedFrom, DateOnly? PausedUntil, Guid? RoutineId, List<LogInput> Logs, int? PeriodWeeks = null,
+        DateOnly? PeriodAnchor = null, int? ReminderDay = null);
 
     private sealed record RoutineInput(Guid Id, List<Guid> HabitIds);
 
@@ -37,7 +39,18 @@ public partial class RulesFixtureTests
 
     private sealed record WeekOut(int Done, int Target);
 
-    private sealed record StatsOut(int? Streak, int? GraceUsed, int? BestStreak, int Last7, WeekOut? Week);
+    private sealed record PeriodOut(DateOnly From, DateOnly To, int Done, int Target);
+
+    private sealed record StatsOut(int? Streak, int? GraceUsed, int? BestStreak, int Last7, WeekOut? Week,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PeriodOut? Period);
+
+    private sealed record PeriodCaseInput(string Name, string Timezone, HabitInput Habit, List<DateOnly> Dates);
+
+    /// <summary>
+    /// A periodic habit on one day: its period (<see cref="HabitRules.PeriodProgress"/>), whether a reminder is for that day
+    /// (<see cref="HabitRules.IsReminderDay"/>) and the missed-day catch-up the next morning (<see cref="HabitRules.PeriodCatchUp"/>).
+    /// </summary>
+    private sealed record PeriodDayOut(DateOnly Date, PeriodOut Period, bool ReminderDay, WeekOut? CatchUp);
 
     private sealed record DayStatsOut(DateOnly Date, int Scheduled, int Done, int Partial, bool ShowedUp);
 
@@ -62,7 +75,7 @@ public partial class RulesFixtureTests
 
     private sealed record WidgetHabitInput(Guid Id, string Name, string Kind, string Frequency, int? WeeklyTarget, List<string>? Days,
         int TimesPerDay, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedUntil, Guid? RoutineId, List<string> ReminderTimes,
-        List<LogInput> Logs);
+        List<LogInput> Logs, int? PeriodWeeks = null, DateOnly? PeriodAnchor = null, int? ReminderDay = null);
 
     private sealed record WidgetRoutineInput(Guid Id, string Name, string? ReminderTime, List<Guid> HabitIds);
 
@@ -110,6 +123,34 @@ public partial class RulesFixtureTests
                 node!["expected"] = computed;
             else if (FirstDifference(node!["expected"], computed) is { } diff)
                 failures.Add($"widgetDays \"{input.Name}\": {diff}");
+        }
+
+        SaveOrAssert(root, failures);
+    }
+
+    [Fact]
+    public void Core_periods_match_the_shared_rules_fixtures()
+    {
+        var root = LoadFixture();
+        var cases = root["periods"]!.AsArray();
+        cases.Should().NotBeEmpty();
+
+        var failures = new List<string>();
+        foreach (var node in cases)
+        {
+            var input = node.Deserialize<PeriodCaseInput>(Json)!;
+            var tz = TimeZones.Find(input.Timezone) ?? throw new InvalidOperationException($"Unknown timezone {input.Timezone}.");
+            var habit = ToHabit(input.Habit);
+            var computed = JsonSerializer.SerializeToNode(input.Dates.Select(date =>
+            {
+                var (from, to, done, target) = HabitRules.PeriodProgress(habit, date);
+                return new PeriodDayOut(date, new PeriodOut(from, to, done, target), HabitRules.IsReminderDay(habit, date),
+                    HabitRules.PeriodCatchUp(habit, date, tz) is var (catchUpDone, catchUpTarget) ? new WeekOut(catchUpDone, catchUpTarget) : null);
+            }).ToList(), Json)!;
+            if (Write)
+                node!["expected"] = computed;
+            else if (FirstDifference(node!["expected"], computed) is { } diff)
+                failures.Add($"periods \"{input.Name}\": {diff}");
         }
 
         SaveOrAssert(root, failures);
@@ -203,6 +244,7 @@ public partial class RulesFixtureTests
                 PillSlotNote = Limits.PillSlotNoteLength,
                 TimerMinutes = Limits.TimerMinutes,
                 WeeklyTarget = Limits.WeeklyTarget,
+                PeriodWeeks = Limits.PeriodWeeks,
             },
             Fireside = new
             {
@@ -318,7 +360,7 @@ public partial class RulesFixtureTests
         var habits = input.Habits.Select(h =>
         {
             var habit = ToHabit(new HabitInput(h.Id, h.Frequency, h.WeeklyTarget, h.Days, h.TimesPerDay, h.StartDate, h.PausedFrom,
-                h.PausedUntil, h.RoutineId, h.Logs));
+                h.PausedUntil, h.RoutineId, h.Logs, h.PeriodWeeks, h.PeriodAnchor, h.ReminderDay));
             habit.Name = h.Name;
             habit.Kind = Enum.Parse<HabitKind>(h.Kind, ignoreCase: true);
             habit.ReminderTimes = h.ReminderTimes.Select(t => TimeOnly.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToList();
@@ -368,6 +410,9 @@ public partial class RulesFixtureTests
             PausedFrom = input.PausedFrom,
             PausedUntil = input.PausedUntil,
             RoutineId = input.RoutineId,
+            PeriodWeeks = input.PeriodWeeks,
+            PeriodAnchor = input.PeriodAnchor,
+            ReminderDay = input.ReminderDay,
         };
         foreach (var log in input.Logs)
             habit.Logs.Add(new HabitLog { Date = log.Date, Count = log.Count, Completed = log.Completed, Skipped = log.Skipped });
@@ -375,7 +420,8 @@ public partial class RulesFixtureTests
     }
 
     private static StatsOut ToStats(HabitStats s)
-        => new(s.Streak, s.GraceUsed, s.BestStreak, s.Last7, s.Week is { } w ? new WeekOut(w.Done, w.Target) : null);
+        => new(s.Streak, s.GraceUsed, s.BestStreak, s.Last7, s.Week is { } w ? new WeekOut(w.Done, w.Target) : null,
+            s.Period is { } p ? new PeriodOut(p.From, p.To, p.Done, p.Target) : null);
 
     private static string Key(Guid id) => id.ToString();
 
