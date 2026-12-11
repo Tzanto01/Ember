@@ -76,7 +76,7 @@ test('a signed-in user switches to German in Settings and back to English', asyn
 
   const habit = 'Wasser trinken';
   await page.goto('/habits/new');
-  await expect(page.getByRole('heading', { name: 'Neuer Habit', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Neues Habit', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Bei null anfangen' }).click();
   await page.getByLabel('Name', { exact: true }).fill(habit);
   await page.getByRole('button', { name: 'Habit erstellen' }).click();

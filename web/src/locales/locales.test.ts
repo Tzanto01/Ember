@@ -33,6 +33,16 @@ describe('en.json and de.json', () => {
     expect(Object.entries(german).filter(([, value]) => /[–—]| - /.test(value)).map(([key]) => key)).toEqual([]);
   });
 
+  it('keep one gender per brand word (das Habit, der Streak) and one German name per concept', () => {
+    const drift = [
+      /\b(der|dieser|jeder|Neuer|einen|diesen|jeden|keinen|deinen|welchen|den)\s+(\p{L}+\s+)?Habit\b(?!s|-)/u,
+      /\bHabit\b(?!s|-),\s+(den|der)\b/,
+      /\b(eine|die|deine|keine|jede|diese|Aktuelle|Längste|einer)\s+(\p{L}+\s+)?Streak\b(?!s|-)/u,
+      /Pillenbox|Zwei-Faktor|Theme\b|Alle genommen/,
+    ];
+    expect(Object.entries(german).filter(([, value]) => drift.some((pattern) => pattern.test(value))).map(([key]) => key)).toEqual([]);
+  });
+
   it.each([
     ['en', english],
     ['de', german],
