@@ -379,6 +379,7 @@ public partial class HabitService
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
         await LockRowAsync(habit);
+        if (_db.Entry(habit).State == EntityState.Detached) return (StartDateResult.NotFound, null);
         var firstEntry = new[]
         {
             await _db.HabitLogs.Where(l => l.HabitId == habitId).MinAsync(l => (DateOnly?)l.Date),
