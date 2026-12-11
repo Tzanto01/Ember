@@ -20,6 +20,8 @@ function habit(overrides: Partial<Habit> = {}): Habit {
     name: 'Walk',
     frequency: 'daily',
     weeklyTarget: null,
+    periodWeeks: null,
+    reminderDay: null,
     days: null,
     timesPerDay: 1,
     timerMinutes: null,
@@ -39,7 +41,7 @@ function habit(overrides: Partial<Habit> = {}): Habit {
     createdAt: '2026-01-01T00:00:00Z',
     startDate: '2026-01-01',
     today: { date: '2026-11-02', state: 'pending', completed: null, count: 0, skipped: false },
-    stats: { streak: 0, graceUsed: 0, bestStreak: 0, last7: 0, week: null },
+    stats: { streak: 0, graceUsed: 0, bestStreak: 0, last7: 0, week: null, period: null },
     reminderChannels: ['mobile'],
     ...overrides,
   };
@@ -158,7 +160,15 @@ describe('planReminders', () => {
         frequency: 'weekly',
         weeklyTarget: 3,
         today: { date: '2026-11-04', state: 'pending', completed: null, count: 0, skipped: false },
-        stats: { streak: null, graceUsed: null, bestStreak: null, last7: done, week: { done, target: 3 } },
+        periodWeeks: 1,
+        stats: {
+          streak: null,
+          graceUsed: null,
+          bestStreak: null,
+          last7: done,
+          week: { done, target: 3 },
+          period: { from: '2026-11-02', to: '2026-11-08', done, target: 3 },
+        },
       });
     const planned = (done: number) =>
       planReminders([weekly(done)], 'Europe/Berlin', wednesday)
@@ -167,6 +177,62 @@ describe('planReminders', () => {
 
     expect(planned(2)).toEqual(['2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09']);
     expect(planned(3)).toEqual(['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14']);
+  });
+
+  describe('every few weeks and monthly', () => {
+    const period = (from: string, to: string, done: number) => ({
+      streak: null,
+      graceUsed: null,
+      bestStreak: null,
+      last7: done,
+      week: null,
+      period: { from, to, done, target: 1 },
+    });
+    const planned = (h: Habit, now: number) => planReminders([h], 'Europe/Berlin', now).map((r) => r.date);
+    const february = Date.parse('2027-02-01T09:00:00Z');
+
+    it('reminds a monthly habit with day 31 on the last day of a short month, and not again within the horizon', () => {
+      const monthly = habit({
+        frequency: 'monthly',
+        reminderDay: 31,
+        today: { date: '2027-02-10', state: 'pending', completed: null, count: 0, skipped: false },
+        stats: period('2027-02-01', '2027-02-28', 0),
+      });
+
+      expect(planned(monthly, Date.parse('2027-02-10T09:00:00Z'))).toEqual(['2027-02-28']);
+    });
+
+    it('keeps a met month silent and plans the next month\'s reminder day four weeks out', () => {
+      const monthly = (done: number) =>
+        habit({
+          frequency: 'monthly',
+          today: { date: '2027-02-01', state: 'pending', completed: null, count: 0, skipped: false },
+          stats: period('2027-02-01', '2027-02-28', done),
+        });
+
+      expect(planned(monthly(0), february)).toEqual(['2027-02-01', '2027-03-01']);
+      expect(planned(monthly(1), february)).toEqual(['2027-03-01']);
+    });
+
+    it('reminds an every-2-weeks habit on its weekday in both weeks of an unmet block, and only from the next block once met', () => {
+      const biweekly = (done: number) =>
+        habit({
+          frequency: 'weekly',
+          periodWeeks: 2,
+          reminderDay: 3,
+          stats: period('2026-11-02', '2026-11-15', done),
+        });
+
+      expect(planned(biweekly(0), berlinMorning)).toEqual(['2026-11-04', '2026-11-11', '2026-11-18', '2026-11-25', '2026-12-02']);
+      expect(planned(biweekly(1), berlinMorning)).toEqual(['2026-11-18', '2026-11-25', '2026-12-02']);
+    });
+
+    it('settles a reminder in a met period, but not one in the next period', () => {
+      const met = habit({ frequency: 'monthly', stats: period('2026-11-01', '2026-11-30', 1) });
+
+      expect(settled([met], [], { habitId: met.id, date: '2026-11-20' })).toBe(true);
+      expect(settled([met], [], { habitId: met.id, date: '2026-12-01' })).toBe(false);
+    });
   });
 
   it('fires a weekdays habit only on its scheduled days', () => {

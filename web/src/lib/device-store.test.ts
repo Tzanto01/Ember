@@ -8,7 +8,8 @@ const weekly = {
   ...habit,
   frequency: 'weekly' as const,
   weeklyTarget: 3,
-  stats: { ...habit.stats, week: { done: 2, target: 3 } },
+  periodWeeks: 1,
+  stats: { ...habit.stats, week: { done: 2, target: 3 }, period: { from: '2026-10-26', to: '2026-11-01', done: 2, target: 3 } },
 };
 
 const checkedIn = { date: '2026-11-01', state: 'done', completed: true, count: 1, skipped: false } as const;
@@ -17,8 +18,21 @@ describe('withDayEdit', () => {
   it('counts an offline check-in that completes the day into the weekly progress, and takes it back when undone', () => {
     const done = withDayEdit(weekly, { habitId: uid(1), date: '2026-11-01', completed: true });
     expect(done.stats.week?.done).toBe(3);
+    expect(done.stats.period?.done).toBe(3);
 
-    expect(withDayEdit(done, { habitId: uid(1), date: '2026-11-01', completed: null }).stats.week?.done).toBe(2);
+    const undone = withDayEdit(done, { habitId: uid(1), date: '2026-11-01', completed: null });
+    expect([undone.stats.week?.done, undone.stats.period?.done]).toEqual([2, 2]);
+  });
+
+  it("counts an offline check-in into a monthly habit's period, which has no week", () => {
+    const monthly: Habit = {
+      ...habit,
+      frequency: 'monthly',
+      stats: { ...habit.stats, streak: null, graceUsed: null, bestStreak: null, period: { from: '2026-11-01', to: '2026-11-30', done: 0, target: 1 } },
+    };
+    const done = withDayEdit(monthly, { habitId: uid(1), date: '2026-11-01', completed: true });
+    expect(done.stats.period).toEqual({ from: '2026-11-01', to: '2026-11-30', done: 1, target: 1 });
+    expect(done.stats.week).toBeNull();
   });
 
   it('leaves daily habits and edits for other days alone', () => {

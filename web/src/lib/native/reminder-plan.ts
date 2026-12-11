@@ -1,5 +1,5 @@
 import { compareIds } from '../ids';
-import { addDays, startOfWeek, weekdayIndex } from '../local-date';
+import { addDays, weekdayIndex } from '../local-date';
 import {
   type AnyHabit,
   buildHabits,
@@ -10,6 +10,7 @@ import {
   type Routine,
   weekdays,
 } from '../models';
+import { currentPeriod, isPeriodic, isReminderDay } from '../periods';
 import type { ReminderPhone } from './phone';
 
 /** The one notification id the habit timer uses; {@link reminderId} never returns it. */
@@ -53,6 +54,11 @@ function remindsHere(item: Remindable, target: ReminderTarget): boolean {
 
 /** Days ahead to schedule, today included, so reminders keep coming for two weeks while the app stays closed. */
 export const planDays = 14;
+/**
+ * Days ahead to schedule a weekly or monthly habit's own reminders, today included: long enough to reach the next
+ * reminder day of a monthly habit or of the next block of an every-4-weeks habit.
+ */
+export const periodPlanDays = 35;
 /** Most notifications kept pending, below Android's limit of 500 alarms per app; the soonest win. */
 export const planCap = 400;
 
@@ -157,14 +163,23 @@ function doneToday(habit: Habit, date: LocalDateString): boolean {
   );
 }
 
-function weekMet(habit: Habit, date: LocalDateString): boolean {
-  const week = habit.stats.week;
+/** True when a weekly or monthly habit's period holding `date` is done, as `stats.period` shows it; a later period starts unmet. */
+function periodMet(habit: Habit, date: LocalDateString): boolean {
+  const period = currentPeriod(habit);
   return (
-    habit.frequency === 'weekly' &&
-    !!week &&
-    week.done >= week.target &&
-    startOfWeek(date) === startOfWeek(habit.today.date)
+    !!period &&
+    period.done >= period.target &&
+    date >= period.from &&
+    date <= period.to
   );
+}
+
+/**
+ * True when a weekly or monthly habit has nothing to be reminded of on `date` (Core `IsPeriodSettledOn`): its period is
+ * met ({@link periodMet}) or `date` is not its reminder day.
+ */
+function periodSettled(habit: Habit, date: LocalDateString): boolean {
+  return isPeriodic(habit.frequency) && (!isReminderDay(habit, date) || periodMet(habit, date));
 }
 
 /** The local days some habit's `today` entry shows as the account's low day (low days are never in the future). */
@@ -183,18 +198,34 @@ function pendingOn(habit: Habit, date: LocalDateString): boolean {
 }
 
 /**
- * True when a routine member has nothing left to remind of on `date`, as `HabitRules.IsRoutineDone` reads a member:
- * `habit.today` shows that day, and it is done, not due (a rest day, paused, a low day, before its start) or skipped.
+ * True when a routine member has nothing left to remind of on `date`, as `HabitRules.IsRoutineDone` reads a member: a
+ * weekly or monthly habit whose period is met or that isn't on its reminder day ({@link periodSettled}), or `habit.today`
+ * shows that day, and it is done, not due (a rest day, paused, a low day, before its start) or skipped.
  */
 export function memberSettled(habit: Habit, date: LocalDateString): boolean {
-  return habit.today.date === date && (!pendingOn(habit, date) || skippedOn(habit, date));
+  return (
+    periodSettled(habit, date) ||
+    (habit.today.date === date && (!pendingOn(habit, date) || skippedOn(habit, date)))
+  );
+}
+
+/**
+ * The routine members a routine reminder on `date` is for (Core `PendingRoutineHabits`), in the order given: pending or
+ * partial that day (today from `habit.today`, later days when scheduled), not skipped, and for a weekly or monthly habit
+ * on a reminder day of an unmet period.
+ */
+export function pendingMembers(members: readonly Habit[], date: LocalDateString): Habit[] {
+  return members.filter(
+    (habit) => pendingOn(habit, date) && !skippedOn(habit, date) && !periodSettled(habit, date),
+  );
 }
 
 /**
  * True when a reminder for `reminder`'s habit or routine on its `date` has nothing left to remind of, by the plan's
- * rules read from `habit.today` alone: the habit is done that day, or a weekly habit's target is met that week; every
- * member of the routine is known for that day and each is done, not due, or skipped that day (as on the server).
- * Unknown and let-go items, and days `habit.today` doesn't show, are never settled.
+ * rules read from `habit.today` and `stats.period` alone: the habit is done that day, or a weekly or monthly habit's
+ * period holding that day is met; every member of the routine is settled that day ({@link memberSettled}, as on the
+ * server). Unknown and let-go items are never settled, nor are days `habit.today` doesn't show unless a period habit's
+ * `stats.period` or reminder day settles them.
  */
 export function settled(
   all: AnyHabit[],
@@ -205,7 +236,7 @@ export function settled(
   const { date } = reminder;
   if (reminder.habitId !== undefined) {
     const habit = habits.find(({ id }) => id === reminder.habitId);
-    return !!habit && (doneToday(habit, date) || weekMet(habit, date));
+    return !!habit && (doneToday(habit, date) || periodMet(habit, date));
   }
   const routine = routines.find(({ id }) => id === reminder.routineId);
   const members = routine ? habits.filter((habit) => routine.habitIds.includes(habit.id)) : [];
@@ -219,9 +250,10 @@ export function settled(
  * The local notifications for the next {@link planDays} local days in `timeZone` (the account's, never the
  * device's), with the bot dispatcher's rules, for the items that remind here by `target` ({@link ReminderTarget}).
  * Habits fire at each of their reminder times on scheduled days only (started, not paused, a listed weekday), not
- * once today is done, and for weekly habits not for the rest of the week (Monday to Sunday) once its target is met.
- * A routine with a reminder time fires once a day while any member habit is still pending or partial (today from
- * `habit.today`, later days when scheduled) and not skipped that day; its members' own reminders are skipped. Instants already past are
+ * once today is done. Weekly and monthly habits fire only on their reminder days (`isReminderDay`) and not for the rest
+ * of their period once `stats.period` is met; a later period starts unmet, and their days reach {@link periodPlanDays}
+ * ahead. A routine with a reminder time fires once a day while any member habit is pending ({@link pendingMembers});
+ * its members' own reminders are skipped. Instants already past are
  * dropped. With `secondMinutes` above 0 each reminder gets a follow-up (`second`) that many minutes later (in the
  * account mode not for items with `serverReminders`), unless it falls on another local day or the habit's next
  * reminder time that day comes first. Like the server, nothing fires for a habit on a day `habit.today` shows as
@@ -253,9 +285,10 @@ export function planReminders(
     const times = reminderTimesOf(habit);
     if (!times.length || !remindsHere(habit, target)) continue;
     if (overridden.has(habit.id)) continue;
-    for (let offset = 0; offset < planDays; offset++) {
+    const days = isPeriodic(habit.frequency) ? periodPlanDays : planDays;
+    for (let offset = 0; offset < days; offset++) {
       const date = addDays(today, offset);
-      if (low.has(date) || !scheduledOn(habit, date) || doneToday(habit, date) || weekMet(habit, date)) continue;
+      if (low.has(date) || !scheduledOn(habit, date) || doneToday(habit, date) || periodSettled(habit, date)) continue;
       if (skippedOn(habit, date)) continue;
       const instants = times.map((time) => zonedToUtc(date, time, timeZone));
       times.forEach((time, i) => {
@@ -279,7 +312,7 @@ export function planReminders(
     const members = habits.filter((habit) => routine.habitIds.includes(habit.id));
     for (let offset = 0; offset < planDays; offset++) {
       const date = addDays(today, offset);
-      const open = members.filter((habit) => pendingOn(habit, date) && !skippedOn(habit, date));
+      const open = pendingMembers(members, date);
       if (low.has(date) || !open.length) continue;
       plan(routine, {
         routineId: routine.id,

@@ -1,6 +1,7 @@
 import { isOffday } from './calendar';
 import { explicitSlots, resizeSlots, slotsOf } from './day-slots';
 import type { AnyHabit, DayEntry, DayNoteBody, DayState, Habit, Routine } from './models';
+import { isPeriodic } from './periods';
 
 /**
  * One day edit made while offline: `completed` null means "clear the day"; `count` (v1.6) sends the absolute
@@ -54,15 +55,22 @@ export interface CachedHabits {
 /**
  * The habit with `edit` applied to its `today` entry when the edit is for that day (optimistic view). A day left
  * without check-ins rests the way the server shows it: paused, a low day (`lowDay`, by default when `today` shows
- * one), off the habit's schedule (or shown as off), else pending. A weekly habit's `stats.week.done` follows a day
- * that gains or loses its check-in.
+ * one), off the habit's schedule (or shown as off), else pending. A weekly or monthly habit's `stats.period.done`
+ * (and `stats.week.done` of a weekly one) follows a day that gains or loses its check-in.
  */
 export function withDayEdit(habit: Habit, edit: QueueEdit, lowDay = habit.today.state === 'lowday'): Habit {
   const next = withTodayEdit(habit, edit, lowDay);
-  const week = habit.stats.week;
+  const { week, period } = habit.stats;
   const delta = Number(checkedIn(next.today)) - Number(checkedIn(habit.today));
-  if (habit.frequency !== 'weekly' || !week || !delta) return next;
-  return { ...next, stats: { ...next.stats, week: { ...week, done: week.done + delta } } };
+  if (!isPeriodic(habit.frequency) || !delta) return next;
+  return {
+    ...next,
+    stats: {
+      ...next.stats,
+      week: week && { ...week, done: week.done + delta },
+      period: period && { ...period, done: period.done + delta },
+    },
+  };
 }
 
 /** True when the day has a check-in, whatever state covers it (a low day or a pause keeps the count). */

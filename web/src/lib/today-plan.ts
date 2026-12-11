@@ -1,6 +1,5 @@
 import { isOffday } from './calendar';
 import { compareIds } from './ids';
-import { startOfWeek } from './local-date';
 import {
   type AnyHabit,
   buildHabits,
@@ -8,10 +7,12 @@ import {
   isLetGo,
   type LetGoHabit,
   type LocalDateString,
+  type PeriodStats,
   reminderTimesOf,
   type Routine,
   type TimeOfDay,
 } from './models';
+import { currentPeriod, nextPeriodStart } from './periods';
 
 /** The Today order key of a habit outside a routine (let-go habits included). */
 export const habitKey = (id: string): string => `h:${id}`;
@@ -26,15 +27,19 @@ export type TodayItem =
 
 /**
  * Why a habit sits under Not for today: paused, a rest day of a weekdays habit, before its start (on a day other
- * than its own today), or a weekly target met before this day.
+ * than its own today), or the period of a weekly or monthly habit done before this day.
  */
-export type NotTodayReason = 'paused' | 'restDay' | 'notStarted' | 'doneForWeek';
+export type NotTodayReason = 'paused' | 'restDay' | 'notStarted' | 'doneForPeriod';
 
-/** A Not for today row with the reason it is there. */
+/**
+ * A Not for today row with the reason it is there. `backOn` is set for `doneForPeriod` only: the first day of the next
+ * period, when the habit is for today again.
+ */
 export interface NotTodayItem {
   key: string;
   habit: Habit;
   reason: NotTodayReason;
+  backOn?: LocalDateString;
 }
 
 /** Today's three sections, each in its final order. */
@@ -56,13 +61,12 @@ function isPaused(habit: Habit, date: LocalDateString): boolean {
 }
 
 /**
- * A weekly habit's check-in days this week before `date`: `week.done` without today's own check-in (`count > 0`)
- * on its day, all of it later in the same Monday-to-Sunday week, nothing in a new week.
+ * A weekly or monthly habit's check-ins in its period before `date` (Core `WidgetDays.IsForDay`): `period.done` without
+ * today's own check-in (`count > 0`) on its day, all of it on a later day of the same period, nothing in another period.
  */
-function weekDoneBefore(habit: Habit, date: LocalDateString): number {
-  const done = habit.stats.week?.done ?? 0;
-  if (habit.today.date === date) return done - (habit.today.count > 0 ? 1 : 0);
-  return startOfWeek(date) === startOfWeek(habit.today.date) ? done : 0;
+function periodDoneBefore(habit: Habit, period: PeriodStats, date: LocalDateString): number {
+  if (habit.today.date === date) return period.done - (habit.today.count > 0 ? 1 : 0);
+  return date >= period.from && date <= period.to ? period.done : 0;
 }
 
 /**
@@ -74,9 +78,8 @@ function placeOf(habit: Habit, date: LocalDateString): Place {
   if (date < habit.startDate) return habit.today.date === date ? 'today' : 'notStarted';
   if (isPaused(habit, date)) return 'paused';
   if (isOffday(habit, date)) return 'restDay';
-  const week = habit.stats.week;
-  if (habit.frequency === 'weekly' && week && weekDoneBefore(habit, date) >= week.target)
-    return 'doneForWeek';
+  const period = currentPeriod(habit);
+  if (period && periodDoneBefore(habit, period, date) >= period.target) return 'doneForPeriod';
   return 'today';
 }
 
@@ -132,7 +135,8 @@ const habitSort = (habit: AnyHabit) => ({
 /**
  * Today's sections for `date` (contract C4): For today (habits outside a routine and routines with any member for
  * today, listing those members in routine order), Let go, and Not for today (paused, a rest day of a weekdays habit,
- * before its start on another day, or a weekly target met before today, each with its `reason`; routine members one
+ * before its start on another day, or a weekly or monthly habit's period done before today, each with its `reason`
+ * and for a done period the day it is `backOn`); routine members one
  * by one). `order` is the account's saved order or null.
  */
 export function planToday(
@@ -146,8 +150,15 @@ export function planToday(
   const placed = new Set<string>();
   const today: (TodayItem & Sortable)[] = [];
   const notToday: (NotTodayItem & Sortable)[] = [];
-  const later = (habit: Habit, reason: NotTodayReason) =>
-    notToday.push({ ...habitSort(habit), habit, reason });
+  const later = (habit: Habit, reason: NotTodayReason) => {
+    const period = reason === 'doneForPeriod' ? currentPeriod(habit) : null;
+    notToday.push({
+      ...habitSort(habit),
+      habit,
+      reason,
+      ...(period ? { backOn: nextPeriodStart(period) } : {}),
+    });
+  };
   for (const routine of routines ?? []) {
     const members: Habit[] = [];
     for (const id of routine.habitIds) {
@@ -183,7 +194,9 @@ export function planToday(
   return {
     today: orderItems(today, order),
     letGo: letGo.map((item) => item.habit),
-    notToday: orderItems(notToday, order).map(({ key, habit, reason }) => ({ key, habit, reason })),
+    notToday: orderItems(notToday, order).map(({ key, habit, reason, backOn }) =>
+      backOn ? { key, habit, reason, backOn } : { key, habit, reason },
+    ),
   };
 }
 

@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../../../../docs/contracts/fixtures/rules-v1.json';
 import { firesideLimits } from '../fireside-limits';
 import { addDays } from '../local-date';
-import type { AnyHabit, Me, Routine } from '../models';
-import { settled, zonedToUtc } from '../native/reminder-plan';
+import type { AnyHabit, Habit, Me, Routine } from '../models';
+import { pendingMembers, settled, zonedToUtc } from '../native/reminder-plan';
+import { isReminderDay } from '../periods';
 import { widgetSnapshot } from '../native/widget';
 import { LocalBackend } from './backend';
 import { limits } from './limits';
@@ -25,6 +26,9 @@ interface FixtureHabit {
   pausedUntil: string | null;
   routineId: string | null;
   logs: Omit<LocalLog, 'habitId'>[];
+  periodWeeks?: number;
+  periodAnchor?: string;
+  reminderDay?: number;
 }
 
 interface FixtureUser {
@@ -60,6 +64,9 @@ function localHabit(h: FixtureHabit): LocalHabit {
     name: `Habit ${h.id}`,
     frequency: h.frequency as LocalHabit['frequency'],
     weeklyTarget: h.weeklyTarget,
+    periodWeeks: h.periodWeeks ?? null,
+    periodAnchor: h.periodAnchor ?? null,
+    reminderDay: h.reminderDay ?? null,
     days: h.days as LocalHabit['days'],
     timesPerDay: h.timesPerDay,
     reminderTime: null,
@@ -137,8 +144,8 @@ function sortedLogs(logs: LocalLog[]): Omit<LocalLog, 'habitId'>[] {
 }
 
 describe('client rules match the Core rules fixture', () => {
-  it('has all 29 cases', () => {
-    expect(fixture.cases).toHaveLength(29);
+  it('has all 30 cases', () => {
+    expect(fixture.cases).toHaveLength(30);
   });
 
   it.each(fixture.cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
@@ -147,19 +154,17 @@ describe('client rules match the Core rules fixture', () => {
     for (const h of c.habits) {
       const days = habitDays(data, h.id, c.from, c.today, c.today);
       expect(days).toEqual((c.expected.days as Record<string, unknown>)[h.id]);
-      expect(habitView(data, h.id, c.today).stats).toEqual(
-        (c.expected.stats as Record<string, unknown>)[h.id],
-      );
+      expect(habitView(data, h.id, c.today).stats).toEqual({
+        period: null,
+        ...(c.expected.stats as Record<string, object>)[h.id],
+      });
     }
 
     expect(dayStats(data, c.from, c.today, c.today)).toEqual(c.expected.dayStats);
 
     for (const r of c.routines) {
-      const pending = r.habitIds.filter((id) => {
-        const { state, skipped } = habitDays(data, id, c.today, c.today, c.today)[0];
-        return (state === 'pending' || state === 'partial') && !skipped;
-      });
-      expect(pending).toEqual(
+      const members = r.habitIds.map((id) => habitView(data, id, c.today) as Habit);
+      expect(pendingMembers(members, c.today).map(({ id }) => id)).toEqual(
         (c.expected.routinePending as Record<string, number[]>)[r.id],
       );
       const routine = {
@@ -205,8 +210,8 @@ async function get<T>(backend: LocalBackend, url: string): Promise<T> {
 }
 
 describe('client widget days match the Core rules fixture', () => {
-  it('has all 13 widget cases', () => {
-    expect(fixture.widgetDays).toHaveLength(13);
+  it('has all 14 widget cases', () => {
+    expect(fixture.widgetDays).toHaveLength(14);
   });
 
   it.each(fixture.widgetDays.map((c) => [c.name, c] as const))('%s', async (_name, c) => {
@@ -225,6 +230,24 @@ describe('client widget days match the Core rules fixture', () => {
       return rest;
     };
     expect({ today: day(c.today), next: day(addDays(c.today, 1)) }).toEqual(c.expected);
+  });
+});
+
+describe('client periods match the Core rules fixture', () => {
+  it('has all 7 period cases', () => {
+    expect(fixture.periods).toHaveLength(7);
+  });
+
+  it.each(fixture.periods.map((c) => [c.name, c] as const))('%s', (_name, c) => {
+    const data = toLocalData({ timezone: c.timezone, graceDaysPerWeek: 1, lowDays: [], routines: [], habits: [{ ...c.habit, routineId: null }] });
+    const habit = data.habits[0];
+    const computed = c.dates.map((date) => ({
+      date,
+      period: habitView(data, habit.id, date).stats.period,
+      reminderDay: isReminderDay(habit, date),
+    }));
+
+    expect(computed).toEqual(c.expected.map(({ date, period, reminderDay }) => ({ date, period, reminderDay })));
   });
 });
 
