@@ -1033,7 +1033,7 @@
   "habitNote.saving": "Wird gespeichert…",
   "habitNote.notNow": "Jetzt nicht",
   "habitNote.notForHabit": "Nicht für diesen Habit",
-  "habitNote.habitOffersOff": "Okay, bei „{{name}}“ fragt Ember nicht mehr nach Notizen. Du kannst sie in den Einstellungen des Habits wieder einschalten.",
+  "habitNote.habitOffersOff": "Okay, bei „{{name}}“ fragt Ember nicht mehr nach einer Notiz. Du kannst das in den Einstellungen des Habits wieder einschalten.",
   "habitNote.offersStillOn": "Ember fragt weiter nach Notizen",
   "habitNote.close": "Schließen",
   "habitNote.earlier": "Frühere Notizen zu {{name}}",
