@@ -568,7 +568,7 @@ public class DataDocumentReaderTests
         => Read(Json).Document!.ToJson().Should().Be(Json);
 
     [Fact]
-    public void A_habit_without_offerNote_from_before_v1_40_reads_with_the_offer_on()
+    public void A_habit_without_offerNote_from_before_v1_41_reads_with_the_offer_on()
     {
         var root = JsonNode.Parse(Json)!.AsObject();
         var walk = root["habits"]![0]!.AsObject();

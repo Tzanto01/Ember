@@ -54,7 +54,7 @@ export interface LocalHabit {
   createdAt: string;
   routineId: string | null;
   routinePosition: number | null;
-  /** Whether a check-in that finishes the day offers a note (v1.40); missing reads as true. */
+  /** Whether a check-in that finishes the day offers a note (v1.41); missing reads as true. */
   offerNote?: boolean;
 }
 

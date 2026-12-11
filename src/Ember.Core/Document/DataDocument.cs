@@ -47,7 +47,7 @@ public sealed record DataDocument(
 /// One habit. <c>Days</c> lists the weekdays (<c>mon</c> … <c>sun</c>, Monday first) of a <c>weekdays</c> habit, null otherwise.
 /// <c>RoutinePosition</c> is the habit's order inside its routine, null without one. <c>PillSlots</c> is
 /// empty unless the picture is pills. <c>ReminderExclusions</c> lists the reminder destination ids the habit does not remind on.
-/// <c>OfferNote</c> may be missing (files from before v1.40), which reads as true.
+/// <c>OfferNote</c> may be missing (files from before v1.41), which reads as true.
 /// </summary>
 public sealed record HabitRecord(
     Guid Id, string Name, HabitKind Kind, FrequencyType Frequency, int? WeeklyTarget, List<string>? Days, int TimesPerDay,

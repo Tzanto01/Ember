@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ember.Api.Tests;
 
-/// <summary>A habit's own note offer switch (contract "Per-habit note offer v1.40").</summary>
+/// <summary>A habit's own note offer switch (contract "Per-habit note offer v1.41").</summary>
 public class HabitOfferNoteApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
     private static async Task<bool> OfferNoteAsync(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
