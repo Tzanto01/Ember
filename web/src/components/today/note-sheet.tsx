@@ -248,17 +248,17 @@ export function NoteSheet({
             {t('habitNote.choice.question')}
           </p>
           <NoteChoice
-            id={`${choiceHeading}-normal`}
-            buttonRef={focusOnMount}
-            title={t('habitNote.choice.normal')}
-            hint={t('habitNote.choice.normalHint')}
-            onChoose={() => dismissNotice(choiceId!)}
-          />
-          <NoteChoice
             id={`${choiceHeading}-private`}
+            buttonRef={focusOnMount}
             title={t('habitNote.choice.private')}
             hint={t('habitNote.choice.privateHint')}
             onChoose={choosePrivate}
+          />
+          <NoteChoice
+            id={`${choiceHeading}-normal`}
+            title={t('habitNote.choice.normal')}
+            hint={t('habitNote.choice.normalHint')}
+            onChoose={() => dismissNotice(choiceId!)}
           />
           <p className="text-[0.875rem] text-muted-foreground">{t('habitNote.choice.later')}</p>
         </div>

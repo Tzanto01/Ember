@@ -60,8 +60,13 @@ describe('NoteSheet with the private journal off or on', () => {
     const first = open();
     const dialog = await screen.findByRole('dialog', { name: 'Walk' });
     const choice = await within(dialog).findByRole('group', { name: question });
+    const buttons = within(choice).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      expect.stringContaining('Private mode (recommended)'),
+      expect.stringContaining('Normal'),
+    ]);
+    expect(buttons[0]).toHaveFocus();
     const normal = within(choice).getByRole('button', { name: 'Normal' });
-    expect(normal).toHaveFocus();
     expect(normal).toHaveAccessibleDescription(
       "Saved on Ember's server, readable like your habits.",
     );
@@ -88,7 +93,7 @@ describe('NoteSheet with the private journal off or on', () => {
     const first = open();
     const dialog = await screen.findByRole('dialog', { name: 'Walk' });
     await userEvent.click(
-      await within(dialog).findByRole('button', { name: 'Private (encrypted)' }),
+      await within(dialog).findByRole('button', { name: 'Private mode (recommended)' }),
     );
 
     expect(first.onOpenChange).toHaveBeenCalledWith(false);
@@ -186,7 +191,7 @@ describe('NoteSheet while the private journal is locked', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Walk' });
     expect(
       within(dialog).getByText(
-        'Your private journal is locked on this device, so notes stay hidden.',
+        'Private mode is locked on this device, so notes stay hidden.',
       ),
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole('textbox')).toBeNull();

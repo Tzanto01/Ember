@@ -27,6 +27,11 @@ vi.mock('@/lib/services', async (original) => {
   };
 });
 vi.mock('@/lib/native/save-file', () => ({ saveExport: vi.fn(async () => true) }));
+vi.mock('@/lib/journal/passphrase', async (original) => ({
+  ...(await original<typeof import('@/lib/journal/passphrase')>()),
+  preparePassphraseCheck: vi.fn(),
+  checkPassphrase: vi.fn(async () => ({ ok: true })),
+}));
 
 const summary = { habits: 12, checkIns: 340, notes: 8, moods: 0 };
 
@@ -64,24 +69,27 @@ describe('KeepDataPage', () => {
     expect(upgrade.run).toHaveBeenCalledWith(undefined);
   });
 
-  it('encrypts the journal with the chosen passphrase and shows the recovery code once', async () => {
+  it('turns on Private mode with a recovery code alone and shows the code once', async () => {
     vi.mocked(upgrade.run).mockResolvedValue({ ok: true, recoveryCode: 'ABCD-EFGH-IJKL' });
     const user = userEvent.setup();
     const router = await open();
 
-    await user.click(screen.getByRole('checkbox', { name: 'Keep my journal private (end-to-end encrypted)' }));
-    await user.type(screen.getByLabelText('Journal passphrase'), 'a calm long phrase');
-    await user.type(screen.getByLabelText('Type it again'), 'a calm long phrase');
+    await user.click(screen.getByRole('checkbox', { name: 'Turn on Private mode (recommended)' }));
+    expect(screen.queryByLabelText('Passphrase')).toBeNull();
     await user.type(screen.getByLabelText('Your login password'), 'login secret');
     await user.click(screen.getByRole('button', { name: 'Move my data' }));
 
     expect(upgrade.run).toHaveBeenCalledWith({
-      privateJournal: { passphrase: 'a calm long phrase', remember: false, password: 'login secret' },
+      privateJournal: { passphrase: null, remember: true, password: 'login secret' },
     });
     expect(await screen.findByText('ABCD EFGH IJKL')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/keep-data');
 
-    await user.click(screen.getByRole('checkbox', { name: "I've saved my recovery code" }));
+    const groups = ['ABCD', 'EFGH', 'IJKL'];
+    for (const input of screen.getAllByLabelText(/^Group \d$/)) {
+      const n = Number(screen.getByText(/^Group \d$/, { selector: `label[for="${input.id}"]` }).textContent?.slice(-1));
+      await user.type(input, groups[n - 1]!);
+    }
     await user.click(screen.getByRole('button', { name: 'Finish' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/today'));
@@ -116,14 +124,34 @@ describe('KeepDataPage', () => {
     const user = userEvent.setup();
     await open();
 
-    await user.click(screen.getByRole('checkbox', { name: 'Keep my journal private (end-to-end encrypted)' }));
-    await user.type(screen.getByLabelText('Journal passphrase'), 'a calm long phrase');
+    await user.click(screen.getByRole('checkbox', { name: 'Turn on Private mode (recommended)' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Also use a passphrase' }));
+    await user.type(screen.getByLabelText('Passphrase'), 'a calm long phrase');
     await user.type(screen.getByLabelText('Type it again'), 'a different phrase');
     await user.type(screen.getByLabelText('Your login password'), 'login secret');
     await user.click(screen.getByRole('button', { name: 'Move my data' }));
 
     expect(await screen.findByText("The two passphrases don't match yet.")).toBeInTheDocument();
     expect(upgrade.run).not.toHaveBeenCalled();
+  });
+
+  it('sends the passphrase along when one is chosen', async () => {
+    vi.mocked(upgrade.run).mockResolvedValue({ ok: true, recoveryCode: 'ABCD-EFGH-IJKL' });
+    const user = userEvent.setup();
+    await open();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Turn on Private mode (recommended)' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Also use a passphrase' }));
+    await user.type(screen.getByLabelText('Passphrase'), 'a calm long phrase');
+    await user.type(screen.getByLabelText('Type it again'), 'a calm long phrase');
+    await user.type(screen.getByLabelText('Your login password'), 'login secret');
+    await user.click(screen.getByRole('button', { name: 'Move my data' }));
+
+    await waitFor(() =>
+      expect(upgrade.run).toHaveBeenCalledWith({
+        privateJournal: { passphrase: 'a calm long phrase', remember: true, password: 'login secret' },
+      }),
+    );
   });
 
   it('on an account that already has habits, offers another account or staying without one', async () => {

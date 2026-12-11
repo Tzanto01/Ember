@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { BusyButton } from '@/components/auth/busy-button';
@@ -16,12 +16,13 @@ import {
   journalProblem,
   PassphraseForm,
   RecoveryStep,
+  RemovePassphraseForm,
   UnlockForm,
 } from './journal-forms';
 
 type Flow =
   { step: 'enabling' } | { step: 'recovery'; code: string } | { step: 'new-passphrase' } | null;
-type Panel = 'change' | 'disable' | 'discard' | null;
+type Panel = 'change' | 'add' | 'remove' | 'disable' | 'discard' | null;
 
 const readable = [
   'journalSettings.readable.identity',
@@ -31,11 +32,11 @@ const readable = [
 ] as const;
 
 /**
- * Settings body for the private journal (contract "Private journal"), following `journal.state`: turn it on (with
- * the one-time recovery code), unlock this device (passphrase or recovery code, then a new passphrase), "lost
- * both", change passphrase, lock this device, decrypted export (web) and turning it off (after one last question whose
- * safe answer keeps it private), including finishing a switch-off that is under way (`journal.turningOff`). Secrets stay in the forms'
- * state and go when they close.
+ * Settings body for Private mode (contract "Private mode v1.43"), following `journal.state`: turn it on (an optional
+ * passphrase, then the one-time recovery code), unlock this device (passphrase or recovery code, then an optional new
+ * passphrase), "lost both", add, change or stop using a passphrase, lock this device, decrypted export (web) and
+ * turning it off (after one last question whose safe answer keeps it private), including finishing a switch-off that is
+ * under way (`journal.turningOff`). Secrets stay in the forms' state and go when they close.
  */
 export function JournalSettings({ me }: { me: Me }) {
   const { t } = useTranslation();
@@ -48,7 +49,20 @@ export function JournalSettings({ me }: { me: Me }) {
   const [busy, setBusy] = useState<'lock' | 'export' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState('');
+  const [hasPassphrase, setHasPassphrase] = useState<boolean | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (state !== 'unlocked') return;
+    let current = true;
+    journal.hasPassphrase().then(
+      (has) => current && setHasPassphrase(has),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [journal, state, done]);
 
   const left = me.journal.encrypted ? me.journal.plaintextLeft : 0;
 
@@ -68,7 +82,7 @@ export function JournalSettings({ me }: { me: Me }) {
     setDone('');
   }
 
-  async function enable(passphrase: string, remember: boolean, password?: string): Promise<void> {
+  async function enable(passphrase: string | null, remember: boolean, password?: string): Promise<void> {
     setFlow({ step: 'enabling' });
     setDone('');
     try {
@@ -132,9 +146,10 @@ export function JournalSettings({ me }: { me: Me }) {
         <p>{t('journalSettings.recoveryWorked')}</p>
         <PassphraseForm
           me={me}
-          current={false}
+          unlockWith={null}
           submitLabel={t('journalSettings.saveNewPassphrase')}
           onDone={() => announce(t('journalSettings.newPassphraseDone'))}
+          onCancel={() => announce(t('journalSettings.unlockedDone'))}
           onExpired={() => void expired()}
         />
       </>
@@ -143,6 +158,7 @@ export function JournalSettings({ me }: { me: Me }) {
     body = (
       <>
         <p>{t('journalSettings.offIntro')}</p>
+        <p>{t('journalSettings.encryptedIntro')}</p>
         <div className="flex flex-col gap-1">
           <p>{t('journalSettings.readableIntro')}</p>
           <ul className="list-disc pl-6">
@@ -221,14 +237,16 @@ export function JournalSettings({ me }: { me: Me }) {
       <>
         <p>{t('journalSettings.unlocked')}</p>
         {left > 0 && progress}
-        {panel === 'change' ? (
+        {panel === 'change' || panel === 'add' ? (
           <PassphraseForm
             me={me}
-            current
-            submitLabel={t('journalSettings.changePassphrase')}
-            onDone={() => announce(t('journalSettings.passphraseChanged'))}
+            unlockWith={panel === 'change' ? 'passphrase' : 'recovery'}
+            submitLabel={panel === 'change' ? t('journalSettings.changePassphrase') : t('journalSettings.addPassphrase')}
+            onDone={() => announce(t(panel === 'change' ? 'journalSettings.passphraseChanged' : 'journalSettings.passphraseAdded'))}
             onCancel={() => open(null)}
           />
+        ) : panel === 'remove' ? (
+          <RemovePassphraseForm me={me} onDone={() => announce(t('journalSettings.passphraseRemoved'))} onCancel={() => open(null)} />
         ) : panel === 'disable' ? (
           <>
             <p>{t('journalSettings.disableText')}</p>
@@ -253,9 +271,16 @@ export function JournalSettings({ me }: { me: Me }) {
         ) : (
           <>
             <div className="flex flex-wrap gap-3">
-              <Button type="button" variant="secondary" onClick={() => open('change')}>
-                {t('journalSettings.changePassphrase')}
-              </Button>
+              {hasPassphrase !== null && (
+                <Button type="button" variant="secondary" onClick={() => open(hasPassphrase ? 'change' : 'add')}>
+                  {hasPassphrase ? t('journalSettings.changePassphrase') : t('journalSettings.addPassphrase')}
+                </Button>
+              )}
+              {hasPassphrase && (
+                <Button type="button" variant="secondary" onClick={() => open('remove')}>
+                  {t('journalSettings.removePassphrase.open')}
+                </Button>
+              )}
               <BusyButton
                 type="button"
                 variant="secondary"

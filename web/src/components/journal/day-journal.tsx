@@ -152,11 +152,15 @@ export function DayJournal({ date, className }: { date: LocalDateString; classNa
             <p>{t('journal.recoveryNewPassphrase')}</p>
             <PassphraseForm
               me={me}
-              current={false}
+              unlockWith={null}
               submitLabel={t('journal.saveNewPassphrase')}
               onDone={() => {
                 setNewPassphrase(false);
                 step(t('journal.newPassphraseSet'));
+              }}
+              onCancel={() => {
+                setNewPassphrase(false);
+                step(t('journal.unlocked'));
               }}
               onExpired={() => void expired()}
             />

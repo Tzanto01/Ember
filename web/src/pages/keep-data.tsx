@@ -1,17 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { BusyButton } from '@/components/auth/busy-button';
 import { useField, useFocusHeadingOnChange, type Validator, validateAll } from '@/components/auth/use-field';
-import { FormField } from '@/components/form-field';
+import { focusFirstInvalid } from '@/components/form-field';
 import { KeepLocalButton } from '@/components/local/upgrade-choice';
 import { PageHeader } from '@/components/page-header';
-import { RecoveryStep } from '@/components/settings/journal-forms';
+import {
+  CheckRow,
+  LoginPassword,
+  NewPassphraseFields,
+  RecoveryStep,
+  Remember,
+  useNewPassphrase,
+} from '@/components/settings/journal-forms';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { PasswordInput } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
 import { t as translate } from '@/lib/i18n';
@@ -22,13 +26,9 @@ import { useStore } from '@/lib/store';
 
 type Step = { step: 'form' } | { step: 'recovery'; code: string } | { step: 'conflict'; message: string };
 
-const passphraseRule: Validator = (value) => {
-  if (!value) return translate('keepData.passphrase.required');
-  return value.length >= 10 ? null : translate('keepData.passphrase.short');
-};
-const loginPasswordRule: Validator = (value) => (value ? null : translate('keepData.password.required'));
+const loginPasswordRule: Validator = (value) =>
+  value ? null : translate('journalSettings.loginPassword.required');
 const noRule: Validator = () => null;
-
 
 /** "12 habits, 340 check-ins, 8 journal entries": the habits always, the rest when there are any. */
 function summaryText(summary: UpgradeSummary): string {
@@ -53,10 +53,11 @@ export default function KeepDataPage() {
   const me = useStore(auth.me);
   const summary = useQuery({ queryKey: ['upgrade-summary'], queryFn: () => upgrade.summary() });
   const form = useRef<HTMLFormElement>(null);
-  const privateId = useId();
   const [step, setStep] = useState<Step>({ step: 'form' });
-  const [privateJournal, setPrivateJournal] = useState(false);
-  const [remember, setRemember] = useState(false);
+  const [privateMode, setPrivateMode] = useState(false);
+  const [withPassphrase, setWithPassphrase] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const newPassphrase = useNewPassphrase(me?.email);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -76,31 +77,29 @@ export default function KeepDataPage() {
       .finally(() => setChecked(true));
   }, [meId]);
 
-  const needsPassword = privateJournal && !!me?.hasPassword;
-  const passphrase = useField(privateJournal ? passphraseRule : noRule);
-  const confirm = useField((value) =>
-    !privateJournal
-      ? null
-      : !value
-        ? t('keepData.confirm.required')
-        : value === passphrase.value
-          ? null
-          : t('keepData.confirm.mismatch'),
-  );
+  const { passphrase, confirm } = newPassphrase;
+  const needsPassword = privateMode && !!me?.hasPassword;
   const password = useField(needsPassword ? loginPasswordRule : noRule);
 
   async function move(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (busy) return;
-    if (privateJournal && !validateAll(form.current, [passphrase, confirm, password])) return;
+    if (privateMode) {
+      const fields = [...(withPassphrase ? [passphrase, confirm] : []), password];
+      if (!validateAll(form.current, fields)) return;
+      if (withPassphrase && !(await newPassphrase.strong())) {
+        focusFirstInvalid(form.current);
+        return;
+      }
+    }
     setBusy(true);
     setProblem(null);
     const result = await upgrade
       .run(
-        privateJournal
+        privateMode
           ? {
               privateJournal: {
-                passphrase: passphrase.value,
+                passphrase: withPassphrase ? passphrase.value : null,
                 remember,
                 ...(needsPassword ? { password: password.value } : {}),
               },
@@ -265,68 +264,24 @@ export default function KeepDataPage() {
             </Notice>
           )}
           {hasJournal && (
-            <div className="flex items-start gap-3">
-              <div className="flex min-h-[44px] items-center">
-                <Checkbox
-                  id={privateId}
-                  checked={privateJournal}
-                  aria-describedby={`${privateId}-hint`}
-                  onCheckedChange={(value) => setPrivateJournal(value === true)}
-                />
-              </div>
-              <div className="flex flex-col pt-[10px]">
-                <Label htmlFor={privateId} className="font-normal">
-                  {t('keepData.private.label')}
-                </Label>
-                <p id={`${privateId}-hint`} className="text-[0.875rem] text-muted-foreground">
-                  {t('keepData.private.hint')}
-                </p>
-              </div>
-            </div>
+            <CheckRow
+              checked={privateMode}
+              onChange={setPrivateMode}
+              label={t('keepData.private.label')}
+              hint={t('keepData.private.hint')}
+            />
           )}
-          {hasJournal && privateJournal && (
+          {hasJournal && privateMode && (
             <>
-              <FormField
-                label={t('keepData.passphrase.label')}
-                hint={t('keepData.passphrase.hint')}
-                error={passphrase.error}
-              >
-                {(control) => <PasswordInput {...control} {...passphrase.input} autoComplete="new-password" />}
-              </FormField>
-              <FormField label={t('keepData.confirm.label')} error={confirm.error}>
-                {(control) => <PasswordInput {...control} {...confirm.input} autoComplete="new-password" />}
-              </FormField>
-              <div className="flex min-h-[44px] items-center gap-3">
-                <Checkbox
-                  id={`${privateId}-remember`}
-                  checked={remember}
-                  onCheckedChange={(value) => setRemember(value === true)}
-                />
-                <Label htmlFor={`${privateId}-remember`} className="font-normal">
-                  {t('keepData.remember')}
-                </Label>
-              </div>
-              {needsPassword && (
-                <>
-                  <input
-                    className="sr-only"
-                    type="email"
-                    name="username"
-                    autoComplete="username"
-                    value={me.email ?? ''}
-                    readOnly
-                    tabIndex={-1}
-                    aria-hidden="true"
-                  />
-                  <FormField
-                    label={t('keepData.password.label')}
-                    hint={t('keepData.password.hint')}
-                    error={password.error}
-                  >
-                    {(control) => <PasswordInput {...control} {...password.input} autoComplete="current-password" />}
-                  </FormField>
-                </>
-              )}
+              <CheckRow
+                checked={withPassphrase}
+                onChange={setWithPassphrase}
+                label={t('journalSettings.passphrase.optionalLabel')}
+                hint={t('journalSettings.passphrase.optionalHint')}
+              />
+              {withPassphrase && <NewPassphraseFields state={newPassphrase} />}
+              <Remember checked={remember} onChange={setRemember} />
+              <LoginPassword me={me} field={password} error={password.error} />
             </>
           )}
           {problem && (
