@@ -178,6 +178,7 @@ export default function HabitNewPage() {
         ? value.pillSlots
         : value.pillSlots.map((slot) => ({ ...slot, time: null }));
     if (form.pictureOfferAnswered) body.pictureOfferAnswered = true;
+    if (value.offerNote === false) body.offerNote = false;
     if (value.weeklyTarget !== null) body.weeklyTarget = value.weeklyTarget;
     if (reminders && localPhone) body.reminderChannels = phoneOn ? ['mobile'] : [];
     if (times.length || value.pillSlots) body.reminderTimes = times;

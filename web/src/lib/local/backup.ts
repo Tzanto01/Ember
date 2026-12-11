@@ -175,6 +175,8 @@ function parse(text: string): ParsedBackup {
     if (pictureError(kind, picture, portionAmount, portionUnit)) damaged();
     const pictureOfferAnswered: unknown = h.pictureOfferAnswered;
     if (typeof pictureOfferAnswered !== 'boolean') damaged();
+    const offerNote: unknown = h.offerNote ?? true;
+    if (typeof offerNote !== 'boolean') damaged();
     const sentSlots = normalizePillSlots(h.pillSlots) ?? damaged();
     if (sentSlots.some((s) => s.time && !time(s.time))) damaged();
     const slotWrite = applyPillSlots([], [], picture, timesPerDay, {
@@ -211,6 +213,7 @@ function parse(text: string): ParsedBackup {
       createdAt: new Date(createdAt).toISOString(),
       routineId,
       routinePosition: position === null ? null : int(position, 0, Number.MAX_SAFE_INTEGER),
+      offerNote,
     };
     if (frequency !== 'weekly' && weeklyTarget !== null) damaged();
     if (kind === 'letGo') {

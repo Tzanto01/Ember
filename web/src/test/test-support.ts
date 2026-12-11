@@ -151,6 +151,7 @@ export const habit: Habit = {
   portionUnit: null,
   pictureOfferAnswered: false,
   pillSlots: [],
+  offerNote: true,
   routineId: null,
   reminderTime: null,
   reminderTimes: [],

@@ -4005,6 +4005,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "offerNote": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -4685,7 +4691,8 @@
           "portionAmount",
           "portionUnit",
           "pictureOfferAnswered",
-          "pillSlots"
+          "pillSlots",
+          "offerNote"
         ],
         "type": "object",
         "properties": {
@@ -4829,6 +4836,9 @@
             "items": {
               "$ref": "#/components/schemas/PillSlotDto"
             }
+          },
+          "offerNote": {
+            "type": "boolean"
           }
         }
       },
@@ -6328,6 +6338,12 @@
             "items": {
               "$ref": "#/components/schemas/PillSlotRequest"
             }
+          },
+          "offerNote": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

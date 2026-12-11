@@ -139,15 +139,23 @@ export type HabitStats = Schemas['StatsDto'];
  * `reminderExclusions` the ids of the caller's {@link ReminderDestination}s this habit does not remind on;
  * `serverReminders` true when a server destination (Discord or a browser) reminds for this habit, so the phone skips
  * its second reminder; `pillSlots` (v1.31) the pill box slots' names and notes and (v1.39) their own times, which give
- * `reminderTimes`, entry i for slot i, empty unless the picture is pills.
+ * `reminderTimes`, entry i for slot i, empty unless the picture is pills; `offerNote` (v1.41) whether a check-in that
+ * finishes the day offers a note while the account's `offerHabitNote` is on, missing on habits saved before it and then
+ * read as true (see {@link offersNote}).
  */
 type HabitFields = Narrowed<
   Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,
   {
     days: Weekday[] | null;
     reminderChannels: ReminderChannel[];
+    offerNote?: boolean;
   }
 >;
+
+/** The habit's own note offer switch (v1.41): on unless it was turned off, so a habit saved before it reads as on. */
+export function offersNote(habit: Pick<HabitFields, 'offerNote'>): boolean {
+  return habit.offerNote !== false;
+}
 
 /** A build habit. The API types `today` and `stats` as either kind's form; this is what it sends for a build habit. */
 export interface Habit extends HabitFields {
@@ -228,7 +236,7 @@ interface DeviceReminderChannels {
  * `reminderTimes` wins over `reminderTime`; `reminderExclusions` (v1.14) are destination ids this habit does not remind
  * on; `timerMinutes` (v1.28) 1 to 240, build habits only; `picture` (v1.30) build habits only, without a portion the
  * picture's default portion, and `portionAmount` together with `portionUnit`; `pillSlots` (v1.31) pills only, names
- * and notes trimmed and trailing empty slots dropped.
+ * and notes trimmed and trailing empty slots dropped; `offerNote` (v1.41) defaults to true.
  */
 export type NewHabit = Narrowed<
   Schemas['CreateHabitRequest'],
@@ -240,6 +248,7 @@ export type NewHabit = Narrowed<
     picture?: HabitPicture | null;
     portionUnit?: PortionUnit | null;
     pillSlots?: PillSlot[];
+    offerNote?: boolean;
   }
 > &
   DeviceReminderChannels;
@@ -252,7 +261,7 @@ export type NewHabit = Narrowed<
  * picture's portion. `clearPicture` removes the picture and its portion (not together with `picture` or a portion).
  * `pictureOfferAnswered` true records the answer, false changes nothing. `pillSlots` (v1.31) replaces the pill slots
  * (pills only), `[]` clears them, and a picture other than pills clears them too. `reminderExclusions` (v1.14) replaces
- * the whole set.
+ * the whole set. `offerNote` (v1.41) sets the habit's note offer switch.
  */
 export type HabitPatch = Narrowed<
   Omit<Schemas['UpdateHabitRequest'], 'kind'>,
@@ -263,6 +272,7 @@ export type HabitPatch = Narrowed<
     picture?: HabitPicture | null;
     portionUnit?: PortionUnit | null;
     pillSlots?: PillSlot[];
+    offerNote?: boolean;
   }
 > &
   DeviceReminderChannels;

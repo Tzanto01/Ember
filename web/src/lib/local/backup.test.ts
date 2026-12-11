@@ -73,6 +73,7 @@ function habit(n: number, overrides: Partial<LocalHabit> = {}): LocalHabit {
     createdAt: '2026-10-01T08:00:00.000Z',
     routineId: null,
     routinePosition: null,
+    offerNote: true,
     ...overrides,
   };
 }
@@ -298,6 +299,24 @@ describe('BackupService', () => {
 
     for (const log of logs) delete log['skipped'];
     expect(parsed(backup.parseBackup(fileText(doc))).data.logs.some((l) => l.skipped)).toBe(false);
+  });
+
+  it("carries a habit's note offer through a backup as the habit's last member, and restores older files with it on", async () => {
+    const data = sample();
+    data.habits[2]!.offerNote = false;
+    await store.replace(data);
+    const doc = JSON.parse(await (await backup.exportBackup()).blob.text()) as Record<string, Record<string, unknown>[]>;
+    const offers = (text: string) => parsed(backup.parseBackup(text)).data.habits.map((h) => h.offerNote);
+
+    expect(doc['habits']!.map((h) => Object.keys(h).at(-1))).toEqual(['offerNote', 'offerNote', 'offerNote']);
+    expect(offers(fileText(doc))).toEqual([true, true, false]);
+
+    for (const h of doc['habits']!) delete h['offerNote'];
+    expect(offers(fileText(doc))).toEqual([true, true, true]);
+    expect(offers(fileText(v2File(data)))).toEqual([true, true, true]);
+
+    doc['habits']![0]!['offerNote'] = 'no';
+    expect(backup.parseBackup(fileText(doc))).toHaveProperty('error');
   });
 
   it('reads a file from before timers as having none, and refuses a damaged length or one on a let-go habit', () => {

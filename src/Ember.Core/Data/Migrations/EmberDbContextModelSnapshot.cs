@@ -320,6 +320,11 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateTime?>("NextReminderUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("OfferNote")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<DateOnly?>("PausedFrom")
                         .HasColumnType("date");
 

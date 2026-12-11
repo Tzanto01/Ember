@@ -34,7 +34,8 @@ internal static class HabitEndpoints
         DateOnly? PausedFrom, DateOnly? PausedUntil, bool PausedToday, DateTime CreatedAt, DateOnly StartDate,
         HabitTodayDto Today, HabitStatsDto Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, Guid? RoutineId,
         List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
-        HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered, List<PillSlotDto> PillSlots);
+        HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered, List<PillSlotDto> PillSlots,
+        bool OfferNote);
 
     /// <summary>One pill box slot; <see cref="Time"/> is its reminder time as <c>HH:mm</c>, null for none.</summary>
     public sealed record PillSlotDto(string Name, string Note, string? Time);
@@ -89,12 +90,12 @@ internal static class HabitEndpoints
     public sealed record CreateHabitRequest(string? Name, string? Frequency, string? ReminderTime = null, int? WeeklyTarget = null,
         string?[]? Days = null, int? TimesPerDay = null, string?[]? ReminderTimes = null, string?[]? ReminderExclusions = null,
         string? Kind = null, int? TimerMinutes = null, string? Picture = null, int? PortionAmount = null, string? PortionUnit = null,
-        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, Guid? Id = null);
+        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, Guid? Id = null, bool? OfferNote = null);
     public sealed record UpdateHabitRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
         string? Frequency = null, int? WeeklyTarget = null, string?[]? ReminderExclusions = null, string?[]? Days = null,
         int? TimesPerDay = null, string?[]? ReminderTimes = null, string? Kind = null, int? TimerMinutes = null, bool? ClearTimer = null,
         string? Picture = null, int? PortionAmount = null, string? PortionUnit = null, bool? ClearPicture = null,
-        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null);
+        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, bool? OfferNote = null);
     public sealed record SlipRequest(string? Date, string? Reason);
     public sealed record PauseRequest(string? Until);
     public sealed record DayRequest(bool? Completed, int? Count);
@@ -132,7 +133,7 @@ internal static class HabitEndpoints
             if (errors.Count > 0) return Problems.Validation(errors);
 
             var (result, habit) = await habits.AddHabitAsync(userId, definition with { Id = request.Id }, exclusions,
-                request.PictureOfferAnswered == true);
+                request.PictureOfferAnswered == true, request.OfferNote ?? true);
             return result switch
             {
                 HabitWriteResult.Saved or HabitWriteResult.Exists =>
@@ -170,10 +171,11 @@ internal static class HabitEndpoints
                     timesPerDay);
             if ((name is not null || reminder is not null || reminderTimes is not null || request.ClearReminder == true || exclusions is not null
                     || request.TimerMinutes is not null || request.ClearTimer == true || picture is not null || request.PortionAmount is not null
-                    || portionUnit is not null || clearPicture || request.PictureOfferAnswered == true || pillSlots is not null)
+                    || portionUnit is not null || clearPicture || request.PictureOfferAnswered == true || pillSlots is not null
+                    || request.OfferNote is not null)
                 && (await habits.EditHabitAsync(userId, id, name, reminder, request.ClearReminder == true, exclusions, reminderTimes,
                     request.TimerMinutes, request.ClearTimer == true, picture, request.PortionAmount, portionUnit, clearPicture,
-                    request.PictureOfferAnswered == true, pillSlots, slotTimesSent)).Result
+                    request.PictureOfferAnswered == true, pillSlots, slotTimesSent, request.OfferNote)).Result
                     == HabitWriteResult.ConsentRequired)
                 return Problems.ConsentRequired();
 
@@ -385,7 +387,8 @@ internal static class HabitEndpoints
             habit.ReminderExclusions.Where(user.DestinationIds.Contains).ToList(), targets.Any,
             habit.Kind, habit.TimerMinutes,
             habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered,
-            PictureRules.PillSlotsOf(habit).Select(s => new PillSlotDto(s.Name, s.Note, s.Time is { } t ? Formats.Time(t) : null)).ToList());
+            PictureRules.PillSlotsOf(habit).Select(s => new PillSlotDto(s.Name, s.Note, s.Time is { } t ? Formats.Time(t) : null)).ToList(),
+            habit.OfferNote);
     }
 
     private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped);

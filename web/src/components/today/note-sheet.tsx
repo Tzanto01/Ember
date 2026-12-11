@@ -13,7 +13,7 @@ import { SheetClose, SheetContent } from '@/components/ui/sheet';
 import { maxHabitNote } from '@/lib/journal/journal';
 import { JournalLockedError } from '@/lib/journal/types';
 import { addDays, formatDate } from '@/lib/local-date';
-import type { LocalDateString } from '@/lib/models';
+import type { AnyHabit, LocalDateString } from '@/lib/models';
 import { dismissedNotices, dismissNotice } from '@/lib/notices';
 import { asApiError, problemToMessage } from '@/lib/problem';
 import { journalKey } from '@/lib/query-keys';
@@ -77,8 +77,8 @@ export interface NoteSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
-   * Opened right after a check-in ("Offer a note after check-in"): adds the gentle "you can skip this" line and
-   * "Don't ask again", which turns that setting off.
+   * Opened right after a check-in (the note offer): adds the gentle "you can skip this" line and "Not for this habit",
+   * which turns the habit's own note offer off.
    */
   afterCheckIn?: boolean;
   /**
@@ -86,18 +86,18 @@ export interface NoteSheetProps {
    * that is gone by then); null falls back to that one.
    */
   returnFocus?: () => HTMLElement | null;
-  /** Called after "Don't ask again" turned note offers off, just before the sheet closes. */
-  onOffersOff?: () => void;
+  /** Called with the updated habit after "Not for this habit" turned its note offer off, just before the sheet closes. */
+  onOfferOff?: (habit: AnyHabit) => void;
 }
 
 /**
  * The short note on one habit's day: up to 280 characters with a counter, "Save note" and "Not now" (after a check-in
- * also "Don't ask again"), and the habit's earlier notes. Online only; when the save fails the text stays, and a save
+ * also "Not for this habit"), and the habit's earlier notes. Online only; when the save fails the text stays, and a save
  * or removal shows a short toast. Encrypted like day notes while the private journal is on; while it is off the sheet
  * says notes are readable on the server and links to the journal setup. The first time an account with the journal
  * off and no notes on the habit opens it, it asks "Normal" or "Private (encrypted)" once (remembered on this device);
  * Private leads to the journal setup. While the journal is locked on this device the sheet says so and shows no notes,
- * only "Not now" and "Don't ask again". Opens on the text box (or the first answer); mount it with a new `key` each
+ * only "Not now" and "Not for this habit". Opens on the text box (or the first answer); mount it with a new `key` each
  * time it opens so it starts from the stored note.
  */
 export function NoteSheet({
@@ -107,7 +107,7 @@ export function NoteSheet({
   onOpenChange,
   afterCheckIn = false,
   returnFocus,
-  onOffersOff,
+  onOfferOff,
 }: NoteSheetProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -176,13 +176,12 @@ export function NoteSheet({
     }
   }
 
-  async function stopOffers(): Promise<void> {
+  async function stopOffer(): Promise<void> {
     if (busy) return;
     setBusy('offers');
     setProblem(null);
     try {
-      auth.setMe(await api.updateMe({ offerHabitNote: false }));
-      onOffersOff?.();
+      onOfferOff?.(await api.updateHabit(habit.id, { offerNote: false }));
       onOpenChange(false);
     } catch (error) {
       const apiError = asApiError(error);
@@ -223,9 +222,9 @@ export function NoteSheet({
           busy={busy === 'offers'}
           busyLabel={t('habitNote.saving')}
           aria-disabled={!!busy || undefined}
-          onClick={() => void stopOffers()}
+          onClick={() => void stopOffer()}
         >
-          {t('habitNote.dontAsk')}
+          {t('habitNote.notForHabit')}
         </BusyButton>
       )}
     </>

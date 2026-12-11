@@ -1,6 +1,6 @@
 import { deviceLanguage } from '../i18n';
 import { isNewId } from '../ids';
-import { reminderTimesOf } from '../models';
+import { offersNote, reminderTimesOf } from '../models';
 import { deviceTipsSeen, restoreTodayOrder } from '../local/backend';
 import { pillSlotsOf } from '../local/picture-rules';
 import type { LocalData } from '../local/types';
@@ -102,6 +102,7 @@ export function deviceDocument(data: LocalData): DataDocument {
       pausedUntil: h.pausedUntil,
       createdAt: h.createdAt,
       nextReminderUtc: null,
+      offerNote: offersNote(h),
     })),
     routines: data.routines.map((r) => ({
       id: r.id,

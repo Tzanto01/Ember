@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { addDays, fromParts, startOfWeek, toParts, weekdayIndex } from '../local-date';
-import { reminderTimesOf, weekdays } from '../models';
+import { offersNote, reminderTimesOf, weekdays } from '../models';
 import type {
   AnyHabit,
   DayEntry,
@@ -298,6 +298,7 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
       portionUnit: null,
       pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
       pillSlots: [],
+      offerNote: offersNote(habit),
       routineId: null,
       reminderExclusions: [],
       serverReminders: false,
@@ -340,6 +341,7 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
     portionUnit: habit.portionUnit ?? null,
     pictureOfferAnswered: habit.pictureOfferAnswered ?? false,
     pillSlots: pillSlotsOf({ ...habit, reminderTimes: reminderTimesOf(habit) }).map((s) => ({ ...s, time: s.time ?? null })),
+    offerNote: offersNote(habit),
     routineId: habit.routineId,
     reminderExclusions: [],
     serverReminders: false,

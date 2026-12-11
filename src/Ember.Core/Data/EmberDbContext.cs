@@ -86,6 +86,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
             entity.HasIndex(h => h.SecondReminderUtc);
             entity.Property(h => h.TimesPerDay).HasDefaultValue(1);
             entity.Property(h => h.PictureOfferAnswered).HasDefaultValue(false);
+            entity.Property(h => h.OfferNote).HasDefaultValue(true).HasSentinel(true);
             entity.Property(h => h.PillSlots)
                   .HasColumnType("jsonb")
                   .HasConversion(

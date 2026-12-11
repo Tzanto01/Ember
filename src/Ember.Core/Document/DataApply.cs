@@ -390,6 +390,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         habit.PausedFrom = h.PausedFrom;
         habit.PausedUntil = h.PausedUntil;
         habit.PictureOfferAnswered = h.PictureOfferAnswered;
+        habit.OfferNote = h.OfferNote;
         habit.RoutineId = h.RoutineId;
         habit.RoutinePosition = h.RoutineId is null ? 0 : h.RoutinePosition ?? 0;
         habit.ReminderExclusions = h.ReminderExclusions.OfType<string>().Distinct().ToList();

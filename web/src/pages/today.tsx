@@ -45,10 +45,11 @@ import {
   type Habit,
   isLetGo,
   type LocalDateString,
+  offersNote,
   type Routine,
 } from '@/lib/models';
 import { ApiError, asApiError, problemToMessage, unreachableKind } from '@/lib/problem';
-import { routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
+import { habitQueryKey, routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { loadFreshMe } from '@/components/today/fresh-me';
 import { api, auth, deviceSync } from '@/lib/services';
 import { useStore } from '@/lib/store';
@@ -156,7 +157,8 @@ export default function TodayPage() {
   const [rewards, setRewards] = useState<ReadonlyMap<string, RewardKeyword>>(new Map());
   const [lowDayBusy, setLowDayBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [offersOff, setOffersOff] = useState(false);
+  /** The name of the habit whose note offer "Not for this habit" just turned off. */
+  const [offerOffFor, setOfferOffFor] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const openHabit = searchParams.get('habit');
@@ -173,7 +175,7 @@ export default function TodayPage() {
   const noted = useNotedHabits(today, !!data);
   const [noteOpen, setNoteOpen] = useState(false);
   const playing = useRef(new Set<string>());
-  const pendingNote = useRef<{ id: string; name: string } | null>(null);
+  const pendingNote = useRef<Habit | null>(null);
   const noteOffer = useRef(0);
   const orderSeq = useRef(0);
   const orderChain = useRef<Promise<unknown>>(Promise.resolve());
@@ -262,9 +264,11 @@ export default function TodayPage() {
     const pending = pendingNote.current;
     if (pending?.id !== id) return;
     pendingNote.current = null;
-    if (!auth.me.get()?.offerHabitNote) return;
+    if (!offersNoteNow(pending)) return;
     openNote(pending, true);
   };
+  /** A check-in that finishes `habit`'s day offers a note while the account's switch and the habit's own are on. */
+  const offersNoteNow = (habit: Habit) => !!auth.me.get()?.offerHabitNote && offersNote(habit);
 
   /**
    * Saves a check-in change: without `to` the check button's toggle, else today's count set to `to` (clamped to 0 to
@@ -290,7 +294,7 @@ export default function TodayPage() {
     const optimistic = withDayEdit(habit, edit, data.lowDayToday === true);
     mark(habit.id, true);
     setProblem(null);
-    setOffersOff(false);
+    setOfferOffFor(null);
     setReward(habit.id, checkIn ? readReward(reduceMotion) : null);
     if (!checkIn) dropPendingNote(habit.id);
     const offeredBefore = noteOffer.current;
@@ -307,7 +311,7 @@ export default function TodayPage() {
             ? await api.setDay(habit.id, habit.today.date, true)
             : await api.clearDay(habit.id, habit.today.date);
       updateHabit(habit.id, () => updated);
-      if (offer === noteOffer.current && auth.me.get()?.offerHabitNote) {
+      if (offer === noteOffer.current && offersNoteNow(updated)) {
         pendingNote.current = playing.current.has(habit.id) ? habit : null;
         if (!pendingNote.current) openNote(habit, true);
       }
@@ -668,9 +672,9 @@ export default function TodayPage() {
           <p>{problem.message}</p>
         </Notice>
       )}
-      {offersOff && (
+      {offerOffFor !== null && (
         <Notice tone="info" aria-live="off">
-          <p>{t('habitNote.offersOff')}</p>
+          <p>{t('habitNote.habitOffersOff', { name: offerOffFor })}</p>
         </Notice>
       )}
       <DeviceNotices />
@@ -918,10 +922,12 @@ export default function TodayPage() {
                   ? document.getElementById(checkButtonId(note.habit.id))
                   : rowMenuButton(note.habit.id)
               }
-              onOffersOff={() => {
-                pendingNote.current = null;
-                setOffersOff(true);
-                setAnnouncement(t('habitNote.offersOff'));
+              onOfferOff={(updated) => {
+                if (!isLetGo(updated)) updateHabit(updated.id, () => updated);
+                queryClient.setQueryData(habitQueryKey(updated.id), updated);
+                dropPendingNote(updated.id);
+                setOfferOffFor(updated.name);
+                setAnnouncement(t('habitNote.habitOffersOff', { name: updated.name }));
               }}
             />
           )}

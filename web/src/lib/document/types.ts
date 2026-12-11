@@ -69,6 +69,8 @@ export interface HabitRecord {
   pausedUntil: string | null;
   createdAt: string;
   nextReminderUtc: string | null;
+  /** v1.41, always written last; optional when read, missing means true. */
+  offerNote?: boolean;
 }
 
 export interface RoutineRecord {

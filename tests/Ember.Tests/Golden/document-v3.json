@@ -52,7 +52,8 @@
       "pausedFrom": "2027-01-17",
       "pausedUntil": "2027-01-20",
       "createdAt": "2027-01-02T08:00:00Z",
-      "nextReminderUtc": "2027-01-19T07:30:00Z"
+      "nextReminderUtc": "2027-01-19T07:30:00Z",
+      "offerNote": true
     },
     {
       "id": "22047c1e-2923-80ef-96b7-5de2464296ad",
@@ -87,7 +88,8 @@
       "pausedFrom": null,
       "pausedUntil": null,
       "createdAt": "2027-01-03T08:00:00Z",
-      "nextReminderUtc": null
+      "nextReminderUtc": null,
+      "offerNote": false
     },
     {
       "id": "24faaf7c-70cc-880c-9d80-7647849df79a",
@@ -110,7 +112,8 @@
       "pausedFrom": null,
       "pausedUntil": null,
       "createdAt": "2027-01-04T08:00:00Z",
-      "nextReminderUtc": null
+      "nextReminderUtc": null,
+      "offerNote": true
     }
   ],
   "routines": [

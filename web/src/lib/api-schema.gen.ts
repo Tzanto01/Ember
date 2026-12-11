@@ -4518,6 +4518,7 @@ export interface components {
             pillSlots?: null | components["schemas"]["PillSlotRequest"][];
             /** Format: uuid */
             id?: null | string;
+            offerNote?: null | boolean;
         };
         CreateRoutineRequest: {
             name: null | string;
@@ -4697,6 +4698,7 @@ export interface components {
             portionUnit: null | components["schemas"]["PortionUnit"];
             pictureOfferAnswered: boolean;
             pillSlots: components["schemas"]["PillSlotDto"][];
+            offerNote: boolean;
         };
         /** @enum {unknown} */
         HabitKind: "build" | "letGo";
@@ -5033,6 +5035,7 @@ export interface components {
             clearPicture?: null | boolean;
             pictureOfferAnswered?: null | boolean;
             pillSlots?: null | components["schemas"]["PillSlotRequest"][];
+            offerNote?: null | boolean;
         };
         UpdateRoutineRequest: {
             name?: null | string;
