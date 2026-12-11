@@ -1768,7 +1768,7 @@
   "guide.support.anonymous.a": "Yes. With an account, turn on Send feedback anonymously before you send, and your account stays off that report. Without an account, there's no account to send.",
   "guide.help.lede": "Crisis lines for your region, any time of day.",
   "guide.help.region.q": "How does Ember pick the lines?",
-  "guide.help.region.a": "From your device's language settings, or else its time zone. If that's wrong, pick your country under “Where are you?”. Ember keeps that choice only until you reload or close it, and never sends it anywhere.",
+  "guide.help.region.a": "From your account's time zone when you're signed in, or else your device's language settings, or else its time zone. If that's wrong, pick your country under “Where are you?”. Ember keeps that choice only until you reload or close it, and never sends it anywhere.",
   "guide.help.calls.q": "Does Ember know if I call a line?",
   "guide.help.calls.a": "No. Tapping a number hands it to your device's calling app, and a website opens in a new tab. Ember records neither.",
   "guide.settings.techReport.q": "How do I send a tech report?",

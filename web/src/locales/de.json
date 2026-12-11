@@ -1768,7 +1768,7 @@
   "guide.support.anonymous.a": "Ja. Mit Konto schaltest du vor dem Senden „Feedback anonym senden“ ein, dann bleibt dein Konto bei dieser Meldung außen vor. Ohne Konto geht ohnehin keins mit.",
   "guide.help.lede": "Krisentelefone für deine Region, zu jeder Tageszeit.",
   "guide.help.region.q": "Wie wählt Ember die Krisentelefone aus?",
-  "guide.help.region.a": "Nach den Spracheinstellungen deines Geräts, sonst nach seiner Zeitzone. Stimmt das nicht, wähl dein Land unter „Wo bist du?“. Ember merkt sich die Wahl nur, bis du die Seite neu lädst oder schließt, und schickt sie nirgendwohin.",
+  "guide.help.region.a": "Nach der Zeitzone deines Kontos, wenn du angemeldet bist, sonst nach den Spracheinstellungen deines Geräts, sonst nach seiner Zeitzone. Stimmt das nicht, wähl dein Land unter „Wo bist du?“. Ember merkt sich die Wahl nur, bis du die Seite neu lädst oder schließt, und schickt sie nirgendwohin.",
   "guide.help.calls.q": "Erfährt Ember, ob ich eine Nummer anrufe?",
   "guide.help.calls.a": "Nein. Tippst du auf eine Nummer, übernimmt die Telefon-App deines Geräts, und eine Website öffnet sich in einem neuen Tab. Ember hält beides nicht fest.",
   "guide.settings.techReport.q": "Wie schicke ich einen technischen Bericht?",
