@@ -304,6 +304,9 @@ export function RoutineDelete({ routine }: { routine: Routine }) {
             {t('routine.deleteQuestion', { name: routine.name })}
           </p>
           <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" onClick={cancel}>
+              {t('habitEdit.keep')}
+            </Button>
             <Button type="button" variant="destructive" aria-disabled={remove.isPending || undefined} onClick={confirm}>
               {remove.isPending ? (
                 <>
@@ -316,9 +319,6 @@ export function RoutineDelete({ routine }: { routine: Routine }) {
                   {t('habitEdit.deleteYes')}
                 </>
               )}
-            </Button>
-            <Button type="button" variant="secondary" onClick={cancel}>
-              {t('habitEdit.keep')}
             </Button>
           </div>
         </div>

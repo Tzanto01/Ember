@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 const contentClass =
   'z-40 min-w-[12rem] rounded-lg border-[length:max(1px,var(--border-width))] border-border bg-popover p-1 text-popover-foreground shadow-card motion-safe:animate-[ember-arrive_var(--ember-dur-fast)_var(--ember-ease)_both]';
 const itemClass =
-  'flex min-h-[44px] cursor-pointer select-none items-center gap-3 rounded-md px-3 text-base outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:cursor-default data-[disabled]:opacity-50 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
+  'flex min-h-[44px] cursor-pointer select-none items-center gap-3 rounded-md px-3 text-base outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[highlighted]:ring-2 data-[highlighted]:ring-inset data-[highlighted]:ring-ring data-[disabled]:cursor-default data-[disabled]:opacity-50 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
 
 function Menu({
   habitId,

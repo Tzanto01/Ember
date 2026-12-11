@@ -749,7 +749,7 @@ export function DeleteSection({ habit }: { habit: AnyHabit }) {
   return (
     <section aria-labelledby="delete-heading" className={cardVariants({ variant: 'farewell' })}>
       <h2 id="delete-heading" className="text-[1.375rem]">
-        {t('habitEdit.delete')}
+        {t('habitEdit.deleteHeading')}
       </h2>
       {confirming ? (
         <div
@@ -762,6 +762,9 @@ export function DeleteSection({ habit }: { habit: AnyHabit }) {
         >
           <p id="delete-question">{t('habitEdit.deleteQuestion', { name: habit.name })}</p>
           <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" onClick={cancel}>
+              {t('habitEdit.keep')}
+            </Button>
             <Button
               type="button"
               variant="destructive"
@@ -779,9 +782,6 @@ export function DeleteSection({ habit }: { habit: AnyHabit }) {
                   {t('habitEdit.deleteYes')}
                 </>
               )}
-            </Button>
-            <Button type="button" variant="secondary" onClick={cancel}>
-              {t('habitEdit.keep')}
             </Button>
           </div>
         </div>

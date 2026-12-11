@@ -42,7 +42,7 @@ import { uuidv7 } from '@/lib/ids';
 import { Skeleton } from '@/components/ui/skeleton';
 import { env } from '@/lib/env';
 import { formatTime } from '@/lib/local-date';
-import { templateDescription, templateName } from '@/lib/local/templates';
+import { splitTemplateName, templateDescription, templateName } from '@/lib/local/templates';
 import type { HabitKind, HabitTemplate, NewHabit } from '@/lib/models';
 import { asApiError, type FriendlyProblem, problemToMessage } from '@/lib/problem';
 import { api, localMode } from '@/lib/services';
@@ -50,6 +50,17 @@ import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
 const nameId = 'habit-name';
+
+/** A template's name with its leading emoji hidden from screen readers. */
+function TemplateTitle({ template }: { template: HabitTemplate }) {
+  const { emoji, text } = splitTemplateName(templateName(template));
+  return (
+    <span className="font-display text-[1.125rem]">
+      {emoji && <span aria-hidden="true">{emoji} </span>}
+      {text}
+    </span>
+  );
+}
 
 /** `/habits/new`: pick a template (skipped when none load), then the habit form; "Create habit" lands on `/today`. */
 export default function HabitNewPage() {
@@ -242,7 +253,7 @@ export default function HabitNewPage() {
                     'w-full cursor-pointer gap-1 text-left transition-colors duration-[var(--ember-dur-fast)] ease-ember hover:border-ring focus-visible:border-ring',
                   )}
                 >
-                  <span className="font-display text-[1.125rem]">{templateName(template)}</span>
+                  <TemplateTitle template={template} />
                   <span className="text-muted-foreground">{templateDescription(template)}</span>
                   <span className="text-[0.875rem] text-muted-foreground">
                     {reminders

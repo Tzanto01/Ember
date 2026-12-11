@@ -20,6 +20,12 @@ export function templateName(template: Pick<HabitTemplate, 'key' | 'name'>): str
   return i18next.exists(key) ? (t as (key: string) => string)(key) : template.name;
 }
 
+/** A template name as its leading emoji (null without one) and the words after it. */
+export function splitTemplateName(name: string): { emoji: string | null; text: string } {
+  const match = /^(\p{Extended_Pictographic}️?)\s+(.+)$/u.exec(name);
+  return match ? { emoji: match[1], text: match[2] } : { emoji: null, text: name };
+}
+
 /** A template's description in the current language by its `key`; the API's English text when the key is unknown. */
 export function templateDescription(template: Pick<HabitTemplate, 'key' | 'description'>): string {
   const key = `templates.${template.key}.description`;
