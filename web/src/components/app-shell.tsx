@@ -114,9 +114,9 @@ export function AppShell() {
   }
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="relative isolate flex min-h-dvh flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0 print:min-h-0 print:pb-0">
       <AmbientScene app />
-      <header className="sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)] print:hidden">
         <div className={cn('mx-auto flex min-h-[56px] items-center gap-4', measure, inline)}>
           <div className="flex items-center gap-2">
             <Link
@@ -182,8 +182,9 @@ export function AppShell() {
         id="main"
         tabIndex={-1}
         data-arrive={arriving ? 'blocks' : undefined}
-        className={cn('mx-auto flex w-full flex-1 flex-col gap-6 pt-6 pb-[max(1.5rem,calc(var(--toast-stack,-3rem)+3rem))] focus:outline-none md:pt-10 md:pb-[max(2.5rem,calc(var(--toast-stack,-4rem)+4rem))]', measure, inline)}
+        className={cn('mx-auto flex w-full flex-1 flex-col gap-6 pt-6 pb-[max(1.5rem,calc(var(--toast-stack,-3rem)+3rem))] focus:outline-none md:pt-10 md:pb-[max(2.5rem,calc(var(--toast-stack,-4rem)+4rem))] print:p-0', measure, inline)}
       >
+        <div className="contents print:hidden">
         <LiveNoticeBanner />
         <PolicyUpdateNotice />
         <TimerNotice />
@@ -227,6 +228,7 @@ export function AppShell() {
         )}
         <BetaUpdateBanner />
         <NativeConfirmation />
+        </div>
         <Outlet />
       </main>
     </div>

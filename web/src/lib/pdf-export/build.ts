@@ -1,6 +1,6 @@
 import { isOffday } from '@/lib/calendar';
 import { isPausedOn } from '@/components/history/kept-days';
-import { addDays, daysBetween, startOfWeek } from '@/lib/local-date';
+import { addDays, daysBetween, isLocalDate, startOfWeek } from '@/lib/local-date';
 import type { DayEntry, Habit, LetGoHabit, LocalDateString, SlipDay } from '@/lib/models';
 
 /** The longest export, in days; one `getDays` call serves at most this many. */
@@ -17,6 +17,27 @@ export interface ExportRange {
 /** The days an export covers, both ends included. */
 export function rangeDays(range: ExportRange): number {
   return daysBetween(range.from, range.to) + 1;
+}
+
+/** The range choices the form offers; a custom range holds what was typed. */
+export type RangeChoice =
+  { preset: 'last30' | 'last90' } | { preset: 'custom'; from: string; to: string };
+
+/** Why a custom range can't be exported: a date missing or invalid, the end before the start, the end after today, or more than {@link maxExportDays}. */
+export type RangeProblem = 'missing' | 'order' | 'future' | 'tooLong';
+
+/** The days a choice covers on the user's local `today`, or what is wrong with it. */
+export function resolveRange(
+  choice: RangeChoice,
+  today: LocalDateString,
+): ExportRange | RangeProblem {
+  if (choice.preset !== 'custom')
+    return { from: addDays(today, choice.preset === 'last30' ? -29 : -89), to: today };
+  const { from, to } = choice;
+  if (!isLocalDate(from) || !isLocalDate(to)) return 'missing';
+  if (from > to) return 'order';
+  if (to > today) return 'future';
+  return rangeDays({ from, to }) > maxExportDays ? 'tooLong' : { from, to };
 }
 
 /** What one habit's data was fetched as: a build habit with its days, a let-go habit with its slips. */
@@ -107,7 +128,7 @@ export interface LetGoReport extends ReportBase {
 /** One habit's summary. A new habit shape adds a case here and one in the report component. */
 export type HabitReport = DailyReport | WeeklyReport | LetGoReport;
 
-function spanOf(
+export function exportSpan(
   habit: { startDate: LocalDateString },
   range: ExportRange,
   today: LocalDateString,
@@ -260,7 +281,7 @@ export function buildExport(
   today: LocalDateString,
 ): HabitReport[] {
   return entries.map((entry) => {
-    const span = spanOf(entry.habit, range, today);
+    const span = exportSpan(entry.habit, range, today);
     if ('slips' in entry) return letGoReport(entry.habit, entry.slips, span);
     return entry.habit.frequency === 'weekly'
       ? weeklyReport(entry.habit, entry.days, span)

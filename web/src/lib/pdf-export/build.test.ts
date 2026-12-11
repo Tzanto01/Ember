@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { DayEntry, Weekday } from '@/lib/models';
 import { habit, letGoHabit } from '@/test/test-support';
-import { buildExport, type DailyReport, type LetGoReport, type WeeklyReport } from './build';
+import {
+  buildExport,
+  type DailyReport,
+  type LetGoReport,
+  resolveRange,
+  type WeeklyReport,
+} from './build';
 
 const entry = (date: string, over: Partial<DayEntry> = {}): DayEntry => ({
   date,
@@ -229,6 +235,32 @@ describe('buildExport, let-go habits', () => {
     );
 
     expect(JSON.stringify(report)).not.toContain('stressed');
+  });
+});
+
+describe('resolveRange', () => {
+  const today = '2026-11-30';
+
+  it('ends the presets today', () => {
+    expect(resolveRange({ preset: 'last30' }, today)).toEqual({ from: '2026-11-01', to: today });
+    expect(resolveRange({ preset: 'last90' }, today)).toEqual({ from: '2026-09-02', to: today });
+  });
+
+  it.each([
+    ['missing', { from: '', to: '2026-11-10' }],
+    ['missing', { from: '2026-02-31', to: '2026-11-10' }],
+    ['order', { from: '2026-11-10', to: '2026-11-09' }],
+    ['future', { from: '2026-11-10', to: '2026-12-01' }],
+    ['tooLong', { from: '2025-11-29', to: today }],
+  ])('rejects a custom range as %s', (problem, dates) => {
+    expect(resolveRange({ preset: 'custom', ...dates }, today)).toBe(problem);
+  });
+
+  it('accepts exactly 366 days', () => {
+    expect(resolveRange({ preset: 'custom', from: '2025-11-30', to: today }, today)).toEqual({
+      from: '2025-11-30',
+      to: today,
+    });
   });
 });
 

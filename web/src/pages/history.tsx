@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileDown } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +12,7 @@ import { keptDays, windowStart } from '@/components/history/kept-days';
 import { Legend } from '@/components/history/legend';
 import { MonthCalendar } from '@/components/history/month-calendar';
 import { StatTiles } from '@/components/history/stat-tiles';
+import { habitsKey, loadHabits } from '@/components/history/habits-query';
 import { HistoryViewSwitch } from '@/components/history/view-switch';
 import { DayJournal } from '@/components/journal/day-journal';
 import { LetGoHistory } from '@/components/letgo/letgo-history';
@@ -29,17 +31,10 @@ import { addMonths, formatDate, monthLabel, startOfMonth } from '@/lib/local-dat
 import { type AnyHabit, buildHabits, isLetGo, type LocalDateString } from '@/lib/models';
 import { historyKey } from '@/lib/query-keys';
 import { asApiError, problemToMessage } from '@/lib/problem';
-import { loadFreshMe } from '@/components/today/fresh-me';
 import { api, auth } from '@/lib/services';
 import { useStore } from '@/lib/store';
 
-const habitsKey = [...historyKey, 'habits'] as const;
 const longDate: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
-
-async function loadHabits(): Promise<AnyHabit[]> {
-  await loadFreshMe().catch(() => null);
-  return api.listHabits();
-}
 
 const idFrom = (raw: string | undefined) => raw ?? null;
 
@@ -381,7 +376,18 @@ export default function HistoryPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t('history.title')} lede={t('history.lede')} />
+      <PageHeader
+        title={t('history.title')}
+        lede={t('history.lede')}
+        aside={
+          <Button asChild variant="secondary" className="self-start">
+            <Link id="pdf-export" to="/history/export">
+              <FileDown aria-hidden />
+              {t('pdfExport.open')}
+            </Link>
+          </Button>
+        }
+      />
       <HistoryViewSwitch view="month" />
       <LiveRegion message={announcement} />
       {content}

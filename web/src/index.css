@@ -111,6 +111,21 @@
   }
 }
 
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  html,
+  body {
+    background: #fff;
+    color: #000;
+    min-height: 0;
+  }
+  .ember-scene {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

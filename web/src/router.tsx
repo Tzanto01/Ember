@@ -143,7 +143,7 @@ function Root() {
       <a
         href="#main"
         onClick={skipToMain}
-        className="sr-only z-50 rounded-md bg-background px-4 py-3 font-medium text-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 rounded-md bg-background px-4 py-3 font-medium text-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2 print:hidden"
       >
         {t('app.skipToContent')}
       </a>
@@ -246,6 +246,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'today', loader: currentIds('habit'), ...page('title.today', () => import('./pages/today')) },
           { path: 'history', ...page('title.history', () => import('./pages/history')) },
+          { path: 'history/export', ...page('title.pdfExport', () => import('./pages/pdf-export')) },
           { path: 'history/:habitId', loader: currentIds('habit', 'habitId'), ...page('title.history', () => import('./pages/history')) },
           { path: 'habits/new', ...page('title.habitNew', () => import('./pages/habit-new')) },
           { path: 'habits/:id/edit', loader: currentIds('habit', 'id'), ...page('title.habitEdit', () => import('./pages/habit-edit')) },
