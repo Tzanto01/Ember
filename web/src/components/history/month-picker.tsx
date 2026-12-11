@@ -61,7 +61,10 @@ export function MonthPicker({ title, ...props }: MonthPickerProps) {
           <ChevronDown aria-hidden className="size-[18px] text-muted-foreground" />
         </button>
       </Dialog.Trigger>
-      <SheetContent className="sm:w-[36rem]" onOpenAutoFocus={(event) => event.preventDefault()}>
+      <SheetContent
+        className="gap-0 overflow-hidden p-0 sm:w-[36rem] sm:p-0"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
         <PickerBody
           {...props}
           onPick={(month) => {
@@ -147,109 +150,113 @@ function PickerBody({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <Dialog.Title className="text-[1.375rem]">{t('monthPicker.title')}</Dialog.Title>
-        <SheetClose label={t('monthPicker.close')} />
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t('monthPicker.previousYear')}
-          aria-disabled={year <= firstYear || undefined}
-          onClick={() => shiftYear(-1)}
-        >
-          <ChevronLeft aria-hidden />
-        </Button>
-        <p aria-live="polite" className="text-[1.375rem] font-semibold">
-          {year}
-        </p>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t('monthPicker.nextYear')}
-          aria-disabled={year >= lastYear || undefined}
-          onClick={() => shiftYear(1)}
-        >
-          <ChevronRight aria-hidden />
-        </Button>
-      </div>
-      <Dialog.Description className="text-center text-muted-foreground">
-        {numbersOnly
-          ? t('monthPicker.pickOne')
-          : loading
-            ? t('monthPicker.loading')
-            : showedUp > 0
-              ? t('monthPicker.showedUp', { count: showedUp })
-              : t('monthPicker.nothingThisYear')}
-      </Dialog.Description>
-      {error && (
-        <Notice tone="notice" heading={t('monthPicker.error')}>
-          {!error.handled && <p>{problemToMessage(error).message}</p>}
-          <Button variant="secondary" onClick={() => void query.refetch()}>
-            {t('history.tryAgain')}
+      <div className="flex shrink-0 flex-col gap-2 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+        <div className="flex items-start justify-between gap-3">
+          <Dialog.Title className="text-[1.375rem]">{t('monthPicker.title')}</Dialog.Title>
+          <SheetClose label={t('monthPicker.close')} />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('monthPicker.previousYear')}
+            aria-disabled={year <= firstYear || undefined}
+            onClick={() => shiftYear(-1)}
+          >
+            <ChevronLeft aria-hidden />
           </Button>
-        </Notice>
-      )}
-      <div
-        role="group"
-        aria-label={t('monthPicker.months', { year })}
-        aria-busy={loading || undefined}
-        onKeyDown={onKeyDown}
-        className="grid grid-cols-2 gap-2 sm:grid-cols-3"
-      >
-        {months.map((m) => {
-          const first = monthOf(year, m);
-          const available = first >= startMonth && first <= thisMonth;
-          const weeks = buildMonth(
-            first,
-            query.data?.days ?? [],
-            query.data?.lowDays ?? [],
-            habit.startDate,
-            today,
-          );
-          const inMonth = weeks.flat().filter((d) => d.inMonth);
-          const done = inMonth.filter((d) => d.state === 'done' || d.state === 'partial').length;
-          const words = !available
-            ? first > thisMonth
-              ? t('calendar.notYet')
-              : t('calendar.state.beforestart')
-            : numbersOnly || loading || error
-              ? null
-              : done > 0
-                ? t('monthPicker.showedUp', { count: done })
-                : t('monthPicker.nothingRecorded');
-          const name = monthLabel(first);
-          return (
-            <button
-              key={m}
-              ref={(node) => {
-                cards.current[m - 1] = node;
-              }}
-              type="button"
-              tabIndex={m - 1 === focused ? 0 : -1}
-              aria-label={words ? t('monthPicker.card', { month: name, words }) : name}
-              aria-current={first === startOfMonth(month) ? 'true' : undefined}
-              aria-disabled={!available || undefined}
-              onFocus={() => setFocused(m - 1)}
-              onClick={() => available && onPick(first)}
-              className={cn(
-                'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border bg-card p-2 text-left text-card-foreground hover:bg-accent',
-                'aria-current:border-2 aria-current:border-primary',
-                !available && 'cursor-default opacity-45 hover:bg-card',
-              )}
-            >
-              <span aria-hidden="true" className="text-[0.875rem] font-medium">
-                {formatDate(first, { month: 'long' })}
-              </span>
-              <span aria-hidden="true" className="grid grid-cols-7 gap-px">
-                {weeks.flat().map((day) => (
-                  <MiniDay key={day.date} day={day} numbersOnly={numbersOnly} />
-                ))}
-              </span>
-            </button>
-          );
-        })}
+          <p aria-live="polite" className="text-[1.375rem] font-semibold">
+            {year}
+          </p>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('monthPicker.nextYear')}
+            aria-disabled={year >= lastYear || undefined}
+            onClick={() => shiftYear(1)}
+          >
+            <ChevronRight aria-hidden />
+          </Button>
+        </div>
+        <Dialog.Description className="text-center text-muted-foreground">
+          {numbersOnly
+            ? t('monthPicker.pickOne')
+            : loading
+              ? t('monthPicker.loading')
+              : showedUp > 0
+                ? t('monthPicker.showedUp', { count: showedUp })
+                : t('monthPicker.nothingThisYear')}
+        </Dialog.Description>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
+        {error && (
+          <Notice tone="notice" heading={t('monthPicker.error')}>
+            {!error.handled && <p>{problemToMessage(error).message}</p>}
+            <Button variant="secondary" onClick={() => void query.refetch()}>
+              {t('history.tryAgain')}
+            </Button>
+          </Notice>
+        )}
+        <div
+          role="group"
+          aria-label={t('monthPicker.months', { year })}
+          aria-busy={loading || undefined}
+          onKeyDown={onKeyDown}
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+        >
+          {months.map((m) => {
+            const first = monthOf(year, m);
+            const available = first >= startMonth && first <= thisMonth;
+            const weeks = buildMonth(
+              first,
+              query.data?.days ?? [],
+              query.data?.lowDays ?? [],
+              habit.startDate,
+              today,
+            );
+            const inMonth = weeks.flat().filter((d) => d.inMonth);
+            const done = inMonth.filter((d) => d.state === 'done' || d.state === 'partial').length;
+            const words = !available
+              ? first > thisMonth
+                ? t('calendar.notYet')
+                : t('calendar.state.beforestart')
+              : numbersOnly || loading || error
+                ? null
+                : done > 0
+                  ? t('monthPicker.showedUp', { count: done })
+                  : t('monthPicker.nothingRecorded');
+            const name = monthLabel(first);
+            return (
+              <button
+                key={m}
+                ref={(node) => {
+                  cards.current[m - 1] = node;
+                }}
+                type="button"
+                tabIndex={m - 1 === focused ? 0 : -1}
+                aria-label={words ? t('monthPicker.card', { month: name, words }) : name}
+                aria-current={first === startOfMonth(month) ? 'true' : undefined}
+                aria-disabled={!available || undefined}
+                onFocus={() => setFocused(m - 1)}
+                onClick={() => available && onPick(first)}
+                className={cn(
+                  'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border bg-card p-2 text-left text-card-foreground hover:bg-accent',
+                  'aria-current:border-2 aria-current:border-primary',
+                  !available && 'cursor-default opacity-45 hover:bg-card',
+                )}
+              >
+                <span aria-hidden="true" className="text-[0.875rem] font-medium">
+                  {formatDate(first, { month: 'long' })}
+                </span>
+                <span aria-hidden="true" className="grid grid-cols-7 gap-px">
+                  {weeks.flat().map((day) => (
+                    <MiniDay key={day.date} day={day} numbersOnly={numbersOnly} />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </>
   );
@@ -264,5 +271,12 @@ function MiniDay({ day, numbersOnly }: { day: CalendarDay; numbersOnly: boolean 
       </span>
     );
   }
-  return <DayCell size="mini" state={day.state} date={day.date} isToday={day.isToday} />;
+  return (
+    <DayCell
+      size="mini"
+      state={day.state}
+      date={day.date}
+      className="data-[state=notdone]:border-[1px] data-[state=pending]:border-[1.5px]"
+    />
+  );
 }
