@@ -163,6 +163,66 @@ public class DataApplyTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task A_habit_started_before_its_creation_exports_its_start_only_where_set_and_imports_back_with_its_earlier_check_ins()
+    {
+        var source = FilledSource();
+        var walk = source.Habits.Single(h => h.Name == "Walk");
+        walk.StartedOn = Today.AddDays(-40);
+        walk.Logs.Add(new HabitLog { Date = Today.AddDays(-30), Count = 2, Completed = true });
+        await using var host = await HostAsync(source, Target());
+        var document = await TakeDocumentAsync(host);
+        var written = JsonNode.Parse(document.ToJson())!["habits"]!.AsArray().ToDictionary(h => h!["name"]!.GetValue<string>(), h => h!.AsObject());
+
+        written["Walk"]["startedOn"]!.GetValue<string>().Should().Be("2026-12-06");
+        written["Smoking"].ContainsKey("startedOn").Should().BeFalse();
+        DocumentCsv.Build(document).Should().Contain("started_on").And.Contain("2026-12-06");
+
+        (await ImportAsync(host, document)).Outcome.Should().Be(ApplyOutcome.Applied);
+        (await DocumentAsync(host, TargetId)).Habits.Should().BeEquivalentTo(document.Habits, o => o.Excluding(h => h.NextReminderUtc));
+        (await Db(host, db => db.HabitLogs.CountAsync(l => l.Habit.UserId == TargetId && l.Date == Today.AddDays(-30)))).Should().Be(1);
+    }
+
+    [DockerFact]
+    public async Task An_imported_start_day_in_the_future_before_2020_or_on_a_let_go_habit_is_refused_and_a_check_in_before_it_is_too()
+    {
+        await using var host = await HostAsync(FilledSource(), Target());
+        var document = await TakeDocumentAsync(host);
+        var walk = document.Habits.FindIndex(h => h.Name == "Walk");
+        var smoking = document.Habits.FindIndex(h => h.Name == "Smoking");
+        List<HabitRecord> With(int index, DateOnly day) => [.. document.Habits.Select((h, i) => i == index ? h with { StartedOn = day } : h)];
+
+        var future = await ImportAsync(host, document with { Habits = With(walk, Today.AddDays(1)) });
+        var ancient = await ImportAsync(host, document with { Habits = With(walk, new DateOnly(2019, 12, 31)) });
+        var letGo = await ImportAsync(host, document with { Habits = With(smoking, Today.AddDays(-5)) });
+        var logBefore = await ImportAsync(host, document with { Habits = With(walk, Today.AddDays(-1)) });
+
+        future.Errors.Should().ContainKey($"habits[{walk}].startedOn").WhoseValue.Should().Equal("Can't be after today.");
+        ancient.Errors.Should().ContainKey($"habits[{walk}].startedOn").WhoseValue.Should().Equal("Can't be before 2020-01-01.");
+        letGo.Errors.Should().ContainKey($"habits[{smoking}].startedOn").WhoseValue.Should().Equal("Only for build habits.");
+        logBefore.Errors.Keys.Should().Contain(k => k.StartsWith("logs[") && k.EndsWith(".date"));
+        new[] { future, ancient, letGo, logBefore }.Should().OnlyContain(r => r.Outcome == ApplyOutcome.Invalid);
+        (await Db(host, db => db.Habits.CountAsync(h => h.UserId == TargetId))).Should().Be(0);
+    }
+
+    [DockerFact]
+    public async Task A_day_record_between_a_habits_start_and_its_creation_imports_and_without_a_start_it_is_refused()
+    {
+        var source = FilledSource();
+        source.Habits.Single(h => h.Name == "Walk").Logs.Add(new HabitLog { Date = Today.AddDays(-30), Count = 2, Completed = true });
+        await using var host = await HostAsync(source, Target());
+        var withoutStart = await TakeDocumentAsync(host);
+
+        var refused = await ImportAsync(host, withoutStart);
+        var started = await ImportAsync(host, withoutStart with
+        {
+            Habits = [.. withoutStart.Habits.Select(h => h.Name == "Walk" ? h with { StartedOn = Today.AddDays(-30) } : h)],
+        });
+
+        refused.Outcome.Should().Be(ApplyOutcome.Invalid);
+        started.Outcome.Should().Be(ApplyOutcome.Applied);
+    }
+
+    [DockerFact]
     public async Task A_day_both_hold_keeps_the_higher_count_stays_done_combines_slips_and_joins_plain_notes_once()
     {
         await using var host = await HostAsync(FilledSource(), Target());

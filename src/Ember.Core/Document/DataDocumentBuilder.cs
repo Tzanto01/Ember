@@ -111,7 +111,7 @@ public static class DataDocumentBuilder
         h.ReminderTimes.ToList(), h.TimerMinutes, h.Picture, h.PortionAmount, h.PortionUnit, h.PictureOfferAnswered, PictureRules.PillSlotsOf(h),
         h.RoutineId, h.RoutineId is null ? null : h.RoutinePosition, h.ReminderExclusions.ToList(), h.PausedFrom, h.PausedUntil,
         Utc(h.CreatedAt), Utc(h.NextReminderUtc), h.OfferNote, Encrypted(h.PillSlotsCipherVersion, h.PillSlotsCipherIv, h.PillSlotsCipherText),
-        h.PeriodWeeks, h.PeriodAnchor, h.ReminderDay);
+        h.PeriodWeeks, h.PeriodAnchor, h.ReminderDay, h.StartedOn);
 
     private static AccountRecord Account(User user, bool forDiscord, IEnumerable<Feedback> feedback, IEnumerable<AuthSession> sessions)
     {

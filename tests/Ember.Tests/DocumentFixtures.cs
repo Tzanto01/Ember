@@ -61,6 +61,7 @@ internal static class DocumentFixtures
             RoutineId = TestIds.Routine(7),
             RoutinePosition = 1,
             CreatedAt = new DateTime(2027, 1, 2, 8, 0, 0, DateTimeKind.Utc),
+            StartedOn = new DateOnly(2026, 12, 28),
             NextReminderUtc = new DateTime(2027, 1, 19, 7, 30, 0, DateTimeKind.Utc),
             PausedFrom = new DateOnly(2027, 1, 17),
             PausedUntil = new DateOnly(2027, 1, 20),

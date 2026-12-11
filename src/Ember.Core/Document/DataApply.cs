@@ -392,7 +392,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             h.ReminderTimes.Select(t => (string?)WireFormat.Time(t)).Distinct().ToArray(), WireFormat.Name(h.Kind), h.TimerMinutes,
             h.Picture is { } picture ? WireFormat.Name(picture) : null, h.PortionAmount,
             h.PortionUnit is { } unit ? WireFormat.Name(unit) : null, h.PillSlots.ToArray<PillSlot?>(), h.Id, h.PeriodWeeks, h.ReminderDay));
-        var habit = (definition with { PeriodAnchor = h.PeriodAnchor }).ToHabit();
+        var habit = (definition with { PeriodAnchor = h.PeriodAnchor, StartedOn = h.StartedOn }).ToHabit();
         habit.PausedFrom = h.PausedFrom;
         habit.PausedUntil = h.PausedUntil;
         habit.PictureOfferAnswered = h.PictureOfferAnswered;
@@ -457,6 +457,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             else if (import && h.PausedFrom > h.PausedUntil) local["pausedFrom"] = ["Can't be after pausedUntil."];
             if (import && Utc(h.CreatedAt) > now) local["createdAt"] = ["Can't be in the future."];
             else if (import && Utc(h.CreatedAt) < Limits.EarliestDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)) local["createdAt"] = [BeforeEarliestDate];
+            if (import) HabitValidation.ValidateStartDate(h.StartedOn, h.Kind, today, local, "startedOn");
             if (h.RoutineId is { } routineId && !routineIds.Contains(routineId)) local["routineId"] = ["Must be the id of a routine in this document."];
             else if (h.RoutineId is not null && h.Kind == HabitKind.LetGo) local["routineId"] = ["Let-go habits can't be in a routine."];
             if (h.RoutinePosition < 0) local["routinePosition"] = ["Can't be negative."];
