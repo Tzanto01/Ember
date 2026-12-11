@@ -5,7 +5,7 @@
 
 ---
 
-**Stand:** 10. Dezember 2026
+**Stand:** 11. Dezember 2026
 
 Ember befindet sich in einer Beta-Phase. Funktionen können sich noch ändern. Diese Erklärung beschreibt den Stand vom oben genannten Datum.
 
@@ -324,7 +324,7 @@ Wir behandeln deshalb **alle** Habit-Namen, Namen und Notizen der Pillenbox-Fäc
 - **Bestehende Nutzer ohne Einwilligung:** Hast du Ember schon genutzt und nie zugestimmt, gilt für dich ab dieser Fassung dasselbe wie nach „Nein danke“: Ember legt nichts Neues an und schickt keine Erinnerungen mehr, deine Daten kannst du nur noch exportieren, und die 30 Tage beginnen mit dem Erscheinen dieser Fassung. Vor der Löschung erinnert dich Ember daran.
 - **Bestehende Nutzer mit Einwilligung zu einer früheren Fassung:** Ember fragt dich noch einmal, in der Web-App einmal pro Sitzung und im Discord-Bot höchstens einmal am Tag. Bis du antwortest, bleiben deine vorhandenen Daten gespeichert und die Erinnerungen laufen weiter, weil deine frühere Einwilligung sie abdeckt. Neue Habits, Check-ins, Tiefs, Ausrutscher, Tagesnotizen, Habit-Notizen, Stimmungen, neuer Text für Pillenbox-Fächer und „Was mir hilft“ gehen erst nach deiner Zustimmung zu dieser Fassung.
 - **Wenn du „Nein danke“ wählst:** Ember legt nichts Neues an und schickt keine Erinnerungen mehr. Vorhandene Daten bleiben nur noch für Export und Löschung erreichbar. Wenn du innerhalb von 30 Tagen nicht zustimmst, löscht Ember die Daten nach Abschnitt 4. Vorher erinnert dich Ember daran, 3 Tage vor der Löschung per Discord-Direktnachricht und Web-Push, soweit du diese Ziele nutzt. Der Discord-Bot bietet dir die Löschung sofort an. Stimmst du innerhalb der 30 Tage doch zu, löscht Ember nichts. Dein Konto und deine Einstellungen bleiben. Der Discord-Bot fragt dich 30 Tage lang nicht von sich aus.
-- **Wenn sich diese Erklärung ändert:** Mit dieser Fassung fragt Ember alle Nutzer noch einmal, auch wenn sie vorher zugestimmt haben. Bei einer weiteren neuen Version geschieht das auf dieselbe Weise.
+- **Wenn sich diese Erklärung ändert:** Nicht jede neue Fassung braucht eine neue Einwilligung. Ändert sich die Erklärung, aber nicht das, wozu du eingewilligt hast, zeigt dir Ember in der Web-App und in der Android-App einmal den Hinweis „Wir haben die Datenschutzerklärung aktualisiert.“ mit einem Link zur neuen Fassung. Deine Einwilligung gilt dann weiter. Im Discord-Bot erscheint dieser Hinweis nicht. Nur wenn sich ändert, wozu du einwilligst, fragt Ember dich noch einmal, so wie oben für bestehende Nutzer mit Einwilligung zu einer früheren Fassung beschrieben.
 
 Wenn du zustimmst, speichert Ember den Zeitpunkt und die Version dieser Erklärung (Abschnitt 3.1).
 
