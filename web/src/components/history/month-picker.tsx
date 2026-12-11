@@ -207,7 +207,7 @@ function PickerBody({
           </Notice>
         )}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-1.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-1.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
         <div
           role="group"
           aria-label={t('monthPicker.months', { year })}
