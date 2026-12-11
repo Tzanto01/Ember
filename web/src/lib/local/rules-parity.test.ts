@@ -29,6 +29,7 @@ interface FixtureHabit {
   periodWeeks?: number;
   periodAnchor?: string;
   reminderDay?: number;
+  startedOn?: string;
 }
 
 interface FixtureUser {
@@ -74,6 +75,7 @@ function localHabit(h: FixtureHabit): LocalHabit {
     pausedFrom: h.pausedFrom,
     pausedUntil: h.pausedUntil,
     createdAt: `${h.startDate}T12:00:00Z`,
+    startedOn: h.startedOn ?? null,
     routineId: h.routineId,
     routinePosition: null,
   };
@@ -144,8 +146,8 @@ function sortedLogs(logs: LocalLog[]): Omit<LocalLog, 'habitId'>[] {
 }
 
 describe('client rules match the Core rules fixture', () => {
-  it('has all 30 cases', () => {
-    expect(fixture.cases).toHaveLength(30);
+  it('has all 31 cases', () => {
+    expect(fixture.cases).toHaveLength(31);
   });
 
   it.each(fixture.cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {

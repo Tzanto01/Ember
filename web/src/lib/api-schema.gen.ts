@@ -4574,6 +4574,7 @@ export interface components {
             periodWeeks?: null | number;
             /** Format: int32 */
             reminderDay?: null | number;
+            startDate?: null | string;
         };
         CreateRoutineRequest: {
             name: null | string;
@@ -5122,6 +5123,7 @@ export interface components {
             /** Format: int32 */
             reminderDay?: null | number;
             clearReminderDay?: null | boolean;
+            startDate?: null | string;
             pillSlotText?: null | components["schemas"]["EncryptedDto"];
         };
         UpdateRoutineRequest: {

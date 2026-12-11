@@ -108,6 +108,7 @@ export function deviceDocument(data: LocalData): DataDocument {
       ...(h.periodWeeks ? { periodWeeks: h.periodWeeks } : {}),
       ...(h.periodWeeks && h.periodAnchor ? { periodAnchor: h.periodAnchor } : {}),
       ...(h.reminderDay ? { reminderDay: h.reminderDay } : {}),
+      ...(h.startedOn ? { startedOn: h.startedOn } : {}),
     })),
     routines: data.routines.map((r) => ({
       id: r.id,

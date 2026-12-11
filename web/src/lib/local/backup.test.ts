@@ -377,6 +377,31 @@ describe('BackupService', () => {
     }
   });
 
+  it('carries a start day through a backup only on the habit that has one, with its check-ins before the creation day', async () => {
+    const data = sample();
+    data.habits.push(habit(4, { startedOn: '2026-09-20' }), habit(5, { kind: 'letGo' }));
+    data.logs.push({ habitId: uid(4), date: '2026-09-22', completed: true, count: 1 });
+    await store.replace(data);
+    const doc = JSON.parse(await (await backup.exportBackup()).blob.text()) as Record<string, Record<string, unknown>[]>;
+    const habits = doc['habits']!;
+    const restored = parsed(backup.parseBackup(fileText(doc))).data;
+
+    expect(habits.map((h) => Object.keys(h).includes('startedOn'))).toEqual([false, false, false, true, false]);
+    expect(Object.keys(habits[3]!).at(-1)).toBe('startedOn');
+    expect(restored.habits.map((h) => h.startedOn)).toEqual([undefined, undefined, undefined, '2026-09-20', undefined]);
+    expect(restored.logs).toContainEqual({ habitId: restored.habits[3]!.id, date: '2026-09-22', completed: true, count: 1 });
+
+    for (const [index, startedOn] of [
+      [3, '2026-9-20'],
+      [3, '2999-01-01'],
+      [3, '2019-12-31'],
+      [4, '2026-09-20'],
+    ] as const) {
+      const damaged = { ...doc, habits: habits.map((h, i) => (i === index ? { ...h, startedOn } : h)) };
+      expect(backup.parseBackup(fileText(damaged))).toHaveProperty('error');
+    }
+  });
+
   it('reads a file from before timers as having none, and refuses a damaged length or one on a let-go habit', () => {
     const doc = v2File(sample());
     const habits = doc['habits'] as Record<string, unknown>[];

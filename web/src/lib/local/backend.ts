@@ -7,6 +7,7 @@ import { defaultWeeklyTarget, isPeriodic } from '../periods';
 import {
   builtinMoods,
   type DayNote,
+  earliestStartDate,
   type Frequency,
   type HabitNote,
   type LocalDateString,
@@ -31,6 +32,7 @@ import {
 import { deviceLanguage, isLanguage, rememberDeviceLanguage } from '../i18n';
 import { themes } from '../theme';
 import {
+  creationDay,
   dayStats,
   habitDays,
   habitStartDate,
@@ -250,6 +252,41 @@ function timesPerDayField(value: unknown, frequency: Frequency | null, errors: E
 
 function given(value: unknown): boolean {
   return value !== null && value !== undefined;
+}
+
+/** A sent `startDate` checked like Core `ValidateStartDate`, or null when none was sent or it broke a rule. */
+function startDateField(value: unknown, letGo: boolean, today: string, errors: Errors): LocalDateString | null {
+  if (!given(value)) return null;
+  if (!isDate(value)) errors['startDate'] = [dateMessage];
+  else if (letGo) errors['startDate'] = ['Only for build habits.'];
+  else if (value > today) errors['startDate'] = ["Can't be after today."];
+  else if (value < earliestStartDate) errors['startDate'] = [`Can't be before ${earliestStartDate}.`];
+  else return value;
+  return null;
+}
+
+function earliestOf(dates: string[]): string | null {
+  return dates.reduce<string | null>((min, date) => (min === null || date < min ? date : min), null);
+}
+
+/**
+ * The entry that would lie before `date` if `habit` started on it (Core `SetStartDateAsync`): the habit's earliest
+ * check-in, slip, made-it day or note, or else the earliest low day or day note no other habit's start covers; null when none.
+ */
+function entryBeforeStart(data: LocalData, habit: LocalHabit, date: string): string | null {
+  const own = (entries: { habitId: string; date: string }[]) => entries.filter((e) => e.habitId === habit.id).map((e) => e.date);
+  const first = earliestOf([
+    ...own(data.logs),
+    ...own(data.slips ?? []),
+    ...own(data.madeIt ?? []),
+    ...own(data.habitNotes ?? []),
+  ]);
+  if (first !== null && first < date) return first;
+  const accountDay = earliestOf([...data.lowDays, ...data.notes.map((n) => n.date)]);
+  const otherStart = earliestOf(
+    data.habits.filter((h) => h.id !== habit.id).map((h) => habitStartDate(h, data.profile.timezone)),
+  );
+  return accountDay !== null && accountDay < date && (otherStart === null || accountDay < otherStart) ? accountDay : null;
 }
 
 function timerField(value: unknown, letGo: boolean, errors: Errors): number | null {
@@ -727,12 +764,15 @@ export class LocalBackend {
     pillSlotWriteError(write, errors);
     const { slots: pillSlots, reminderTimes } = write;
     if (letGo) letGoFields(b, errors);
+    const startedOn = startDateField(b['startDate'], letGo, this.today(await this.data()), errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
     const created = createdId(b);
     const data = await this.update((d) => {
       if (d.habits.some((h) => h.id === created)) return d;
       if (d.habits.length >= limits.habits) throw new Problem(409, 'habit_limit');
+      const createdAt = this.now().toISOString();
+      const start = startedOn ?? this.today(d);
       d.habits.push({
         ...(letGo ? { kind: 'letGo' as const } : {}),
         id: created,
@@ -742,7 +782,7 @@ export class LocalBackend {
           frequency === 'weekly' && periodWeeks === null
             ? ((b['weeklyTarget'] as number | null | undefined) ?? defaultWeeklyTarget)
             : null,
-        ...(periodWeeks !== null ? { periodWeeks, periodAnchor: startOfWeek(this.today(d)) } : {}),
+        ...(periodWeeks !== null ? { periodWeeks, periodAnchor: startOfWeek(start) } : {}),
         ...(given(b['reminderDay']) ? { reminderDay: b['reminderDay'] as number } : {}),
         days: frequency === 'weekdays' ? days : null,
         timesPerDay: perDay,
@@ -757,7 +797,8 @@ export class LocalBackend {
         reminderChannels: channels ?? (this.options.native ? ['mobile'] : []),
         pausedFrom: null,
         pausedUntil: null,
-        createdAt: this.now().toISOString(),
+        createdAt,
+        ...(start !== creationDay(createdAt, d.profile.timezone) ? { startedOn: start } : {}),
         routineId: null,
         routinePosition: null,
         offerNote: offerNote ?? true,
@@ -768,12 +809,14 @@ export class LocalBackend {
   }
 
   private async patchHabit(id: string, b: Body): Promise<Response> {
-    const habit = (await this.data()).habits.find((h) => h.id === id);
+    const current = await this.data();
+    const habit = current.habits.find((h) => h.id === id);
     if (!habit) throw notFound();
     const errors: Errors = {};
     const letGo = isLocalLetGo(habit);
     if (given(b['kind']) && b['kind'] !== (letGo ? 'letGo' : 'build')) errors['kind'] = ["A habit's kind can't change."];
     if (letGo) letGoFields(b, errors);
+    const startDate = startDateField(b['startDate'], letGo, this.today(current), errors);
     const nameGiven = b['name'] !== null && b['name'] !== undefined;
     const name = nameGiven ? validName(b['name'], limits.habitName) : null;
     if (nameGiven && name === null) errors['name'] = [`Must be 1 to ${limits.habitName} characters.`];
@@ -835,6 +878,12 @@ export class LocalBackend {
     const data = await this.update((d) => {
       const h = d.habits.find((x) => x.id === id);
       if (!h) throw notFound();
+      if (startDate !== null && startDate !== habitStartDate(h, d.profile.timezone)) {
+        const entry = entryBeforeStart(d, h, startDate);
+        if (entry !== null) throw invalidField('startDate', `Can't be after the first entry on ${entry}.`);
+        if (startDate === creationDay(h.createdAt, d.profile.timezone)) delete h.startedOn;
+        else h.startedOn = startDate;
+      }
       if (name !== null) h.name = name;
       const { slots, reminderTimes } = writeOn(h);
       if (channels) h.reminderChannels = channels;
