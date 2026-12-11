@@ -959,6 +959,7 @@
           "kind": "enum(build)",
           "name": "string",
           "nextReminderUtc": "null",
+          "offerNote": "boolean",
           "pausedFrom": "null",
           "pausedUntil": "null",
           "picture": "null",
