@@ -34,6 +34,13 @@ registerRoute(
   new CacheFirst({ cacheName: 'ember-fonts' }),
 );
 
+// Guide voice clips (`public/voice/`) stay out of the precache; the page fetches the current language's clips when
+// voice is turned on and they are cache-first from then on. A clip's name is the hash of its text, so it never changes.
+registerRoute(
+  ({ url }) => /^\/voice\/[a-z]{2}\/[0-9a-f]+\.webm$/.test(url.pathname),
+  new CacheFirst({ cacheName: 'ember-voice' }),
+);
+
 self.addEventListener('push', (event) => {
   event.waitUntil(handlePush(event.data, self.registration));
 });

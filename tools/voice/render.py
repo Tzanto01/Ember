@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Renders the calm guide's fixed lines to Opus clips (web/public/voice/<lang>/) and writes each language's manifest.
+"""Renders the calm guide's fixed lines to Opus clips (web/public/voice/<lang>/) and writes each language's manifest
+(web/src/content/voice/<lang>.json, bundled with the app).
 
     python3 tools/voice/render.py --models <dir> [--lang en|de] [--check]
 
@@ -17,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "web"
 OUT = WEB / "public" / "voice"
+MANIFESTS = WEB / "src" / "content" / "voice"
 LANGUAGES = ("en", "de")
 THREADS = 2
 BITRATE = "24k"
@@ -65,8 +67,12 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
+def manifest_path(language: str) -> Path:
+    return MANIFESTS / f"{language}.json"
+
+
 def read_manifest(language: str) -> dict:
-    path = OUT / language / "manifest.json"
+    path = manifest_path(language)
     return json.loads(path.read_text("utf8")) if path.exists() else {}
 
 
@@ -188,7 +194,7 @@ def render(language: str, models: Path) -> None:
         "tools": versions,
         "clips": clips,
     }
-    (directory / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf8")
+    manifest_path(language).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf8")
     for path in directory.glob("*.webm"):
         if path.name not in {entry["file"] for entry in clips.values()}:
             path.unlink()

@@ -1,6 +1,6 @@
 # Calm guide voice clips
 
-`render.py` turns the guide's fixed spoken lines into Opus clips in `web/public/voice/<lang>/` plus a `manifest.json` per language. Run it whenever you change spoken guide copy, like `bun run guide:stamp`; CI needs no models.
+`render.py` turns the guide's fixed spoken lines into Opus clips in `web/public/voice/<lang>/` plus a manifest per language in `web/src/content/voice/<lang>.json` (bundled with the app, so no manifest is fetched). Run it whenever you change spoken guide copy, like `bun run guide:stamp`; CI needs no models.
 
 **Spoken lines:** every `text` step in `web/src/content/practices.{en,de}.json` plus the locale keys `moment.breath.in`, `.hold`, `.out`, `.done` and `moment.timer.done`. Identical texts share one clip. The vitest check `src/lib/moment/voice-clips.test.ts` fails when a line has no clip, or a clip is unused.
 
