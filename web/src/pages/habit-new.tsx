@@ -207,6 +207,7 @@ export default function HabitNewPage() {
     if (form.pictureOfferAnswered) body.pictureOfferAnswered = true;
     if (value.offerNote === false) body.offerNote = false;
     if (value.weeklyTarget !== null) body.weeklyTarget = value.weeklyTarget;
+    if (value.startDate !== null) body.startDate = value.startDate;
     if (reminders && localPhone) body.reminderChannels = phoneOn ? ['mobile'] : [];
     if (times.length || value.pillSlots) body.reminderTimes = times;
     if (times.length && value.reminderDay !== null) body.reminderDay = value.reminderDay;
