@@ -3,6 +3,7 @@ import { inGerman } from '@/test/test-utils';
 import { listenForDiscord, startDiscordSignIn, takeDiscordRedirect } from './discord';
 
 const native = vi.hoisted(() => ({
+  appId: 'app.ember.habits',
   opened: [] as string[],
   closed: 0,
   appUrlOpen: null as ((event: { url: string }) => void) | null,
@@ -17,6 +18,7 @@ vi.mock('@capacitor/browser', () => ({
 
 vi.mock('@capacitor/app', () => ({
   App: {
+    getInfo: async () => ({ id: native.appId }),
     addListener: async (_event: string, listener: (event: { url: string }) => void) => {
       native.appUrlOpen = listener;
       return { remove: async () => undefined };
@@ -40,7 +42,9 @@ describe('native Discord sign-in', () => {
   beforeEach(() => {
     native.opened = [];
     native.closed = 0;
-    takeDiscordRedirect('app.ember.habits://auth/discord?error=reset');
+    for (const scheme of ['app.ember.habits', 'app.ember.habits.staging'])
+      takeDiscordRedirect(`${scheme}://auth/discord?error=reset`);
+    native.appId = 'app.ember.habits';
   });
 
   it('opens the browser with the S256 challenge of a verifier the code redirect hands back', async () => {
@@ -49,6 +53,7 @@ describe('native Discord sign-in', () => {
     const opened = new URL(native.opened[0], 'https://origin.test');
     expect(opened.pathname).toBe('/api/auth/discord/login');
     expect(opened.searchParams.get('client')).toBe('native');
+    expect(opened.searchParams.get('scheme')).toBe('app.ember.habits');
     expect(opened.searchParams.get('language')).toBe('en');
     const result = takeDiscordRedirect(`app.ember.habits://auth/discord?code=${code}`);
     if (!result || result === 'error') throw new Error('expected a code');
@@ -84,6 +89,18 @@ describe('native Discord sign-in', () => {
 
     expect(results).toEqual([{ code, verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) }]);
     await vi.waitFor(() => expect(native.closed).toBe(1));
+  });
+
+  it('sends the staging app scheme and takes the code only at it', async () => {
+    native.appId = 'app.ember.habits.staging';
+    await startDiscordSignIn();
+
+    expect(new URL(native.opened[0], 'https://origin.test').searchParams.get('scheme')).toBe('app.ember.habits.staging');
+    expect(takeDiscordRedirect(`app.ember.habits://auth/discord?code=${code}`)).toBeNull();
+    expect(takeDiscordRedirect(`app.ember.habits.staging://auth/discord?code=${code}`)).toEqual({
+      code,
+      verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    });
   });
 
   it('reports the error redirect, which ends the pending sign-in', async () => {

@@ -23,6 +23,7 @@ vi.mock('@capacitor/browser', () => ({
 
 vi.mock('@capacitor/app', () => ({
   App: {
+    getInfo: async () => ({ id: 'app.ember.habits' }),
     addListener: async (_event: string, listener: (event: { url: string }) => void) => {
       native.appUrlOpen = listener;
       return { remove: async () => undefined };
@@ -285,7 +286,7 @@ describe('LoginPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue with Discord' }));
     await waitFor(() => expect(native.opened).toHaveLength(1));
-    expect(native.opened[0]).toMatch(/^\/api\/auth\/discord\/login\?client=native&challenge=[A-Za-z0-9_-]{43}&language=en$/);
+    expect(native.opened[0]).toMatch(/^\/api\/auth\/discord\/login\?client=native&challenge=[A-Za-z0-9_-]{43}&scheme=app\.ember\.habits&language=en$/);
     await waitFor(() => expect(native.appUrlOpen).not.toBeNull());
     const code = 'C'.repeat(43);
     native.appUrlOpen!({ url: `app.ember.habits://auth/discord?code=${code}` });

@@ -13,8 +13,10 @@ vi.mock('@capacitor/core', () => ({
   registerPlugin: () => plugin,
 }));
 
+const app = vi.hoisted(() => ({ id: 'app.ember.habits', build: '3', version: '0.9.0-beta.2' }));
+
 vi.mock('@capacitor/app', () => ({
-  App: { getInfo: async () => ({ build: '3', version: '0.9.0-beta.2' }) },
+  App: { getInfo: async () => ({ ...app }) },
 }));
 
 vi.mock('@/lib/env', () => ({
@@ -57,6 +59,29 @@ describe('checkForUpdate', () => {
       call.respond(200, { ...manifest, sha256: 'abc' })],
   ])('reports an error when %s', async (_name, respond) => {
     expect(await checkWith(respond as never)).toEqual({ status: 'error' });
+  });
+});
+
+describe('checkForUpdate in the staging app', () => {
+  afterEach(() => {
+    Object.assign(app, { id: 'app.ember.habits', build: '3', version: '0.9.0-beta.2' });
+    vi.unstubAllGlobals();
+  });
+
+  it('reads its own lane and offers a newer staging build', async () => {
+    Object.assign(app, { id: 'app.ember.habits.staging', build: '29412000', version: '0.11.0-beta.1.stg.29412000' });
+    const staging = {
+      ...manifest,
+      versionCode: 29412060,
+      versionName: '0.11.0-beta.1.stg.29412060',
+      url: 'https://beta.example.test/download/staging-app/ember-staging-app-29412060.apk',
+    };
+    const f = mockFetch();
+    const result = checkForUpdate();
+
+    (await f.next('GET', 'https://beta.example.test/download/staging-app/latest.json')).respond(200, staging);
+
+    expect(await result).toEqual({ status: 'update', update: staging });
   });
 });
 

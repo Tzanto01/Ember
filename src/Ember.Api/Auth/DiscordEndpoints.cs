@@ -45,9 +45,14 @@ internal static class DiscordEndpoints
     private const string LinkGrantDevelopmentCookie = "ember.discord-link";
     private static readonly TimeSpan LinkGrantLifetime = TimeSpan.FromMinutes(5);
 
-    /// <summary>The Android app's custom scheme redirect (its application ID); the native flow ends here, never elsewhere.</summary>
-    private const string NativeRedirect = "app.ember.habits://auth/discord";
-    private const string NativeError = NativeRedirect + "?error=discord";
+    /// <summary>
+    /// The Android apps' custom schemes (their application IDs): the app's, the default, and the staging app's, which only a
+    /// server with <c>Ember:StagingApp</c> on hands out. The native flow ends at <c>{scheme}://auth/discord</c> of one of these,
+    /// never elsewhere.
+    /// </summary>
+    private const string AppScheme = "app.ember.habits";
+    private const string StagingScheme = "app.ember.habits.staging";
+    private const string SchemeKey = "ember.scheme";
     private static readonly TimeSpan NativeCodeLifetime = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan NativeTwoFactorLifetime = TimeSpan.FromMinutes(5);
 
@@ -77,7 +82,7 @@ internal static class DiscordEndpoints
             options.Events.OnRemoteFailure = context =>
             {
                 var flow = context.Properties?.Items.TryGetValue(FlowKey, out var value) == true ? value : null;
-                context.Response.Redirect(flow switch { LinkFlow => LinkError, NativeFlow => NativeError, _ => LoginError });
+                context.Response.Redirect(flow switch { LinkFlow => LinkError, NativeFlow => NativeError(context.Properties), _ => LoginError });
                 context.HandleResponse();
                 return Task.CompletedTask;
             };
@@ -85,15 +90,17 @@ internal static class DiscordEndpoints
 
     public static RouteGroupBuilder MapDiscord(this RouteGroupBuilder auth)
     {
-        auth.MapGet("/discord/login", (string? returnUrl, string? client, string? challenge, string? language, SignInManager<User> signIn) =>
+        auth.MapGet("/discord/login", (string? returnUrl, string? client, string? challenge, string? scheme, string? language,
+            SignInManager<User> signIn, IConfiguration config) =>
         {
             if (client != NativeFlow)
                 return Results.Challenge(
                     Properties(signIn, LoginFlow, $"/api/auth/discord/login/complete?returnUrl={Uri.EscapeDataString(LocalOrToday(returnUrl))}", language: language),
                     [DiscordLogin.Provider]);
 
-            if (!IsChallenge(challenge)) return Results.Redirect(NativeError);
             var properties = Properties(signIn, NativeFlow, "/api/auth/discord/native/complete", language: language);
+            properties.Items[SchemeKey] = scheme == StagingScheme && config.GetValue<bool>("Ember:StagingApp") ? StagingScheme : AppScheme;
+            if (!IsChallenge(challenge)) return Results.Redirect(NativeError(properties));
             properties.Items[ChallengeKey] = challenge;
             return Results.Challenge(properties, [DiscordLogin.Provider]);
         });
@@ -103,16 +110,17 @@ internal static class DiscordEndpoints
         {
             var info = await signIn.GetExternalLoginInfoAsync();
             await http.SignOutAsync(IdentityConstants.ExternalScheme);
+            var properties = info?.AuthenticationProperties;
             if (DiscordId(info, NativeFlow) is not { } discordId
-                || !info!.AuthenticationProperties!.Items.TryGetValue(ChallengeKey, out var challenge) || !IsChallenge(challenge))
-                return Results.Redirect(NativeError);
+                || !properties!.Items.TryGetValue(ChallengeKey, out var challenge) || !IsChallenge(challenge))
+                return Results.Redirect(NativeError(properties));
 
             var userId = await habits.ResolveOrCreateDiscordUserAsync(discordId, SignUpLanguage(info!, http));
-            if (await users.FindByIdAsync(userId.ToString()) is null) return Results.Redirect(NativeError);
+            if (await users.FindByIdAsync(userId.ToString()) is null) return Results.Redirect(NativeError(properties));
 
             var code = Base64Url(RandomNumberGenerator.GetBytes(32));
             cache.Set(NativeKey(code), new NativeGrant(userId, challenge, time.GetUtcNow() + NativeCodeLifetime), NativeCodeLifetime);
-            return Results.Redirect($"{NativeRedirect}?code={code}");
+            return Results.Redirect($"{NativeRedirect(properties)}?code={code}");
         });
 
         auth.MapPost("/discord/native/token", async (NativeTokenRequest request, SignInManager<User> signIn, UserManager<User> users,
@@ -317,6 +325,12 @@ internal static class DiscordEndpoints
         await users.ResetAccessFailedCountAsync(user);
         return true;
     }
+
+    /// <summary>The app redirect of the native sign-in that <paramref name="properties"/> belong to: its scheme's, else the app's.</summary>
+    private static string NativeRedirect(AuthenticationProperties? properties)
+        => $"{(properties?.Items.TryGetValue(SchemeKey, out var scheme) == true && scheme == StagingScheme ? StagingScheme : AppScheme)}://auth/discord";
+
+    private static string NativeError(AuthenticationProperties? properties) => NativeRedirect(properties) + "?error=discord";
 
     /// <summary>A PKCE S256 challenge: 43 base64url characters (a SHA-256 hash, unpadded).</summary>
     private static bool IsChallenge([NotNullWhen(true)] string? challenge)

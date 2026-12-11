@@ -520,6 +520,7 @@ export interface paths {
                     returnUrl?: string;
                     client?: string;
                     challenge?: string;
+                    scheme?: string;
                     language?: string;
                 };
                 header?: never;

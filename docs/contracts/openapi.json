@@ -394,6 +394,13 @@
             }
           },
           {
+            "name": "scheme",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "language",
             "in": "query",
             "schema": {

@@ -8,7 +8,7 @@ POST /api/auth/discord/2fa | anonymous | auth | route[] query[] | body[{code?: s
 GET /api/auth/discord/link | signed-in | auth-other | route[] query[] | body[-]
 GET /api/auth/discord/link/complete | anonymous | auth-other | route[] query[] | body[-]
 POST /api/auth/discord/link/start | signed-in | auth | route[] query[] | body[{password?: string}]
-GET /api/auth/discord/login | anonymous | auth-other | route[] query[challenge?:string, client?:string, language?:string, returnUrl?:string] | body[-]
+GET /api/auth/discord/login | anonymous | auth-other | route[] query[challenge?:string, client?:string, language?:string, returnUrl?:string, scheme?:string] | body[-]
 GET /api/auth/discord/login/complete | anonymous | auth-other | route[] query[returnUrl?:string] | body[-]
 GET /api/auth/discord/native/complete | anonymous | auth-other | route[] query[] | body[-]
 POST /api/auth/discord/native/token | anonymous | auth | route[] query[] | body[{code?: string, twoFactorCode?: string, twoFactorRecoveryCode?: string, verifier?: string}]
