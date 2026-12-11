@@ -1,6 +1,6 @@
 # Ember API contract v1.41
 
-v1.41 (2026-12-11, Nico on the note offer: he wants to choose which habits get it): each habit has its own note offer switch (`offerNote`, default on), in the API, the no-account mode, export and import. The account's `offerHabitNote` stays the master switch. Additive; older apps ignore the new key. Deploy the server before an app that writes it: an older server refuses a data document that carries it. See "Per-habit note offer v1.41".
+v1.41 (2026-12-11, Nico on the note offer: he wants to choose which habits get it): each habit has its own note offer switch (`offerNote`, default on), in the API, the no-account mode, export and import. The account's `offerHabitNote` stays the master switch. Additive in the API; older apps ignore the new key. Data documents are read strictly, so an older server or app refuses an export or backup that carries it: deploy the server before an app that writes it. See "Per-habit note offer v1.41".
 
 v1.40 (2026-12-11, the staging app): the native Discord sign-in takes the app's scheme, `scheme=app.ember.habits` or `scheme=app.ember.habits.staging`, and ends at `{scheme}://auth/discord`, so the staging app installed next to the beta app gets its own sign-in back. Only a server with `Ember:StagingApp` on (staging) hands out the staging scheme. Without `scheme`, or with any other value, it ends at `app.ember.habits://auth/discord` as before. Additive; older apps send no `scheme`. See "Native Discord sign-in".
 
