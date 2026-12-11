@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ember.Core.Data;
 using Ember.Core.Models;
 using Ember.Core.Rules;
@@ -45,9 +46,11 @@ public partial class HabitService
     /// </summary>
     /// <exception cref="ArgumentException">The definition fails <see cref="HabitValidation.Check"/>; nothing is written.</exception>
     public async Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, HabitDefinition definition,
-        IReadOnlyCollection<string>? reminderExclusions, bool pictureOfferAnswered, bool offerNote)
+        IReadOnlyCollection<string>? reminderExclusions, bool pictureOfferAnswered, bool offerNote, JournalCipher? pillSlotText = null)
     {
         ThrowIfInvalid(HabitValidation.Check(definition));
+        if (pillSlotText is not null && (definition.PictureState.Picture != HabitPicture.Pills || definition.PillSlotWrite.Slots.Any(HoldsText)))
+            throw new ArgumentException("Sealed slot text needs the pills picture and slots without plaintext text.", nameof(pillSlotText));
         if (!await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
         if (definition.Id is { } chosen && await ChosenHabitIdInUseAsync(userId, chosen) is { } inUse)
@@ -59,6 +62,7 @@ public partial class HabitService
         habit.UserId = userId;
         habit.PictureOfferAnswered = pictureOfferAnswered;
         habit.OfferNote = offerNote;
+        SetPillSlotCipher(habit, pillSlotText);
         habit.ReminderExclusions = reminderExclusions?.Distinct().ToList() ?? [];
         habit.CreatedAt = _time.GetUtcNow().UtcDateTime;
         habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
@@ -500,7 +504,7 @@ public partial class HabitService
         IReadOnlyCollection<TimeOnly>? newReminderTimes = null, int? timerMinutes = null, bool clearTimer = false,
         HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null, bool clearPicture = false,
         bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null, bool pillSlotTimesSent = false,
-        bool? offerNote = null)
+        bool? offerNote = null, PillSlotTextChange? pillSlotText = null)
     {
         if (clearPicture && (picture is not null || portionAmount is not null || portionUnit is not null))
             throw new ArgumentException("Can't be combined with clearPicture.", nameof(picture));
@@ -512,9 +516,14 @@ public partial class HabitService
         IReadOnlyCollection<TimeOnly>? sentTimes = clearReminder ? null : newReminderTimes ?? (newReminderTime is { } time ? [time] : null);
         var slotWrite = PictureRules.ApplyPillSlots(habit.PillSlots, habit.ReminderTimes, pictureState.Picture, habit.TimesPerDay,
             new(pillSlots, pillSlotTimesSent, sentTimes, clearReminder));
+        if (pillSlotText is null && pillSlots is not null && pictureState.Picture == HabitPicture.Pills && await HoldsPrivateModeKeyAsync(userId))
+            slotWrite = slotWrite with { Slots = PictureRules.KeepSlotText(slotWrite.Slots, habit.PillSlots) };
+        if (pillSlotText?.Cipher is not null && (pictureState.Picture != HabitPicture.Pills || slotWrite.Slots.Any(HoldsText)))
+            throw new ArgumentException("Sealed slot text needs the pills picture and slots without plaintext text.", nameof(pillSlotText));
         ThrowIfInvalid(HabitValidation.CheckEdit(habit.Kind, newName, clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0,
             clearTimer ? null : timerMinutes, pictureState, slotWrite));
-        if (((newName is not null && newName != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, pictureState.Picture, pillSlots))
+        if (((newName is not null && newName != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, pictureState.Picture, pillSlots)
+                || PictureRules.WritesPillSlotCipher(habit, pillSlotText?.Cipher))
             && !await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
 
@@ -533,18 +542,73 @@ public partial class HabitService
         if (pictureOfferAnswered) habit.PictureOfferAnswered = true;
         if (offerNote is { } offer) habit.OfferNote = offer;
         await ApplyPillSlotsAsync(habit, slotWrite, clearReminder || sentTimes is not null);
+        if (pillSlotText is { } sealedText) SetPillSlotCipher(habit, sealedText.Cipher);
 
         await _db.SaveChangesAsync();
         return (HabitWriteResult.Saved, habit);
     }
 
     /// <summary>
+    /// Seals the pill slot text of the user's habit <paramref name="habitId"/> as <paramref name="cipher"/> and blanks the names and notes
+    /// of its slots, in one conditional <c>UPDATE</c> that applies only while the stored names and notes still equal
+    /// <paramref name="was"/> (slot i for entry i; trailing empty entries don't count), so a habit edited on another device meanwhile is
+    /// <see cref="PillSlotSealResult.Mismatch"/>. Runs only while Private mode is on and not turning off (the key row is locked
+    /// meanwhile) and doesn't need the health-data consent: it seals text the server already holds. The habit must be a pills habit
+    /// that holds no sealed text yet. <paramref name="was"/> is plaintext, so it is never logged or stored.
+    /// </summary>
+    public async Task<PillSlotSealResult> SealPillSlotsAsync(Guid userId, Guid habitId, JournalCipher cipher, IReadOnlyList<PillSlot> was)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        var keyOn = await _db.Database
+            .SqlQuery<int>($"""SELECT 1 AS "Value" FROM "JournalKeys" WHERE "UserId" = {userId} AND NOT "TurningOff" FOR UPDATE""")
+            .ToListAsync();
+        if (keyOn.Count == 0) return PillSlotSealResult.PrivateModeOff;
+
+        var wasJson = JsonSerializer.Serialize(was.Select(s => new { name = s.Name, note = s.Note }));
+        var pills = (int)HabitPicture.Pills;
+        var changed = await _db.Database.ExecuteSqlAsync($$"""
+            UPDATE "Habits" AS h
+            SET "PillSlots" = COALESCE(
+                    (SELECT jsonb_agg(jsonb_set(jsonb_set(s.e, '{name}', '""'::jsonb), '{note}', '""'::jsonb) ORDER BY s.ord)
+                     FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS s(e, ord)),
+                    '[]'::jsonb),
+                "PillSlotsCipherVersion" = {{cipher.Version}}, "PillSlotsCipherIv" = {{cipher.Iv}}, "PillSlotsCipherText" = {{cipher.Text}}
+            WHERE h."Id" = {{habitId}} AND h."UserId" = {{userId}} AND h."Picture" = {{pills}} AND h."PillSlotsCipherVersion" IS NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS s(e, ord)
+                  FULL JOIN jsonb_array_elements({{wasJson}}::jsonb) WITH ORDINALITY AS w(e, ord) ON w.ord = s.ord
+                  WHERE COALESCE(s.e ->> 'name', '') <> COALESCE(w.e ->> 'name', '')
+                     OR COALESCE(s.e ->> 'note', '') <> COALESCE(w.e ->> 'note', ''))
+            """);
+        if (changed == 1)
+        {
+            await transaction.CommitAsync();
+            return PillSlotSealResult.Sealed;
+        }
+        return await _db.Habits.AnyAsync(h => h.Id == habitId && h.UserId == userId) ? PillSlotSealResult.Mismatch : PillSlotSealResult.NotFound;
+    }
+
+    private Task<bool> HoldsPrivateModeKeyAsync(Guid userId) => _db.JournalKeys.AnyAsync(k => k.UserId == userId && !k.TurningOff);
+
+    private static bool HoldsText(PillSlot slot) => slot.Name.Length > 0 || slot.Note.Length > 0;
+
+    private static void SetPillSlotCipher(Habit habit, JournalCipher? cipher)
+    {
+        habit.PillSlotsCipherVersion = cipher?.Version;
+        habit.PillSlotsCipherIv = cipher?.Iv;
+        habit.PillSlotsCipherText = cipher?.Text;
+    }
+
+    /// <summary>
     /// Stores <paramref name="write"/>'s slots and reminder times on <paramref name="habit"/> where they differ, and recomputes the next
-    /// reminder when the times changed or <paramref name="reminderSent"/> (a sent reminder resets a snooze, as it always has).
+    /// reminder when the times changed or <paramref name="reminderSent"/> (a sent reminder resets a snooze, as it always has). A habit
+    /// holds slot text in one form only: sealed text goes when the habit is no longer a pills habit or its slots carry plaintext text.
     /// </summary>
     private async Task ApplyPillSlotsAsync(Habit habit, PillSlotWrite write, bool reminderSent)
     {
         if (!write.Slots.SequenceEqual(habit.PillSlots)) habit.PillSlots = write.Slots;
+        if (habit.Picture != HabitPicture.Pills || write.Slots.Any(HoldsText)) SetPillSlotCipher(habit, null);
         if (!reminderSent && write.ReminderTimes.SequenceEqual(habit.ReminderTimes)) return;
         habit.ReminderTimes = write.ReminderTimes;
         habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(habit.UserId), _time.GetUtcNow().UtcDateTime);

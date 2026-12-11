@@ -23,3 +23,19 @@ public enum HabitWriteResult
     /// <summary>A create whose chosen id belongs to another account. Nothing was written.</summary>
     IdTaken,
 }
+
+/// <summary>Outcome of <see cref="HabitService.SealPillSlotsAsync"/>.</summary>
+public enum PillSlotSealResult
+{
+    /// <summary>The slot text is sealed and the plaintext names and notes are gone.</summary>
+    Sealed,
+
+    /// <summary>The habit doesn't exist or belongs to someone else. Nothing was written.</summary>
+    NotFound,
+
+    /// <summary>Private mode is off or turning off. Nothing was written.</summary>
+    PrivateModeOff,
+
+    /// <summary>The habit isn't a pills habit, already holds sealed text, or its names and notes differ from what the client read. Nothing was written.</summary>
+    Mismatch,
+}

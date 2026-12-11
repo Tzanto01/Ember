@@ -47,13 +47,16 @@ public sealed record DataDocument(
 /// One habit. <c>Days</c> lists the weekdays (<c>mon</c> … <c>sun</c>, Monday first) of a <c>weekdays</c> habit, null otherwise.
 /// <c>RoutinePosition</c> is the habit's order inside its routine, null without one. <c>PillSlots</c> is
 /// empty unless the picture is pills. <c>ReminderExclusions</c> lists the reminder destination ids the habit does not remind on.
-/// <c>OfferNote</c> may be missing (files from before v1.41), which reads as true.
+/// <c>OfferNote</c> may be missing (files from before v1.41), which reads as true. <c>PillSlotText</c> is the sealed names and notes of
+/// the pill slots while Private mode holds them (their names and notes in <c>PillSlots</c> are then empty), null otherwise and in files
+/// from before v1.43.
 /// </summary>
 public sealed record HabitRecord(
     Guid Id, string Name, HabitKind Kind, FrequencyType Frequency, int? WeeklyTarget, List<string>? Days, int TimesPerDay,
     List<TimeOnly> ReminderTimes, int? TimerMinutes, HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit,
     bool PictureOfferAnswered, List<PillSlot> PillSlots, Guid? RoutineId, int? RoutinePosition, List<string> ReminderExclusions,
-    DateOnly? PausedFrom, DateOnly? PausedUntil, DateTime CreatedAt, DateTime? NextReminderUtc, bool OfferNote = true);
+    DateOnly? PausedFrom, DateOnly? PausedUntil, DateTime CreatedAt, DateTime? NextReminderUtc, bool OfferNote = true,
+    EncryptedValue? PillSlotText = null);
 
 /// <summary>One routine, in the account's routine order; its members are the habits with its id as <c>RoutineId</c>.</summary>
 public sealed record RoutineRecord(
@@ -94,8 +97,8 @@ public sealed record PassphraseWrap(string Salt, int Iterations, string Iv, stri
 /// <summary>The journal key wrapped by the recovery-code-derived key (base64).</summary>
 public sealed record RecoveryWrap(string Salt, string Iv, string Wrapped);
 
-/// <summary>The wrapped private-journal key as stored; the server never has the unwrapped key.</summary>
-public sealed record JournalKeyRecord(int Version, bool TurningOff, PassphraseWrap Passphrase, RecoveryWrap Recovery);
+/// <summary>The wrapped Private mode key as stored; the server never has the unwrapped key. <c>Passphrase</c> is null without one.</summary>
+public sealed record JournalKeyRecord(int Version, bool TurningOff, PassphraseWrap? Passphrase, RecoveryWrap Recovery);
 
 /// <summary>The "What helps me" list: the client's encrypted envelope as stored (JSON text of <c>{ v, iv, ct }</c>).</summary>
 public sealed record HelpsRecord(string Encrypted);
