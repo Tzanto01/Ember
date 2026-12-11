@@ -239,7 +239,7 @@ describe('LocalBackend through ApiClient', () => {
         ['weekly', 1, 3, null],
       ]);
       expect(monthly.stats).toMatchObject({ streak: null, week: null, period: { from: '2026-11-01', to: '2026-11-30', done: 0, target: 1 } });
-      expect(biweekly.stats.period).toEqual({ from: '2026-10-26', to: '2026-11-08', done: 0, target: 1 });
+      expect(biweekly.stats).toMatchObject({ period: { from: '2026-10-26', to: '2026-11-08', done: 0, target: 1 } });
       expect(weekly.stats).toMatchObject({ week: { done: 0, target: 3 }, period: { from: '2026-10-26', to: '2026-11-01', done: 0, target: 3 } });
       expect(await stored(2)).toEqual({ weeklyTarget: null, periodWeeks: 2, periodAnchor: '2026-10-26', reminderDay: 3 });
       expect(await stored(3)).toEqual({ weeklyTarget: 3, periodWeeks: null, periodAnchor: null, reminderDay: null });
@@ -247,7 +247,7 @@ describe('LocalBackend through ApiClient', () => {
 
     it('refuses what the server refuses, naming the field with its message', async () => {
       await store.replace(seed());
-      const errors = async (body: Parameters<typeof api.createHabit>[0]) =>
+      const errors = async (body: Omit<Parameters<typeof api.createHabit>[0], 'name'>) =>
         (await rejection(api.createHabit({ name: 'A', ...body }))).problem?.errors;
 
       expect(await errors({ frequency: 'weekly', periodWeeks: 2, weeklyTarget: 3 })).toEqual({ weeklyTarget: ['Only for weekly habits due every week.'] });
@@ -276,7 +276,9 @@ describe('LocalBackend through ApiClient', () => {
       await api.updateHabit(uid(2), { reminderDay: 5 });
       expect(await stored(2)).toEqual({ weeklyTarget: null, periodWeeks: 2, periodAnchor: '2026-10-12', reminderDay: 5 });
 
-      expect((await api.updateHabit(uid(2), { periodWeeks: 3 })).stats.period).toEqual({ from: '2026-10-26', to: '2026-11-15', done: 0, target: 1 });
+      expect((await api.updateHabit(uid(2), { periodWeeks: 3 })).stats).toMatchObject({
+        period: { from: '2026-10-26', to: '2026-11-15', done: 0, target: 1 },
+      });
       expect(await stored(2)).toEqual({ weeklyTarget: null, periodWeeks: 3, periodAnchor: '2026-10-26', reminderDay: 5 });
 
       await api.updateHabit(uid(2), { frequency: 'monthly' });

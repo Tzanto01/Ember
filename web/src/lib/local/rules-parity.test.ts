@@ -156,7 +156,7 @@ describe('client rules match the Core rules fixture', () => {
       expect(days).toEqual((c.expected.days as Record<string, unknown>)[h.id]);
       expect(habitView(data, h.id, c.today).stats).toEqual({
         period: null,
-        ...(c.expected.stats as Record<string, object>)[h.id],
+        ...(c.expected.stats as unknown as Record<string, object>)[h.id],
       });
     }
 
@@ -243,7 +243,7 @@ describe('client periods match the Core rules fixture', () => {
     const habit = data.habits[0];
     const computed = c.dates.map((date) => ({
       date,
-      period: habitView(data, habit.id, date).stats.period,
+      period: (habitView(data, habit.id, date) as Habit).stats.period,
       reminderDay: isReminderDay(habit, date),
     }));
 
