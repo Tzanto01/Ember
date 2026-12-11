@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createHabit, createWebUser } from './support/accounts';
 
-test('a day note keeps its built-in and own mood, an archived mood leaves the picker, and the year view shows the day', async ({ page }) => {
+test('a day note keeps its built-in and own mood, an archived mood leaves the picker, and the month picker counts the day', async ({ page }) => {
   await createWebUser(page);
   await createHabit(page, 'Walk');
 
@@ -49,8 +49,9 @@ test('a day note keeps its built-in and own mood, an archived mood leaves the pi
   await page.getByRole('button', { name: 'Check in Walk for today' }).click();
   await expect(page.getByRole('button', { name: 'Check in Walk for today' })).toHaveAttribute('aria-pressed', 'true');
 
-  await page.goto('/year');
-  await expect(page.getByText(/You showed up 1 of the last \d+ days?\./)).toBeVisible();
+  await page.goto('/history');
+  await page.locator('[data-guide="month-picker"]').click();
+  await expect(page.getByRole('dialog').getByText('1 day showed up', { exact: true })).toBeVisible();
   await expect(page.getByText(/missed/i)).toHaveCount(0);
 });
 

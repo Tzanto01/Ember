@@ -213,11 +213,15 @@ export function LetGoHistory({ habit, picker }: { habit: LetGoHabit; picker: Rea
     focusDay.current = null;
   });
 
-  function shiftMonth(step: 1 | -1) {
-    if (!(step < 0 ? canGoPrevious(month, habit.startDate) : canGoNext(month, today))) return;
-    setMonth(addMonths(month, step));
+  function showMonth(target: LocalDateString) {
+    setMonth(target);
     setOpenDate(null);
     setProblem(null);
+  }
+
+  function shiftMonth(step: 1 | -1) {
+    if (!(step < 0 ? canGoPrevious(month, habit.startDate) : canGoNext(month, today))) return;
+    showMonth(addMonths(month, step));
   }
 
   function close() {
@@ -272,6 +276,7 @@ export function LetGoHistory({ habit, picker }: { habit: LetGoHabit; picker: Rea
           canNext={canGoNext(month, today)}
           onPrevious={() => shiftMonth(-1)}
           onNext={() => shiftMonth(1)}
+          picker={{ month, habit, today, numbersOnly: true, onPick: showMonth }}
           openDate={openDate}
           onSelect={toggle}
           reward={null}

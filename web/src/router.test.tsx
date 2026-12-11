@@ -305,22 +305,12 @@ describe('router guards', () => {
     expect(mock.all.some((call) => call.url === '/api/me')).toBe(false);
   });
 
-  it('sends an old /year link to the year view of History and switches back to the month', async () => {
-    const user = userEvent.setup();
-    const router = await visit('/year');
+  it.each(['/year', '/history/year'])('sends an old %s link to History', async (path) => {
+    const router = await visit(path);
     (await mock.next('GET', '/api/me')).respond(200, me);
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your year' })).toBeInTheDocument();
-    expect(url(router)).toBe('/history/year');
-    const views = screen.getByRole('navigation', { name: 'History view' });
-    expect(within(views).getByRole('link', { name: 'Year' })).toHaveAttribute('aria-current', 'page');
-
-    await user.click(within(views).getByRole('link', { name: 'Month' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument();
     expect(url(router)).toBe('/history');
-    const month = within(screen.getByRole('navigation', { name: 'History view' })).getByRole('link', { name: 'Month' });
-    expect(month).toHaveAttribute('aria-current', 'page');
   });
 
   it('opens a push link with an int habit id from before UUID ids at the habit it derives to', async () => {

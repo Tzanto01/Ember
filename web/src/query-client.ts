@@ -1,15 +1,15 @@
 import { QueryClient } from '@tanstack/react-query';
 import { asApiError } from './lib/problem';
-import { historyKey, todayKey, yearKey } from './lib/query-keys';
+import { historyKey, todayKey } from './lib/query-keys';
 import type { Store } from './lib/store';
 
 /** Screens whose data depends on the server's current day, so they refetch when the app is shown again. */
-const dayScreens = new Set<unknown>([todayKey[0], historyKey[0], yearKey[0]]);
+const dayScreens = new Set<unknown>([todayKey[0], historyKey[0]]);
 
 /**
  * The app's query client: no retry on 4xx or on the maintenance answer (the upgrade screen runs its own wait), one
  * retry when the server can't be reached, two on other failures; queries run while the browser reports offline (so a failure shows the
- * error state instead of waiting); only Today, History and Year refetch on window focus, so a tab left open
+ * error state instead of waiting); only Today and History refetch on window focus, so a tab left open
  * overnight follows the new day.
  */
 export function createQueryClient(): QueryClient {
