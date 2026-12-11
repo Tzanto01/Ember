@@ -78,6 +78,8 @@ test('private journal: encrypted at rest, lock and unlock, recovery code, change
   await section.getByRole('button', { name: 'Turn off the private journal' }).click();
   await section.getByLabel('Your login password').fill(SECRET);
   await section.getByRole('button', { name: 'Turn off the private journal' }).last().click();
+  await expect(section.getByRole('group', { name: 'Turn off the private journal?' })).toBeVisible();
+  await section.getByRole('button', { name: 'Turn off', exact: true }).click();
   await expect(section.getByRole('status').filter({ hasText: 'The private journal is off.' })).toBeVisible();
 
   await expect.poll(async () => (await dayNotes(page))[0]?.text).toBe(note);

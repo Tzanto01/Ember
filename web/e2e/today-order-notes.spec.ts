@@ -127,6 +127,8 @@ test('a habit note is written from the row menu, read again in the sheet and in 
 
   await rowMenu(page, 'Stretch', 'Note');
   const sheet = page.getByRole('dialog', { name: 'Stretch' });
+  await expect(sheet.getByText('How should Ember keep your notes?')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Normal' }).click();
   const field = sheet.getByLabel('A note for today, just for you');
   await expect(sheet.getByRole('button', { name: 'Save note' })).toHaveAttribute('aria-disabled', 'true');
   await field.fill(text);
