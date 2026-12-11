@@ -642,6 +642,54 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task HabitPeriodsMigration_ReadsExistingWeeklyHabitsAsEveryWeek_StoresTheNewValues_AndGoesBackDown()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        const string previous = "20261211172215_AddHabitPillSlotsCipher";
+        Task<List<int>> PeriodColumnsAsync() => db.Database.SqlQueryRaw<int>(
+            "SELECT count(*)::int AS \"Value\" FROM information_schema.columns WHERE table_name = 'Habits' " +
+            "AND column_name IN ('PeriodWeeks', 'PeriodAnchor', 'ReminderDay')").ToListAsync();
+
+        await migrator.MigrateAsync();
+        db.Users.Add(new User { Id = userId });
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync(previous);
+        (await PeriodColumnsAsync()).Should().Equal(0);
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO \"Habits\" (\"Id\", \"UserId\", \"Name\", \"FrequencyType\", \"WeeklyTarget\", \"Kind\", \"TimesPerDay\", \"RoutinePosition\", \"CreatedAt\", " +
+            "\"ReminderTimes\", \"ReminderExclusions\") VALUES ({0}, {1}, 'Swim', 1, 3, 0, 1, 0, now(), '{{}}', '{{}}')", TestIds.Habit(1), userId);
+        await migrator.MigrateAsync();
+        db.ChangeTracker.Clear();
+
+        var swim = await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Swim");
+        (swim.FrequencyType, swim.PeriodWeeks, swim.PeriodAnchor, swim.ReminderDay).Should().Be((FrequencyType.Weekly, (int?)null, (DateOnly?)null, (int?)null));
+        HabitRules.IsEveryWeek(swim).Should().BeTrue();
+        HabitRules.PeriodTarget(swim).Should().Be(3);
+
+        db.Habits.Add(new Habit
+        {
+            UserId = userId, Name = "Hike", FrequencyType = FrequencyType.Weekly, PeriodWeeks = 3,
+            PeriodAnchor = new DateOnly(2027, 1, 4), ReminderDay = 6,
+        });
+        db.Habits.Add(new Habit { UserId = userId, Name = "Budget", FrequencyType = FrequencyType.Monthly, ReminderDay = 31 });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var hike = await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Hike");
+        (hike.PeriodWeeks, hike.PeriodAnchor, hike.ReminderDay).Should().Be(((int?)3, (DateOnly?)new DateOnly(2027, 1, 4), (int?)6));
+        var budget = await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Budget");
+        (budget.FrequencyType, budget.ReminderDay).Should().Be((FrequencyType.Monthly, (int?)31));
+
+        await migrator.MigrateAsync(previous);
+
+        (await PeriodColumnsAsync()).Should().Equal(0);
+        (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM \"Habits\"").ToListAsync()).Should().Equal(3);
+    }
+
+    [DockerFact]
     public async Task HabitLogSlotMaskMigration_TicksTheFirstSlotsOfEveryExistingCount_AndTheRunbookSqlThenChangesNothing()
     {
         var connectionString = await postgres.CreateDatabaseAsync();
