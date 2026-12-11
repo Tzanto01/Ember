@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ember.Ops.Lookout;
 using FluentAssertions;
 
@@ -90,6 +91,53 @@ public sealed class LookoutPagesTests
         var perWeek = (BarsWidget)Widget(page, "active-per-week");
         perWeek.Bars.Select(b => b.Label).Should().Equal("2026-11-16");
     }
+
+    [Fact]
+    public void Only_the_level_series_of_active_users_per_day_is_marked_as_a_mean()
+    {
+        var overview = LookoutPages.Overview(Overview.From(Counters, Series(null)), FullHistory());
+        var json = JsonSerializer.SerializeToElement(overview, JsonSerializerOptions.Web);
+
+        LookoutShape.AssertPage(json, "overview");
+        JsonElement series(string id) => LookoutShape.Widget(json, id).GetProperty("series")[0];
+        series("active-per-day").GetProperty("aggregate").GetString().Should().Be("mean");
+        series("new-users").TryGetProperty("aggregate", out _).Should().BeFalse("a count series keeps the default sum");
+        series("active-per-day").GetProperty("label").GetString().Should().Be("Users");
+        var empty = JsonSerializer.SerializeToElement(Engagement(new(Now, null, [], [], [])), JsonSerializerOptions.Web);
+        LookoutShape.Widget(empty, "active-per-day").GetProperty("series")[0].GetProperty("aggregate").GetString().Should().Be("mean");
+    }
+
+    [Theory]
+    [InlineData(0, "0 ms")]
+    [InlineData(330.4, "330 ms")]
+    [InlineData(999, "999 ms")]
+    [InlineData(1000, "1.0 s")]
+    [InlineData(5000, "5.0 s")]
+    [InlineData(5049, "5.0 s")]
+    [InlineData(12345, "12.3 s")]
+    public void The_slowest_routes_show_p95_as_text_with_a_unit(double p95, string text)
+    {
+        var item = LookoutPages.Health(HealthOf(new RouteTiming("/api/x", 50, 0, 20, p95))).Widgets.OfType<StatsWidget>().Single(w => w.Id == "slowest").Items.Single();
+
+        item.Value.Should().Be(text);
+        item.Hint.Should().Be("p50 20 ms, 50 requests");
+    }
+
+    [Theory]
+    [InlineData(9, "warn")]
+    [InlineData(10, null)]
+    public void A_route_with_fewer_than_10_requests_has_a_warning_hint(int requests, string? tone)
+    {
+        var page = LookoutPages.Health(HealthOf(new RouteTiming("/api/x", requests, 0, 20, 330)));
+        var json = JsonSerializer.SerializeToElement(page, JsonSerializerOptions.Web);
+
+        LookoutShape.AssertPage(json, "health");
+        var item = LookoutShape.Widget(json, "slowest").GetProperty("items")[0];
+        (item.TryGetProperty("hintTone", out var t) ? t.GetString() : null).Should().Be(tone);
+    }
+
+    private static ApiHealth HealthOf(RouteTiming route) =>
+        new(Now, null, [], new(Now.AddHours(-23), 23 * 60, new(ApiTimings.AllRoutes, 40, 0, 80, 412.4)), [route]);
 
     [Theory]
     [InlineData(9, true)]

@@ -63,6 +63,11 @@ public static class LookoutShape
                 var series = w.GetProperty("series").GetArrayLength();
                 series.Should().BeGreaterThan(0);
                 series.Should().BeLessThanOrEqualTo(4);
+                foreach (var s in w.GetProperty("series").EnumerateArray())
+                {
+                    s.GetProperty("label").GetString().Should().NotBeNullOrEmpty();
+                    if (s.TryGetProperty("aggregate", out var aggregate)) aggregate.GetString().Should().BeOneOf("sum", "mean");
+                }
                 w.GetProperty("bars").GetArrayLength().Should().BeLessThanOrEqualTo(120);
                 foreach (var bar in w.GetProperty("bars").EnumerateArray())
                 {
@@ -117,6 +122,7 @@ public static class LookoutShape
             delta.GetProperty("vs").GetString().Should().NotBeNullOrEmpty();
             if (delta.TryGetProperty("better", out var better)) better.GetString().Should().BeOneOf("up", "down");
         }
+        if (item.TryGetProperty("hintTone", out var hintTone)) hintTone.GetString().Should().BeOneOf("ok", "warn", "bad", "muted");
         if (item.TryGetProperty("max", out var max)) max.ValueKind.Should().Be(JsonValueKind.Number);
         if (item.TryGetProperty("goal", out var goal))
             goal.EnumerateObject().Select(p => p.Name).Should().NotBeEmpty().And.BeSubsetOf(["below", "above"]);

@@ -237,6 +237,8 @@ public static class LookoutPages
     }
 
     private const string NoSnapshots = "No snapshots yet";
+    private const string MeanAggregate = "mean";
+    private const int ThinSampleRequests = 10;
 
     private sealed record ActivityFigures(StatItem Today, StatItem Average, StatItem Stickiness, string History);
 
@@ -261,11 +263,12 @@ public static class LookoutPages
             history);
     }
 
-    private static BarsWidget ActivePerDay(ActivityInsights a, ActivityFigures? figures) => figures is null
+    private static BarsWidget ActivePerDay(ActivityInsights a, ActivityFigures? figures) => (figures is null
         ? Bars("active-per-day", "Active users per day", "day", ["Users"], []) with { Unavailable = NoSnapshots }
         : Bars("active-per-day", "Active users per day", "day", ["Users"], Guarded(a.PerDay.Select(d => (Bar(d), d.Count))),
             $"{figures.History}; {SmallNote}") with
-        { Better = "up" };
+        { Better = "up" }) with
+    { Series = [new SeriesRef("Users", MeanAggregate)] };
 
     private static StatItem WithMax(StatItem item, int max) => Equals(item.Value, Suppressed) ? item : item with { Max = max };
 
@@ -343,7 +346,8 @@ public static class LookoutPages
                 h.Slots.Select(s => new Bar(SlotLabel(s.Start), [s.Timing.Requests == 0 ? 0 : Math.Round(100.0 * s.Timing.Errors / s.Timing.Requests, 2)])), slots)
                 with { Better = "down" },
             Stats("slowest", "Slowest routes, last 24 hours", "list", h.Slowest.Select(r =>
-                new StatItem(r.Route, Math.Round(r.P95), Hint: $"p95 ms; p50 {Math.Round(r.P50)} ms, {N(r.Requests)} requests")).ToList()) with
+                new StatItem(r.Route, Duration(r.P95), Hint: $"p50 {Math.Round(r.P50)} ms, {N(r.Requests)} requests",
+                    HintTone: r.Requests < ThinSampleRequests ? "warn" : null)).ToList()) with
             {
                 Note = "by p95 response time; route templates, never paths or ids",
             },
@@ -416,6 +420,12 @@ public static class LookoutPages
         for (; value >= 1024 && i < units.Length - 1; i++) value /= 1024;
         return value.ToString(i == 0 || value >= 100 ? "0" : "0.0", CultureInfo.InvariantCulture) + " " + units[i];
     }
+
+    /// <summary>Milliseconds as "330 ms", or as "5.0 s" from 1000 ms.</summary>
+    internal static string Duration(double ms) =>
+        Math.Round(ms) is var rounded && rounded >= 1000
+            ? (rounded / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " s"
+            : rounded.ToString("0", CultureInfo.InvariantCulture) + " ms";
 
     private static string N(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
