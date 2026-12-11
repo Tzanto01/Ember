@@ -103,7 +103,7 @@ export default defineConfig(({ mode }) => {
             'legal/*.md',
             'release-notes.json',
           ],
-          globIgnores: ['og/**'],
+          globIgnores: ['og/**', 'assets/passphrase-estimator-*.js'],
         },
         devOptions: { enabled: false },
       }),
