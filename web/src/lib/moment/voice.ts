@@ -33,12 +33,42 @@ export function setVoiceOn(on: boolean): void {
   if (!on) stopVoice();
 }
 
-function offlineVoice(
-  voices: { lang: string; localService: boolean }[],
+const betterVoice = /\b(natural|premium|enhanced|neural|wavenet|studio)\b/i;
+const poorVoice = /\b(espeak|compact|low[- ]quality)\b/i;
+
+/**
+ * The index of the best of the device's own voices for `language`, or -1 without one. Only voices that run on the
+ * device count. A voice for the region the browser or phone is set to ranks first (`en-GB` for a British phone), then
+ * natural, enhanced or premium voices, then the device's default voice, and robotic ones last; ties keep the list's order.
+ */
+export function offlineVoice(
+  voices: readonly { name: string; lang: string; localService: boolean; default?: boolean }[],
   language: Language,
+  regions: readonly string[] = deviceLanguages(),
 ): number {
   const pattern = new RegExp(`^${language}(?:[-_]|$)`, 'i');
-  return voices.findIndex((voice) => voice.localService && pattern.test(voice.lang));
+  const wanted = regions
+    .map((tag) => tag.toLowerCase().replace('_', '-'))
+    .find((tag) => tag.startsWith(`${language}-`));
+  let best = -1;
+  let bestScore = -Infinity;
+  voices.forEach((voice, index) => {
+    if (!voice.localService || !pattern.test(voice.lang)) return;
+    const score =
+      (wanted && voice.lang.toLowerCase().replace('_', '-') === wanted ? 8 : 0) +
+      (betterVoice.test(voice.name) ? 4 : 0) +
+      (voice.default ? 2 : 0) -
+      (poorVoice.test(voice.name) ? 4 : 0);
+    if (score > bestScore) {
+      best = index;
+      bestScore = score;
+    }
+  });
+  return best;
+}
+
+function deviceLanguages(): readonly string[] {
+  return typeof navigator === 'undefined' ? [] : (navigator.languages ?? []);
 }
 
 function webVoice(language: Language): SpeechSynthesisVoice | undefined {
