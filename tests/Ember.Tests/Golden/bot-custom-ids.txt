@@ -13,6 +13,8 @@ component fireside:back:4 -> fireside:back:*
 component fireside:ok:4 -> fireside:ok:*
 component fireside:ok:4:9 -> fireside:ok:*
 component freq:weekly:24faaf7c-70cc-880c-9d80-7647849df79a:3 -> freq:weekly:*:*
+component freq:every:24faaf7c-70cc-880c-9d80-7647849df79a:2 -> freq:every:*:*
+component freq:monthly:24faaf7c-70cc-880c-9d80-7647849df79a -> freq:monthly:*
 component freq:menu:24faaf7c-70cc-880c-9d80-7647849df79a -> freq:menu:*
 component freq:weekdays:24faaf7c-70cc-880c-9d80-7647849df79a -> freq:weekdays:*
 component freq:days:24faaf7c-70cc-880c-9d80-7647849df79a -> freq:days:*
@@ -76,6 +78,8 @@ legacy component checkin:done:12:1800000000 -> checkin:done:*:* habit 24faaf7c-7
 legacy component checkin:skip:12:1800000000 -> checkin:skip:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
 legacy component checkin:snooze:12:1800000000 -> checkin:snooze:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
 legacy component freq:weekly:12:3 -> freq:weekly:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component freq:every:12:2 -> freq:every:*:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
+legacy component freq:monthly:12 -> freq:monthly:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
 legacy component freq:menu:12 -> freq:menu:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
 legacy component freq:weekdays:12 -> freq:weekdays:* habit 24faaf7c-70cc-880c-9d80-7647849df79a
 legacy component freq:days:12 -> freq:days:* habit 24faaf7c-70cc-880c-9d80-7647849df79a

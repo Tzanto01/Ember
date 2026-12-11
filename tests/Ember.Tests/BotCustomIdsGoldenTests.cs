@@ -30,7 +30,7 @@ public class BotCustomIdsGoldenTests
         DiscordReminderIds.Yes(Owner), DiscordReminderIds.No(Owner), DiscordReminderIds.Stop(Owner),
         DmRetryIds.Retry(Owner),
         FiresideIds.To, FiresideIds.Message(4), FiresideIds.Back(4), FiresideIds.Ok(4, null), FiresideIds.Ok(4, 9),
-        FrequencyIds.Weekly(Habit, 3), FrequencyIds.Menu(Habit), FrequencyIds.Weekdays(Habit), FrequencyIds.Days(Habit),
+        FrequencyIds.Weekly(Habit, 3), FrequencyIds.EveryWeeks(Habit, 2), FrequencyIds.Monthly(Habit), FrequencyIds.Menu(Habit), FrequencyIds.Weekdays(Habit), FrequencyIds.Days(Habit),
         FrequencyIds.Times(Habit), FrequencyIds.TimesPerDay(Habit),
         HabitIds.SelectCheckIn, HabitIds.SelectShare, HabitIds.SelectDelete, HabitIds.SelectEdit, HabitIds.SelectPause,
         HabitIds.SelectFrequency, HabitIds.SelectHistory, HabitIds.TemplateSelect,

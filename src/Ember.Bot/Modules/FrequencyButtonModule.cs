@@ -16,6 +16,8 @@ namespace Ember.Bot.Modules;
 /// Handles the schedule components from <see cref="FrequencyMenu.Buttons"/>:
 ///   freq:menu:{habitId}          (button: shows the schedule buttons)
 ///   freq:weekly:{habitId}:{target}
+///   freq:every:{habitId}:{weeks}  (once every 2 weeks; 3 and 4 are set in the web app)
+///   freq:monthly:{habitId}
 ///   freq:weekdays:{habitId}      (button: shows the freq:days select)
 ///   freq:days:{habitId}          (select, 1–6 of mon…sun)
 ///   freq:times:{habitId}         (button: shows the freq:tpd select)
@@ -41,7 +43,10 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
             return;
         }
 
-        var habit = await _habits.SetScheduleAsync(userId, habitId, FrequencyType.Weekly, target, null, 1);
+        var current = await _habits.GetHabitAsync(userId, habitId);
+        var habit = current is null ? null
+            : await _habits.SetScheduleAsync(userId, habitId, FrequencyType.Weekly, target, null, 1,
+                reminderDay: KeptReminderDay(current, FrequencyType.Weekly));
 
         if (habit is null)
         {
@@ -49,12 +54,43 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
             return;
         }
 
-        await ((SocketMessageComponent)Context.Interaction)
-            .UpdateAsync(m =>
-            {
-                m.Content = t.Format("freq.weekly-set", habit.Name, target);
-                m.Components = new ComponentBuilder().Build();
-            });
+        await DoneAsync(t.Format("freq.weekly-set", habit.Name, target));
+    }
+
+    [ComponentInteraction(FrequencyIds.EveryWeeksPattern)]
+    public async Task SetEveryWeeksAsync(string habitIdStr, string weeksStr)
+    {
+        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
+        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
+        if (!HabitRef.TryParse(habitIdStr, out var habitId) || !int.TryParse(weeksStr, out var weeks) || weeks is < 2 or > Limits.PeriodWeeks)
+        {
+            await BadIdAsync(t);
+            return;
+        }
+
+        var current = await _habits.GetHabitAsync(userId, habitId);
+        var habit = current is null ? null
+            : await _habits.SetScheduleAsync(userId, habitId, FrequencyType.Weekly, null, null, 1, weeks,
+                KeptReminderDay(current, FrequencyType.Weekly));
+        if (habit is null) { await NotFoundAsync(t); return; }
+
+        await DoneAsync(t.Format("freq.every-weeks-set", habit.Name, weeks));
+    }
+
+    [ComponentInteraction(FrequencyIds.MonthlyPattern)]
+    public async Task SetMonthlyAsync(string habitIdStr)
+    {
+        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
+        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
+        if (!HabitRef.TryParse(habitIdStr, out var habitId)) { await BadIdAsync(t); return; }
+
+        var current = await _habits.GetHabitAsync(userId, habitId);
+        var habit = current is null ? null
+            : await _habits.SetScheduleAsync(userId, habitId, FrequencyType.Monthly, null, null, 1,
+                reminderDay: KeptReminderDay(current, FrequencyType.Monthly));
+        if (habit is null) { await NotFoundAsync(t); return; }
+
+        await DoneAsync(t.Format("freq.monthly-set", habit.Name));
     }
 
     [ComponentInteraction(FrequencyIds.MenuPattern)]
@@ -67,7 +103,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
         if (habit is null) { await NotFoundAsync(t); return; }
         if (habit.Kind == HabitKind.LetGo) { await RespondAsync(HabitText.LetGoWebOnlyText(t), ephemeral: true); return; }
 
-        await RespondAsync(t.Format("habit.frequency.question", habit.Name),
+        await RespondAsync(FrequencyMenu.Question(t, habit.Name),
             components: FrequencyMenu.Buttons(t, habitId), ephemeral: true);
     }
 
@@ -125,7 +161,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
         if (habit.Kind == HabitKind.LetGo) { await DoneAsync(HabitText.LetGoWebOnlyText(t)); return; }
-        if (habit.FrequencyType == FrequencyType.Weekly) { await WeeklyOnlyOnceAsync(t); return; }
+        if (HabitRules.IsPeriodic(habit)) { await PeriodicOnlyOnceAsync(t); return; }
 
         var menu = new SelectMenuBuilder()
             .WithCustomId(FrequencyIds.TimesPerDay(habitId))
@@ -156,7 +192,7 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
 
         var current = await _habits.GetHabitAsync(userId, habitId);
         if (current is null) { await NotFoundAsync(t); return; }
-        if (current.FrequencyType == FrequencyType.Weekly) { await WeeklyOnlyOnceAsync(t); return; }
+        if (HabitRules.IsPeriodic(current)) { await PeriodicOnlyOnceAsync(t); return; }
 
         var habit = await _habits.SetScheduleAsync(userId, habitId, current.FrequencyType, null, current.Days, times);
         if (habit is null) { await NotFoundAsync(t); return; }
@@ -173,7 +209,14 @@ public class FrequencyButtonModule : InteractionModuleBase<SocketInteractionCont
             m.Components = new ComponentBuilder().Build();
         });
 
-    private async Task WeeklyOnlyOnceAsync(Texts t) =>
+    /// <summary>
+    /// The habit's <see cref="Habit.ReminderDay"/> to keep when its schedule becomes <paramref name="type"/>: kept while it stays weekly or
+    /// stays monthly, cleared on any other change.
+    /// </summary>
+    private static int? KeptReminderDay(Habit current, FrequencyType type)
+        => current.FrequencyType == type ? current.ReminderDay : null;
+
+    private async Task PeriodicOnlyOnceAsync(Texts t) =>
         await RespondAsync(t.Get("freq.times.weekly"), ephemeral: true);
 
     private async Task BadIdAsync(Texts t) =>
