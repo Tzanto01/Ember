@@ -1,9 +1,9 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Feather, Plus } from 'lucide-react';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { focusFirstInvalid } from '@/components/form-field';
 import {
   cadenceText,
@@ -39,6 +39,8 @@ import { Button } from '@/components/ui/button';
 import { Card, cardVariants } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { uuidv7 } from '@/lib/ids';
+import { routineHabitsKey } from '@/lib/query-keys';
+import { habitReturnPath, type RoutineFormReturn } from '@/lib/routine-draft';
 import { Skeleton } from '@/components/ui/skeleton';
 import { env } from '@/lib/env';
 import { formatTime } from '@/lib/local-date';
@@ -50,6 +52,12 @@ import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
 const nameId = 'habit-name';
+
+/** The state that makes the routine form restore what the user had typed, with `addedHabitId` added to its habits. */
+const backToRoutine = (addedHabitId?: string): RoutineFormReturn => ({
+  fromHabitForm: true,
+  ...(addedHabitId && { addedHabitId }),
+});
 
 /** A template's name with its leading emoji hidden from screen readers. */
 function TemplateTitle({ template }: { template: HabitTemplate }) {
@@ -66,6 +74,8 @@ function TemplateTitle({ template }: { template: HabitTemplate }) {
 export default function HabitNewPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const routineForm = habitReturnPath(useLocation().state);
   const root = useRef<HTMLDivElement>(null);
   const units = useUnits();
   const templates = useQuery({
@@ -111,8 +121,11 @@ export default function HabitNewPage() {
       return allowed;
     },
     onSuccess: (allowed) => {
+      if (routineForm) queryClient.removeQueries({ queryKey: routineHabitsKey });
       if (allowed) {
-        void navigate('/today');
+        void navigate(routineForm ?? '/today', {
+          ...(routineForm && { replace: true, state: backToRoutine(habitId) }),
+        });
         return;
       }
       flushSync(() => setCreatedOff(true));
@@ -218,7 +231,16 @@ export default function HabitNewPage() {
 
   return (
     <div ref={root} className="flex flex-col gap-6 2xl:mx-auto 2xl:w-full 2xl:max-w-[56rem]">
-      <BackLink to="/today" label={t('title.today')} name={t('habitEdit.backToToday')} />
+      {routineForm ? (
+        <BackLink
+          to={routineForm}
+          state={backToRoutine()}
+          label={t('habitNew.routineLabel')}
+          name={t('habitNew.backToRoutine')}
+        />
+      ) : (
+        <BackLink to="/today" label={t('title.today')} name={t('habitEdit.backToToday')} />
+      )}
       <PageHeader title={t('habitNew.title')} lede={lede} />
 
       {!showForm && !templates.data && (
@@ -275,7 +297,13 @@ export default function HabitNewPage() {
           <p className="font-semibold">{t('habitNew.ready')}</p>
           <DeviceRemindersOff />
           <Button block asChild>
-            <Link to="/today">{t('habitNew.goToday')}</Link>
+            {routineForm ? (
+              <Link to={routineForm} replace state={backToRoutine(habitId)}>
+                {t('habitNew.backToRoutine')}
+              </Link>
+            ) : (
+              <Link to="/today">{t('habitNew.goToday')}</Link>
+            )}
           </Button>
         </Card>
       )}
@@ -340,7 +368,9 @@ export default function HabitNewPage() {
                   </Button>
                 )}
                 <Button variant="ghost" block asChild>
-                  <Link to="/today">{t('habitNew.cancel')}</Link>
+                  <Link to={routineForm ?? '/today'} state={routineForm && backToRoutine()}>
+                    {t('habitNew.cancel')}
+                  </Link>
                 </Button>
               </div>
             </form>
