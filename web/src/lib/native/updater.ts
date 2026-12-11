@@ -64,8 +64,15 @@ export type UpdateCheck =
 const manifestTimeoutMs = 15_000;
 
 /**
- * Reads `{apiBase}/download/latest.json` and compares it with the installed build. `error` outside the beta app and
- * whenever the manifest is unreachable (or doesn't answer within 15 s), broken or invalid.
+ * The manifest path for the app with application ID `appId`: the staging app (Gradle build type `staging`) updates from
+ * its own lane, so the beta APKs published on the staging server never reach it.
+ */
+const manifestPath = (appId: string): string =>
+  appId === 'app.ember.habits.staging' ? '/download/staging-app/latest.json' : '/download/latest.json';
+
+/**
+ * Reads the app's manifest (`{apiBase}{manifestPath}`) and compares it with the installed build. `error` outside the beta
+ * app and whenever the manifest is unreachable (or doesn't answer within 15 s), broken or invalid.
  */
 export async function checkForUpdate(): Promise<UpdateCheck> {
   if (!updaterAvailable()) return { status: 'error' };
@@ -75,7 +82,7 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
     const info = await App.getInfo();
     const installed = Number(info.build);
     if (!Number.isSafeInteger(installed)) return { status: 'error' };
-    const response = await fetch(`${env.apiBase}/download/latest.json`, {
+    const response = await fetch(`${env.apiBase}${manifestPath(info.id)}`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(manifestTimeoutMs),
     });
