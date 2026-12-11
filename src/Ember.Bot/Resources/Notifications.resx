@@ -131,6 +131,22 @@ Tap Done for each one you've done. No pressure 💙</value>
   <data name="missedday.weekly.line" xml:space="preserve">
     <value>• **{0}**: {1} this week</value>
   </data>
+  <data name="missedday.weeks.one" xml:space="preserve">
+    <value>You're at {0} for **{1}** in these {2} weeks.</value>
+  </data>
+  <data name="missedday.weeks.line" xml:space="preserve">
+    <value>• **{0}**: {1} in these {2} weeks</value>
+  </data>
+  <data name="missedday.month.one" xml:space="preserve">
+    <value>You're at {0} for **{1}** this month.</value>
+  </data>
+  <data name="missedday.month.line" xml:space="preserve">
+    <value>• **{0}**: {1} this month</value>
+  </data>
+  <data name="missedday.period.many" xml:space="preserve">
+    <value>Where these habits stand:
+{0}</value>
+  </data>
   <data name="missedday.closing.0" xml:space="preserve">
     <value>No pressure, and no reply needed.</value>
   </data>

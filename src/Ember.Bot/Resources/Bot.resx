@@ -154,6 +154,43 @@ This usually happens when DMs from server members are turned off (server menu �
   <data name="habit.freq.daily" xml:space="preserve">
     <value>daily</value>
   </data>
+  <data name="habit.freq.every-weeks" xml:space="preserve">
+    <value>every {0} weeks</value>
+  </data>
+  <data name="habit.freq.monthly" xml:space="preserve">
+    <value>once a month</value>
+  </data>
+  <data name="habit.period.week" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="habit.period.weeks" xml:space="preserve">
+    <value>These {0} weeks</value>
+  </data>
+  <data name="habit.period.month" xml:space="preserve">
+    <value>This month</value>
+  </data>
+  <data name="habit.progress.period" xml:space="preserve">
+    <value>{0}: **{1}/{2}**</value>
+  </data>
+  <data name="habit.stats.period" xml:space="preserve">
+    <value>{0}
+Total: **{1}**</value>
+  </data>
+  <data name="habit.share.period.stats" xml:space="preserve">
+    <value>Total: **{0}**</value>
+  </data>
+  <data name="date.ordinal.1" xml:space="preserve">
+    <value>{0}st</value>
+  </data>
+  <data name="date.ordinal.2" xml:space="preserve">
+    <value>{0}nd</value>
+  </data>
+  <data name="date.ordinal.3" xml:space="preserve">
+    <value>{0}rd</value>
+  </data>
+  <data name="date.ordinal.other" xml:space="preserve">
+    <value>{0}th</value>
+  </data>
   <data name="habit.checkin.count.today" xml:space="preserve">
     <value>Logged **{0}** today. Every one counts. 🔸</value>
   </data>
@@ -591,6 +628,21 @@ Reminders are off while it's paused. Rest well. 💙</value>
   <data name="freq.times.weekly" xml:space="preserve">
     <value>Times per day works for daily and weekday habits. Switch this one to daily or specific weekdays first.</value>
   </data>
+  <data name="freq.button.every-2-weeks" xml:space="preserve">
+    <value>Every 2 weeks</value>
+  </data>
+  <data name="freq.button.monthly" xml:space="preserve">
+    <value>Once a month</value>
+  </data>
+  <data name="freq.more-on-web" xml:space="preserve">
+    <value>Every 3 or 4 weeks, and the day a reminder comes, can be set in the Ember web app.</value>
+  </data>
+  <data name="freq.every-weeks-set" xml:space="preserve">
+    <value>**{0}** is now **every {1} weeks**. One check-in on any day of those {1} weeks is enough.</value>
+  </data>
+  <data name="freq.monthly-set" xml:space="preserve">
+    <value>**{0}** is now **once a month**. One check-in on any day of the month is enough.</value>
+  </data>
   <data name="help.title" xml:space="preserve">
     <value>Ember: Command Guide</value>
   </data>
@@ -785,6 +837,24 @@ Want me to nudge you at a set time each day?</value>
   </data>
   <data name="reminder.schedule.daily" xml:space="preserve">
     <value>every day</value>
+  </data>
+  <data name="reminder.schedule.weekly-day.one" xml:space="preserve">
+    <value>every {1} until you've done it {0} time this week,</value>
+  </data>
+  <data name="reminder.schedule.weekly-day.other" xml:space="preserve">
+    <value>every {1} until you've done it {0} times this week,</value>
+  </data>
+  <data name="reminder.schedule.weeks" xml:space="preserve">
+    <value>every {0} until it's done for these {1} weeks,</value>
+  </data>
+  <data name="reminder.schedule.monthly" xml:space="preserve">
+    <value>on the {0} of each month if it isn't done yet,</value>
+  </data>
+  <data name="reminder.schedule.monthly.late" xml:space="preserve">
+    <value>on the {0} of each month (the last day in shorter months) if it isn't done yet,</value>
+  </data>
+  <data name="reminder.day-on-web" xml:space="preserve">
+    <value>You can pick a different reminder day in the Ember web app.</value>
   </data>
   <data name="reminder.skipped" xml:space="preserve">
     <value>No problem, you can always add one later with `/habit edit`. 💙</value>

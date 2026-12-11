@@ -55,6 +55,28 @@ public class JobIntegrationTests
     }
 
     [DockerFact]
+    public async Task WeeklySummaryJob_MonthlyHabit_ShowsTheMonthsProgress_NeverAStreakOrShortfall()
+    {
+        await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc));
+
+        await host.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<EmberDbContext>();
+            var user = new User { Id = TestUsers.Id(56), Logins = TestUsers.Discord(56), Settings = new() { Timezone = "UTC", ShowStreaks = true } };
+            var habit = new Habit { Name = "Haircut", FrequencyType = FrequencyType.Monthly, CreatedAt = new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc) };
+            habit.Logs.Add(new HabitLog { Date = new DateOnly(2026, 1, 15), Count = 1, Completed = true });
+            user.Habits.Add(habit);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+        });
+
+        await host.RunJobAsync(WeeklySummaryJob.Key);
+
+        var field = host.Discord.Messages.Single().Embed!.Fields.Should().ContainSingle(f => f.Name == "Haircut").Subject;
+        field.Value.Should().EndWith(" · This month: **1/1**").And.NotContain("Streak").And.NotContain("goal");
+    }
+
+    [DockerFact]
     public async Task WeeklySummaryJob_LetGoHabit_AppearsAsADaysFreeLineWithoutSlipCounts_AndALetGoOnlyUserGetsNoRecap()
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc));
@@ -302,8 +324,41 @@ public class JobIntegrationTests
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
         message.UserId.Should().Be(1252);
-        message.Embed!.Description.Should().Contain("0/1").And.Contain("**Plants**");
+        message.Embed!.Description.Should().StartWith("You're at 0/1 for **Plants** this month.\n\n");
         CustomIds(message).Should().NotContain(id => id.StartsWith("reflect:log:"));
+    }
+
+    [DockerFact]
+    public async Task MissedDayReflectionJob_NamesThePeriodOfEveryFewWeeksAndMonthlyHabits()
+    {
+        // Saturday Jan 31, 10:00 UTC: yesterday left one day in January and two in the 2-week block Jan 19 to Feb 1.
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 31, 10, 0, 0, TimeSpan.Zero));
+        await using var host = await IntegrationTestHost.CreateAsync(time: time);
+
+        await host.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<EmberDbContext>();
+            var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            Habit EveryTwoWeeks(string name) => new()
+            {
+                Name = name, FrequencyType = FrequencyType.Weekly, PeriodWeeks = 2, PeriodAnchor = new DateOnly(2026, 1, 19), CreatedAt = created,
+            };
+            var single = new User { Id = TestUsers.Id(1261), Logins = TestUsers.Discord(1261), Settings = new() { Timezone = "UTC" } };
+            single.Habits.Add(EveryTwoWeeks("Sheets"));
+            var mixed = new User { Id = TestUsers.Id(1262), Logins = TestUsers.Discord(1262), Settings = new() { Timezone = "UTC" } };
+            mixed.Habits.Add(EveryTwoWeeks("Sheets"));
+            mixed.Habits.Add(new Habit { Name = "Plants", FrequencyType = FrequencyType.Monthly, CreatedAt = created });
+            db.Users.AddRange(single, mixed);
+            await db.SaveChangesAsync();
+        });
+
+        await host.RunJobAsync(MissedDayReflectionJob.Key);
+
+        host.Discord.Messages.Single(m => m.UserId == 1261).Embed!.Description
+            .Should().StartWith("You're at 0/1 for **Sheets** in these 2 weeks.\n\n");
+        host.Discord.Messages.Single(m => m.UserId == 1262).Embed!.Description
+            .Should().ContainAll("Where these habits stand:", "• **Sheets**: 0/1 in these 2 weeks", "• **Plants**: 0/1 this month")
+            .And.NotContain("weekly habits");
     }
 
     [DockerFact]

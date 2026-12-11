@@ -131,6 +131,22 @@ Tipp bei allem, was du geschafft hast, auf Erledigt. Kein Druck 💙</value>
   <data name="missedday.weekly.line" xml:space="preserve">
     <value>• **{0}**: {1} diese Woche</value>
   </data>
+  <data name="missedday.weeks.one" xml:space="preserve">
+    <value>Bei **{1}** stehst du in diesen {2} Wochen bei {0}.</value>
+  </data>
+  <data name="missedday.weeks.line" xml:space="preserve">
+    <value>• **{0}**: {1} in diesen {2} Wochen</value>
+  </data>
+  <data name="missedday.month.one" xml:space="preserve">
+    <value>Bei **{1}** stehst du diesen Monat bei {0}.</value>
+  </data>
+  <data name="missedday.month.line" xml:space="preserve">
+    <value>• **{0}**: {1} diesen Monat</value>
+  </data>
+  <data name="missedday.period.many" xml:space="preserve">
+    <value>So stehen diese Habits:
+{0}</value>
+  </data>
   <data name="missedday.closing.0" xml:space="preserve">
     <value>Kein Druck, und du musst nicht antworten.</value>
   </data>
