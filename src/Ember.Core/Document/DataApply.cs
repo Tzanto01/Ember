@@ -458,7 +458,8 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             if (h.RoutinePosition < 0) local["routinePosition"] = ["Can't be negative."];
             var storedHabit = stored.Habits.GetValueOrDefault(h.Id);
             if (h.PillSlots is not null)
-                JournalValidation.PillSlotTextForm(h.PillSlotText, h.Picture, storedHabit?.PillSlots ?? [], h.PillSlots.ToArray<PillSlot?>(), key, local);
+                JournalValidation.PillSlotTextForm(h.PillSlotText, h.Picture, storedHabit?.PillSlots ?? [], h.PillSlots.ToArray<PillSlot?>(), key, local,
+                    refusePlaintext: import);
             if (habit is not null && !habits.TryAdd(h.Id, storedHabit ?? habit)) local["id"] = [UniqueId];
             Nest(errors, path, local);
             if (habit is not null && storedHabit is not null && DefinitionOf(habit) != DefinitionOf(storedHabit)) errors[path] = [NotThisAccountsRecord];

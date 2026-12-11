@@ -746,8 +746,8 @@
     "headers": {},
     "body": {
       "errors": {
-        "pillSlotText": [
-          "The private journal is on. Send this encrypted."
+        "pillSlots": [
+          "Update Ember to save pill box text privately."
         ]
       },
       "status": 400,
@@ -1393,7 +1393,7 @@
     "contentType": "application/problem+json",
     "headers": {},
     "body": {
-      "detail": "Some journal entries or moods are still encrypted. Finish turning the private journal off first.",
+      "detail": "Some journal entries, moods or pill box texts are still encrypted. Finish turning the private journal off first.",
       "status": 409,
       "title": "Conflict",
       "type": "conflict"

@@ -44,22 +44,36 @@ public static class JournalValidation
     /// <summary>
     /// The validated blob of an encrypted pill slot text (<c>pillSlotText</c>) written next to <paramref name="sent"/> slots, or null when
     /// none is sent. The text of a habit with the picture <paramref name="picture"/> is held in one form only: a blob is refused for
-    /// a habit that isn't a pills habit and when sent slots carry plaintext text, and plaintext text that differs from what
-    /// <paramref name="stored"/> holds is refused while Private mode is on (<see cref="WriteForm"/>), so slots that merely repeat the
-    /// stored text, or change only their times, stay writable before the habit's text is sealed.
+    /// a habit that isn't a pills habit, when sent slots carry plaintext text and when no slots are sent while <paramref name="stored"/>
+    /// still holds plaintext text (that text is sealed through <c>POST /api/habits/{id}/pill-slot-text</c>). While Private mode is on,
+    /// plaintext text that differs from what <paramref name="stored"/> holds is refused when <paramref name="refusePlaintext"/> (an
+    /// account merge allows it, as it does for notes, so the client seals it later), under <c>pillSlots</c>, where a client from before
+    /// the sealed text shows it; slots that merely repeat the stored text, or change only their times, stay writable before the
+    /// habit's text is sealed.
     /// </summary>
     public static JournalCipher? PillSlotTextForm(EncryptedValue? encrypted, HabitPicture? picture, IReadOnlyList<PillSlot> stored,
-        IReadOnlyCollection<PillSlot?>? sent, JournalKey? key, Dictionary<string, string[]> errors)
+        IReadOnlyCollection<PillSlot?>? sent, JournalKey? key, Dictionary<string, string[]> errors, bool refusePlaintext = true)
     {
-        if (encrypted is not null && picture != HabitPicture.Pills)
+        if (encrypted is null)
+        {
+            if (refusePlaintext && key is { TurningOff: false } && PictureRules.WritesPillSlotText(stored, HabitPicture.Pills, sent))
+                errors["pillSlots"] = ["Update Ember to save pill box text privately."];
+            return null;
+        }
+
+        if (picture != HabitPicture.Pills)
         {
             errors["pillSlotText"] = ["Only for the pills picture."];
             return null;
         }
+        if (sent is null && PictureRules.HoldsText(stored))
+        {
+            errors["pillSlotText"] = ["The slots hold plaintext text. Seal it with POST /api/habits/{id}/pill-slot-text or send the slots."];
+            return null;
+        }
 
-        var sentText = sent is not null && PictureRules.NormalizePillSlots(sent).Any(s => s.Name.Length > 0 || s.Note.Length > 0);
-        return WriteForm(encrypted, sentText, PictureRules.WritesPillSlotText(stored, HabitPicture.Pills, sent), key, errors,
-            JournalLimits.PillSlotsCipherTextLength, "pillSlotText");
+        var sentText = sent is not null && PictureRules.HoldsText(PictureRules.NormalizePillSlots(sent));
+        return WriteForm(encrypted, sentText, false, key, errors, JournalLimits.PillSlotsCipherTextLength, "pillSlotText");
     }
 
     /// <summary>The id of a <c>custom:&lt;id&gt;</c> mood key in its canonical form.</summary>

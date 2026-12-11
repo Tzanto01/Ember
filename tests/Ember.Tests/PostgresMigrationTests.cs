@@ -746,11 +746,13 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         (sealedHabit.PillSlotsCipherVersion, sealedHabit.PillSlotsCipherText).Should().Be((1, "ct"));
         (await db.JournalKeys.AsNoTracking().SingleAsync(k => k.UserId == otherId)).HasPassphrase.Should().BeFalse();
 
-        await db.JournalKeys.Where(k => k.UserId == otherId).ExecuteDeleteAsync();
         await migrator.MigrateAsync(previous);
+        (await db.Database.SqlQueryRaw<string>("SELECT \"PassphraseSalt\" || '/' || \"PassphraseIterations\" AS \"Value\" FROM \"JournalKeys\" " +
+            "WHERE \"UserId\" = {0}", otherId).ToListAsync()).Should().Equal("/0");
         (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.columns " +
             "WHERE table_name = 'Habits' AND column_name LIKE 'PillSlotsCipher%'").ToListAsync()).Should().Equal(0);
-        (await db.Database.SqlQueryRaw<string>("SELECT \"PassphraseSalt\" AS \"Value\" FROM \"JournalKeys\"").ToListAsync()).Should().Equal("ps");
+        (await db.Database.SqlQueryRaw<string>("SELECT \"PassphraseSalt\" AS \"Value\" FROM \"JournalKeys\" WHERE \"UserId\" = {0}", userId)
+            .ToListAsync()).Should().Equal("ps");
         (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM \"Habits\"").ToListAsync()).Should().Equal(2);
     }
 

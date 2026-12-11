@@ -198,6 +198,9 @@ public static class PictureRules
             .Any();
     }
 
+    /// <summary>Whether some of <paramref name="slots"/> holds a name or a note.</summary>
+    public static bool HoldsText(IEnumerable<PillSlot?> slots) => slots.Any(s => s is { Name.Length: > 0 } or { Note.Length: > 0 });
+
     /// <summary>Whether sealing <paramref name="sent"/> stores slot text the habit doesn't hold yet, which needs the health-data consent like new plaintext text.</summary>
     public static bool WritesPillSlotCipher(Habit habit, JournalCipher? sent)
         => sent is not null

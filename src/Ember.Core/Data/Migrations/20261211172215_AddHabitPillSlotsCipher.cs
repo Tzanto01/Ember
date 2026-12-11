@@ -24,8 +24,8 @@ namespace Ember.Core.Data.Migrations
             migrationBuilder.AddColumn<string>(
                 name: "PillSlotsCipherText",
                 table: "Habits",
-                type: "character varying(4096)",
-                maxLength: 4096,
+                type: "character varying(8192)",
+                maxLength: 8192,
                 nullable: true);
 
             migrationBuilder.AddColumn<int>(

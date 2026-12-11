@@ -173,7 +173,7 @@ Web: `PillSlot` gains `time?: string | null`. The editor sends every check-in ro
 
 ## Sealed slot text (v1.3, API v1.43)
 
-With Private mode on, a pills habit's slot names and notes live in one blob (`HabitDto.pillSlotText`, `{ v, iv, ct }`) and every stored slot's `name` and `note` is `""`; the slot `time` stays plain, so reminders and the widget are unchanged. Entry `i` of the sealed `{ v: 1, slots: [{ name, note }] }` belongs to slot `i`; entries past the stored slots are ignored and missing ones are empty (a trailing slot with no text and no time isn't stored). A slot with an empty `name` shows its time or ordinal as before. Writes, the sealing endpoint, the rules and the document shape are in `api-v1.md`, "Private mode v1.43". Clients before this version show the default slot labels for a sealed habit, and a name typed there is refused with 400 on `pillSlotText`.
+With Private mode on, a pills habit's slot names and notes live in one blob (`HabitDto.pillSlotText`, `{ v, iv, ct }`) and every stored slot's `name` and `note` is `""`; the slot `time` stays plain, so reminders and the widget are unchanged. Entry `i` of the sealed `{ v: 1, slots: [{ name, note }] }` belongs to slot `i`; entries past the stored slots are ignored and missing ones are empty (a trailing slot with no text and no time isn't stored). A slot with an empty `name` shows its time or ordinal as before. Writes, the sealing endpoint, the rules and the document shape are in `api-v1.md`, "Private mode v1.43". Clients before this version show the default slot labels for a sealed habit, and a name typed there is refused with 400 on `pillSlots`.
 
 ## Other places that carry the fields
 

@@ -49,8 +49,8 @@ public partial class HabitService
         IReadOnlyCollection<string>? reminderExclusions, bool pictureOfferAnswered, bool offerNote, JournalCipher? pillSlotText = null)
     {
         ThrowIfInvalid(HabitValidation.Check(definition));
-        if (pillSlotText is not null && (definition.PictureState.Picture != HabitPicture.Pills || definition.PillSlotWrite.Slots.Any(HoldsText)))
-            throw new ArgumentException("Sealed slot text needs the pills picture and slots without plaintext text.", nameof(pillSlotText));
+        if (pillSlotText is not null)
+            ThrowIfSealedTextInvalid(definition.PictureState.Picture, definition.PillSlotWrite.Slots, nameof(pillSlotText));
         if (!await _consent.HasHealthDataConsentAsync(userId))
             return (HabitWriteResult.ConsentRequired, null);
         if (definition.Id is { } chosen && await ChosenHabitIdInUseAsync(userId, chosen) is { } inUse)
@@ -435,6 +435,8 @@ public partial class HabitService
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
 
         if (habit is null) return null;
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        await LockAndReloadAsync(habit);
         ThrowIfInvalid(HabitValidation.CheckSchedule(habit.Kind, type, weeklyTarget, days, timesPerDay));
 
         var target = type == FrequencyType.Weekly ? 1 : timesPerDay;
@@ -446,7 +448,6 @@ public partial class HabitService
         await ApplyPillSlotsAsync(habit, PictureRules.ApplyPillSlots(habit.PillSlots, habit.ReminderTimes, habit.Picture, target,
             new(null, false, null, false)), false);
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
         await _db.SaveChangesAsync();
         if (recompute)
         {
@@ -512,14 +513,15 @@ public partial class HabitService
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
 
         if (habit is null) return (HabitWriteResult.NotFound, null);
+        await using var transaction = habit.Picture == HabitPicture.Pills ? await _db.Database.BeginTransactionAsync() : null;
+        await LockAndReloadAsync(habit);
         var pictureState = PictureRules.Apply(HabitPictureState.Of(habit), picture, portionAmount, portionUnit, clearPicture);
         IReadOnlyCollection<TimeOnly>? sentTimes = clearReminder ? null : newReminderTimes ?? (newReminderTime is { } time ? [time] : null);
         var slotWrite = PictureRules.ApplyPillSlots(habit.PillSlots, habit.ReminderTimes, pictureState.Picture, habit.TimesPerDay,
             new(pillSlots, pillSlotTimesSent, sentTimes, clearReminder));
         if (pillSlotText is null && pillSlots is not null && pictureState.Picture == HabitPicture.Pills && await HoldsPrivateModeKeyAsync(userId))
             slotWrite = slotWrite with { Slots = PictureRules.KeepSlotText(slotWrite.Slots, habit.PillSlots) };
-        if (pillSlotText?.Cipher is not null && (pictureState.Picture != HabitPicture.Pills || slotWrite.Slots.Any(HoldsText)))
-            throw new ArgumentException("Sealed slot text needs the pills picture and slots without plaintext text.", nameof(pillSlotText));
+        if (pillSlotText?.Cipher is not null) ThrowIfSealedTextInvalid(pictureState.Picture, slotWrite.Slots, nameof(pillSlotText));
         ThrowIfInvalid(HabitValidation.CheckEdit(habit.Kind, newName, clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0,
             clearTimer ? null : timerMinutes, pictureState, slotWrite));
         if (((newName is not null && newName != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, pictureState.Picture, pillSlots)
@@ -545,7 +547,20 @@ public partial class HabitService
         if (pillSlotText is { } sealedText) SetPillSlotCipher(habit, sealedText.Cipher);
 
         await _db.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return (HabitWriteResult.Saved, habit);
+    }
+
+    /// <summary>
+    /// For a pills habit, locks its row until the caller's transaction ends and reloads it, so a write that follows works on the slot
+    /// text as it is now: <see cref="SealPillSlotsAsync"/> may have sealed it since the habit was read, and the write would otherwise
+    /// put plaintext text back next to the sealed text.
+    /// </summary>
+    private async Task LockAndReloadAsync(Habit habit)
+    {
+        if (habit.Picture != HabitPicture.Pills) return;
+        await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Habits" WHERE "Id" = {habit.Id} FOR UPDATE""");
+        await _db.Entry(habit).ReloadAsync();
     }
 
     /// <summary>
@@ -554,7 +569,8 @@ public partial class HabitService
     /// <paramref name="was"/> (slot i for entry i; trailing empty entries don't count), so a habit edited on another device meanwhile is
     /// <see cref="PillSlotSealResult.Mismatch"/>. Runs only while Private mode is on and not turning off (the key row is locked
     /// meanwhile) and doesn't need the health-data consent: it seals text the server already holds. The habit must be a pills habit
-    /// that holds no sealed text yet. <paramref name="was"/> is plaintext, so it is never logged or stored.
+    /// that holds plaintext slot text and no sealed text yet (a habit without text has nothing to seal, so the consent exemption never
+    /// stores new text). <paramref name="was"/> is plaintext, so it is never logged or stored.
     /// </summary>
     public async Task<PillSlotSealResult> SealPillSlotsAsync(Guid userId, Guid habitId, JournalCipher cipher, IReadOnlyList<PillSlot> was)
     {
@@ -574,6 +590,8 @@ public partial class HabitService
                     '[]'::jsonb),
                 "PillSlotsCipherVersion" = {{cipher.Version}}, "PillSlotsCipherIv" = {{cipher.Iv}}, "PillSlotsCipherText" = {{cipher.Text}}
             WHERE h."Id" = {{habitId}} AND h."UserId" = {{userId}} AND h."Picture" = {{pills}} AND h."PillSlotsCipherVersion" IS NULL
+              AND EXISTS (
+                  SELECT 1 FROM jsonb_array_elements(h."PillSlots") AS t(e) WHERE t.e ->> 'name' <> '' OR t.e ->> 'note' <> '')
               AND NOT EXISTS (
                   SELECT 1
                   FROM jsonb_array_elements(h."PillSlots") WITH ORDINALITY AS s(e, ord)
@@ -591,7 +609,12 @@ public partial class HabitService
 
     private Task<bool> HoldsPrivateModeKeyAsync(Guid userId) => _db.JournalKeys.AnyAsync(k => k.UserId == userId && !k.TurningOff);
 
-    private static bool HoldsText(PillSlot slot) => slot.Name.Length > 0 || slot.Note.Length > 0;
+    /// <exception cref="ArgumentException">Sealed slot text for a habit that isn't a pills habit or whose slots still hold plaintext text.</exception>
+    private static void ThrowIfSealedTextInvalid(HabitPicture? picture, IEnumerable<PillSlot> slots, string parameter)
+    {
+        if (picture != HabitPicture.Pills || PictureRules.HoldsText(slots))
+            throw new ArgumentException("Sealed slot text needs the pills picture and slots without plaintext text.", parameter);
+    }
 
     private static void SetPillSlotCipher(Habit habit, JournalCipher? cipher)
     {
@@ -608,7 +631,7 @@ public partial class HabitService
     private async Task ApplyPillSlotsAsync(Habit habit, PillSlotWrite write, bool reminderSent)
     {
         if (!write.Slots.SequenceEqual(habit.PillSlots)) habit.PillSlots = write.Slots;
-        if (habit.Picture != HabitPicture.Pills || write.Slots.Any(HoldsText)) SetPillSlotCipher(habit, null);
+        if (habit.Picture != HabitPicture.Pills || PictureRules.HoldsText(write.Slots)) SetPillSlotCipher(habit, null);
         if (!reminderSent && write.ReminderTimes.SequenceEqual(habit.ReminderTimes)) return;
         habit.ReminderTimes = write.ReminderTimes;
         habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(habit.UserId), _time.GetUtcNow().UtcDateTime);

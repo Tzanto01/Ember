@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Ember.Core.Document;
+using Ember.Core.Models;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
@@ -109,15 +110,41 @@ public class PrivateModeApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     }
 
     [DockerFact]
-    public async Task Sealing_ignores_trailing_empty_entries_and_a_habit_without_text_seals_too()
+    public async Task Sealing_ignores_trailing_empty_entries_and_refuses_a_habit_without_text_even_with_no_consent()
     {
         var user = await Host.SignedInAsync();
         var (_, url) = await CreatePillsAsync(user);
-        var (_, bare) = await CreatePillsAsync(user, """[{ "time": "08:00" }]""");
+        var (bareId, bare) = await CreatePillsAsync(user, """[{ "time": "08:00" }]""");
         await TurnOnAsync(user);
+        await Host.Db(db => db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.ConsentPolicyVersion, "older")));
 
         await (await Seal(user, url, """[{ "name": "Morning", "note": "Vitamin D" }, { "name": "Evening" }, { }, { "name": "", "note": "" }]""")).Expect(HttpStatusCode.OK);
-        (await Seal(user, bare, "[]")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await (await Seal(user, bare, "[]")).ExpectProblem(HttpStatusCode.Conflict, "conflict");
+        (await Host.Db(db => db.Habits.Where(h => h.Id == bareId).Select(h => h.PillSlotsCipherVersion).SingleAsync())).Should().BeNull();
+    }
+
+    [DockerFact]
+    public async Task A_habit_edit_that_started_before_a_seal_does_not_put_the_plaintext_text_back_next_to_the_blob()
+    {
+        var user = await Host.SignedInAsync();
+        var (id, url) = await CreatePillsAsync(user);
+        var userId = await user.IdAsync();
+        await TurnOnAsync(user);
+
+        await Host.Service(async habits =>
+        {
+            var stale = await habits.GetHabitAsync(userId, id);
+            stale!.PillSlots.Should().Contain(s => s.Name == "Morning");
+            await (await Seal(user, url, WasPlain)).Expect(HttpStatusCode.OK);
+
+            var (result, _) = await habits.EditHabitAsync(userId, id, null, null, false,
+                pillSlots: [new PillSlot("", "", new TimeOnly(7, 0)), new PillSlot("", "", new TimeOnly(21, 0))], pillSlotTimesSent: true);
+            return result;
+        });
+
+        var stored = await Host.Db(db => db.Habits.AsNoTracking().SingleAsync(h => h.Id == id));
+        stored.PillSlotsCipherText.Should().Be(B64(40));
+        stored.PillSlots.Should().Equal(new PillSlot("", "", new TimeOnly(7, 0)), new PillSlot("", "", new TimeOnly(21, 0)));
     }
 
     [DockerFact]
@@ -161,6 +188,7 @@ public class PrivateModeApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         await ExpectFieldError(await user.Post($"{url}/pill-slot-text", Body("""{ "pillSlotsWas": [] }""")), "pillSlotText");
         await ExpectFieldError(await Seal(user, url, WasPlain, """{ "v": 2, "iv": "x", "ct": "y" }"""), "pillSlotText.v");
         await ExpectFieldError(await Seal(user, url, $$"""[{ "name": "{{new string('a', 25)}}" }]"""), "pillSlotsWas");
+        await ExpectFieldError(await Seal(user, url, """[{ "name": "Morning\u0000" }]"""), "pillSlotsWas");
         (await Host.Db(db => db.Habits.Where(h => h.Id == id).Select(h => h.PillSlotsCipherVersion).SingleAsync())).Should().BeNull();
 
         var plain = await Host.SignedInAsync();
@@ -194,8 +222,8 @@ public class PrivateModeApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         var (_, url) = await CreatePillsAsync(user);
         await TurnOnAsync(user);
 
-        await ExpectFieldError(await user.Patch(url, Body("""{ "pillSlots": [{ "name": "Breakfast" }] }""")), "pillSlotText");
-        await ExpectFieldError(await user.Post("/api/habits", Body($$"""{ {{Pills}}, "pillSlots": [{ "name": "Morning" }] }""")), "pillSlotText");
+        await ExpectFieldError(await user.Patch(url, Body("""{ "pillSlots": [{ "name": "Breakfast" }] }""")), "pillSlots");
+        await ExpectFieldError(await user.Post("/api/habits", Body($$"""{ {{Pills}}, "pillSlots": [{ "name": "Morning" }] }""")), "pillSlots");
 
         var sameText = await (await user.Patch(url, Body("""{ "pillSlots": [{ "name": "Morning", "note": "Vitamin D", "time": "07:30" }, { "name": "Evening", "time": "20:00" }] }"""))).ExpectJson();
         sameText.GetProperty("pillSlots").GetRawText().Should().Be(
@@ -247,9 +275,13 @@ public class PrivateModeApiTests(PostgresFixture postgres) : ApiTestBase(postgre
 
         await TurnOnAsync(user);
         await ExpectFieldError(await user.Patch(url, Body($$"""{ "pillSlots": [{ "name": "Morning" }], "pillSlotText": {{Blob()}} }""")), "pillSlotText");
+        await ExpectFieldError(await user.Patch(url, Body($$"""{ "pillSlotText": {{Blob()}}, "timesPerDay": 3 }""")), "pillSlotText");
+        (await (await user.Get(url)).ExpectJson()).GetProperty("timesPerDay").GetInt32().Should().Be(2, "a refused write changes nothing");
         await ExpectFieldError(await user.Patch(walk, Body($$"""{ "pillSlotText": {{Blob()}} }""")), "pillSlotText");
-        await ExpectFieldError(await user.Patch(url, Body($$"""{ "pillSlotText": { "v": 1, "iv": "{{B64(12)}}", "ct": "{{B64(3075)}}" } }""")), "pillSlotText.ct");
-        await ExpectFieldError(await user.Patch(url, Body($$"""{ "pillSlotText": { "v": 1, "iv": "short", "ct": "{{B64(40)}}" } }""")), "pillSlotText.iv");
+        var (_, clean) = await CreatePillsAsync(user, """[{ "time": "08:00" }]""");
+        await ExpectFieldError(await user.Patch(clean, Body($$"""{ "pillSlotText": { "v": 1, "iv": "{{B64(12)}}", "ct": "{{B64(6200)}}" } }""")), "pillSlotText.ct");
+        await ExpectFieldError(await user.Patch(clean, Body($$"""{ "pillSlotText": { "v": 1, "iv": "short", "ct": "{{B64(40)}}" } }""")), "pillSlotText.iv");
+        await (await user.Patch(clean, Body($$"""{ "pillSlotText": { "v": 1, "iv": "{{B64(12)}}", "ct": "{{B64(6000)}}" } }"""))).Expect(HttpStatusCode.OK);
     }
 
     [DockerFact]
@@ -380,7 +412,7 @@ public class PrivateModeApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         var keyed = await Host.SignedInAsync();
         await TurnOnAsync(keyed);
         (await (await keyed.Post("/api/me/import", plaintext)).ExpectProblem(HttpStatusCode.BadRequest, "validation"))
-            .GetProperty("errors").Has("habits[0].pillSlotText").Should().BeTrue();
+            .GetProperty("errors").Has("habits[0].pillSlots").Should().BeTrue();
         var keyless = await Host.SignedInAsync();
         (await (await keyless.Post("/api/me/import", sealedDocument)).ExpectProblem(HttpStatusCode.BadRequest, "validation"))
             .GetProperty("errors").Has("habits[0].pillSlotText").Should().BeTrue();

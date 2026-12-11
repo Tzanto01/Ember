@@ -287,7 +287,7 @@ internal static class JournalEndpoints
 
             return await journal.DeleteJournalKeyAsync(user.Id, request?.DiscardEncrypted == true)
                 ? Results.NoContent()
-                : Problems.Conflict("Some journal entries or moods are still encrypted. Finish turning the private journal off first.");
+                : Problems.Conflict("Some journal entries, moods or pill box texts are still encrypted. Finish turning the private journal off first.");
         }).RequireRateLimiting(RateLimits.AuthPolicy);
 
         return api;

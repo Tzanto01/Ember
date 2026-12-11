@@ -233,8 +233,9 @@ internal static class HabitEndpoints
             if (request.PillSlotText is null) errors["pillSlotText"] = ["Required."];
             if (request.PillSlotsWas is null) errors["pillSlotsWas"] = ["Required."];
             else if (request.PillSlotsWas.Length > Limits.TimesPerDay || request.PillSlotsWas.Any(s => s is null
-                || s.Name?.Length > Limits.PillSlotNameLength || s.Note?.Length > Limits.PillSlotNoteLength))
-                errors["pillSlotsWas"] = [$"At most {Limits.TimesPerDay} slots, each name at most {Limits.PillSlotNameLength} and each note at most {Limits.PillSlotNoteLength} characters."];
+                || s.Name?.Length > Limits.PillSlotNameLength || s.Note?.Length > Limits.PillSlotNoteLength
+                || s.Name?.Contains('\0') == true || s.Note?.Contains('\0') == true))
+                errors["pillSlotsWas"] = [$"At most {Limits.TimesPerDay} slots, each name at most {Limits.PillSlotNameLength} and each note at most {Limits.PillSlotNoteLength} characters, without null characters."];
             var cipher = request.PillSlotText is null
                 ? null
                 : JournalValidation.WriteForm(request.PillSlotText.ToValue(), false, false, await journal.GetJournalKeyAsync(userId), errors,
@@ -246,7 +247,7 @@ internal static class HabitEndpoints
             {
                 PillSlotSealResult.Sealed => await HabitResult(habits, settings, reminders, userId, id),
                 PillSlotSealResult.NotFound => Problems.NotFound(),
-                PillSlotSealResult.PrivateModeOff => Problems.Conflict("The private journal is off. Turn it on first."),
+                PillSlotSealResult.PrivateModeOff => Problems.Conflict("Private mode isn't on."),
                 _ => Problems.Conflict("The slot text changed meanwhile or is already sealed. Reload and try again."),
             };
         }).Produces<HabitDto>();

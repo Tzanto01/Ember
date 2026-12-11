@@ -351,8 +351,8 @@ namespace Ember.Core.Data.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.Property<string>("PillSlotsCipherText")
-                        .HasMaxLength(4096)
-                        .HasColumnType("character varying(4096)");
+                        .HasMaxLength(8192)
+                        .HasColumnType("character varying(8192)");
 
                     b.Property<int?>("PillSlotsCipherVersion")
                         .HasColumnType("integer");
