@@ -900,12 +900,6 @@ Suggested reminder: **{3}**. Set it below if that works for you.</value>
   <data name="template.reading.description" xml:space="preserve">
     <value>Read for at least 10 minutes</value>
   </data>
-  <data name="template.no_phone_morning.name" xml:space="preserve">
-    <value>📵 Phone-free morning</value>
-  </data>
-  <data name="template.no_phone_morning.description" xml:space="preserve">
-    <value>No phone for the first 30 min</value>
-  </data>
   <data name="template.outside.name" xml:space="preserve">
     <value>🌿 Go outside</value>
   </data>

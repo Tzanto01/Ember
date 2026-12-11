@@ -185,22 +185,6 @@ test('after a slip is saved the sheet offers Try instead with the built-in ideas
   await expect(page.getByRole('button', { name: 'See your screen time' })).toHaveCount(0);
 });
 
-test('the social-media-free evenings template creates a let-go habit with its quiet check-in at 21:00', async ({ page }) => {
-  await createWebUser(page);
-  await page.goto('/habits/new');
-  const template = page.getByRole('button', { name: /Social-media-free evenings/ });
-  await expect(template).toContainText('To let go of · quiet check-in at 9:00 PM');
-  await template.click();
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(/Social-media-free evenings/);
-  await expect(page.getByLabel('Quiet evening check-in (optional)')).toHaveValue('21:00');
-  await page.getByRole('button', { name: 'Create habit' }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole('region', { name: 'Letting go' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^I slipped: .*Social-media-free evenings/ })).toBeVisible();
-  await page.getByRole('link', { name: /^Edit .*Social-media-free evenings/ }).click();
-  await expect(page.getByLabel('Quiet evening check-in (optional)')).toHaveValue('21:00');
-});
-
 test('made it today marks and undoes a free day without touching the count, and a slip removes the toggle', async ({ page }) => {
   await createWebUser(page);
   await createLetGoHabit(page, 'Late snacks');

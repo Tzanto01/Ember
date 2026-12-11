@@ -900,12 +900,6 @@ Vorschlag für die Erinnerung: **{3}**. Stell sie unten ein, wenn das für dich 
   <data name="template.reading.description" xml:space="preserve">
     <value>Lies mindestens 10 Minuten</value>
   </data>
-  <data name="template.no_phone_morning.name" xml:space="preserve">
-    <value>📵 Handyfreier Morgen</value>
-  </data>
-  <data name="template.no_phone_morning.description" xml:space="preserve">
-    <value>Kein Handy in den ersten 30 Minuten</value>
-  </data>
   <data name="template.outside.name" xml:space="preserve">
     <value>🌿 Raus an die Luft</value>
   </data>

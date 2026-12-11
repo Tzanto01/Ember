@@ -42,7 +42,7 @@ import { uuidv7 } from '@/lib/ids';
 import { Skeleton } from '@/components/ui/skeleton';
 import { env } from '@/lib/env';
 import { formatTime } from '@/lib/local-date';
-import { letGoTemplates, templateDescription, templateName } from '@/lib/local/templates';
+import { templateDescription, templateName } from '@/lib/local/templates';
 import type { HabitKind, HabitTemplate, NewHabit } from '@/lib/models';
 import { asApiError, type FriendlyProblem, problemToMessage } from '@/lib/problem';
 import { api, localMode } from '@/lib/services';
@@ -122,7 +122,6 @@ export default function HabitNewPage() {
         template
           ? {
               ...emptyHabitForm,
-              kind: template.kind ?? 'build',
               name: templateName(template),
               frequency: template.frequency,
               weeklyTarget: template.weeklyTarget ?? 3,
@@ -231,7 +230,7 @@ export default function HabitNewPage() {
             {t('letgo.kind.letGo')}
           </Button>
           <ul className="grid gap-3 md:grid-cols-2">
-            {[...templates.data, ...letGoTemplates].map((template) => (
+            {templates.data.map((template) => (
               <li key={template.key} className="flex">
                 <button
                   type="button"
@@ -244,16 +243,12 @@ export default function HabitNewPage() {
                   <span className="font-display text-[1.125rem]">{templateName(template)}</span>
                   <span className="text-muted-foreground">{templateDescription(template)}</span>
                   <span className="text-[0.875rem] text-muted-foreground">
-                    {template.kind === 'letGo'
-                      ? reminders
-                        ? t('habitNew.letGoCheckIn', { time: formatTime(template.suggestedReminderTime) })
-                        : t('letgo.kind.letGo')
-                      : reminders
-                        ? t('habitNew.cadenceReminder', {
-                            cadence: cadenceText(template.frequency, template.weeklyTarget),
-                            time: formatTime(template.suggestedReminderTime),
-                          })
-                        : cadenceText(template.frequency, template.weeklyTarget)}
+                    {reminders
+                      ? t('habitNew.cadenceReminder', {
+                          cadence: cadenceText(template.frequency, template.weeklyTarget),
+                          time: formatTime(template.suggestedReminderTime),
+                        })
+                      : cadenceText(template.frequency, template.weeklyTarget)}
                   </span>
                 </button>
               </li>

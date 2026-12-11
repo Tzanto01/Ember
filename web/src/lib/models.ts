@@ -267,11 +267,8 @@ export type HabitPatch = Narrowed<
 > &
   DeviceReminderChannels;
 
-/**
- * `GET /api/habit-templates` item. `name` includes its emoji. `kind` is set only on the app's own let-go templates;
- * the server's templates are habits to build up.
- */
-export type HabitTemplate = Schemas['TemplateDto'] & { kind?: HabitKind };
+/** `GET /api/habit-templates` item, a habit to build up. `name` includes its emoji. */
+export type HabitTemplate = Schemas['TemplateDto'];
 
 /**
  * `GET /api/account/merge`. `kept` are the signed-in account's settings, which win; `firesideDropped` (v1.22) the

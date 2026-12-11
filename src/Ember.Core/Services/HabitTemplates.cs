@@ -26,7 +26,6 @@ public static class HabitTemplates
         new Template("sleep",            "😴 Sleep",              "Wind down and get to bed on time",     "10:00 PM", new TimeOnly(22, 0)),
         new Template("journaling",       "📓 Journaling",         "Reflect on your day in writing",       "09:00 PM", new TimeOnly(21, 0)),
         new Template("reading",          "📚 Reading",            "Read for at least 10 minutes",         "08:00 PM", new TimeOnly(20, 0)),
-        new Template("no_phone_morning", "📵 Phone-free morning", "No phone for the first 30 min",        "07:30 AM", new TimeOnly(7,  30)),
         new Template("outside",          "🌿 Go outside",         "Get some fresh air and daylight",      "12:00 PM", new TimeOnly(12, 0), FrequencyHint.Weekly, 5),
         new Template("deep_work",        "🧠 Deep work",          "One focused work session",             "09:00 AM", new TimeOnly(9,  0), FrequencyHint.Weekly, 5),
     };
