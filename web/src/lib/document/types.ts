@@ -71,6 +71,8 @@ export interface HabitRecord {
   nextReminderUtc: string | null;
   /** v1.41, always written last; optional when read, missing means true. */
   offerNote?: boolean;
+  /** v1.43, always written last; optional when read. The pills slot names and notes sealed as one blob. */
+  pillSlotText?: EncryptedRecord | null;
 }
 
 export interface RoutineRecord {
@@ -144,7 +146,7 @@ export interface MoodRecord {
 export interface JournalKeyRecord {
   version: number;
   turningOff: boolean;
-  passphrase: { salt: string; iterations: number; iv: string; wrapped: string };
+  passphrase: { salt: string; iterations: number; iv: string; wrapped: string } | null;
   recovery: { salt: string; iv: string; wrapped: string };
 }
 
