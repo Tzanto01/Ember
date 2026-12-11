@@ -30,6 +30,7 @@ import app.ember.habits.plugin.BackupFilePlugin
 import app.ember.habits.plugin.EmberDiagnosticsPlugin
 import app.ember.habits.plugin.EmberWidgetPlugin
 import app.ember.habits.plugin.FlavorPlugins
+import app.ember.habits.plugin.PrintPagePlugin
 import app.ember.habits.widget.DayReminders
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.WebViewListener
@@ -71,6 +72,7 @@ class MainActivity : BridgeActivity() {
         processStarted = true
         registerPlugin(EmberWidgetPlugin::class.java)
         registerPlugin(BackupFilePlugin::class.java)
+        registerPlugin(PrintPagePlugin::class.java)
         registerPlugin(EmberDiagnosticsPlugin::class.java)
         registerPlugins(FlavorPlugins.all())
         bridgeBuilder.addWebViewListener(
