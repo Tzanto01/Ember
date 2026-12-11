@@ -75,6 +75,17 @@ export const habitRowId = (habitId: string) => `habit-row-${habitId}`;
 export const doneCardClass =
   'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:top-[var(--radius-xl)] after:bottom-[var(--radius-xl)] after:left-0 after:w-[3px] after:rounded-e-full after:bg-done';
 
+/** The small note icon on a Today card whose habit has a note today, named for screen readers. */
+export function NoteMark() {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center">
+      <NotebookPen aria-hidden className="size-[14px] shrink-0" />
+      <span className="sr-only">{t('today.noted')}</span>
+    </span>
+  );
+}
+
 function Progress({
   habit,
   roll,
@@ -269,12 +280,7 @@ export function HabitRow({
         </div>
         <p className="flex min-h-[26px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
           {meta}
-          {noted && (
-            <span className="inline-flex items-center">
-              <NotebookPen aria-hidden className="size-[14px] shrink-0" />
-              <span className="sr-only">{t('today.noted')}</span>
-            </span>
-          )}
+          {noted && <NoteMark />}
         </p>
         {checkable ? (
           <CheckButton

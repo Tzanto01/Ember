@@ -544,8 +544,12 @@ export function ConfirmJournalForm({
         });
         focusFirstInvalid(form.current);
       } else {
-        setAsking(false);
-        setProblem(journalProblem(error));
+        const wasAsking = asking;
+        flushSync(() => {
+          setAsking(false);
+          setProblem(journalProblem(error));
+        });
+        if (wasAsking) document.getElementById(`${id}-submit`)?.focus();
       }
     }
     setBusy(false);

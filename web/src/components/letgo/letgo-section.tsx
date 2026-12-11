@@ -10,7 +10,7 @@ import {
   CardDisclosureName,
   cardDisclosureClass,
 } from '@/components/today/card-disclosure';
-import { doneCardClass } from '@/components/today/habit-row';
+import { doneCardClass, NoteMark } from '@/components/today/habit-row';
 import { formatDate } from '@/lib/local-date';
 import type { LetGoHabit } from '@/lib/models';
 import { habitQueryKey, historyKey, type TodayData, todayKey } from '@/lib/query-keys';
@@ -35,11 +35,12 @@ export function useLetGoUpdate(): (habit: LetGoHabit) => void {
   };
 }
 
-/** What Today adds to each let-go row: its order key, the lifted look, and the "⋯" menu. */
+/** What Today adds to each let-go row: its order key, the lifted look, the "⋯" menu, and whether today has a note. */
 export interface LetGoRowExtras {
   reorderKey: string;
   className?: string;
   menu: ReactNode;
+  noted?: boolean;
 }
 
 function LetGoRow({ habit, extras }: { habit: LetGoHabit; extras?: LetGoRowExtras }) {
@@ -114,6 +115,7 @@ function LetGoRow({ habit, extras }: { habit: LetGoHabit; extras?: LetGoRowExtra
               <span className="sr-only">,</span> {t('letgo.legend.madeIt')}
             </span>
           )}
+          {extras?.noted && <NoteMark />}
         </p>
         {foldable && (
           <>

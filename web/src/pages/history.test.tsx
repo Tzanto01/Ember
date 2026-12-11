@@ -223,6 +223,21 @@ describe('HistoryPage', () => {
       expect(within(panel).getByRole('button', { name: 'Not done' })).toHaveFocus();
     });
 
+    it('asks first on a done day too, since Not done clears its check-ins', async () => {
+      const container = renderHistory();
+      await answerHabits(f, [habit]);
+      await answerMonth(f, 1, '2026-11-01', '2026-11-04', [
+        { date: '2026-11-03', state: 'done', completed: true, count: 1, skipped: false },
+      ]);
+      await userEvent.click(await waitFor(() => container.querySelector<HTMLButtonElement>('#day-2026-11-03')!));
+      const panel = container.querySelector<HTMLElement>('#day-panel')!;
+
+      await userEvent.click(within(panel).getByRole('button', { name: 'Not done' }));
+
+      expect(within(panel).getByRole('group', { name: 'Mark this day not done?' })).toHaveAccessibleDescription(/1 check-in/);
+      expect(wrote()).toBe(false);
+    });
+
     it('marks a day without check-ins not done right away', async () => {
       const container = renderHistory();
       await answerHabits(f, [habit]);

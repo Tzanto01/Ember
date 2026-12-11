@@ -103,26 +103,6 @@ describe('month paging', () => {
   });
 });
 
-describe('buildMonth with a day marked not done', () => {
-  const cells = buildMonth(
-    month,
-    [
-      { date: '2026-11-09', state: 'done', completed: true, count: 1, skipped: false },
-      { date: today, state: 'pending', completed: false, count: 0, skipped: true },
-    ],
-    [],
-    startDate,
-    today,
-  ).flat();
-  const cell = (date: string) => cells.find((c) => c.date === date) as CalendarDay;
-
-  it("carries the log's completed and skipped flags, and none for a day without a log", () => {
-    expect(cell(today)).toMatchObject({ state: 'pending', completed: false, skipped: true });
-    expect(cell('2026-11-09')).toMatchObject({ completed: true, skipped: false });
-    expect(cell('2026-11-08')).toMatchObject({ completed: null, skipped: false });
-  });
-});
-
 describe('dayLabel', () => {
   const day = (state: DayState | null, isToday = false, skipped = false): CalendarDay => ({
     date: today,

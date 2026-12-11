@@ -845,6 +845,7 @@ export default function TodayPage() {
                 return {
                   reorderKey: key,
                   className: liftClass('letGo', key),
+                  noted: noted.has(habit.id),
                   menu: (
                     <RowMenu
                       habitId={habit.id}

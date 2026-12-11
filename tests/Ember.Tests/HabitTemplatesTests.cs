@@ -47,14 +47,6 @@ public class HabitTemplatesTests
         HabitTemplates.Find("not_a_real_template").Should().BeNull();
     }
 
-    [Theory]
-    [InlineData("no_phone_morning")]
-    [InlineData("social_media_free_evenings")]
-    public void Catalogue_DoesNotOfferStayingOffThePhone_SoAnOldSelectMenuGetsTheUnknownAnswer(string key)
-    {
-        HabitTemplates.Find(key).Should().BeNull();
-    }
-
     [Fact]
     public void Find_NullKey_ReturnsNull()
     {

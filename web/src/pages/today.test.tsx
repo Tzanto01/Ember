@@ -1537,6 +1537,17 @@ describe('TodayPage habit notes', () => {
     });
   });
 
+  it('marks a let-go card that has a note today', async () => {
+    renderToday();
+    await answerLoad(f, [letGoHabit]);
+    (await f.next('GET', todaysNotesUrl)).respond(200, [
+      { habitId: letGoHabit.id, date: '2026-11-01', text: 'Tea instead.' },
+    ]);
+
+    const row = (await screen.findByRole('heading', { name: 'Coffee' })).closest('li')!;
+    expect(await within(row).findByText('Has a note today')).toBeInTheDocument();
+  });
+
   it('opens the note on its text box and gives focus back to the row menu when it closes', async () => {
     renderToday();
     await answerLoad(f, [habit]);

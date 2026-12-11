@@ -79,7 +79,8 @@ export function DayPanel({
   const keep = useRef<HTMLButtonElement>(null);
   const reduce = useReduceMotion();
   const [askingFor, setAskingFor] = useState<string | null>(null);
-  const asking = askingFor === day.date;
+  if (askingFor !== null && askingFor !== day.date) setAskingFor(null);
+  const asking = askingFor === day.date && day.count > 0;
   const text = dayLabel(day, timesPerDay);
   const count = Math.min(day.count, timesPerDay);
   const nothingRecorded = day.completed === null && !day.skipped && day.count === 0;
@@ -97,8 +98,9 @@ export function DayPanel({
   }
 
   function markNotDone() {
+    if (busy) return;
     if (asking) keep.current?.focus();
-    else if (day.count > 0 && day.completed !== true) {
+    else if (day.count > 0) {
       flushSync(() => setAskingFor(day.date));
       keep.current?.focus();
     } else edit('notdone');
