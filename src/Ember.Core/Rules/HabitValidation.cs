@@ -84,7 +84,7 @@ public static class HabitValidation
         ValidateWeeklyTarget(change.WeeklyTarget, frequency ?? current.FrequencyType, errors);
         var days = ValidateDays(change.Days, schedule, current.Days, errors);
         var timesPerDay = ValidateTimesPerDay(
-            change.TimesPerDay ?? (schedule == FrequencyType.Weekly ? 1 : current.TimesPerDay), schedule, errors);
+            change.TimesPerDay ?? (HabitRules.IsPeriodic(schedule) ? 1 : current.TimesPerDay), schedule, errors);
         var reminderTimes = ParseReminderTimes(change.ReminderTimes, timesPerDay, schedule, errors);
         if (change.Kind is not null && Parse<HabitKind>(change.Kind) != current.Kind) errors["kind"] = ["Can't be changed."];
         if (current.Kind == HabitKind.LetGo)
@@ -97,7 +97,7 @@ public static class HabitValidation
             .Picture;
         var pillSlots = change.PillSlots is null ? null : PictureRules.NormalizePillSlots(change.PillSlots);
         AddPillSlotError(PictureRules.ApplyPillSlots(current.PillSlots, current.ReminderTimes, nextPicture,
-            schedule == FrequencyType.Weekly ? 1 : timesPerDay,
+            HabitRules.IsPeriodic(schedule) ? 1 : timesPerDay,
             new(pillSlots, change.PillSlotTimesSent, reminderTimes ?? (reminder is { } time ? [time] : null), change.ClearReminder)), errors);
         return (new HabitChangeValues(name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit, nextPicture, pillSlots),
             errors);
@@ -131,7 +131,7 @@ public static class HabitValidation
         var errors = new Dictionary<string, string[]>();
         if (frequency == FrequencyType.Weekly) ValidateWeeklyTarget(weeklyTarget, frequency, errors);
         if (frequency == FrequencyType.Weekdays) ValidateDays(days is { } set ? ScheduleDayNames.ToNames(set) : null, frequency, null, errors);
-        ValidateTimesPerDay(frequency == FrequencyType.Weekly ? 1 : timesPerDay, frequency, errors);
+        ValidateTimesPerDay(HabitRules.IsPeriodic(frequency) ? 1 : timesPerDay, frequency, errors);
         if (kind == HabitKind.LetGo) ValidateLetGo(frequency, timesPerDay, null, false, null, errors);
         return errors;
     }
@@ -193,7 +193,7 @@ public static class HabitValidation
             times.Add(time);
         }
 
-        var max = frequency == FrequencyType.Weekly ? 1 : Math.Min(timesPerDay, Limits.TimesPerDay);
+        var max = HabitRules.IsPeriodic(frequency) ? 1 : Math.Min(timesPerDay, Limits.TimesPerDay);
         if (times.Distinct().Count() != times.Count) errors["reminderTimes"] = ["Each time can appear only once."];
         else if (times.Count > max) errors["reminderTimes"] = [$"At most {max}, the habit's timesPerDay."];
         else return times.Order().ToList();
@@ -240,7 +240,7 @@ public static class HabitValidation
 
     private static int ValidateTimesPerDay(int timesPerDay, FrequencyType? frequency, Dictionary<string, string[]> errors)
     {
-        if (frequency == FrequencyType.Weekly && timesPerDay != 1) errors["timesPerDay"] = ["Always 1 for weekly habits."];
+        if (HabitRules.IsPeriodic(frequency) && timesPerDay != 1) errors["timesPerDay"] = ["Always 1 for weekly habits."];
         else if (timesPerDay is < 1 or > Limits.TimesPerDay) errors["timesPerDay"] = [$"Must be between 1 and {Limits.TimesPerDay}."];
         return timesPerDay;
     }

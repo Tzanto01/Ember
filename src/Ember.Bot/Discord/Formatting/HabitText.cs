@@ -106,7 +106,7 @@ internal static class HabitText
         if (h.Kind == HabitKind.LetGo) return DaysFreeText(t, LetGoRules.StatsOn(h, today, tz).DaysFree);
         if (h.FrequencyType == FrequencyType.Weekly)
         {
-            var (done, target) = HabitRules.WeeklyProgress(h, today);
+            var (_, _, done, target) = HabitRules.PeriodProgress(h, today);
             return t.Format("habit.progress.weekly", done, target, HabitRules.FlexibleStreak(h, today, 28, lowDays: null, TimeZoneInfo.Utc));
         }
 

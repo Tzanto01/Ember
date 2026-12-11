@@ -273,7 +273,7 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
 
         if (habit.FrequencyType == FrequencyType.Weekly)
         {
-            var (done, target) = HabitRules.WeeklyProgress(habit, today);
+            var (_, _, done, target) = HabitRules.PeriodProgress(habit, today);
             var total = habit.Logs.Count(l => l.Completed);
             titleLine = t.Format("habit.share.weekly.title", done, target);
             statsLine = t.Format("habit.share.weekly.stats", HabitRules.FlexibleStreak(habit, today, 28, lowDays: null, TimeZoneInfo.Utc), total);

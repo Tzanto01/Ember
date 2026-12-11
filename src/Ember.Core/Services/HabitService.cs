@@ -439,7 +439,7 @@ public partial class HabitService
         await LockAndReloadAsync(habit);
         ThrowIfInvalid(HabitValidation.CheckSchedule(habit.Kind, type, weeklyTarget, days, timesPerDay));
 
-        var target = type == FrequencyType.Weekly ? 1 : timesPerDay;
+        var target = HabitRules.IsPeriodic(type) ? 1 : timesPerDay;
         var recompute = target != habit.TimesPerDay;
         habit.FrequencyType = type;
         habit.WeeklyTarget = type == FrequencyType.Weekly ? (weeklyTarget ?? HabitRules.DefaultWeeklyTarget) : null;

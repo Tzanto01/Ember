@@ -34,7 +34,7 @@ public static class HabitRules
 
     /// <summary>
     /// One local day across <paramref name="habits"/> (with that day's logs loaded): <c>Scheduled</c> counts the habits expected
-    /// that day (from their <see cref="StartDate"/>, not paused, <see cref="IsScheduledOn"/>; low days don't change it, and a weekly
+    /// that day (from their <see cref="StartDate"/>, not paused, <see cref="IsScheduledOn"/>; low days don't change it, and a periodic
     /// habit counts only on a day it has a check-in, since any day can serve its target), <c>Done</c> and <c>Partial</c> the habits
     /// whose log reached each state (offdays included),
     /// and <c>ShowedUp</c> is true when any habit has a check-in that day. <see cref="HabitKind.LetGo"/> habits are left out.
@@ -47,7 +47,7 @@ public static class HabitRules
         {
             var log = habit.Logs.FirstOrDefault(l => l.Date == date);
             if (date >= StartDate(habit, tz) && !IsPausedOn(habit, date) && IsScheduledOn(habit, date)
-                && (habit.FrequencyType != FrequencyType.Weekly || log is { Completed: true } or { Count: > 0 }))
+                && (!IsPeriodic(habit) || log is { Completed: true } or { Count: > 0 }))
                 scheduled++;
             if (log is null) continue;
             if (log.Completed) done++;
@@ -168,38 +168,57 @@ public static class HabitRules
     }
 
     /// <summary>
-    /// For weekly habits: returns (checkedInThisWeek, target) where the week
-    /// is Monday–Sunday containing the user's local <paramref name="today"/>.
+    /// Whether habits of <paramref name="frequency"/> are done once per period (<see cref="PeriodOf"/>) instead of every scheduled day:
+    /// weekly ones. They have no streak, one check-in a day and at most one reminder time.
     /// </summary>
-    public static (int done, int target) WeeklyProgress(Habit habit, DateOnly today)
-    {
-        var monday = WeekStart(today);
-        var sunday = monday.AddDays(6);
+    public static bool IsPeriodic(FrequencyType? frequency) => frequency == FrequencyType.Weekly;
 
-        var done = habit.Logs.Count(l => l.Completed && l.Date >= monday && l.Date <= sunday);
-        var target = habit.WeeklyTarget ?? DefaultWeeklyTarget;
-        return (done, target);
+    /// <summary>Whether the habit is done once per period (<see cref="IsPeriodic(FrequencyType?)"/>).</summary>
+    public static bool IsPeriodic(Habit habit) => IsPeriodic(habit.FrequencyType);
+
+    /// <summary>The first and last day of the period of a periodic habit that holds <paramref name="date"/>: its Monday–Sunday week.</summary>
+    public static (DateOnly Start, DateOnly End) PeriodOf(Habit habit, DateOnly date)
+    {
+        var monday = WeekStart(date);
+        return (monday, monday.AddDays(6));
+    }
+
+    /// <summary>Completed check-ins a periodic habit needs per period: its <see cref="Habit.WeeklyTarget"/> or <see cref="DefaultWeeklyTarget"/>.</summary>
+    public static int PeriodTarget(Habit habit) => habit.WeeklyTarget ?? DefaultWeeklyTarget;
+
+    /// <summary>
+    /// For periodic habits: the period (<see cref="PeriodOf"/>) holding the user's local <paramref name="today"/>, its completed
+    /// check-ins and its <see cref="PeriodTarget"/>.
+    /// </summary>
+    public static (DateOnly From, DateOnly To, int Done, int Target) PeriodProgress(Habit habit, DateOnly today)
+    {
+        var (from, to) = PeriodOf(habit, today);
+        var done = habit.Logs.Count(l => l.Completed && l.Date >= from && l.Date <= to);
+        return (from, to, done, PeriodTarget(habit));
     }
 
     /// <summary>
-    /// True for a weekly habit whose <see cref="Habit.WeeklyTarget"/> (or <see cref="DefaultWeeklyTarget"/>) is reached by
-    /// <paramref name="completedInWeek"/>, the completed logs of its Monday–Sunday week.
+    /// True for a periodic habit whose <see cref="PeriodTarget"/> is reached by <paramref name="completedInPeriod"/>, the completed logs
+    /// of its current period (<see cref="PeriodOf"/>).
     /// </summary>
-    public static bool IsWeekDone(Habit habit, int completedInWeek)
-        => habit.FrequencyType == FrequencyType.Weekly && completedInWeek >= (habit.WeeklyTarget ?? DefaultWeeklyTarget);
+    public static bool IsPeriodDone(Habit habit, int completedInPeriod)
+        => IsPeriodic(habit) && completedInPeriod >= PeriodTarget(habit);
 
     /// <summary>
     /// The habit's stats on the user's local <paramref name="today"/>: <see cref="FlexibleStreak"/> over the last 7 days, plus
-    /// <see cref="WeeklyProgress"/> for weekly habits, or <see cref="ConsecutiveStreak"/> and <see cref="BestStreak"/> for the others.
+    /// <see cref="PeriodProgress"/> for periodic habits, or <see cref="ConsecutiveStreak"/> and <see cref="BestStreak"/> for the others.
     /// </summary>
     public static HabitStats StatsOn(Habit habit, DateOnly today, int graceDays, IReadOnlySet<DateOnly> lowDays, TimeZoneInfo tz)
     {
         var last7 = FlexibleStreak(habit, today, 7, lowDays, tz);
-        if (habit.FrequencyType == FrequencyType.Weekly)
-            return new HabitStats(null, null, null, last7, WeeklyProgress(habit, today));
+        if (IsPeriodic(habit))
+        {
+            var period = PeriodProgress(habit, today);
+            return new HabitStats(null, null, null, last7, (period.Done, period.Target), period);
+        }
 
         var (streak, graceUsed) = ConsecutiveStreak(habit, today, graceDays, lowDays);
-        return new HabitStats(streak, graceUsed, BestStreak(habit, today, graceDays, lowDays), last7, null);
+        return new HabitStats(streak, graceUsed, BestStreak(habit, today, graceDays, lowDays), last7, null, null);
     }
 
     /// <summary>Returns the Monday of the Monday–Sunday week containing <paramref name="day"/>.</summary>
@@ -277,27 +296,28 @@ public static class HabitRules
     /// </summary>
     public static bool IsOpenDaily(Habit habit, DateOnly date, TimeZoneInfo tz)
         => habit.Kind != HabitKind.LetGo
-            && habit.FrequencyType != FrequencyType.Weekly
+            && !IsPeriodic(habit)
             && IsScheduledOn(habit, date)
             && IsAfterStartDay(habit, date, tz)
             && !IsPausedOn(habit, date)
             && !habit.Logs.Any(l => l.Date == date && (l.Completed || l.Skipped));
 
     /// <summary>
-    /// For the missed-day reflection on the day after <paramref name="yesterday"/>: a weekly habit's progress (completed logs from its
-    /// Monday through <paramref name="yesterday"/>, and its target) when it still needs check-ins, its week has one or two days left
-    /// after <paramref name="yesterday"/>, it wasn't done <paramref name="yesterday"/>, which lies after its start day
-    /// (<see cref="IsAfterStartDay"/>), and it isn't paused then. Null otherwise, and for habits that aren't weekly.
+    /// For the missed-day reflection on the day after <paramref name="yesterday"/>: a periodic habit's progress (completed logs from its
+    /// period's start through <paramref name="yesterday"/>, and its <see cref="PeriodTarget"/>) when it still needs check-ins, its period
+    /// (<see cref="PeriodOf"/>) has one or two days left after <paramref name="yesterday"/>, it wasn't done <paramref name="yesterday"/>,
+    /// which lies after its start day (<see cref="IsAfterStartDay"/>), and it isn't paused then. Null otherwise, and for habits that
+    /// aren't periodic.
     /// </summary>
-    public static (int Done, int Target)? WeeklyCatchUp(Habit habit, DateOnly yesterday, TimeZoneInfo tz)
+    public static (int Done, int Target)? PeriodCatchUp(Habit habit, DateOnly yesterday, TimeZoneInfo tz)
     {
-        if (habit.FrequencyType != FrequencyType.Weekly || !IsAfterStartDay(habit, yesterday, tz) || IsPausedOn(habit, yesterday))
+        if (!IsPeriodic(habit) || !IsAfterStartDay(habit, yesterday, tz) || IsPausedOn(habit, yesterday))
             return null;
 
-        var weekStart = WeekStart(yesterday);
-        var daysLeft = weekStart.AddDays(6).DayNumber - yesterday.DayNumber;
-        var done = habit.Logs.Count(l => l.Completed && l.Date >= weekStart && l.Date <= yesterday);
-        var target = habit.WeeklyTarget ?? DefaultWeeklyTarget;
+        var (start, end) = PeriodOf(habit, yesterday);
+        var daysLeft = end.DayNumber - yesterday.DayNumber;
+        var done = habit.Logs.Count(l => l.Completed && l.Date >= start && l.Date <= yesterday);
+        var target = PeriodTarget(habit);
         return target - done > 0 && daysLeft is > 0 and <= 2 && !habit.Logs.Any(l => l.Date == yesterday && l.Completed)
             ? (done, target)
             : null;

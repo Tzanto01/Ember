@@ -303,7 +303,7 @@ public partial class RulesFixtureTests
             : ("", "");
         return new WeeklyOut(summary.TotalDone, summary.TotalPossible, PlainText(headline), PlainText(footer),
             summary.Habits.Select(h => new WeeklyHabitOut(h.Habit.Id, h.Habit.Name, h.Done, h.Possible,
-                h.Habit.FrequencyType != FrequencyType.Weekly ? h.CurrentStreak : null)).ToList());
+                !HabitRules.IsPeriodic(h.Habit) ? h.CurrentStreak : null)).ToList());
     }
 
     private static string PlainText(string discordMarkdown) => DiscordMarkdown().Replace(discordMarkdown, "");

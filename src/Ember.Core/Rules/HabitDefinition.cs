@@ -24,7 +24,7 @@ public sealed record HabitDefinition(
     /// the top, as old files and clients from before slot times send them.
     /// </summary>
     public PillSlotWrite PillSlotWrite => PictureRules.ApplyPillSlots([], [], PictureState.Picture,
-        Frequency == FrequencyType.Weekly ? 1 : TimesPerDay,
+        HabitRules.IsPeriodic(Frequency) ? 1 : TimesPerDay,
         new(PillSlots, PillSlots?.Any(s => s?.Time is not null) == true, ReminderTimes ?? (ReminderTime is { } time ? [time] : null), false));
 
     /// <summary>
@@ -35,7 +35,6 @@ public sealed record HabitDefinition(
     /// </summary>
     public Habit ToHabit()
     {
-        var weekly = Frequency == FrequencyType.Weekly;
         var (picture, portionAmount, portionUnit) = PictureState;
         var (pillSlots, reminderTimes, _) = PillSlotWrite;
         return new Habit
@@ -45,9 +44,9 @@ public sealed record HabitDefinition(
             Kind = Kind,
             ReminderTimes = reminderTimes,
             FrequencyType = Frequency,
-            WeeklyTarget = weekly ? WeeklyTarget ?? HabitRules.DefaultWeeklyTarget : null,
+            WeeklyTarget = Frequency == FrequencyType.Weekly ? WeeklyTarget ?? HabitRules.DefaultWeeklyTarget : null,
             Days = Frequency == FrequencyType.Weekdays ? Days : null,
-            TimesPerDay = weekly ? 1 : TimesPerDay,
+            TimesPerDay = HabitRules.IsPeriodic(Frequency) ? 1 : TimesPerDay,
             TimerMinutes = TimerMinutes,
             Picture = picture,
             PortionAmount = portionAmount,

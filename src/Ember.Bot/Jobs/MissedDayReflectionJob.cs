@@ -14,7 +14,7 @@ namespace Ember.Bot.Jobs;
 /// Fires once per day at <see cref="LocalSendHour"/>:00 in each user's local time.
 /// Checks whether any daily habits are neither done nor skipped yesterday, which is
 /// still open (see <see cref="HabitRules.OpenDays"/> and <see cref="HabitRules.IsOpenDaily"/>), or weekly habits are
-/// below target for the week and weren't done yesterday (<see cref="HabitRules.WeeklyCatchUp"/>), and sends a low-pressure DM with
+/// below target for the week and weren't done yesterday (<see cref="HabitRules.PeriodCatchUp"/>), and sends a low-pressure DM with
 /// "Log yesterday" (only when a daily habit is open), "It was a low day" and dismiss buttons.
 ///
 /// Scheduling: a sweep every 15 minutes picks the users whose local time is in the first
@@ -97,12 +97,12 @@ public class MissedDayReflectionJob : IJob
 
         foreach (var habit in user.Habits)
         {
-            if (habit.FrequencyType != Ember.Core.Models.FrequencyType.Weekly)
+            if (!HabitRules.IsPeriodic(habit))
             {
                 if (HabitRules.IsOpenDaily(habit, yesterday, tz))
                     open.Add(habit.Name);
             }
-            else if (HabitRules.WeeklyCatchUp(habit, yesterday, tz) is (var doneCount, var target))
+            else if (HabitRules.PeriodCatchUp(habit, yesterday, tz) is (var doneCount, var target))
             {
                 weekly.Add((habit.Name, $"{doneCount}/{target}"));
             }

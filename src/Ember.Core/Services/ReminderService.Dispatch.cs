@@ -38,11 +38,11 @@ public partial class ReminderService
     public Task<int> CountCompletedBetweenAsync(Guid habitId, DateOnly after, DateOnly before, CancellationToken cancellationToken = default)
         => _db.HabitLogs.CountAsync(l => l.HabitId == habitId && l.Date > after && l.Date < before && l.Completed, cancellationToken);
 
-    /// <summary>Completed logs of the habit in the Monday–Sunday week (<see cref="HabitRules.WeekStart"/>) of the user's local <paramref name="today"/>.</summary>
-    public Task<int> CountCompletedInWeekAsync(Guid habitId, DateOnly today, CancellationToken cancellationToken = default)
+    /// <summary>Completed logs of the habit in its period (<see cref="HabitRules.PeriodOf"/>) holding the user's local <paramref name="today"/>.</summary>
+    public Task<int> CountCompletedInPeriodAsync(Habit habit, DateOnly today, CancellationToken cancellationToken = default)
     {
-        var monday = HabitRules.WeekStart(today);
-        return CountCompletedBetweenAsync(habitId, monday.AddDays(-1), monday.AddDays(7), cancellationToken);
+        var (start, end) = HabitRules.PeriodOf(habit, today);
+        return CountCompletedBetweenAsync(habit.Id, start.AddDays(-1), end.AddDays(1), cancellationToken);
     }
 
     /// <summary>Saves pending changes to entities loaded through this service.</summary>

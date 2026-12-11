@@ -51,7 +51,7 @@ internal static class StatsReply
                 }
                 else if (h.FrequencyType == FrequencyType.Weekly)
                 {
-                    var (done, target) = HabitRules.WeeklyProgress(h, today);
+                    var (_, _, done, target) = HabitRules.PeriodProgress(h, today);
                     var total = h.Logs.Count(l => l.Completed);
                     var last28 = HabitRules.FlexibleStreak(h, today, 28, lowDays: null, TimeZoneInfo.Utc);
                     statsText = t.Format("habit.stats.weekly", done, target, last28, total);
