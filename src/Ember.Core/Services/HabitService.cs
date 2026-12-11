@@ -42,7 +42,9 @@ public partial class HabitService
     /// (<see cref="HabitWriteResult.LimitReached"/>). A chosen <see cref="HabitDefinition.Id"/> that is already the user's habit returns
     /// it unchanged (<see cref="HabitWriteResult.Exists"/>), so a retried create stores nothing twice; one another account holds is
     /// <see cref="HabitWriteResult.IdTaken"/>. A concurrent create with the same id ends the same way through the primary key. The habit
-    /// comes back with <see cref="HabitWriteResult.Saved"/> and <see cref="HabitWriteResult.Exists"/> only.
+    /// comes back with <see cref="HabitWriteResult.Saved"/> and <see cref="HabitWriteResult.Exists"/> only. Sealed slot text
+    /// (<paramref name="pillSlotText"/>) needs Private mode on and not turning off, checked with the key row locked
+    /// (<see cref="HabitWriteResult.SlotTextChanged"/>).
     /// </summary>
     /// <exception cref="ArgumentException">The definition fails <see cref="HabitValidation.Check"/>; nothing is written.</exception>
     public async Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, HabitDefinition definition,
@@ -492,7 +494,9 @@ public partial class HabitService
     /// <paramref name="timerMinutes"/> sets <see cref="Habit.TimerMinutes"/>, <paramref name="clearTimer"/> removes it.
     /// <paramref name="offerNote"/> sets <see cref="Habit.OfferNote"/>.
     /// <see cref="HabitWriteResult.NotFound"/> when the habit isn't the user's; <see cref="HabitWriteResult.ConsentRequired"/>, writing
-    /// nothing, for a new name without the current health-data consent.
+    /// nothing, for a new name without the current health-data consent. <see cref="HabitWriteResult.SlotTextChanged"/>, writing nothing,
+    /// when the write would store plaintext slot text next to a Private mode key (another device sealed the text since the caller
+    /// looked), or a sealed blob while the key is gone or turning off.
     /// </summary>
     /// <exception cref="ArgumentException">The result fails <see cref="HabitValidation.CheckEdit"/>, or <paramref name="clearPicture"/>
     /// comes with a picture or portion; nothing is written.</exception>
@@ -520,7 +524,9 @@ public partial class HabitService
 
         if (habit is null) return (HabitWriteResult.NotFound, null);
         var sealing = pillSlotText?.Cipher is not null;
-        await using var transaction = habit.Picture == HabitPicture.Pills || sealing ? await _db.Database.BeginTransactionAsync() : null;
+        await using var transaction = habit.Picture == HabitPicture.Pills || picture == HabitPicture.Pills || sealing
+            ? await _db.Database.BeginTransactionAsync()
+            : null;
         var keyState = transaction is null ? PrivateModeKeyState.Absent : await LockPrivateModeKeyAsync(userId);
         await LockAndReloadAsync(habit);
         var pictureState = PictureRules.Apply(HabitPictureState.Of(habit), picture, portionAmount, portionUnit, clearPicture);
@@ -528,11 +534,11 @@ public partial class HabitService
         var slotWrite = PictureRules.ApplyPillSlots(habit.PillSlots, habit.ReminderTimes, pictureState.Picture, habit.TimesPerDay,
             new(pillSlots, pillSlotTimesSent, sentTimes, clearReminder));
         if (sealing && keyState != PrivateModeKeyState.On) return (HabitWriteResult.SlotTextChanged, null);
-        if (pillSlotText is null && pillSlots is not null && pictureState.Picture == HabitPicture.Pills && keyState == PrivateModeKeyState.On)
+        if (!sealing && pillSlots is not null && pictureState.Picture == HabitPicture.Pills && keyState == PrivateModeKeyState.On)
         {
             if (PictureRules.WritesPillSlotText(habit.PillSlots, pictureState.Picture, pillSlots))
                 return (HabitWriteResult.SlotTextChanged, null);
-            slotWrite = slotWrite with { Slots = PictureRules.KeepSlotText(slotWrite.Slots, habit.PillSlots) };
+            if (pillSlotText is null) slotWrite = slotWrite with { Slots = PictureRules.KeepSlotText(slotWrite.Slots, habit.PillSlots) };
         }
         if (pillSlotText?.Cipher is not null) ThrowIfSealedTextInvalid(pictureState.Picture, slotWrite.Slots, nameof(pillSlotText));
         ThrowIfInvalid(HabitValidation.CheckEdit(habit.Kind, newName, clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0,

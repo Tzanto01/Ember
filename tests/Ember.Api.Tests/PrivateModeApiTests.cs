@@ -189,6 +189,34 @@ public class PrivateModeApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     }
 
     [DockerFact]
+    public async Task A_create_with_sealed_text_and_an_id_another_account_holds_is_refused_cleanly_and_a_stale_null_blob_write_cannot_put_plaintext_back()
+    {
+        var owner = await Host.SignedInAsync();
+        var (takenId, _) = await CreatePillsAsync(owner);
+        var user = await Host.SignedInAsync();
+        var userId = await user.IdAsync();
+        var (id, url) = await CreatePillsAsync(user);
+        await TurnOnAsync(user);
+
+        var taken = await Host.Service(habits => habits.AddHabitAsync(userId,
+            new HabitDefinition("Vitamins", Picture: HabitPicture.Pills, PillSlots: [new PillSlot("", "", new TimeOnly(8, 0))], Id: takenId),
+            null, false, true, new JournalCipher(1, B64(12), B64(40))));
+
+        taken.Result.Should().Be(HabitWriteResult.IdTaken);
+
+        var result = await Host.Service(async habits =>
+        {
+            await (await Seal(user, url, WasPlain)).Expect(HttpStatusCode.OK);
+            return (await habits.EditHabitAsync(userId, id, null, null, false, pillSlots:
+                [new PillSlot("Morning", "Vitamin D", new TimeOnly(8, 0)), new PillSlot("Evening", "", new TimeOnly(20, 0))],
+                pillSlotTimesSent: true, pillSlotText: new PillSlotTextChange(null))).Result;
+        });
+
+        result.Should().Be(HabitWriteResult.SlotTextChanged);
+        (await Host.Db(db => db.Habits.AsNoTracking().SingleAsync(h => h.Id == id))).PillSlotsCipherText.Should().Be(B64(40));
+    }
+
+    [DockerFact]
     public async Task Sealing_is_a_conflict_when_the_stored_text_is_not_what_the_client_read_and_changes_nothing()
     {
         var user = await Host.SignedInAsync();

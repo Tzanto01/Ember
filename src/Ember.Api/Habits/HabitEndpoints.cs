@@ -222,7 +222,7 @@ internal static class HabitEndpoints
                     request.TimerMinutes, request.ClearTimer == true, picture, request.PortionAmount, portionUnit, clearPicture,
                     request.PictureOfferAnswered == true, pillSlots, slotTimesSent, request.OfferNote,
                     request.PillSlotTextSent ? new PillSlotTextChange(cipher) : null)).Result is var edited
-                && edited != HabitWriteResult.Saved)
+                && edited is HabitWriteResult.ConsentRequired or HabitWriteResult.SlotTextChanged)
                 return edited == HabitWriteResult.SlotTextChanged ? Problems.Conflict(SlotTextChangedDetail) : Problems.ConsentRequired();
 
             return await HabitResult(habits, settings, reminders, userId, id);
