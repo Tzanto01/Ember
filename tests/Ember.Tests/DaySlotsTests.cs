@@ -19,7 +19,7 @@ public class DaySlotsTests
     private static T[] Cases<T>(string section)
     {
         var path = Path.Combine(RepoRoot(), "docs", "contracts", "fixtures", "day-slots-v1.json");
-        var cases = JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty(section).Deserialize<T[]>(Json)!;
+        var cases = JsonElement.Parse(File.ReadAllText(path)).GetProperty(section).Deserialize<T[]>(Json)!;
         cases.Should().NotBeEmpty();
         return cases;
     }

@@ -83,7 +83,12 @@ async function expectSlotRows(slots: Locator, labels: readonly string[], wide: b
     for (const input of [time!, name!, note!]) {
       expect(input.x).toBeGreaterThanOrEqual(box.x);
       expect(input.x + input.width).toBeLessThanOrEqual(box.x + box.width);
-      expect(Math.abs(input.y - time!.y)).toBeLessThan(1);
+    }
+    if (wide) {
+      for (const input of [name!, note!]) expect(Math.abs(input.y - time!.y)).toBeLessThan(1);
+    } else {
+      expect(name!.y).toBeGreaterThanOrEqual(time!.y + time!.height - 1);
+      expect(Math.abs(note!.y - name!.y)).toBeLessThan(1);
     }
     expect(name!.width).toBeGreaterThanOrEqual(56);
     expect(note!.width).toBeGreaterThanOrEqual(56);
@@ -159,7 +164,7 @@ test('a pill box slot named and noted shows on Today', async ({ page }) => {
   await expect(page.getByText('Next: Morning')).toBeVisible();
   await morning.click();
   await expect(morning).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Next: 2nd')).toBeVisible();
+  await expect(page.getByText('Next: 2nd', { exact: true })).toBeVisible();
 
   const third = page.getByRole('button', { name: 'Take vitamins, 3rd' });
   await third.click();
