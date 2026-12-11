@@ -99,6 +99,53 @@ describe('data document v3', () => {
       expect([path, names]).toEqual([path, expected.get(path)]);
   });
 
+  it('writes period weeks, anchor and reminder day last and only when set, and reads files with or without them', () => {
+    const data = deviceData();
+    data.habits.push(
+      {
+        ...data.habits[0]!,
+        id: uid(3),
+        frequency: 'weekly',
+        timesPerDay: 1,
+        routineId: null,
+        routinePosition: null,
+        periodWeeks: 3,
+        periodAnchor: '2026-09-28',
+        reminderDay: 7,
+      },
+      {
+        ...data.habits[0]!,
+        id: uid(4),
+        frequency: 'monthly',
+        timesPerDay: 1,
+        routineId: null,
+        routinePosition: null,
+        reminderDay: 31,
+      },
+    );
+    const written = JSON.parse(JSON.stringify(deviceDocument(data))) as {
+      habits: Record<string, unknown>[];
+    };
+
+    expect(written.habits.map((h) => Object.keys(h).slice(-3))).toEqual([
+      ['nextReminderUtc', 'offerNote', 'pillSlotText'],
+      ['nextReminderUtc', 'offerNote', 'pillSlotText'],
+      ['periodWeeks', 'periodAnchor', 'reminderDay'],
+      ['offerNote', 'pillSlotText', 'reminderDay'],
+    ]);
+    expect(written.habits[2]).toMatchObject({
+      periodWeeks: 3,
+      periodAnchor: '2026-09-28',
+      reminderDay: 7,
+    });
+    expect(readDocument(written).habits.map((h) => h.reminderDay ?? null)).toEqual([
+      null,
+      null,
+      7,
+      31,
+    ]);
+  });
+
   it.each<[string, (doc: Record<string, unknown>) => void, string]>([
     [
       'an unknown member',
@@ -116,6 +163,11 @@ describe('data document v3', () => {
       'logs[0].habitId',
     ],
     ['format version 2', (doc) => (doc['formatVersion'] = 2), 'formatVersion'],
+    [
+      'period weeks that are not a number',
+      (doc) => ((doc['habits'] as Record<string, unknown>[])[0]!['periodWeeks'] = '2'),
+      'habits[0].periodWeeks',
+    ],
   ])('refuses %s at its path', (_name, damage, path) => {
     const doc = golden('document-v3.json');
     damage(doc);

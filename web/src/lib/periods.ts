@@ -21,7 +21,7 @@ export interface Period {
 export const defaultWeeklyTarget = 3;
 
 /** Whether habits of `frequency` are done once per period instead of every scheduled day: weekly and monthly ones (Core `IsPeriodic`). */
-export function isPeriodic(frequency: Frequency): boolean {
+export function isPeriodic(frequency: Frequency | null): boolean {
   return frequency === 'weekly' || frequency === 'monthly';
 }
 

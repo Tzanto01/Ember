@@ -6,7 +6,7 @@ import { v2ToV3, withFreshIds } from '../document/v2';
 import { deviceDestination } from '../document/write';
 import { t } from '../i18n';
 import { compareIds } from '../ids';
-import { isValidTimeZone } from '../local-date';
+import { isValidTimeZone, startOfWeek, weekdayIndex } from '../local-date';
 import {
   builtinMoods,
   type MoodKey,
@@ -15,6 +15,7 @@ import {
   slipReasons,
   type TimeOfDay,
 } from '../models';
+import { defaultWeeklyTarget, isPeriodic } from '../periods';
 import { themes, type ThemeId } from '../theme';
 import {
   exportBackupFile,
@@ -156,7 +157,25 @@ function parse(text: string): ParsedBackup {
     if (kind !== 'build' && kind !== 'letGo') damaged();
     const frequency = parseFrequency(h.frequency) ?? damaged();
     const weeklyTarget: unknown = h.weeklyTarget ?? null;
-    const timesPerDay = int(h.timesPerDay, 1, frequency === 'weekly' ? 1 : limits.timesPerDay);
+    const sentWeeks: unknown = h.periodWeeks ?? null;
+    const periodWeeks =
+      sentWeeks === null
+        ? null
+        : frequency === 'weekly'
+          ? int(sentWeeks, 1, limits.periodWeeks)
+          : damaged();
+    const weeks = periodWeeks !== null && periodWeeks >= 2 ? periodWeeks : null;
+    const anchor = optionalDate(h.periodAnchor);
+    const sentReminderDay: unknown = h.reminderDay ?? null;
+    const reminderDay =
+      sentReminderDay === null
+        ? null
+        : frequency === 'weekly'
+          ? int(sentReminderDay, 1, 7)
+          : frequency === 'monthly'
+            ? int(sentReminderDay, 1, 31)
+            : damaged();
+    const timesPerDay = int(h.timesPerDay, 1, isPeriodic(frequency) ? 1 : limits.timesPerDay);
     const createdAt: unknown = h.createdAt;
     if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt))) damaged();
     const pausedFrom = optionalDate(h.pausedFrom);
@@ -193,11 +212,13 @@ function parse(text: string): ParsedBackup {
       name: validName(h.name, limits.habitName) ?? damaged(),
       frequency,
       weeklyTarget:
-        frequency === 'weekly'
+        frequency === 'weekly' && weeks === null
           ? weeklyTarget === null
-            ? 3
+            ? defaultWeeklyTarget
             : int(weeklyTarget, 1, limits.weeklyTarget)
           : null,
+      ...(weeks !== null ? { periodWeeks: weeks } : {}),
+      ...(reminderDay !== null ? { reminderDay } : {}),
       days: frequency === 'weekdays' ? (parseWeekdays(h.days) ?? damaged()) : null,
       timesPerDay,
       timerMinutes: timerMinutes === null ? null : int(timerMinutes, 1, limits.timerMinutes),
@@ -216,7 +237,12 @@ function parse(text: string): ParsedBackup {
       routinePosition: position === null ? null : int(position, 0, Number.MAX_SAFE_INTEGER),
       offerNote,
     };
-    if (frequency !== 'weekly' && weeklyTarget !== null) damaged();
+    if ((frequency !== 'weekly' || weeks !== null) && weeklyTarget !== null) damaged();
+    if (weeks !== null)
+      habit.periodAnchor =
+        anchor && weekdayIndex(anchor) === 0
+          ? anchor
+          : startOfWeek(habitStartDate(habit, timezone));
     if (kind === 'letGo') {
       if (
         frequency !== 'daily' ||

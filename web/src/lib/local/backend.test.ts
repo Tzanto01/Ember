@@ -220,6 +220,84 @@ describe('LocalBackend through ApiClient', () => {
     ]);
   });
 
+  describe('every few weeks and monthly habits', () => {
+    const stored = async (n: number) => {
+      const h = (await store.load())!.habits.find((x) => x.id === uid(n))!;
+      return { weeklyTarget: h.weeklyTarget, periodWeeks: h.periodWeeks ?? null, periodAnchor: h.periodAnchor ?? null, reminderDay: h.reminderDay ?? null };
+    };
+
+    it('creates them like the server: once per period, anchored on the Monday of the start week, with their reminder day', async () => {
+      await store.replace(seed());
+
+      const monthly = await api.createHabit({ id: uid(1), name: 'Haircut', frequency: 'monthly', reminderDay: 31 });
+      const biweekly = await api.createHabit({ id: uid(2), name: 'Sheets', frequency: 'weekly', periodWeeks: 2, reminderDay: 3 });
+      const weekly = await api.createHabit({ id: uid(3), name: 'Swim', frequency: 'weekly', periodWeeks: 1 });
+
+      expect([monthly, biweekly, weekly].map((h) => [h.frequency, h.periodWeeks, h.weeklyTarget, h.reminderDay])).toEqual([
+        ['monthly', null, null, 31],
+        ['weekly', 2, null, 3],
+        ['weekly', 1, 3, null],
+      ]);
+      expect(monthly.stats).toMatchObject({ streak: null, week: null, period: { from: '2026-11-01', to: '2026-11-30', done: 0, target: 1 } });
+      expect(biweekly.stats.period).toEqual({ from: '2026-10-26', to: '2026-11-08', done: 0, target: 1 });
+      expect(weekly.stats).toMatchObject({ week: { done: 0, target: 3 }, period: { from: '2026-10-26', to: '2026-11-01', done: 0, target: 3 } });
+      expect(await stored(2)).toEqual({ weeklyTarget: null, periodWeeks: 2, periodAnchor: '2026-10-26', reminderDay: 3 });
+      expect(await stored(3)).toEqual({ weeklyTarget: 3, periodWeeks: null, periodAnchor: null, reminderDay: null });
+    });
+
+    it('refuses what the server refuses, naming the field with its message', async () => {
+      await store.replace(seed());
+      const errors = async (body: Parameters<typeof api.createHabit>[0]) =>
+        (await rejection(api.createHabit({ name: 'A', ...body }))).problem?.errors;
+
+      expect(await errors({ frequency: 'weekly', periodWeeks: 2, weeklyTarget: 3 })).toEqual({ weeklyTarget: ['Only for weekly habits due every week.'] });
+      expect(await errors({ frequency: 'monthly', weeklyTarget: 1 })).toEqual({ weeklyTarget: ['Only for weekly habits.'] });
+      expect(await errors({ frequency: 'monthly', periodWeeks: 2 })).toEqual({ periodWeeks: ['Only for weekly habits.'] });
+      expect(await errors({ frequency: 'weekly', periodWeeks: 5 })).toEqual({ periodWeeks: ['Must be between 1 and 4.'] });
+      expect(await errors({ frequency: 'daily', reminderDay: 1 })).toEqual({ reminderDay: ['Only for weekly and monthly habits.'] });
+      expect(await errors({ frequency: 'weekly', reminderDay: 8 })).toEqual({ reminderDay: ['Must be between 1 and 7.'] });
+      expect(await errors({ frequency: 'monthly', reminderDay: 32 })).toEqual({ reminderDay: ['Must be between 1 and 31.'] });
+      expect(await errors({ frequency: 'monthly', timesPerDay: 2 })).toEqual({ timesPerDay: ['Always 1 for weekly and monthly habits.'] });
+      expect(await errors({ frequency: 'yearly' as never })).toEqual({ frequency: ['Must be daily, weekly, weekdays or monthly.'] });
+    });
+
+    it('changes the schedule like the server: the anchor restarts only on a new number of weeks, the reminder day stays within its frequency', async () => {
+      await store.replace(
+        seed([
+          localHabit(1, { frequency: 'weekly', weeklyTarget: 3 }),
+          localHabit(2, { frequency: 'weekly', weeklyTarget: null, periodWeeks: 2, periodAnchor: '2026-10-12', reminderDay: 3 }),
+        ]),
+      );
+
+      await api.updateHabit(uid(1), { periodWeeks: 2 });
+      expect(await stored(1)).toEqual({ weeklyTarget: null, periodWeeks: 2, periodAnchor: '2026-10-26', reminderDay: null });
+
+      await api.updateHabit(uid(2), { name: 'Sheets' });
+      await api.updateHabit(uid(2), { reminderDay: 5 });
+      expect(await stored(2)).toEqual({ weeklyTarget: null, periodWeeks: 2, periodAnchor: '2026-10-12', reminderDay: 5 });
+
+      expect((await api.updateHabit(uid(2), { periodWeeks: 3 })).stats.period).toEqual({ from: '2026-10-26', to: '2026-11-15', done: 0, target: 1 });
+      expect(await stored(2)).toEqual({ weeklyTarget: null, periodWeeks: 3, periodAnchor: '2026-10-26', reminderDay: 5 });
+
+      await api.updateHabit(uid(2), { frequency: 'monthly' });
+      expect(await stored(2)).toEqual({ weeklyTarget: null, periodWeeks: null, periodAnchor: null, reminderDay: null });
+
+      const back = await api.updateHabit(uid(2), { frequency: 'weekly' });
+      expect([back.periodWeeks, back.weeklyTarget]).toEqual([1, 3]);
+    });
+
+    it('clears the reminder day with clearReminderDay or clearReminder, never together with a new one', async () => {
+      await store.replace(seed([localHabit(1, { frequency: 'monthly', reminderDay: 10, reminderTime: '09:00', reminderTimes: ['09:00'] })]));
+
+      expect((await api.updateHabit(uid(1), { clearReminderDay: true })).reminderDay).toBeNull();
+      await api.updateHabit(uid(1), { reminderDay: 10 });
+      expect((await api.updateHabit(uid(1), { clearReminder: true })).reminderDay).toBeNull();
+      expect((await rejection(api.updateHabit(uid(1), { reminderDay: 10, clearReminderDay: true }))).problem?.errors).toEqual({
+        reminderDay: ["Can't be combined with clearReminderDay."],
+      });
+    });
+  });
+
   it('keeps several reminder times sorted on the device, the earliest when timesPerDay drops, and refuses too many', async () => {
     connect(true);
     await store.replace(seed([]));
