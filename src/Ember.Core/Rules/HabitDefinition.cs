@@ -12,12 +12,14 @@ namespace Ember.Core.Rules;
 /// <param name="PeriodWeeks">Weeks per period of a weekly habit; null or 1 for every week.</param>
 /// <param name="PeriodAnchor">The Monday an every-few-weeks habit counts its periods from, as an import carries it; null lets the
 /// creator derive it from the start day.</param>
+/// <param name="StartedOn">The day the habit counts from (<see cref="Habit.StartedOn"/>); null for its creation day. The creator checks it
+/// (<see cref="HabitValidation.ValidateStartDate"/>).</param>
 public sealed record HabitDefinition(
     string Name, HabitKind Kind = HabitKind.Build, FrequencyType Frequency = FrequencyType.Daily, int? WeeklyTarget = null,
     ScheduleDays? Days = null, int TimesPerDay = 1, TimeOnly? ReminderTime = null, IReadOnlyCollection<TimeOnly>? ReminderTimes = null,
     int? TimerMinutes = null, HabitPicture? Picture = null, int? PortionAmount = null, PortionUnit? PortionUnit = null,
     IReadOnlyCollection<PillSlot?>? PillSlots = null, Guid? Id = null, int? PeriodWeeks = null, int? ReminderDay = null,
-    DateOnly? PeriodAnchor = null)
+    DateOnly? PeriodAnchor = null, DateOnly? StartedOn = null)
 {
     /// <summary>The picture and portion stored: <see cref="PictureRules.Apply"/> on a new habit, so a picture without a portion gets its default.</summary>
     public HabitPictureState PictureState => PictureRules.Apply(default, Picture, PortionAmount, PortionUnit);
@@ -62,6 +64,7 @@ public sealed record HabitDefinition(
             PortionAmount = portionAmount,
             PortionUnit = portionUnit,
             PillSlots = pillSlots,
+            StartedOn = StartedOn,
         };
     }
 }

@@ -386,6 +386,9 @@ namespace Ember.Core.Data.Migrations
                     b.Property<DateTime?>("SecondReminderUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("StartedOn")
+                        .HasColumnType("date");
+
                     b.Property<int?>("TimerMinutes")
                         .HasColumnType("integer");
 

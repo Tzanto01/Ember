@@ -49,6 +49,12 @@ public partial class HabitService
         IReadOnlyCollection<string>? reminderExclusions, bool pictureOfferAnswered, bool offerNote, JournalCipher? pillSlotText = null)
     {
         ThrowIfInvalid(HabitValidation.Check(definition));
+        if (definition.StartedOn is not null)
+        {
+            var errors = new Dictionary<string, string[]>();
+            HabitValidation.ValidateStartDate(definition.StartedOn, definition.Kind, await _settings.GetLocalTodayAsync(userId), errors);
+            ThrowIfInvalid(errors);
+        }
         if (pillSlotText is not null)
             ThrowIfSealedTextInvalid(definition.PictureState.Picture, definition.PillSlotWrite.Slots, nameof(pillSlotText));
         if (!await _consent.HasHealthDataConsentAsync(userId))
@@ -66,6 +72,7 @@ public partial class HabitService
         habit.ReminderExclusions = reminderExclusions?.Distinct().ToList() ?? [];
         habit.CreatedAt = _time.GetUtcNow().UtcDateTime;
         var tz = await _settings.GetTimeZoneAsync(userId);
+        if (habit.StartedOn == HabitRules.CreationDay(habit.CreatedAt, tz)) habit.StartedOn = null;
         if (habit.PeriodWeeks is not null) habit.PeriodAnchor ??= HabitRules.WeekStart(HabitRules.StartDate(habit, tz));
         habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, tz, _time.GetUtcNow().UtcDateTime);
         _db.Habits.Add(habit);
@@ -341,14 +348,58 @@ public partial class HabitService
             .Select(m => m.Date)
             .ToListAsync()).ToHashSet();
 
-    /// <summary>The local start day (<see cref="HabitRules.StartDate"/>) of the user's oldest habit, or null when they have none. Loads no logs.</summary>
-    public async Task<DateOnly?> GetEarliestHabitStartAsync(Guid userId)
+    /// <summary>The earliest local start day (<see cref="HabitRules.StartDate"/>) of the user's habits, or null when they have none. Loads no logs.</summary>
+    public Task<DateOnly?> GetEarliestHabitStartAsync(Guid userId) => EarliestStartAsync(userId, null);
+
+    private async Task<DateOnly?> EarliestStartAsync(Guid userId, Guid? except)
     {
-        var oldest = await _db.Habits
-            .Where(h => h.UserId == userId)
-            .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)
-            .FirstOrDefaultAsync();
-        return oldest is null ? (DateOnly?)null : HabitRules.StartDate(oldest, await _settings.GetTimeZoneAsync(userId));
+        var starts = await _db.Habits
+            .Where(h => h.UserId == userId && h.Id != except)
+            .Select(h => new { h.CreatedAt, h.StartedOn })
+            .ToListAsync();
+        if (starts.Count == 0) return null;
+        var tz = await _settings.GetTimeZoneAsync(userId);
+        return starts.Min(h => h.StartedOn ?? HabitRules.CreationDay(h.CreatedAt, tz));
+    }
+
+    /// <summary>
+    /// Sets the local day the build habit counts from (<see cref="Habit.StartedOn"/>; the habit's creation day is stored as null) to
+    /// <paramref name="date"/>, between <see cref="Limits.EarliestDate"/> and the user's local today. Moving it later is refused
+    /// (<see cref="StartDateResult.AfterFirstEntry"/>, with that day) when an entry would then lie before the start: a check-in, slip, made-it
+    /// day or note of the habit, or a low day or day note of the account that no other habit's start covers. The habit's row is locked
+    /// meanwhile, so an entry being written is seen. A period anchor stays.
+    /// </summary>
+    public async Task<(StartDateResult Result, DateOnly? FirstEntry)> SetStartDateAsync(Guid userId, Guid habitId, DateOnly date)
+    {
+        var habit = await _db.Habits.FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
+        if (habit is null) return (StartDateResult.NotFound, null);
+        if (habit.Kind == HabitKind.LetGo) return (StartDateResult.LetGoHabit, null);
+        if (date > await _settings.GetLocalTodayAsync(userId)) return (StartDateResult.InFuture, null);
+        if (date < Limits.EarliestDate) return (StartDateResult.BeforeEarliestDate, null);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        await LockRowAsync(habit);
+        var firstEntry = new[]
+        {
+            await _db.HabitLogs.Where(l => l.HabitId == habitId).MinAsync(l => (DateOnly?)l.Date),
+            await _db.HabitSlips.Where(s => s.HabitId == habitId).MinAsync(s => (DateOnly?)s.Date),
+            await _db.MadeItDays.Where(m => m.HabitId == habitId).MinAsync(m => (DateOnly?)m.Date),
+            await _db.HabitNotes.Where(n => n.HabitId == habitId).MinAsync(n => (DateOnly?)n.Date),
+        }.Min();
+        if (firstEntry < date) return (StartDateResult.AfterFirstEntry, firstEntry);
+
+        var accountDay = new[]
+        {
+            await _db.DayMarks.Where(m => m.UserId == userId).MinAsync(m => (DateOnly?)m.Date),
+            await _db.DayNotes.Where(n => n.UserId == userId).MinAsync(n => (DateOnly?)n.Date),
+        }.Min();
+        var otherStart = await EarliestStartAsync(userId, habitId);
+        if (accountDay < date && accountDay < (otherStart ?? DateOnly.MaxValue)) return (StartDateResult.AfterFirstEntry, accountDay);
+
+        habit.StartedOn = date == HabitRules.CreationDay(habit.CreatedAt, await _settings.GetTimeZoneAsync(userId)) ? null : date;
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return (StartDateResult.Saved, null);
     }
 
     /// <summary>
@@ -572,7 +623,15 @@ public partial class HabitService
     /// </summary>
     private async Task LockAndReloadAsync(Habit habit)
     {
-        if (habit.Picture != HabitPicture.Pills) return;
+        if (habit.Picture == HabitPicture.Pills) await LockRowAsync(habit);
+    }
+
+    /// <summary>
+    /// Locks the habit's row until the caller's transaction ends and reloads it. A check-in or other entry being written holds a share
+    /// lock on the row through its foreign key, so this waits for it and the caller then sees it.
+    /// </summary>
+    private async Task LockRowAsync(Habit habit)
+    {
         await _db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Habits" WHERE "Id" = {habit.Id} FOR UPDATE""");
         await _db.Entry(habit).ReloadAsync();
     }

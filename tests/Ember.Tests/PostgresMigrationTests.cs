@@ -690,6 +690,44 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task HabitStartedOnMigration_LeavesExistingHabitsOnTheirCreationDay_StoresAStartDay_AndGoesBackDown()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        const string previous = "20261211200000_AddHabitPeriods";
+        Task<List<int>> StartedOnColumnsAsync() => db.Database.SqlQueryRaw<int>(
+            "SELECT count(*)::int AS \"Value\" FROM information_schema.columns WHERE table_name = 'Habits' AND column_name = 'StartedOn'").ToListAsync();
+
+        await migrator.MigrateAsync();
+        db.Users.Add(new User { Id = userId });
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync(previous);
+        (await StartedOnColumnsAsync()).Should().Equal(0);
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO \"Habits\" (\"Id\", \"UserId\", \"Name\", \"FrequencyType\", \"Kind\", \"TimesPerDay\", \"RoutinePosition\", \"CreatedAt\", " +
+            "\"ReminderTimes\", \"ReminderExclusions\") VALUES ({0}, {1}, 'Swim', 0, 0, 1, 0, '2027-01-05T12:00:00Z', '{{}}', '{{}}')", TestIds.Habit(1), userId);
+        await migrator.MigrateAsync();
+        db.ChangeTracker.Clear();
+
+        var swim = await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Swim");
+        swim.StartedOn.Should().BeNull();
+        HabitRules.StartDate(swim, TimeZoneInfo.Utc).Should().Be(new DateOnly(2027, 1, 5));
+
+        db.Habits.Add(new Habit { UserId = userId, Name = "Hike", StartedOn = new DateOnly(2026, 12, 1) });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        (await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Hike")).StartedOn.Should().Be(new DateOnly(2026, 12, 1));
+
+        await migrator.MigrateAsync(previous);
+
+        (await StartedOnColumnsAsync()).Should().Equal(0);
+        (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM \"Habits\"").ToListAsync()).Should().Equal(2);
+    }
+
+    [DockerFact]
     public async Task HabitLogSlotMaskMigration_TicksTheFirstSlotsOfEveryExistingCount_AndTheRunbookSqlThenChangesNothing()
     {
         var connectionString = await postgres.CreateDatabaseAsync();
