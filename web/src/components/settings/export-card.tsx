@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BusyButton } from '@/components/auth/busy-button';
+import { BusyButton, TapLink } from '@/components/auth/busy-button';
 import { SettingsCard } from '@/components/settings/settings-card';
 import { useSettingsStatus } from '@/components/settings/settings-status';
 import { Button } from '@/components/ui/button';
@@ -56,6 +56,9 @@ export function ExportCard({ title }: { title: string }) {
           ))
         )}
       </div>
+      <p>
+        {t('export.pdfIntro')} <TapLink to="/history/export">{t('pdfExport.open')}</TapLink>
+      </p>
       {outcome('export')}
     </SettingsCard>
   );

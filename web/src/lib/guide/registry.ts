@@ -50,6 +50,7 @@ const timeZones = 'src/Ember.Core/Rules/TimeZones.cs';
 export type GuideScreen =
   | 'today'
   | 'history'
+  | 'pdfExport'
   | 'habit'
   | 'routines'
   | 'settings'
@@ -157,6 +158,31 @@ export const guides: Record<GuideScreen, Guide> = {
         answerKey: 'guide.history.year.a',
         target: 'history-views',
         covers: ['web/src/pages/year.tsx', 'web/src/components/history/view-switch.tsx'],
+      },
+    ],
+  },
+  pdfExport: {
+    nameKey: 'title.pdfExport',
+    ledeKey: 'guide.pdfExport.lede',
+    entries: [
+      {
+        id: 'pdf-export-make',
+        questionKey: 'guide.pdfExport.make.q',
+        answerKey: 'guide.pdfExport.make.a',
+        target: 'pdf-form',
+        covers: ['web/src/pages/pdf-export.tsx', 'web/src/lib/native/print-page.ts'],
+      },
+      {
+        id: 'pdf-export-counts',
+        questionKey: 'guide.pdfExport.counts.q',
+        answerKey: 'guide.pdfExport.counts.a',
+        covers: ['web/src/lib/pdf-export/build.ts', rules],
+      },
+      {
+        id: 'pdf-export-includes',
+        questionKey: 'guide.pdfExport.includes.q',
+        answerKey: 'guide.pdfExport.includes.a',
+        covers: ['web/src/components/pdf-export/report.tsx', 'web/src/lib/pdf-export/load.ts'],
       },
     ],
   },
@@ -584,7 +610,8 @@ export const guides: Record<GuideScreen, Guide> = {
 };
 
 /**
- * The app routes with a guide, in match order. A route not listed here, like `/history/year`, gets none. Every
+ * The app routes with a guide, in match order (`/history/export` before `/history/:habitId`, which would take it for a
+ * habit). A route not listed here, like `/history/year`, gets none. Every
  * Settings group page has its own guide; the Settings overview guide is for the group list at `/settings`, which only
  * phones show (wider screens open the first group). The older `/settings/feedback` gets none; it moves on to
  * `/settings/support`.
@@ -593,6 +620,7 @@ export const guideRoutes: { path: string; screen: GuideScreen | null }[] = [
   { path: '/today', screen: 'today' },
   { path: '/history', screen: 'history' },
   { path: '/history/year', screen: null },
+  { path: '/history/export', screen: 'pdfExport' },
   { path: '/history/:habitId', screen: 'history' },
   { path: '/habits/new', screen: 'habit' },
   { path: '/habits/:id/edit', screen: 'habit' },
