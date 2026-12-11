@@ -12,7 +12,7 @@ import {
 } from './support/accounts';
 import { enableRememberedJournal } from './support/extras';
 import { findOutboxLink } from './support/outbox';
-import { openSettingsGroup, saveTodayNote, signOut } from './support/security';
+import { finishRecoveryStep, openSettingsGroup, saveTodayNote, signOut } from './support/security';
 
 test('password reset: new password signs in, old one fails', async ({ page }) => {
   const email = await createWebUser(page);
@@ -166,15 +166,16 @@ test('no-account mode moves its journal into a new account as a private journal 
   await page.getByRole('checkbox', { name: "I'm at least 16" }).check();
   await page.getByRole('button', { name: 'I agree' }).click();
   await expect(page).toHaveURL(/\/keep-data/);
-  await page.getByLabel('Keep my journal private (end-to-end encrypted)').check();
-  await page.getByLabel('Journal passphrase', { exact: true }).fill('synthetic harbour lantern');
+  await page.getByLabel('Turn on Private mode (recommended)').check();
+  await page.getByLabel('Also use a passphrase').check();
+  await page.getByLabel('Passphrase', { exact: true }).fill('synthetic harbour lantern');
   await page.getByLabel('Type it again').fill('synthetic harbour lantern');
   await page.getByLabel('Your login password').fill(SECRET);
   await page.getByLabel('Remember on this device').check();
   await page.getByRole('button', { name: 'Move my data' }).click();
   await expect(page.getByRole('heading', { name: 'Your data is in your account' })).toBeVisible();
-  await page.getByLabel("I've saved my recovery code").check();
-  await page.getByRole('button', { name: 'Finish' }).click();
+  await finishRecoveryStep(page);
+  await expect(page).toHaveURL(/\/today$/);
   await expect(page).toHaveURL(/\/today$/);
 
   await expect(page.getByLabel('A few words')).toHaveValue(note);

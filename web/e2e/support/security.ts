@@ -6,7 +6,7 @@ export function newPassphrase(): string {
 }
 
 export function journalSection(page: Page) {
-  return page.getByRole('region', { name: 'Private journal' });
+  return page.getByRole('region', { name: 'Private mode' });
 }
 
 export function twoFactorSection(page: Page) {
@@ -23,20 +23,34 @@ export async function fillNewPassphrase(
   await scope.getByLabel('Type it again').fill(passphrase);
 }
 
-/** Turns the private journal on from Settings; returns the one-time recovery code. */
-export async function enableJournal(page: Page, passphrase: string): Promise<string> {
-  await page.goto('/settings/journal');
-  const section = journalSection(page);
-  await fillNewPassphrase(section, 'Journal passphrase', passphrase);
-  await section.getByLabel('Your login password').fill(SECRET);
-  await section.getByRole('button', { name: 'Turn on the private journal' }).click();
-  const code = section.locator('code');
+/** Reads the shown recovery code, types back the two groups it asks for and finishes; returns the code. */
+export async function finishRecoveryStep(scope: Page | ReturnType<typeof journalSection>): Promise<string> {
+  const code = scope.locator('code');
   await expect(code).toBeVisible();
   const recoveryCode = ((await code.textContent()) ?? '').replace(/\s/g, '');
   expect(recoveryCode).not.toBe('');
-  await section.getByLabel("I've saved my recovery code").check();
-  await section.getByRole('button', { name: 'Finish' }).click();
-  await expect(section.getByRole('status').filter({ hasText: 'Your private journal is ready.' })).toBeVisible();
+  const groups = recoveryCode.match(/.{4}/g) ?? [];
+  const asked = scope.getByLabel(/^Group \d$/);
+  await expect(asked).toHaveCount(2);
+  for (const input of await asked.all()) {
+    const label = await input.evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? '');
+    await input.fill(groups[Number(/\d/.exec(label)?.[0]) - 1] ?? '');
+  }
+  await scope.getByRole('button', { name: 'Finish' }).click();
+  return recoveryCode;
+}
+
+/** Turns Private mode on from Settings, with a passphrase and without staying unlocked; returns the recovery code. */
+export async function enableJournal(page: Page, passphrase: string): Promise<string> {
+  await page.goto('/settings/journal');
+  const section = journalSection(page);
+  await section.getByLabel('Also use a passphrase').check();
+  await fillNewPassphrase(section, 'Passphrase', passphrase);
+  await section.getByLabel('Your login password').fill(SECRET);
+  await section.getByLabel('Remember on this device').uncheck();
+  await section.getByRole('button', { name: 'Turn on Private mode' }).click();
+  const recoveryCode = await finishRecoveryStep(section);
+  await expect(section.getByRole('status').filter({ hasText: 'Private mode is ready.' })).toBeVisible();
   return recoveryCode;
 }
 

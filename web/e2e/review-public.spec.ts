@@ -501,12 +501,13 @@ for (const { code, locale, strings } of languages) {
       const keepPrivate = page.getByLabel(tr('keepData.private.label'));
       if (await keepPrivate.isVisible()) {
         await keepPrivate.check();
+        await page.getByLabel(tr('journalSettings.passphrase.optionalLabel')).check();
         await expect(
-          page.getByLabel(tr('keepData.passphrase.label'), { exact: true }),
+          page.getByLabel(tr('journalSettings.passphrase.label'), { exact: true }),
         ).toBeVisible();
-        await capture(page, '/keep-data', 'private journal chosen', code, found);
+        await capture(page, '/keep-data', 'private mode chosen', code, found);
         await page.getByRole('button', { name: tr('keepData.move') }).click();
-        await expect(page.getByText(tr('keepData.passphrase.required'))).toBeVisible();
+        await expect(page.getByText(tr('journalSettings.passphrase.empty'))).toBeVisible();
         await capture(page, '/keep-data', 'passphrase missing', code, found);
       }
       expect(reviewVerdict(found)).toEqual([]);
