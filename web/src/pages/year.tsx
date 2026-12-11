@@ -238,13 +238,13 @@ export default function YearPage() {
                   <h2 id={`${detailId}-heading`}>
                     {habit && (
                       <>
-                        <span className="block text-[0.875rem] font-medium text-muted-foreground [overflow-wrap:anywhere]">
+                        <span className="block text-[0.875rem] font-medium leading-snug text-muted-foreground [overflow-wrap:anywhere]">
                           {habit.name}
                           <span className="sr-only">,</span>
                         </span>{' '}
                       </>
                     )}
-                    <span className="block text-[1.375rem]">{formatDate(selected, longDate)}</span>
+                    <span className="block text-[1.375rem] leading-snug">{formatDate(selected, longDate)}</span>
                   </h2>
                   <Button variant="ghost" size="icon" aria-label={t('year.closeDay')} onClick={closeDay}>
                     <X aria-hidden />

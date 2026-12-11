@@ -39,6 +39,9 @@ export async function editDay(page: Page, date: string, action: DayAction, state
     await dayButton(page, date).click();
   }
   await expect(dayButton(page, date)).toHaveAttribute('aria-expanded', 'true');
-  await page.locator('#day-panel').getByRole('button', { name: action, exact: true }).click();
+  const panel = page.locator('#day-panel');
+  const wasDone = (await dayButton(page, date).getAttribute('data-state')) === 'done';
+  await panel.getByRole('button', { name: action, exact: true }).click();
+  if (action === 'Not done' && wasDone) await panel.getByRole('button', { name: 'Mark not done', exact: true }).click();
   await expect(dayButton(page, date)).toHaveAttribute('data-state', state);
 }

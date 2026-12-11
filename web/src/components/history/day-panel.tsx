@@ -46,11 +46,11 @@ export function DayPanelHeading({
 }) {
   return (
     <h3 id="day-panel-heading" ref={ref} tabIndex={-1} className="focus:outline-none">
-      <span className="block text-[0.875rem] font-medium text-muted-foreground [overflow-wrap:anywhere]">
+      <span className="block text-[0.875rem] font-medium leading-snug text-muted-foreground [overflow-wrap:anywhere]">
         {habitName}
         <span className="sr-only">,</span>
       </span>{' '}
-      <span className="block text-[1.125rem]">{formatDate(date, longDate)}</span>
+      <span className="block text-[1.125rem] leading-snug">{formatDate(date, longDate)}</span>
     </h3>
   );
 }
