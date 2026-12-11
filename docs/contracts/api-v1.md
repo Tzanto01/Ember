@@ -1,4 +1,6 @@
-# Ember API contract v1.39
+# Ember API contract v1.40
+
+v1.40 (2026-12-11, Nico on the note offer: he wants to choose which habits get it): each habit has its own note offer switch (`offerNote`, default on), in the API, the no-account mode, export and import. The account's `offerHabitNote` stays the master switch. Additive; older apps ignore the new key. Deploy the server before an app that writes it: an older server refuses a data document that carries it. See "Per-habit note offer v1.40".
 
 v1.39 (2026-12-10, Nico on the pill box: "Honestly, separate time per slot, now. We still bring this into beta 7."): each pill slot has its own optional reminder time (`pillSlots[i].time`, `HH:mm` or null). For a pills habit the slot times are the reminder schedule and `reminderTimes` is derived from them. A `PATCH` whose slots carry no `time` key (older apps, the Discord bot) keeps each slot's time; a create or import whose slots carry no non-null `time` gets its `reminderTimes` on the slots from the top. Additive; older apps ignore the new key. See "Slot times (v1.2)" in `habit-visuals-v1.md`.
 
@@ -992,3 +994,14 @@ Plan: `docs/architecture/step-4-data-document-v3.md`. Replaces "Export format v2
 - **Legacy ids (accepted risk):** import takes the UUIDv8 ids of records from before v1.34 so that re-importing an old export works, so the foreign-id 409 tells whether legacy record #n exists in some account; that reveals only existence, as the sequential int ids did before, and nothing about whose it is.
 - **v2 sunset:** the server reads no v2 file from v1.35 on. Apps keep reading v2 backup files (and turn them into v3) until the sunset, proposed for 12 months after the public release (open for Nico).
 - **Merge:** `GET /api/account/merge` gains `keptNoteDates: string[]` (ISO dates, in order): the days on which the Discord account's day or habit note would not be joined into the signed-in account's note, because one of them is encrypted or the joined text would be too long, so the signed-in account's note stays. Shown before confirming. Plain notes on the same day are joined, the signed-in account's first. `POST /api/account/merge` stays 204, and a document the merge can't apply keeps the existing 409 `conflict` ("This Discord account can no longer be merged into yours.").
+
+## Per-habit note offer v1.40
+
+- `Habit.OfferNote` (`bool`, not null, default true): whether a check-in that finishes this habit's day offers a short note. The sheet opens only when the account's `offerHabitNote` (the master switch in Settings, "Offer a note after check-in") is on and the habit's `offerNote` is on. Master off means no offer for any habit, whatever their own switch says; turning it back on brings back the offer for every habit still on. Let-go habits carry the field too, but nothing offers them a note.
+- `Habit` gains `offerNote: boolean`, after `pillSlots`.
+- `POST /api/habits` accepts optional `offerNote` (missing or null: true). `PATCH /api/habits/{id}` accepts `offerNote` (missing or null: unchanged). No consent is needed, as for the timer. Old clients never send it, so their edits keep it. Not a boolean → 400 like any field of the wrong type.
+- Today: after the check-in the sheet shows "Not for this habit" next to "Not now"; it sends `PATCH { offerNote: false }` for that habit and says where to turn it back on. It replaces "Don't ask again"; turning all offers off is the master switch in Settings. The habit form has the switch "Ask for a note after check-in" for build habits.
+- Data document v3: `habits[].offerNote` (boolean), the last member of a habit record; CSV `offer_note`, the last column of `habit` rows. Import reads it optionally (missing: true), so v3 files from before v1.40 still import, and checks it like the other members of a habit the account already holds. Account merge moves habits with it. The Discord export carries it as well.
+- No-account mode stores the same field (missing reads as true), its backups carry it, older backups restore with it on, and moving device data into an account sends it.
+- Migration `AddHabitOfferNote`: `Habits.OfferNote boolean NOT NULL DEFAULT true`, so every existing habit keeps the offer. The EF model sets the same default with a `true` sentinel, so a new habit created with the offer off stores false.
+- Never read by the bot, any notification, the widget or the weekly summary.
