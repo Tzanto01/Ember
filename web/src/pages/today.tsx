@@ -49,7 +49,7 @@ import {
   type Routine,
 } from '@/lib/models';
 import { ApiError, asApiError, problemToMessage, unreachableKind } from '@/lib/problem';
-import { routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
+import { habitQueryKey, routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { loadFreshMe } from '@/components/today/fresh-me';
 import { api, auth, deviceSync } from '@/lib/services';
 import { useStore } from '@/lib/store';
@@ -917,6 +917,7 @@ export default function TodayPage() {
               }
               onOfferOff={(updated) => {
                 if (!isLetGo(updated)) updateHabit(updated.id, () => updated);
+                queryClient.setQueryData(habitQueryKey(updated.id), updated);
                 dropPendingNote(updated.id);
                 setOfferOffFor(updated.name);
                 setAnnouncement(t('habitNote.habitOffersOff', { name: updated.name }));

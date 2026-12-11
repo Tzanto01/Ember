@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnyHabit, Habit, Me, ReminderDestination, Routine, WeeklyStats } from '@/lib/models';
 import type { Fireside } from '@/lib/fireside';
 import { findGuideTarget } from '@/lib/guide/highlight';
-import { type TodayData, todayKey } from '@/lib/query-keys';
+import { habitQueryKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { auth, backup, deviceSync, localMode } from '@/lib/services';
 import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import TodayPage from './today';
@@ -1561,9 +1561,9 @@ describe('TodayPage habit notes', () => {
 
   describe('"Not for this habit" on the note offer', () => {
     const read: Habit = { ...habit, id: uid(2), name: 'Read' };
-    const offerAfterWalk = async () => {
+    const offerAfterWalk = async (client?: QueryClient) => {
       auth.setMe({ ...me, offerHabitNote: true });
-      renderToday();
+      renderToday('/today', client);
       await answerLoad(f, [habit, read], { account: { offerHabitNote: true } });
       await userEvent.click(await checkButton());
       (await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(200, doneHabit);
@@ -1594,6 +1594,19 @@ describe('TodayPage habit notes', () => {
       });
       expect(await screen.findByRole('dialog', { name: 'Read' })).toBeInTheDocument();
       expect(screen.queryByText(confirmation)).toBeNull();
+    });
+
+    it("hands the habit's edit screen the offer as turned off, so a later save there doesn't turn it back on", async () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      client.setQueryData(habitQueryKey(uid(1)), habit);
+      const dialog = await offerAfterWalk(client);
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Not for this habit' }));
+      (await f.next('PATCH', `/api/habits/${uid(1)}`)).respond(200, { ...doneHabit, offerNote: false });
+
+      await waitFor(() =>
+        expect(client.getQueryData<Habit>(habitQueryKey(uid(1)))?.offerNote).toBe(false),
+      );
     });
 
     it('keeps the sheet open and the offer on when turning it off fails', async () => {
