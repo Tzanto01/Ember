@@ -302,7 +302,7 @@ Findings for the system draft. None is fixed in this slice.
 - Type: no scale token; 219 arbitrary sizes (1.5).
 - Hover and tint percentages: `color-mix` with ad hoc amounts (8%, 14%, 22%, 30%, 35%) in about 20 components (1.3).
 - Shadows: `shadow-md` on the update toast (`web/src/components/update-toast.tsx:40,48`) and `shadow-sm` in the feedback form (`web/src/components/settings/feedback-form.tsx:306`) use Tailwind defaults instead of `--shadow-card`; Today's moving toast has its own `shadow-[0_10px_28px_...]` (`web/src/pages/today.tsx:432`).
-- Radii: `rounded-[4px]`, `[6px]`, `[8px]` on heatmap cells (`web/src/components/year/year-heatmap.tsx:21,208`), `rounded-[1.75rem]` on the landing screenshot (`web/src/pages/landing.tsx:116`), `rounded-t-2xl` on sheets, and `min(var(--radius-sm), 6px)` on the checkbox (`web/src/components/ui/checkbox.tsx:11`).
+- Radii: `rounded-[3px]` on the month picker's mini days (`web/src/components/day-cell.tsx`), `rounded-[1.75rem]` on the landing screenshot (`web/src/pages/landing.tsx:116`), `rounded-t-2xl` on sheets, and `min(var(--radius-sm), 6px)` on the checkbox (`web/src/components/ui/checkbox.tsx:11`).
 - Durations: ambient keyframes and `ember-arrive` 500ms are hard-coded (`web/src/motion.css:378-490`); `duration-300` and `duration-150` (`web/src/components/today/habit-row.tsx:177`, `web/src/pages/today.tsx:433`); `transform 1s linear` inline (`web/src/components/moment/breathing-player.tsx:161`); `ease: 'easeOut'` in the rolling number (`web/src/components/today/rolling-number.tsx`).
 - Spinner is not `motion-safe`, so under reduced motion it renders but does not visibly spin (`web/src/components/spinner.tsx:6`).
 
@@ -311,7 +311,7 @@ Findings for the system draft. None is fixed in this slice.
 | Pattern | Copies |
 | --- | --- |
 | Sheet content class string, scrim and close button | identical in `web/src/components/today/note-sheet.tsx:110-140`, `web/src/components/letgo/slip-sheet.tsx:98-128`, `web/src/components/guide/guide.tsx:123-151`; SendSheet differs (`web/src/components/fireside/send-sheet.tsx:70-83`) |
-| Day cell look | DayCell, the let-go history cell (`web/src/components/letgo/letgo-history.tsx:73,94-105`) and the year swatch (`web/src/components/year/year-heatmap.tsx:52-66`) |
+| Day cell look | DayCell, the let-go history cell (`web/src/components/letgo/letgo-history.tsx:73,94-105`) and the month picker's mini day (`DayCell` size `mini`) |
 | Let-go history | re-implements the History layout, legend, stats and day panel, (`web/src/components/letgo/letgo-history.tsx:234`) with the same `day-panel-heading` id (`web/src/components/letgo/letgo-history.tsx:290`, `web/src/components/history/day-panel.tsx:74`) |
 | Rows | HabitRow, let-go row, routine card and habit preview are four anatomies for one idea (3.3) |
 | Reorder | up and down buttons on Routines (`web/src/pages/routines.tsx:132-153`), numbered rows (`web/src/components/routines/routine-habits.tsx:78-99`), and a menu plus drag on Today (`web/src/components/today/row-menu.tsx:58-81`) |
@@ -329,7 +329,7 @@ Findings for the system draft. None is fixed in this slice.
 - Icon sizes: 22px for nav and the Settings group list, 18px for the Settings rail and buttons, 20px against 18px for the same chevron (`web/src/pages/today.tsx:689`, `web/src/components/guide/guide.tsx:167`). CalendarDays means History, the "Habits and days" settings group and "yesterday" on Today.
 - Wordmark is 18px in the app header and 22px on auth and landing (`web/src/components/app-shell.tsx:115`, `web/src/components/centered-shell.tsx:44`).
 - Sheet breakpoint is `sm` for two sheets, `md` for SendSheet and `lg` for the guide.
-- Focus rings: the global rule is a 3px `--ring` outline at 2px offset, but several components change it. The feedback picture button sets its own 2px ring with a negative offset (`web/src/components/settings/feedback-form.tsx:304`); Settings group rows and phone tabs inset it (`web/src/pages/settings.tsx:247,267`, `web/src/components/app-shell.tsx:134`); heatmap cells use offset 1 (`web/src/components/year/year-heatmap.tsx:208`); open day cells keep a persistent ring through `aria-expanded:outline-3` (`web/src/components/day-cell.tsx:152`, `web/src/components/letgo/letgo-history.tsx:105`); the new-habit choice uses `focus-visible:border-ring` (`web/src/pages/habit-new.tsx:177`).
+- Focus rings: the global rule is a 3px `--ring` outline at 2px offset, but several components change it. The feedback picture button sets its own 2px ring with a negative offset (`web/src/components/settings/feedback-form.tsx:304`); Settings group rows and phone tabs inset it (`web/src/pages/settings.tsx:247,267`, `web/src/components/app-shell.tsx:134`); open day cells keep a persistent ring through `aria-expanded:outline-3` (`web/src/components/day-cell.tsx:152`, `web/src/components/letgo/letgo-history.tsx:105`); the new-habit choice uses `focus-visible:border-ring` (`web/src/pages/habit-new.tsx:177`).
 - Day cells shrink to 40px below 360px width (`web/src/components/day-cell.tsx:37`), under the 44px target rule in `docs/contracts/design-tokens-v1.md:64`.
 - Emoji: `web/DESIGN.md:82` says emoji only where the server sends them; the client ships its own in moods, local templates and local weekly headlines (3.7).
 

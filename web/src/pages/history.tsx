@@ -173,6 +173,7 @@ export default function HistoryPage() {
     try {
       const message = await action();
       void queryClient.invalidateQueries({ queryKey: [...historyKey, 'window'] });
+      void queryClient.invalidateQueries({ queryKey: [...historyKey, 'year'] });
       await daysQuery.refetch();
       setAnnouncement(message);
       if (done) setReward(done);

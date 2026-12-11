@@ -47,7 +47,7 @@ function TrailDrawing({ count, target }: { count: number; target: number }) {
             cy={stop.y}
             r="4.5"
             fill={i <= count ? 'var(--done)' : 'var(--card)'}
-            stroke={i <= count ? 'var(--done)' : trailEdge}
+            stroke={i <= count ? 'var(--done)' : 'var(--empty)'}
             strokeWidth="2.5"
           />
         </g>

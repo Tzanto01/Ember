@@ -113,6 +113,7 @@ function PickerBody({
   });
   const loading = !numbersOnly && query.isPending;
   const error = query.isError && !query.data && !query.isFetching ? asApiError(query.error) : null;
+  const plain = numbersOnly || loading || !!error;
   const showedUp = (query.data?.days ?? []).filter(
     (d) => d.state === 'done' || d.state === 'partial',
   ).length;
@@ -120,8 +121,8 @@ function PickerBody({
   const startMonth = startOfMonth(habit.startDate);
   const thisMonth = startOfMonth(today);
 
-  function moveTo(index: number) {
-    const next = Math.min(11, Math.max(0, index));
+  function moveTo(next: number) {
+    if (next < 0 || next > 11) return;
     setFocused(next);
     cards.current[next]?.focus();
   }
@@ -151,52 +152,62 @@ function PickerBody({
   return (
     <>
       <div className="flex shrink-0 flex-col gap-2 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3 pr-2">
           <Dialog.Title className="text-[1.375rem]">{t('monthPicker.title')}</Dialog.Title>
           <SheetClose label={t('monthPicker.close')} />
         </div>
         <div className="flex items-center justify-between gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('monthPicker.previousYear')}
-            aria-disabled={year <= firstYear || undefined}
-            onClick={() => shiftYear(-1)}
-          >
-            <ChevronLeft aria-hidden />
-          </Button>
+          {firstYear < lastYear ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('monthPicker.previousYear')}
+              aria-disabled={year <= firstYear || undefined}
+              onClick={() => shiftYear(-1)}
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+          ) : (
+            <span className="size-[44px]" />
+          )}
           <p aria-live="polite" className="text-[1.375rem] font-semibold">
             {year}
           </p>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('monthPicker.nextYear')}
-            aria-disabled={year >= lastYear || undefined}
-            onClick={() => shiftYear(1)}
-          >
-            <ChevronRight aria-hidden />
-          </Button>
+          {firstYear < lastYear ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('monthPicker.nextYear')}
+              aria-disabled={year >= lastYear || undefined}
+              onClick={() => shiftYear(1)}
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+          ) : (
+            <span className="size-[44px]" />
+          )}
         </div>
         <Dialog.Description className="text-center text-muted-foreground">
           {numbersOnly
             ? t('monthPicker.pickOne')
             : loading
               ? t('monthPicker.loading')
-              : showedUp > 0
-                ? t('monthPicker.showedUp', { count: showedUp })
-                : t('monthPicker.nothingThisYear')}
+              : error
+                ? t('monthPicker.error')
+                : showedUp > 0
+                  ? t('monthPicker.showedUp', { count: showedUp })
+                  : t('monthPicker.nothingThisYear')}
         </Dialog.Description>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
         {error && (
-          <Notice tone="notice" heading={t('monthPicker.error')}>
+          <Notice tone="notice">
             {!error.handled && <p>{problemToMessage(error).message}</p>}
             <Button variant="secondary" onClick={() => void query.refetch()}>
               {t('history.tryAgain')}
             </Button>
           </Notice>
         )}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-1.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
         <div
           role="group"
           aria-label={t('monthPicker.months', { year })}
@@ -220,10 +231,10 @@ function PickerBody({
               ? first > thisMonth
                 ? t('calendar.notYet')
                 : t('calendar.state.beforestart')
-              : numbersOnly || loading || error
+              : plain
                 ? null
                 : done > 0
-                  ? t('monthPicker.showedUp', { count: done })
+                  ? t('monthPicker.cardShowedUp', { count: done })
                   : t('monthPicker.nothingRecorded');
             const name = monthLabel(first);
             return (
@@ -234,23 +245,34 @@ function PickerBody({
                 }}
                 type="button"
                 tabIndex={m - 1 === focused ? 0 : -1}
-                aria-label={words ? t('monthPicker.card', { month: name, words }) : name}
                 aria-current={first === startOfMonth(month) ? 'true' : undefined}
                 aria-disabled={!available || undefined}
                 onFocus={() => setFocused(m - 1)}
                 onClick={() => available && onPick(first)}
                 className={cn(
                   'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border bg-card p-2 text-left text-card-foreground hover:bg-accent',
-                  'aria-current:border-2 aria-current:border-primary',
-                  !available && 'cursor-default opacity-45 hover:bg-card',
+                  'aria-current:border-2 aria-current:border-primary aria-current:bg-[color-mix(in_oklch,var(--primary)_8%,var(--card))]',
+                  !available && 'cursor-default hover:bg-card',
                 )}
               >
-                <span aria-hidden="true" className="text-[0.875rem] font-medium">
+                <span className="sr-only">
+                  {words ? t('monthPicker.card', { month: name, words }) : name}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'text-[0.875rem] font-medium',
+                    !available && 'text-muted-foreground',
+                  )}
+                >
                   {formatDate(first, { month: 'long' })}
                 </span>
-                <span aria-hidden="true" className="grid grid-cols-7 gap-px">
+                <span
+                  aria-hidden="true"
+                  className={cn('grid grid-cols-7 gap-px', !available && 'opacity-45')}
+                >
                   {weeks.flat().map((day) => (
-                    <MiniDay key={day.date} day={day} numbersOnly={numbersOnly} />
+                    <MiniDay key={day.date} day={day} numbersOnly={plain} />
                   ))}
                 </span>
               </button>

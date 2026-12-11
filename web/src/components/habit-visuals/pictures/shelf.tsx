@@ -37,6 +37,8 @@ function ShelfDrawing({ count, target }: { count: number; target: number }) {
               width={book.width - 2}
               height={book.height - 2}
               rx="3"
+              stroke="var(--empty)"
+              strokeWidth="2"
               style={{ fill: 'color-mix(in oklch, var(--muted-foreground) 22%, transparent)' }}
             />
             <g

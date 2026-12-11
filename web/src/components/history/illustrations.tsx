@@ -1,8 +1,8 @@
-/** Empty History: an open notebook with a few faint lines on the left page and a 7 × 3 grid of open cells on the right, one done cell glowing. */
+/** Empty History: an open notebook with a few faint lines on the left page and a 5 × 3 grid of open cells on the right, one done cell glowing. */
 export function NotebookIllustration() {
-  const cells = Array.from({ length: 21 }, (_, i) => ({
-    x: 61 + (i % 7) * 6.2,
-    y: 34 + Math.floor(i / 7) * 8,
+  const cells = Array.from({ length: 15 }, (_, i) => ({
+    x: 62 + (i % 5) * 8.6,
+    y: 33 + Math.floor(i / 5) * 9.6,
     i,
   }));
   return (
@@ -30,23 +30,23 @@ export function NotebookIllustration() {
         opacity="0.35"
       />
       {cells.map(({ x, y, i }) =>
-        i === 10 ? (
+        i === 7 ? (
           <g key={i}>
             <g className="ember-coal">
-              <circle cx={x + 2.3} cy={y + 2.3} r="6.5" className="fill-done" opacity="0.28" />
+              <circle cx={x + 3.2} cy={y + 3.2} r="8.5" className="fill-done" opacity="0.28" />
             </g>
-            <rect x={x} y={y} width="4.6" height="4.6" rx="1.2" className="fill-done" />
+            <rect x={x} y={y} width="6.4" height="6.4" rx="1.6" className="fill-done" />
           </g>
         ) : (
           <rect
             key={i}
             x={x}
             y={y}
-            width="4.6"
-            height="4.6"
-            rx="1.2"
+            width="6.4"
+            height="6.4"
+            rx="1.6"
             className="fill-none stroke-muted-foreground"
-            strokeWidth="0.8"
+            strokeWidth="1"
             opacity="0.5"
           />
         ),

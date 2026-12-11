@@ -40,7 +40,7 @@ function KindlingDrawing({ count, target }: { count: number; target: number }) {
             height="14"
             rx="7"
             stroke="var(--empty)"
-            strokeWidth="1.5"
+            strokeWidth="2.5"
             style={{ fill: 'color-mix(in oklch, var(--muted-foreground) 30%, var(--card))' }}
           />
           <g className="picture-move" style={{ opacity: i < lit ? 1 : 0 }}>

@@ -51,7 +51,7 @@ test('a day note keeps its built-in and own mood, an archived mood leaves the pi
 
   await page.goto('/history');
   await page.locator('[data-guide="month-picker"]').click();
-  await expect(page.getByRole('dialog').getByText('1 day showed up', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('You showed up on 1 day', { exact: true })).toBeVisible();
   await expect(page.getByText(/missed/i)).toHaveCount(0);
 });
 

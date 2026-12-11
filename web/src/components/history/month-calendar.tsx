@@ -35,7 +35,7 @@ export interface MonthCalendarProps {
 }
 
 /**
- * The History month: pager with `h2#month-heading` holding the month picker button, then a Monday-first table where
+ * The History month: pager with an `h2` holding the month picker button, then a Monday-first table where
  * only editable in-month days are `button#day-{date}` cells; other in-month days are spans and other months' days stay empty.
  */
 export function MonthCalendar({
@@ -72,7 +72,7 @@ export function MonthCalendar({
         >
           <ChevronLeft aria-hidden />
         </Button>
-        <h2 id="month-heading" className="text-[1.375rem]">
+        <h2 className="text-[1.375rem]">
           <MonthPicker title={title} {...picker} />
         </h2>
         <span aria-live="polite" className="sr-only">

@@ -61,10 +61,10 @@ describe('MonthPicker', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Pick a month' });
     expect(within(dialog).getByText('2026')).toBeInTheDocument();
-    expect(await within(dialog).findByText('3 days showed up')).toBeInTheDocument();
+    expect(await within(dialog).findByText('You showed up on 3 days')).toBeInTheDocument();
     expect(within(dialog).getAllByRole('button', { name: /^\w+ 2026/ })).toHaveLength(12);
     expect(
-      within(dialog).getByRole('button', { name: 'March 2026, 2 days showed up' }),
+      within(dialog).getByRole('button', { name: 'March 2026, showed up on 2 days' }),
     ).toHaveFocus();
   });
 
@@ -85,7 +85,7 @@ describe('MonthPicker', () => {
       'true',
     );
     expect(
-      within(dialog).getByRole('button', { name: 'March 2026, 1 day showed up' }),
+      within(dialog).getByRole('button', { name: 'March 2026, showed up on 1 day' }),
     ).toHaveAttribute('aria-current', 'true');
   });
 
@@ -148,6 +148,29 @@ describe('MonthPicker', () => {
       'aria-disabled',
       'true',
     );
+  });
+
+  it('says nothing about the days while the year loads or when it fails, and retries', async () => {
+    renderPicker();
+    await userEvent.click(screen.getByRole('button', { name: 'March 2026, pick a month' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Loading the year…')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'April 2026' })).toBeInTheDocument();
+
+    (await f.next('GET', `/api/habits/${uid(1)}/days?from=2026-01-01&to=2026-11-04`)).respond(
+      500,
+      {},
+    );
+    (await f.next('GET', '/api/low-days?from=2026-01-01&to=2026-11-04')).respond(200, []);
+    expect(await within(dialog).findByText("This year didn't load")).toBeInTheDocument();
+    expect(within(dialog).queryByText('Nothing recorded this year.')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'April 2026' })).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await answerYear(f, '2026-01-01', '2026-11-04', [done('2026-04-02')]);
+    expect(
+      await within(dialog).findByRole('button', { name: 'April 2026, showed up on 1 day' }),
+    ).toBeInTheDocument();
   });
 
   it('shows day numbers only for a let-go habit and asks for no days', async () => {
