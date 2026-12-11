@@ -28,9 +28,13 @@ export interface CampfireProps {
   flare?: Flare;
   /** A soft radial light behind the fire; off where the page draws its own (the moment). */
   glow?: boolean;
+  /** `small` drops the char bands, grain and moonlit rims and keeps three front stones, for drawings near 96 px. */
+  detail?: 'full' | 'small';
   /** Sizes the square drawing, for example `size-[64px]`. */
   className?: string;
 }
+
+const smallStones = bed.frontStones.filter((_, i) => i % 2 === 0);
 
 function Stone({ transform }: { transform: string }) {
   return (
@@ -68,8 +72,9 @@ function Log({ transform, teepee = false }: { transform: string; teepee?: boolea
  * the coals' glow and, on an `embers` or `banked` day, the fire's light keep breathing on slow CSS loops; each new
  * `flare` value plays one flare of the flame from its base. Nothing moves in forced colours.
  */
-export function Campfire({ state, flare, glow = true, className }: CampfireProps) {
+export function Campfire({ state, flare, glow = true, detail = 'full', className }: CampfireProps) {
   const glowId = useSvgId();
+  const small = detail === 'small';
   const [scope, animate] = useAnimate<SVGSVGElement>();
   useEffect(() => {
     if (!flare || window.matchMedia?.('(forced-colors: active)').matches) return;
@@ -96,6 +101,7 @@ export function Campfire({ state, flare, glow = true, className }: CampfireProps
       focusable="false"
       data-calm-hide
       data-fire-state={state}
+      data-fire-detail={detail}
       className={cn('fire overflow-visible', className)}
     >
       {glow && (
@@ -111,9 +117,7 @@ export function Campfire({ state, flare, glow = true, className }: CampfireProps
         </>
       )}
       <path className="fire-ash" d={ash} />
-      {bed.backStones.map((t) => (
-        <Stone key={t} transform={t} />
-      ))}
+      {!small && bed.backStones.map((t) => <Stone key={t} transform={t} />)}
       {bed.backTeepee.map((t) => (
         <Log key={t} transform={t} teepee />
       ))}
@@ -124,7 +128,7 @@ export function Campfire({ state, flare, glow = true, className }: CampfireProps
       {bed.frontTeepee.map((t) => (
         <Log key={t} transform={t} teepee />
       ))}
-      {bed.frontStones.map((t) => (
+      {(small ? smallStones : bed.frontStones).map((t) => (
         <Stone key={t} transform={t} />
       ))}
       {glow && (

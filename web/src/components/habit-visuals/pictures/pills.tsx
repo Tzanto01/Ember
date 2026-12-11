@@ -116,7 +116,10 @@ export function Pills({ habit, busy, slots: ticked, onSetSlots, animate }: Pictu
       data-picture-motion={animate ? '' : undefined}
     >
       <ul
-        className="grid rounded-xl border border-border bg-muted p-1"
+        className={cn(
+          'grid rounded-xl border border-border bg-muted p-1',
+          slots.length === 1 && 'w-[9rem]',
+        )}
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       >
         {slots.map((slot) => {

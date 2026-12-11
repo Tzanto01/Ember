@@ -9,6 +9,8 @@ import {
 
 const step = 20;
 
+const trailEdge = 'color-mix(in oklch, var(--muted-foreground) 60%, var(--card))';
+
 /** The trail at `count` of `target`: a stop per check-in, walked from the start toward the flag. */
 function TrailDrawing({ count, target }: { count: number; target: number }) {
   const stops = Array.from({ length: target + 1 }, (_, i) => ({
@@ -26,28 +28,29 @@ function TrailDrawing({ count, target }: { count: number; target: number }) {
   const here = stops[count]!;
   return (
     <svg viewBox={`0 0 ${end.x + 26} 64`} aria-hidden="true" className="h-16 w-auto">
-      <path d={path} fill="none" stroke="var(--empty)" strokeWidth="7" strokeLinecap="round" />
+      <path d={path} fill="none" strokeWidth="4" style={{ stroke: trailEdge }} />
       <path
         d={path}
         pathLength={1}
         fill="none"
         stroke="var(--done)"
-        strokeWidth="7"
-        strokeLinecap="round"
+        strokeWidth="6"
         strokeDasharray="1 1"
         className="picture-move"
         style={{ strokeDashoffset: 1 - count / target, opacity: count === 0 ? 0 : 1 }}
       />
       {stops.map((stop, i) => (
-        <circle
-          key={i}
-          cx={stop.x}
-          cy={stop.y}
-          r="4.5"
-          fill={i <= count ? 'var(--done)' : 'var(--card)'}
-          stroke={i <= count ? 'var(--done)' : 'var(--empty)'}
-          strokeWidth="2.5"
-        />
+        <g key={i}>
+          <circle cx={stop.x} cy={stop.y} r="8" fill="var(--card)" />
+          <circle
+            cx={stop.x}
+            cy={stop.y}
+            r="4.5"
+            fill={i <= count ? 'var(--done)' : 'var(--card)'}
+            stroke={i <= count ? 'var(--done)' : trailEdge}
+            strokeWidth="2.5"
+          />
+        </g>
       ))}
       <path
         d={`M${end.x} ${end.y - 5}V${end.y - 27}l16 6-16 6`}

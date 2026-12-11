@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { EmptyState } from '@/components/empty-state';
-import { DriftingSpark, RemindersSection } from '@/components/habits/habit-edit-sections';
+import { RemindersSection } from '@/components/habits/habit-edit-sections';
 import { BackLink } from '@/components/back-link';
 import { PageHeader } from '@/components/page-header';
 import { RoutineDelete, RoutineDetails } from '@/components/routines/routine-sections';
+import { StraySpark } from '@/components/stray-spark';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -38,7 +39,7 @@ export default function RoutineEditPage() {
   if (!valid || (loaded && !creating && !routine)) {
     content = (
       <EmptyState
-        illustration={<DriftingSpark />}
+        illustration={<StraySpark />}
         title={t('routine.notFound')}
         action={
           <Button asChild>
