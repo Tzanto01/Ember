@@ -34,7 +34,7 @@ test('Private mode: encrypted at rest, lock and unlock, recovery code, change pa
   await openSettingsGroup(page, 'Journal & reflections');
   const section = journalSection(page);
   await section.getByRole('button', { name: 'Lock on this device' }).click();
-  await expect(section.getByText(locked)).toBeVisible();
+  await expect(section.getByText('Unlock it to read and write here.')).toBeVisible();
   await openPage(page, 'Today');
   await expect(page.getByText(locked)).toBeVisible();
   await expect(page.getByLabel('A few words')).toHaveCount(0);
