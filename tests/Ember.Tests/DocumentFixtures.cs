@@ -77,12 +77,20 @@ internal static class DocumentFixtures
             PillSlots = [new("", "Iron", new TimeOnly(7, 30)), new("Früh \"one\"", "Vitamin D, magnesium")], ReminderTimes = [new TimeOnly(7, 30)],
             CreatedAt = new DateTime(2027, 1, 3, 8, 0, 0, DateTimeKind.Utc), OfferNote = false,
         };
+        var sealedPills = new Habit
+        {
+            Id = TestIds.Habit(13), Name = "Vitamins", Picture = HabitPicture.Pills, TimesPerDay = 2,
+            PillSlots = [new("", "", new TimeOnly(8, 0)), new("", "", new TimeOnly(20, 0))], ReminderTimes = [new TimeOnly(8, 0), new TimeOnly(20, 0)],
+            PillSlotsCipherVersion = 1, PillSlotsCipherIv = "aXY=", PillSlotsCipherText = "Y3Q=",
+            CreatedAt = new DateTime(2027, 1, 3, 9, 0, 0, DateTimeKind.Utc),
+        };
         var letGo = new Habit { Id = TestIds.Habit(12), Name = "Coffee", Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 4, 8, 0, 0, DateTimeKind.Utc) };
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 12), Count = 1, Reasons = [] });
         letGo.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 1, 10), Count = 2, Reasons = ["stress", "habit"] });
         user.Habits.Add(letGo);
         user.Habits.Add(read);
         user.Habits.Add(weekly);
+        user.Habits.Add(sealedPills);
 
         user.DayMarks.Add(new DayMark { Date = new DateOnly(2027, 1, 13), Kind = DayMarkKind.LowDay });
         user.PushSubscriptions.Add(new Ember.Core.Models.PushSubscription

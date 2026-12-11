@@ -102,6 +102,25 @@ public class DataDocumentTests
     }
 
     [Fact]
+    public void AKeyWithoutAPassphrase_IsExportedWithoutOne_AndTheDiscordExportLeavesSealedSlotTextOut()
+    {
+        var user = FixtureUser();
+        user.JournalKey!.PassphraseSalt = user.JournalKey.PassphraseIv = user.JournalKey.PassphraseWrapped = null;
+        user.JournalKey.PassphraseIterations = null;
+
+        var web = Web(user);
+        web.JournalKey!.Passphrase.Should().BeNull();
+        web.JournalKey.Recovery.Wrapped.Should().Be("cnc=");
+        JsonDocument.Parse(web.ToJson()).RootElement.GetProperty("journalKey").GetProperty("passphrase").ValueKind.Should().Be(JsonValueKind.Null);
+        var rows = GoldenFile.ParseCsv(DocumentCsv.Build(web));
+        rows.Skip(1).Single(r => r[0] == "journal_key")[Array.IndexOf(rows[0], "passphrase_salt")].Should().BeEmpty();
+        web.Habits.Single(h => h.Id == TestIds.Habit(13)).PillSlotText.Should().Be(new EncryptedValue(1, "aXY=", "Y3Q="));
+
+        var discord = DataDocumentBuilder.Build(user, forDiscord: true, FixtureFeedback, FixtureSessions);
+        discord.Habits.Single(h => h.Id == TestIds.Habit(13)).PillSlotText.Should().BeNull();
+    }
+
+    [Fact]
     public void Csv_PrefixesFormulasInText_AndKeepsBase64AndCiphertextVerbatim()
     {
         var user = FixtureUser();

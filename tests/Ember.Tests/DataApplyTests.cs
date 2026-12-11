@@ -546,6 +546,39 @@ public class DataApplyTests(PostgresFixture postgres)
                 new { Text = (string?)"Mine\n\nA walk", CipherText = (string?)null });
     }
 
+    [DockerFact]
+    public async Task A_merge_brings_a_key_without_a_passphrase_and_the_sealed_slot_text_of_its_habits_and_refuses_plaintext_slot_text_next_to_a_key()
+    {
+        var source = FilledSource();
+        source.JournalKey = new JournalKey { Version = 1, RecoverySalt = "cnNhbHQ=", RecoveryIv = "cml2", RecoveryWrapped = "cndyYXA=" };
+        source.Habits.Add(new Habit
+        {
+            Name = "Vitamins", Picture = HabitPicture.Pills, TimesPerDay = 2, CreatedAt = Created,
+            PillSlots = [new("", "", new TimeOnly(8, 0))], ReminderTimes = [new TimeOnly(8, 0)],
+            PillSlotsCipherVersion = 1, PillSlotsCipherIv = Iv, PillSlotsCipherText = Ct,
+        });
+        await using var host = await HostAsync(source, Target());
+
+        (await host.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().MergeBotOnlyAccountAsync(TargetId, SourceId, 5)))
+            .Result.Should().Be(AccountMergeResult.Merged);
+
+        var key = await Db(host, db => db.JournalKeys.AsNoTracking().SingleAsync(k => k.UserId == TargetId));
+        key.HasPassphrase.Should().BeFalse();
+        var vitamins = await Db(host, db => db.Habits.AsNoTracking().SingleAsync(h => h.UserId == TargetId && h.Name == "Vitamins"));
+        (vitamins.PillSlotsCipherVersion, vitamins.PillSlotsCipherIv, vitamins.PillSlotsCipherText).Should().Be((1, Iv, Ct));
+
+        var plain = FilledSource();
+        plain.JournalKey = new JournalKey { Version = 1, RecoverySalt = "cnNhbHQ=", RecoveryIv = "cml2", RecoveryWrapped = "cndyYXA=" };
+        plain.Habits.Add(new Habit
+        {
+            Name = "Vitamins", Picture = HabitPicture.Pills, TimesPerDay = 2, CreatedAt = Created, PillSlots = [new("Morning", "Vitamin D")],
+        });
+        await using var refused = await HostAsync(plain, Target());
+        (await refused.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().MergeBotOnlyAccountAsync(TargetId, SourceId, 5)))
+            .Result.Should().Be(AccountMergeResult.Invalid);
+        (await Db(refused, db => db.Habits.CountAsync(h => h.UserId == TargetId))).Should().Be(0);
+    }
+
     /// <summary>
     /// An account with a habit since <see cref="Limits.EarliestDate"/> done and low on every day since, and <paramref name="moods"/>
     /// archived moods.
