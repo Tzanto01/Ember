@@ -46,11 +46,12 @@ internal static class DiscordEndpoints
     private static readonly TimeSpan LinkGrantLifetime = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// The Android apps' custom schemes (their application IDs): the app's, the default, and the staging app's. The native flow
-    /// ends at <c>{scheme}://auth/discord</c> of one of these, never elsewhere.
+    /// The Android apps' custom schemes (their application IDs): the app's, the default, and the staging app's, which only a
+    /// server with <c>Ember:StagingApp</c> on hands out. The native flow ends at <c>{scheme}://auth/discord</c> of one of these,
+    /// never elsewhere.
     /// </summary>
     private const string AppScheme = "app.ember.habits";
-    private static readonly string[] NativeSchemes = [AppScheme, "app.ember.habits.staging"];
+    private const string StagingScheme = "app.ember.habits.staging";
     private const string SchemeKey = "ember.scheme";
     private static readonly TimeSpan NativeCodeLifetime = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan NativeTwoFactorLifetime = TimeSpan.FromMinutes(5);
@@ -90,7 +91,7 @@ internal static class DiscordEndpoints
     public static RouteGroupBuilder MapDiscord(this RouteGroupBuilder auth)
     {
         auth.MapGet("/discord/login", (string? returnUrl, string? client, string? challenge, string? scheme, string? language,
-            SignInManager<User> signIn) =>
+            SignInManager<User> signIn, IConfiguration config) =>
         {
             if (client != NativeFlow)
                 return Results.Challenge(
@@ -98,7 +99,7 @@ internal static class DiscordEndpoints
                     [DiscordLogin.Provider]);
 
             var properties = Properties(signIn, NativeFlow, "/api/auth/discord/native/complete", language: language);
-            properties.Items[SchemeKey] = NativeScheme(scheme);
+            properties.Items[SchemeKey] = scheme == StagingScheme && config.GetValue<bool>("Ember:StagingApp") ? StagingScheme : AppScheme;
             if (!IsChallenge(challenge)) return Results.Redirect(NativeError(properties));
             properties.Items[ChallengeKey] = challenge;
             return Results.Challenge(properties, [DiscordLogin.Provider]);
@@ -325,12 +326,9 @@ internal static class DiscordEndpoints
         return true;
     }
 
-    /// <summary>The app scheme <paramref name="requested"/> when it is one of <see cref="NativeSchemes"/>, else the app's.</summary>
-    private static string NativeScheme(string? requested) => NativeSchemes.FirstOrDefault(s => s == requested) ?? AppScheme;
-
-    /// <summary>The app redirect of the native sign-in that <paramref name="properties"/> belong to.</summary>
+    /// <summary>The app redirect of the native sign-in that <paramref name="properties"/> belong to: its scheme's, else the app's.</summary>
     private static string NativeRedirect(AuthenticationProperties? properties)
-        => $"{NativeScheme(properties?.Items.TryGetValue(SchemeKey, out var scheme) == true ? scheme : null)}://auth/discord";
+        => $"{(properties?.Items.TryGetValue(SchemeKey, out var scheme) == true && scheme == StagingScheme ? StagingScheme : AppScheme)}://auth/discord";
 
     private static string NativeError(AuthenticationProperties? properties) => NativeRedirect(properties) + "?error=discord";
 

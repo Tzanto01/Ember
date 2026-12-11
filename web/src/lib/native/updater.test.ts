@@ -69,11 +69,11 @@ describe('checkForUpdate in the staging app', () => {
   });
 
   it('reads its own lane and offers a newer staging build', async () => {
-    Object.assign(app, { id: 'app.ember.habits.staging', build: '29412000', version: '0.11.0-beta.1.staging.29412000' });
+    Object.assign(app, { id: 'app.ember.habits.staging', build: '29412000', version: '0.11.0-beta.1.stg.29412000' });
     const staging = {
       ...manifest,
       versionCode: 29412060,
-      versionName: '0.11.0-beta.1.staging.29412060',
+      versionName: '0.11.0-beta.1.stg.29412060',
       url: 'https://beta.example.test/download/staging-app/ember-staging-app-29412060.apk',
     };
     const f = mockFetch();
