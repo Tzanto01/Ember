@@ -3,6 +3,7 @@ import { GraceNote } from '@/components/grace-note';
 import type { KeptDays } from '@/components/history/kept-days';
 import { cardVariants } from '@/components/ui/card';
 import type { Habit } from '@/lib/models';
+import { currentPeriod, periodWeeksOf } from '@/lib/periods';
 import { cn } from '@/lib/utils';
 
 export interface StatTilesProps {
@@ -13,7 +14,7 @@ export interface StatTilesProps {
   doneInMonth: number | null;
   /** Low days in the shown month. */
   lowDaysInMonth: number;
-  /** Kept days of the last 7 days (daily and weekdays habits); null while not loaded. */
+  /** Kept days of the last 7 days (daily and weekdays habits; weekly and monthly ones show their period instead); null while not loaded. */
   last7Days?: KeptDays | null;
   /** Kept days of the last 30 days (daily and weekdays habits); null while not loaded. */
   last30Days?: KeptDays | null;
@@ -29,12 +30,24 @@ interface Tile {
 /** "At a glance" for the History habit: up to five compact tiles that lead with what is there, never with gaps. */
 export function StatTiles({ habit, monthName, doneInMonth, lowDaysInMonth, last7Days, last30Days, showStreaks }: StatTilesProps) {
   const { t } = useTranslation();
-  const { streak, bestStreak, last7, week } = habit.stats;
+  const { streak, bestStreak, last7 } = habit.stats;
+  const period = currentPeriod(habit);
+  const weeks = periodWeeksOf(habit);
   const tiles: Tile[] = [];
-  if (week) {
+  if (period) {
     tiles.push({
-      label: t('stats.thisWeek'),
-      value: week.done > 0 ? t('stats.weekProgress', { done: week.done, target: week.target }) : t('stats.perWeek', { target: week.target }),
+      label:
+        habit.frequency === 'monthly'
+          ? t('stats.thisMonth')
+          : weeks
+            ? t('stats.theseWeeks', { weeks })
+            : t('stats.thisWeek'),
+      value:
+        period.done > 0
+          ? t('stats.weekProgress', { done: period.done, target: period.target })
+          : habit.frequency === 'weekly' && !weeks
+            ? t('stats.perWeek', { target: period.target })
+            : t('stats.stillOpen'),
     });
     if (last7 > 0) tiles.push({ label: t('stats.lastDays', { count: 7 }), value: t('stats.done', { count: last7 }) });
   } else {
@@ -84,7 +97,7 @@ export function StatTiles({ habit, monthName, doneInMonth, lowDaysInMonth, last7
           </div>
         ))}
       </dl>
-      {showStreaks && !week && <GraceNote />}
+      {showStreaks && !period && <GraceNote />}
     </>
   );
 }

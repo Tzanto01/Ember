@@ -29,6 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { buildMonth, canGoNext, canGoPrevious, monthRange } from '@/lib/calendar';
 import { addMonths, formatDate, monthLabel, startOfMonth } from '@/lib/local-date';
 import { type AnyHabit, buildHabits, isLetGo, type LocalDateString } from '@/lib/models';
+import { isPeriodic } from '@/lib/periods';
 import { historyKey } from '@/lib/query-keys';
 import { asApiError, problemToMessage } from '@/lib/problem';
 import { api, auth } from '@/lib/services';
@@ -96,7 +97,7 @@ export default function HistoryPage() {
       ]);
       return { days, lowDays };
     },
-    enabled: !!selected && !isLetGo(selected) && selected.frequency !== 'weekly' && !!today && !!windowFrom && windowFrom <= today,
+    enabled: !!selected && !isLetGo(selected) && !isPeriodic(selected.frequency) && !!today && !!windowFrom && windowFrom <= today,
   });
   const kept = (window: number) =>
     windowQuery.data && selected && today

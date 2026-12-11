@@ -55,6 +55,7 @@ import {
   type Routine,
 } from '@/lib/models';
 import { dismissedNotices as dismissedNoticeIds, dismissNotice } from '@/lib/notices';
+import { isPeriodic } from '@/lib/periods';
 import { ApiError, asApiError, problemToMessage, unreachableKind } from '@/lib/problem';
 import { habitQueryKey, routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { loadFreshMe } from '@/components/today/fresh-me';
@@ -157,7 +158,7 @@ export default function TodayPage() {
     !!yesterday &&
     !!data?.habits.some(
       (h) =>
-        h.frequency !== 'weekly' &&
+        !isPeriodic(h.frequency) &&
         h.startDate <= yesterday &&
         !isOffday(h, yesterday) &&
         !isPausedOn(h, yesterday),
@@ -530,7 +531,7 @@ export default function TodayPage() {
         (h) =>
           ['done', 'offday', 'lowday', 'paused', 'beforestart'].includes(h.today.state) ||
           h.pausedToday ||
-          (h.frequency === 'weekly' && h.today.state === 'pending'),
+          (isPeriodic(h.frequency) && h.today.state === 'pending'),
       ));
   const oldestStart = data?.habits.reduce<LocalDateString | null>(
     (min, h) => (min === null || h.startDate < min ? h.startDate : min),
@@ -610,6 +611,7 @@ export default function TodayPage() {
       reorderKey?: string;
       menu: ReactNode;
       notToday?: NotTodayReason;
+      backOn?: LocalDateString | undefined;
       checkInPaused?: boolean;
     },
   ) => (
@@ -633,6 +635,7 @@ export default function TodayPage() {
       noted={noted.has(habit.id)}
       onAnnounce={setAnnouncement}
       notToday={extras.notToday}
+      backOn={extras.backOn}
       checkInPaused={extras.checkInPaused}
       reorderKey={extras.reorderKey}
       grip={!!extras.list && moving?.list === extras.list}
@@ -953,6 +956,7 @@ export default function TodayPage() {
                   habitRow(item.habit, 'h3', {
                     checkInPaused: true,
                     notToday: item.reason,
+                    backOn: item.backOn,
                     menu: (
                       <RowMenu
                         habitId={item.habit.id}

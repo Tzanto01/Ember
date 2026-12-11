@@ -11,6 +11,7 @@ function show(
   showStreaks = true,
   checkInPaused = false,
   notToday?: NotTodayReason,
+  backOn?: string,
 ) {
   const subject: Habit = { ...habit, ...overrides };
   const { container } = render(
@@ -24,6 +25,7 @@ function show(
         showStreaks={showStreaks}
         checkInPaused={checkInPaused}
         notToday={notToday}
+        backOn={backOn}
       />
     </MemoryRouter>,
   );
@@ -73,6 +75,45 @@ describe('HabitRow meta line', () => {
 
     expect(row).toHaveTextContent('0 of 3 this week');
     expect(row).not.toHaveTextContent('3 times a week');
+  });
+
+  const monthly: Partial<Habit> = {
+    frequency: 'monthly',
+    stats: {
+      ...habit.stats,
+      streak: null,
+      graceUsed: null,
+      bestStreak: null,
+      period: { from: '2026-11-01', to: '2026-11-30', done: 0, target: 1 },
+    },
+  };
+
+  it("shows a monthly habit's progress this month from stats.period, without a streak", () => {
+    const row = show(monthly);
+
+    expect(row).toHaveTextContent('0 of 1 this month');
+    expect(row).not.toHaveTextContent(/streak|this week/);
+  });
+
+  it('names the weeks of an every-few-weeks habit', () => {
+    const row = show({
+      frequency: 'weekly',
+      periodWeeks: 3,
+      stats: {
+        ...habit.stats,
+        streak: null,
+        period: { from: '2026-10-26', to: '2026-11-15', done: 1, target: 1 },
+      },
+    });
+
+    expect(row).toHaveTextContent('1 of 1 these 3 weeks');
+  });
+
+  it('says when a monthly habit whose month is done is back', () => {
+    const row = show(monthly, true, true, 'doneForPeriod', '2026-12-01');
+
+    expect(row.textContent).toMatch(/Done, back on (1 December|December 1)/);
+    expect(row).not.toHaveTextContent('Done for this week');
   });
 
   it('says the pause end and offers no check-in for a paused habit', () => {
@@ -222,7 +263,8 @@ describe('HabitRow under Not for today', () => {
       },
       true,
       true,
-      'doneForWeek',
+      'doneForPeriod',
+      '2026-11-02',
     );
 
     expect(row).toHaveTextContent('Done for this week');
