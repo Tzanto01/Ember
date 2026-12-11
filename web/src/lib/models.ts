@@ -142,7 +142,8 @@ export type HabitStats = Schemas['StatsDto'];
  * its second reminder; `pillSlots` (v1.31) the pill box slots' names and notes and (v1.39) their own times, which give
  * `reminderTimes`, entry i for slot i, empty unless the picture is pills; `offerNote` (v1.41) whether a check-in that
  * finishes the day offers a note while the account's `offerHabitNote` is on, missing on habits saved before it and then
- * read as true (see {@link offersNote}).
+ * read as true (see {@link offersNote}); `pillSlotText` (v1.43) the pill slots' names and notes sealed by Private mode,
+ * which are then empty in `pillSlots`, missing or null when they are plaintext.
  */
 type HabitFields = Narrowed<
   Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,
@@ -150,6 +151,7 @@ type HabitFields = Narrowed<
     days: Weekday[] | null;
     reminderChannels: ReminderChannel[];
     offerNote?: boolean;
+    pillSlotText?: EncryptedBlob | null;
   }
 >;
 

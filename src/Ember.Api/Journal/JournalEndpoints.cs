@@ -65,7 +65,8 @@ internal static class JournalEndpoints
 
     public sealed record PassphraseDto(string Salt, int Iterations, string Iv, string Wrapped);
     public sealed record RecoveryDto(string Salt, string Iv, string Wrapped);
-    public sealed record JournalKeyDto(int Version, bool TurningOff, PassphraseDto Passphrase, RecoveryDto Recovery);
+    /// <param name="Passphrase">The passphrase wrap; null while the key has none.</param>
+    public sealed record JournalKeyDto(int Version, bool TurningOff, PassphraseDto? Passphrase, RecoveryDto Recovery);
     public sealed record PasswordRequest(string? Password);
     public sealed record DeleteJournalKeyRequest(string? Password, bool? DiscardEncrypted);
 
@@ -286,7 +287,7 @@ internal static class JournalEndpoints
 
             return await journal.DeleteJournalKeyAsync(user.Id, request?.DiscardEncrypted == true)
                 ? Results.NoContent()
-                : Problems.Conflict("Some journal entries or moods are still encrypted. Finish turning the private journal off first.");
+                : Problems.Conflict("Some journal entries, moods or pill box texts are still encrypted. Finish turning the private journal off first.");
         }).RequireRateLimiting(RateLimits.AuthPolicy);
 
         return api;
@@ -318,6 +319,6 @@ internal static class JournalEndpoints
 
     private static JournalKeyDto ToDto(JournalKey key) => new(
         key.Version, key.TurningOff,
-        new PassphraseDto(key.PassphraseSalt, key.PassphraseIterations, key.PassphraseIv, key.PassphraseWrapped),
+        key.HasPassphrase ? new PassphraseDto(key.PassphraseSalt!, key.PassphraseIterations!.Value, key.PassphraseIv!, key.PassphraseWrapped!) : null,
         new RecoveryDto(key.RecoverySalt, key.RecoveryIv, key.RecoveryWrapped));
 }

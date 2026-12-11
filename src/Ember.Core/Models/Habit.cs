@@ -138,6 +138,20 @@ public class Habit
     /// </summary>
     public List<PillSlot> PillSlots { get; set; } = [];
 
+    /// <summary>
+    /// Encryption format version of the pill slots' names and notes while the user has Private mode on; null while they are plaintext
+    /// in <see cref="PillSlots"/>. A habit holds slot text in one form only: with a ciphertext its slots' names and notes are empty
+    /// and only their times are plain. The sealed payload is <c>{v:1, slots:[{name, note}]}</c>, entry i for slot i; it may hold more
+    /// entries than <see cref="PillSlots"/> (trailing empty slots are dropped there), which the client ignores.
+    /// </summary>
+    public int? PillSlotsCipherVersion { get; set; }
+
+    /// <summary>AES-GCM IV (base64) of the sealed slot text.</summary>
+    public string? PillSlotsCipherIv { get; set; }
+
+    /// <summary>AES-GCM ciphertext (base64) of the sealed slot text.</summary>
+    public string? PillSlotsCipherText { get; set; }
+
     /// <summary>The routine this habit belongs to, if any.</summary>
     public Guid? RoutineId { get; set; }
 

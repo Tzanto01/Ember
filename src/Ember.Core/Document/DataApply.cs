@@ -340,8 +340,8 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             db.JournalKeys.Add(new JournalKey
             {
                 UserId = userId, Version = k.Version, TurningOff = k.TurningOff,
-                PassphraseSalt = k.Passphrase.Salt, PassphraseIterations = k.Passphrase.Iterations, PassphraseIv = k.Passphrase.Iv,
-                PassphraseWrapped = k.Passphrase.Wrapped,
+                PassphraseSalt = k.Passphrase?.Salt, PassphraseIterations = k.Passphrase?.Iterations, PassphraseIv = k.Passphrase?.Iv,
+                PassphraseWrapped = k.Passphrase?.Wrapped,
                 RecoverySalt = k.Recovery.Salt, RecoveryIv = k.Recovery.Iv, RecoveryWrapped = k.Recovery.Wrapped,
             });
         if (merge && document.Helps is { } helps && !await db.UserHelps.AnyAsync(h => h.UserId == userId, cancellationToken))
@@ -394,6 +394,9 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         habit.PausedUntil = h.PausedUntil;
         habit.PictureOfferAnswered = h.PictureOfferAnswered;
         habit.OfferNote = h.OfferNote;
+        habit.PillSlotsCipherVersion = h.PillSlotText?.V;
+        habit.PillSlotsCipherIv = h.PillSlotText?.Iv;
+        habit.PillSlotsCipherText = h.PillSlotText?.Ct;
         habit.RoutineId = h.RoutineId;
         habit.RoutinePosition = h.RoutineId is null ? 0 : h.RoutinePosition ?? 0;
         habit.ReminderExclusions = h.ReminderExclusions.OfType<string>().Distinct().ToList();
@@ -454,6 +457,9 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             else if (h.RoutineId is not null && h.Kind == HabitKind.LetGo) local["routineId"] = ["Let-go habits can't be in a routine."];
             if (h.RoutinePosition < 0) local["routinePosition"] = ["Can't be negative."];
             var storedHabit = stored.Habits.GetValueOrDefault(h.Id);
+            if (h.PillSlots is not null)
+                JournalValidation.PillSlotTextForm(h.PillSlotText, h.Picture, storedHabit?.PillSlots ?? [], h.PillSlots.ToArray<PillSlot?>(), key, local,
+                    refusePlaintext: import);
             if (habit is not null && !habits.TryAdd(h.Id, storedHabit ?? habit)) local["id"] = [UniqueId];
             Nest(errors, path, local);
             if (habit is not null && storedHabit is not null && DefinitionOf(habit) != DefinitionOf(storedHabit)) errors[path] = [NotThisAccountsRecord];

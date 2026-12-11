@@ -317,14 +317,14 @@ describe('BackupService', () => {
     expect(parsed(backup.parseBackup(fileText(doc))).data.logs.some((l) => l.skipped)).toBe(false);
   });
 
-  it("carries a habit's note offer through a backup as the habit's last member, and restores older files with it on", async () => {
+  it("carries a habit's note offer through a backup ahead of the sealed slot text as the habit's second-last member, and restores older files with it on", async () => {
     const data = sample();
     data.habits[2]!.offerNote = false;
     await store.replace(data);
     const doc = JSON.parse(await (await backup.exportBackup()).blob.text()) as Record<string, Record<string, unknown>[]>;
     const offers = (text: string) => parsed(backup.parseBackup(text)).data.habits.map((h) => h.offerNote);
 
-    expect(doc['habits']!.map((h) => Object.keys(h).at(-1))).toEqual(['offerNote', 'offerNote', 'offerNote']);
+    expect(doc['habits']!.map((h) => Object.keys(h).at(-2))).toEqual(['offerNote', 'offerNote', 'offerNote']);
     expect(offers(fileText(doc))).toEqual([true, true, false]);
 
     for (const h of doc['habits']!) delete h['offerNote'];

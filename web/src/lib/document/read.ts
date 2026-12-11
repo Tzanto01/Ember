@@ -98,7 +98,7 @@ const document = record({
         createdAt: string,
         nextReminderUtc: nullable(string),
       },
-      { offerNote: bool },
+      { offerNote: bool, pillSlotText: encrypted },
     ),
   ),
   routines: list(
@@ -149,7 +149,7 @@ const document = record({
     record({
       version: int,
       turningOff: bool,
-      passphrase: record({ salt: string, iterations: int, iv: string, wrapped: string }),
+      passphrase: nullable(record({ salt: string, iterations: int, iv: string, wrapped: string })),
       recovery: record({ salt: string, iv: string, wrapped: string }),
     }),
   ),

@@ -1,8 +1,8 @@
 namespace Ember.Core.Models;
 
 /// <summary>
-/// The user's private-journal key, wrapped on the client by a passphrase-derived key and by a recovery-code-derived key.
-/// The server never sees the unwrapped key. All binary fields are base64.
+/// The user's Private mode key, wrapped on the client by a recovery-code-derived key and, optionally, by a passphrase-derived key.
+/// The server never sees the unwrapped key. All binary fields are base64. The passphrase fields are all set or all null.
 /// </summary>
 public class JournalKey
 {
@@ -14,10 +14,13 @@ public class JournalKey
     /// <summary>The user is turning the private journal off: plaintext writes are accepted again until the key is deleted.</summary>
     public bool TurningOff { get; set; }
 
-    public string PassphraseSalt { get; set; } = string.Empty;
-    public int PassphraseIterations { get; set; }
-    public string PassphraseIv { get; set; } = string.Empty;
-    public string PassphraseWrapped { get; set; } = string.Empty;
+    public string? PassphraseSalt { get; set; }
+    public int? PassphraseIterations { get; set; }
+    public string? PassphraseIv { get; set; }
+    public string? PassphraseWrapped { get; set; }
+
+    /// <summary>Whether the key is also wrapped by a passphrase.</summary>
+    public bool HasPassphrase => PassphraseWrapped is not null;
 
     public string RecoverySalt { get; set; } = string.Empty;
     public string RecoveryIv { get; set; } = string.Empty;

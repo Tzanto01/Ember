@@ -96,6 +96,8 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
                           (a, b) => a!.SequenceEqual(b!),
                           slots => slots.Aggregate(0, (hash, slot) => HashCode.Combine(hash, slot)),
                           slots => slots.ToList()));
+            entity.Property(h => h.PillSlotsCipherIv).HasMaxLength(64);
+            entity.Property(h => h.PillSlotsCipherText).HasMaxLength(JournalLimits.PillSlotsCipherTextLength);
             entity.HasOne(h => h.User)
                   .WithMany(u => u.Habits)
                   .HasForeignKey(h => h.UserId)
@@ -171,9 +173,9 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         modelBuilder.Entity<JournalKey>(entity =>
         {
             entity.HasKey(k => k.UserId);
-            entity.Property(k => k.PassphraseSalt).HasMaxLength(512).IsRequired();
-            entity.Property(k => k.PassphraseIv).HasMaxLength(512).IsRequired();
-            entity.Property(k => k.PassphraseWrapped).HasMaxLength(512).IsRequired();
+            entity.Property(k => k.PassphraseSalt).HasMaxLength(512);
+            entity.Property(k => k.PassphraseIv).HasMaxLength(512);
+            entity.Property(k => k.PassphraseWrapped).HasMaxLength(512);
             entity.Property(k => k.RecoverySalt).HasMaxLength(512).IsRequired();
             entity.Property(k => k.RecoveryIv).HasMaxLength(512).IsRequired();
             entity.Property(k => k.RecoveryWrapped).HasMaxLength(512).IsRequired();

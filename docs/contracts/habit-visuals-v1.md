@@ -171,6 +171,10 @@ Export and import (format stays v3): each `pillSlots` entry has `time` when set.
 
 Web: `PillSlot` gains `time?: string | null`. The editor sends every check-in row with a `time` key, and with the slots always the `reminderTimes` they give (`[]` for none), so a server from before v1.39, which ignores `time`, still reminds at the slot times; Today labels a slot by its name, then its own time, then its ordinal. The local store keeps the same rules (`lib/local/picture-rules.ts`), checked against `fixtures/pictures-v1.json` `pillSlotWriteCases` by both Core and the client.
 
+## Sealed slot text (v1.3, API v1.43)
+
+With Private mode on, a pills habit's slot names and notes live in one blob (`HabitDto.pillSlotText`, `{ v, iv, ct }`) and every stored slot's `name` and `note` is `""`; the slot `time` stays plain, so reminders and the widget are unchanged. Entry `i` of the sealed `{ v: 1, slots: [{ name, note }] }` belongs to slot `i`; entries past the stored slots are ignored and missing ones are empty (a trailing slot with no text and no time isn't stored). A slot with an empty `name` shows its time or ordinal as before. Writes, the sealing endpoint, the rules and the document shape are in `api-v1.md`, "Private mode v1.43". Clients before this version show the default slot labels for a sealed habit, and a name typed there is refused with 400 on `pillSlots`.
+
 ## Other places that carry the fields
 
 API contract goldens (`tests/Ember.Api.Tests/Contract`), `ExportCsvGoldenTests`, `MergeTests`, web `backup.ts` (`damaged()` rejects a picture or portion on a let-go habit and an invalid combination, as it does for `timer_minutes`), `upgrade.ts` (moving device data into an account).

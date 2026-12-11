@@ -116,7 +116,7 @@ export async function wrapWithPassphrase(
   raw: Bytes,
   passphrase: string,
   iterations = passphraseIterations,
-): Promise<JournalKey['passphrase']> {
+): Promise<NonNullable<JournalKey['passphrase']>> {
   const salt = random(16);
   return {
     salt: toBase64(salt),
@@ -134,6 +134,7 @@ export async function unwrapWithPassphrase(
   passphrase: string,
   minIterations = passphraseIterations,
 ): Promise<Bytes> {
+  if (!part) throw new WrongSecretError();
   const { iterations } = part;
   if (
     !Number.isSafeInteger(iterations) ||

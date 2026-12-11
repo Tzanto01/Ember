@@ -701,6 +701,61 @@ public class PostgresMigrationTests(PostgresFixture postgres)
             .Should().Equal(new PillSlot("Morning", "Vitamin D, magnesium"), new PillSlot("", ""));
     }
 
+    [DockerFact]
+    public async Task PrivateModeMigrations_KeepAPassphraseKeyAndPlaintextSlotText_AllowAKeyWithoutPassphrase_AndGoBackDown()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var otherId = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        const string previous = "20261211140000_AddHabitLogSlotMask";
+
+        await migrator.MigrateAsync();
+        db.Users.AddRange(new User { Id = userId }, new User { Id = otherId });
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync(previous);
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO \"JournalKeys\" (\"UserId\", \"Version\", \"TurningOff\", \"PassphraseSalt\", \"PassphraseIterations\", \"PassphraseIv\", " +
+            "\"PassphraseWrapped\", \"RecoverySalt\", \"RecoveryIv\", \"RecoveryWrapped\") VALUES ({0}, 3, FALSE, 'ps', 600000, 'pi', 'pw', 'rs', 'ri', 'rw')", userId);
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO \"Habits\" (\"Id\", \"UserId\", \"Name\", \"FrequencyType\", \"Kind\", \"TimesPerDay\", \"RoutinePosition\", \"CreatedAt\", " +
+            "\"ReminderTimes\", \"ReminderExclusions\", \"Picture\", \"PillSlots\") " +
+            "VALUES (gen_random_uuid(), {0}, 'Meds', 0, 0, 2, 0, now(), '{{}}', '{{}}', 1, '[{{\"name\":\"Morning\",\"note\":\"Vitamin D\"}}]')", userId);
+
+        await migrator.MigrateAsync();
+        db.ChangeTracker.Clear();
+
+        var key = await db.JournalKeys.AsNoTracking().SingleAsync();
+        (key.Version, key.PassphraseSalt, key.PassphraseIterations, key.PassphraseIv, key.PassphraseWrapped, key.RecoveryWrapped)
+            .Should().Be((3, "ps", 600000, "pi", "pw", "rw"));
+        var meds = await db.Habits.AsNoTracking().SingleAsync();
+        meds.PillSlots.Should().Equal(new PillSlot("Morning", "Vitamin D"));
+        (meds.PillSlotsCipherVersion, meds.PillSlotsCipherIv, meds.PillSlotsCipherText).Should().Be((null, null, null));
+
+        db.JournalKeys.Add(new JournalKey { UserId = otherId, Version = 1, RecoverySalt = "rs", RecoveryIv = "ri", RecoveryWrapped = "rw" });
+        db.Habits.Add(new Habit
+        {
+            UserId = otherId, Name = "Sealed", Picture = HabitPicture.Pills, PillSlots = [new("", "", new TimeOnly(8, 0))],
+            PillSlotsCipherVersion = 1, PillSlotsCipherIv = "iv", PillSlotsCipherText = "ct",
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var sealedHabit = await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Sealed");
+        (sealedHabit.PillSlotsCipherVersion, sealedHabit.PillSlotsCipherText).Should().Be((1, "ct"));
+        (await db.JournalKeys.AsNoTracking().SingleAsync(k => k.UserId == otherId)).HasPassphrase.Should().BeFalse();
+
+        await migrator.MigrateAsync(previous);
+        (await db.Database.SqlQueryRaw<string>("SELECT \"PassphraseSalt\" || '/' || \"PassphraseIterations\" AS \"Value\" FROM \"JournalKeys\" " +
+            "WHERE \"UserId\" = {0}", otherId).ToListAsync()).Should().Equal("/0");
+        (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.columns " +
+            "WHERE table_name = 'Habits' AND column_name LIKE 'PillSlotsCipher%'").ToListAsync()).Should().Equal(0);
+        (await db.Database.SqlQueryRaw<string>("SELECT \"PassphraseSalt\" AS \"Value\" FROM \"JournalKeys\" WHERE \"UserId\" = {0}", userId)
+            .ToListAsync()).Should().Equal("ps");
+        (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM \"Habits\"").ToListAsync()).Should().Equal(2);
+    }
+
     private static async Task<DateOnly> CurrentDateAsync(EmberDbContext db)
         => (await db.Database.SqlQueryRaw<DateOnly>("SELECT CURRENT_DATE AS \"Value\"").ToListAsync()).Single();
 

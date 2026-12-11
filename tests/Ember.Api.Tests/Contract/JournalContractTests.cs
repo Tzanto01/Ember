@@ -48,6 +48,7 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         var mood = await Plaintext(user, habit);
         await Encrypted(user, habit, mood);
         await Helps_(user);
+        await PillSlotText();
         await ImportEncrypted();
         Verify();
     }
@@ -193,6 +194,44 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
 
         var withoutConsent = await Host.SignedInAsync(consent: false);
         await Rec("helps.put.consent-required", Helps, withoutConsent.Put(Helps, new { encrypted = "x", version = 0 }));
+    }
+
+    private const string PillsHabit = "/api/habits/{id:guid}";
+    private const string PillSlotTextRoute = "/api/habits/{id:guid}/pill-slot-text";
+
+    private async Task PillSlotText()
+    {
+        var user = await Host.SignedInAsync();
+        var habit = await IdOf(await user.Post("/api/habits", new
+        {
+            name = "Vitamins", frequency = "daily", picture = "pills", timesPerDay = 2,
+            pillSlots = new object[] { new { name = "Morning", note = "Vitamin D", time = "08:00" }, new { name = "Evening", time = "20:00" } },
+        }));
+        var url = $"/api/habits/{habit}";
+        var was = new[] { new { name = "Morning", note = "Vitamin D" }, new { name = "Evening", note = "" } };
+
+        await Rec("pill-slot-text.post.journal-off", PillSlotTextRoute, user.Post($"{url}/pill-slot-text", new { pillSlotText = Blob(), pillSlotsWas = was }));
+        await Rec("journal-key.put.no-passphrase", JournalKey, user.Put(JournalKey, new
+        {
+            recovery = new { salt = B64(16), iv = B64(12), wrapped = B64(48) }, password = ApiClient.Passphrase,
+        }));
+        await Rec("journal-key.get.no-passphrase", JournalKey, user.Get(JournalKey));
+        await Rec("me.pill-slot-text-unsealed", "/api/me", user.Get("/api/me"));
+        await Rec("habit.patch.plaintext-slot-text-while-on", PillsHabit, user.Patch(url, new { pillSlots = new[] { new { name = "Breakfast" } } }));
+        await Rec("habit.patch.times-only-keeps-slot-text", PillsHabit, user.Patch(url, new { pillSlots = new[] { new { time = "07:00" }, new { time = "21:00" } } }));
+        await Rec("pill-slot-text.post.stale", PillSlotTextRoute, user.Post($"{url}/pill-slot-text", new { pillSlotText = Blob(), pillSlotsWas = new[] { new { name = "Morning" } } }));
+        await Rec("pill-slot-text.post.missing-fields", PillSlotTextRoute, user.Post($"{url}/pill-slot-text", new { }));
+        await Rec("pill-slot-text.post.not-found", PillSlotTextRoute, user.Post($"/api/habits/{Missing}/pill-slot-text", new { pillSlotText = Blob(), pillSlotsWas = was }));
+        await Rec("pill-slot-text.post.ok", PillSlotTextRoute, user.Post($"{url}/pill-slot-text", new { pillSlotText = Blob(), pillSlotsWas = was }));
+        await Rec("pill-slot-text.post.again", PillSlotTextRoute, user.Post($"{url}/pill-slot-text", new { pillSlotText = Blob(), pillSlotsWas = was }));
+        await Rec("me.pill-slot-text-sealed", "/api/me", user.Get("/api/me"));
+        await Rec("habit.patch.slot-text-sealed", PillsHabit, user.Patch(url, new { pillSlots = new[] { new { time = "08:00" }, new { time = "20:00" } }, pillSlotText = Blob(48) }));
+        await Rec("habit.patch.slot-text-and-plaintext", PillsHabit, user.Patch(url, new { pillSlots = new[] { new { name = "Morning" } }, pillSlotText = Blob() }));
+        await Rec("habit.patch.slot-text-removed", PillsHabit, user.Patch(url, new { pillSlotText = (object?)null }));
+        await Rec("habit.post.slot-text-sealed", "/api/habits", user.Post("/api/habits", new
+        {
+            name = "Evening pills", frequency = "daily", picture = "pills", pillSlots = new[] { new { time = "21:00" } }, pillSlotText = Blob(),
+        }));
     }
 
     private async Task ImportEncrypted()

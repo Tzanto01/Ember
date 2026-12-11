@@ -104,6 +104,7 @@ export function deviceDocument(data: LocalData): DataDocument {
       createdAt: h.createdAt,
       nextReminderUtc: null,
       offerNote: offersNote(h),
+      pillSlotText: null,
     })),
     routines: data.routines.map((r) => ({
       id: r.id,

@@ -731,6 +731,346 @@
       }
     ]
   },
+  "habit.patch.plaintext-slot-text-while-on": {
+    "method": "PATCH",
+    "route": "/api/habits/{p1:guid}",
+    "request": {
+      "pillSlots": [
+        {
+          "name": "string"
+        }
+      ]
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "pillSlots": [
+          "Update Ember to save pill box text privately."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "habit.patch.slot-text-and-plaintext": {
+    "method": "PATCH",
+    "route": "/api/habits/{p1:guid}",
+    "request": {
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlots": [
+        {
+          "name": "string"
+        }
+      ]
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "pillSlotText": [
+          "Can't be combined with plaintext fields."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "habit.patch.slot-text-removed": {
+    "method": "PATCH",
+    "route": "/api/habits/{p1:guid}",
+    "request": {
+      "pillSlotText": "null"
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "createdAt": "datetime",
+      "days": "null",
+      "frequency": "enum(daily)",
+      "id": "guid",
+      "kind": "enum(build)",
+      "name": "string",
+      "offerNote": "boolean",
+      "pausedFrom": "null",
+      "pausedToday": "boolean",
+      "pausedUntil": "null",
+      "picture": "enum(pills)",
+      "pictureOfferAnswered": "boolean",
+      "pillSlotText": "null",
+      "pillSlots": [
+        {
+          "name": "string",
+          "note": "string",
+          "time": "time"
+        }
+      ],
+      "portionAmount": "null",
+      "portionUnit": "null",
+      "reminderChannels": [
+        "enum(mobile)"
+      ],
+      "reminderExclusions": [],
+      "reminderTime": "time",
+      "reminderTimes": [
+        "time"
+      ],
+      "routineId": "null",
+      "serverReminders": "boolean",
+      "startDate": "date",
+      "stats": {
+        "bestStreak": "integer",
+        "graceUsed": "integer",
+        "last7": "integer",
+        "streak": "integer",
+        "week": "null"
+      },
+      "timerMinutes": "null",
+      "timesPerDay": "integer",
+      "today": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      },
+      "weeklyTarget": "null"
+    }
+  },
+  "habit.patch.slot-text-sealed": {
+    "method": "PATCH",
+    "route": "/api/habits/{p1:guid}",
+    "request": {
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlots": [
+        {
+          "time": "time"
+        }
+      ]
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "createdAt": "datetime",
+      "days": "null",
+      "frequency": "enum(daily)",
+      "id": "guid",
+      "kind": "enum(build)",
+      "name": "string",
+      "offerNote": "boolean",
+      "pausedFrom": "null",
+      "pausedToday": "boolean",
+      "pausedUntil": "null",
+      "picture": "enum(pills)",
+      "pictureOfferAnswered": "boolean",
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlots": [
+        {
+          "name": "string",
+          "note": "string",
+          "time": "time"
+        }
+      ],
+      "portionAmount": "null",
+      "portionUnit": "null",
+      "reminderChannels": [
+        "enum(mobile)"
+      ],
+      "reminderExclusions": [],
+      "reminderTime": "time",
+      "reminderTimes": [
+        "time"
+      ],
+      "routineId": "null",
+      "serverReminders": "boolean",
+      "startDate": "date",
+      "stats": {
+        "bestStreak": "integer",
+        "graceUsed": "integer",
+        "last7": "integer",
+        "streak": "integer",
+        "week": "null"
+      },
+      "timerMinutes": "null",
+      "timesPerDay": "integer",
+      "today": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      },
+      "weeklyTarget": "null"
+    }
+  },
+  "habit.patch.times-only-keeps-slot-text": {
+    "method": "PATCH",
+    "route": "/api/habits/{p1:guid}",
+    "request": {
+      "pillSlots": [
+        {
+          "time": "time"
+        }
+      ]
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "createdAt": "datetime",
+      "days": "null",
+      "frequency": "enum(daily)",
+      "id": "guid",
+      "kind": "enum(build)",
+      "name": "string",
+      "offerNote": "boolean",
+      "pausedFrom": "null",
+      "pausedToday": "boolean",
+      "pausedUntil": "null",
+      "picture": "enum(pills)",
+      "pictureOfferAnswered": "boolean",
+      "pillSlotText": "null",
+      "pillSlots": [
+        {
+          "name": "string",
+          "note": "string",
+          "time": "time"
+        }
+      ],
+      "portionAmount": "null",
+      "portionUnit": "null",
+      "reminderChannels": [
+        "enum(mobile)"
+      ],
+      "reminderExclusions": [],
+      "reminderTime": "time",
+      "reminderTimes": [
+        "time"
+      ],
+      "routineId": "null",
+      "serverReminders": "boolean",
+      "startDate": "date",
+      "stats": {
+        "bestStreak": "integer",
+        "graceUsed": "integer",
+        "last7": "integer",
+        "streak": "integer",
+        "week": "null"
+      },
+      "timerMinutes": "null",
+      "timesPerDay": "integer",
+      "today": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      },
+      "weeklyTarget": "null"
+    }
+  },
+  "habit.post.slot-text-sealed": {
+    "method": "POST",
+    "route": "/api/habits",
+    "request": {
+      "frequency": "enum(daily)",
+      "name": "string",
+      "picture": "enum(pills)",
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlots": [
+        {
+          "time": "time"
+        }
+      ]
+    },
+    "status": 201,
+    "contentType": "application/json",
+    "headers": {
+      "Location": "/api/habits/<guid>"
+    },
+    "body": {
+      "createdAt": "datetime",
+      "days": "null",
+      "frequency": "enum(daily)",
+      "id": "guid",
+      "kind": "enum(build)",
+      "name": "string",
+      "offerNote": "boolean",
+      "pausedFrom": "null",
+      "pausedToday": "boolean",
+      "pausedUntil": "null",
+      "picture": "enum(pills)",
+      "pictureOfferAnswered": "boolean",
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlots": [
+        {
+          "name": "string",
+          "note": "string",
+          "time": "time"
+        }
+      ],
+      "portionAmount": "null",
+      "portionUnit": "null",
+      "reminderChannels": [
+        "enum(mobile)"
+      ],
+      "reminderExclusions": [],
+      "reminderTime": "time",
+      "reminderTimes": [
+        "time"
+      ],
+      "routineId": "null",
+      "serverReminders": "boolean",
+      "startDate": "date",
+      "stats": {
+        "bestStreak": "integer",
+        "graceUsed": "integer",
+        "last7": "integer",
+        "streak": "integer",
+        "week": "null"
+      },
+      "timerMinutes": "null",
+      "timesPerDay": "integer",
+      "today": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      },
+      "weeklyTarget": "null"
+    }
+  },
   "helps.delete.again": {
     "method": "DELETE",
     "route": "/api/me/helps",
@@ -964,6 +1304,7 @@
           "pausedUntil": "null",
           "picture": "null",
           "pictureOfferAnswered": "boolean",
+          "pillSlotText": "null",
           "pillSlots": [],
           "portionAmount": "null",
           "portionUnit": "null",
@@ -1052,7 +1393,7 @@
     "contentType": "application/problem+json",
     "headers": {},
     "body": {
-      "detail": "Some journal entries or moods are still encrypted. Finish turning the private journal off first.",
+      "detail": "Some journal entries, moods or pill box texts are still encrypted. Finish turning the private journal off first.",
       "status": 409,
       "title": "Conflict",
       "type": "conflict"
@@ -1101,6 +1442,23 @@
       "status": 404,
       "title": "Not Found",
       "type": "not_found"
+    }
+  },
+  "journal-key.get.no-passphrase": {
+    "method": "GET",
+    "route": "/api/me/journal-key",
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "passphrase": "null",
+      "recovery": {
+        "iv": "string",
+        "salt": "string",
+        "wrapped": "string"
+      },
+      "turningOff": "boolean",
+      "version": "integer"
     }
   },
   "journal-key.get.none": {
@@ -1171,6 +1529,31 @@
       "status": 400,
       "title": "One or more validation errors occurred.",
       "type": "validation"
+    }
+  },
+  "journal-key.put.no-passphrase": {
+    "method": "PUT",
+    "route": "/api/me/journal-key",
+    "request": {
+      "password": "string",
+      "recovery": {
+        "iv": "string",
+        "salt": "string",
+        "wrapped": "string"
+      }
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "passphrase": "null",
+      "recovery": {
+        "iv": "string",
+        "salt": "string",
+        "wrapped": "string"
+      },
+      "turningOff": "boolean",
+      "version": "integer"
     }
   },
   "journal-key.put.ok": {
@@ -1443,6 +1826,102 @@
     }
   },
   "me.journal-turning-off": {
+    "method": "GET",
+    "route": "/api/me",
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "calmMode": "boolean",
+      "consent": {
+        "currentPolicyVersion": "string",
+        "deletesAt": "null",
+        "given": "boolean",
+        "policyVersion": "string",
+        "withdrawnAt": "null"
+      },
+      "discord": {
+        "id": "null",
+        "linked": "boolean"
+      },
+      "discordWeeklySummary": "boolean",
+      "dmReminders": {
+        "paused": "boolean"
+      },
+      "email": "string",
+      "emailConfirmed": "boolean",
+      "graceDaysPerWeek": "integer",
+      "hasPassword": "boolean",
+      "id": "guid",
+      "journal": {
+        "encrypted": "boolean",
+        "encryptedLeft": "integer",
+        "plaintextLeft": "integer",
+        "turningOff": "boolean"
+      },
+      "language": "enum(en)",
+      "localToday": "date",
+      "offerHabitNote": "boolean",
+      "secondReminderMinutes": "integer",
+      "showStreaks": "boolean",
+      "suggestPictures": "boolean",
+      "theme": "null",
+      "timezone": "string",
+      "timezoneSet": "boolean",
+      "tipsSeen": [],
+      "todayOrder": "null",
+      "units": "enum(metric)"
+    }
+  },
+  "me.pill-slot-text-sealed": {
+    "method": "GET",
+    "route": "/api/me",
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "calmMode": "boolean",
+      "consent": {
+        "currentPolicyVersion": "string",
+        "deletesAt": "null",
+        "given": "boolean",
+        "policyVersion": "string",
+        "withdrawnAt": "null"
+      },
+      "discord": {
+        "id": "null",
+        "linked": "boolean"
+      },
+      "discordWeeklySummary": "boolean",
+      "dmReminders": {
+        "paused": "boolean"
+      },
+      "email": "string",
+      "emailConfirmed": "boolean",
+      "graceDaysPerWeek": "integer",
+      "hasPassword": "boolean",
+      "id": "guid",
+      "journal": {
+        "encrypted": "boolean",
+        "encryptedLeft": "integer",
+        "plaintextLeft": "integer",
+        "turningOff": "boolean"
+      },
+      "language": "enum(en)",
+      "localToday": "date",
+      "offerHabitNote": "boolean",
+      "secondReminderMinutes": "integer",
+      "showStreaks": "boolean",
+      "suggestPictures": "boolean",
+      "theme": "null",
+      "timezone": "string",
+      "timezoneSet": "boolean",
+      "tipsSeen": [],
+      "todayOrder": "null",
+      "units": "enum(metric)"
+    }
+  },
+  "me.pill-slot-text-unsealed": {
     "method": "GET",
     "route": "/api/me",
     "status": 200,
@@ -1926,6 +2405,210 @@
         "label": "string"
       }
     ]
+  },
+  "pill-slot-text.post.again": {
+    "method": "POST",
+    "route": "/api/habits/{p1:guid}/pill-slot-text",
+    "request": {
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlotsWas": [
+        {
+          "name": "string",
+          "note": "string"
+        }
+      ]
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "The slot text changed meanwhile or is already sealed. Reload and try again.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "pill-slot-text.post.journal-off": {
+    "method": "POST",
+    "route": "/api/habits/{p1:guid}/pill-slot-text",
+    "request": {
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlotsWas": [
+        {
+          "name": "string",
+          "note": "string"
+        }
+      ]
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "pillSlotText": [
+          "The private journal is off. Send this as plaintext."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "pill-slot-text.post.missing-fields": {
+    "method": "POST",
+    "route": "/api/habits/{p1:guid}/pill-slot-text",
+    "request": {},
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "pillSlotText": [
+          "Required."
+        ],
+        "pillSlotsWas": [
+          "Required."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "pill-slot-text.post.not-found": {
+    "method": "POST",
+    "route": "/api/habits/{p1:guid}/pill-slot-text",
+    "request": {
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlotsWas": [
+        {
+          "name": "string",
+          "note": "string"
+        }
+      ]
+    },
+    "status": 404,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 404,
+      "title": "Not Found",
+      "type": "not_found"
+    }
+  },
+  "pill-slot-text.post.ok": {
+    "method": "POST",
+    "route": "/api/habits/{p1:guid}/pill-slot-text",
+    "request": {
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlotsWas": [
+        {
+          "name": "string",
+          "note": "string"
+        }
+      ]
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "createdAt": "datetime",
+      "days": "null",
+      "frequency": "enum(daily)",
+      "id": "guid",
+      "kind": "enum(build)",
+      "name": "string",
+      "offerNote": "boolean",
+      "pausedFrom": "null",
+      "pausedToday": "boolean",
+      "pausedUntil": "null",
+      "picture": "enum(pills)",
+      "pictureOfferAnswered": "boolean",
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlots": [
+        {
+          "name": "string",
+          "note": "string",
+          "time": "time"
+        }
+      ],
+      "portionAmount": "null",
+      "portionUnit": "null",
+      "reminderChannels": [
+        "enum(mobile)"
+      ],
+      "reminderExclusions": [],
+      "reminderTime": "time",
+      "reminderTimes": [
+        "time"
+      ],
+      "routineId": "null",
+      "serverReminders": "boolean",
+      "startDate": "date",
+      "stats": {
+        "bestStreak": "integer",
+        "graceUsed": "integer",
+        "last7": "integer",
+        "streak": "integer",
+        "week": "null"
+      },
+      "timerMinutes": "null",
+      "timesPerDay": "integer",
+      "today": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      },
+      "weeklyTarget": "null"
+    }
+  },
+  "pill-slot-text.post.stale": {
+    "method": "POST",
+    "route": "/api/habits/{p1:guid}/pill-slot-text",
+    "request": {
+      "pillSlotText": {
+        "ct": "string",
+        "iv": "string",
+        "v": "integer"
+      },
+      "pillSlotsWas": [
+        {
+          "name": "string"
+        }
+      ]
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "The slot text changed meanwhile or is already sealed. Reload and try again.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
   },
   "stats.days.bad-date": {
     "method": "GET",

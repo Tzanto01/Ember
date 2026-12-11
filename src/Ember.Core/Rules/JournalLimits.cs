@@ -20,4 +20,7 @@ public static class JournalLimits
 
     /// <summary>Longest encrypted habit note, base64.</summary>
     public const int HabitNoteCipherTextLength = 4096;
+
+    /// <summary>Longest encrypted pill slot text of a habit (<see cref="Models.Habit.PillSlotsCipherText"/>), base64.</summary>
+    public const int PillSlotsCipherTextLength = 8192;
 }

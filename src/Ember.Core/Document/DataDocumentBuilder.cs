@@ -42,7 +42,7 @@ public static class DataDocumentBuilder
         var habits = user.Habits.OrderBy(h => h.CreatedAt).ThenBy(h => h.Id).ToList();
         return new DataDocument(
             web ? user.Settings : user.Settings with { TodayOrder = null },
-            Exported<Habit>(forDiscord) ? habits.Select(HabitRecordOf).ToList() : [],
+            Exported<Habit>(forDiscord) ? habits.Select(h => forDiscord ? HabitRecordOf(h) with { PillSlotText = null } : HabitRecordOf(h)).ToList() : [],
             Exported<Routine>(forDiscord)
                 ? user.Routines.OrderBy(r => r.Position).ThenBy(r => r.CreatedAt).ThenBy(r => r.Id)
                     .Select(r => new RoutineRecord(r.Id, r.Name, r.ReminderTime, r.ReminderExclusions.ToList(), Utc(r.CreatedAt), Utc(r.NextReminderUtc)))
@@ -72,7 +72,7 @@ public static class DataDocumentBuilder
                 : null,
             Exported<JournalKey>(forDiscord) && user.JournalKey is { } k
                 ? new JournalKeyRecord(k.Version, k.TurningOff,
-                    new PassphraseWrap(k.PassphraseSalt, k.PassphraseIterations, k.PassphraseIv, k.PassphraseWrapped),
+                    k.HasPassphrase ? new PassphraseWrap(k.PassphraseSalt!, k.PassphraseIterations!.Value, k.PassphraseIv!, k.PassphraseWrapped!) : null,
                     new RecoveryWrap(k.RecoverySalt, k.RecoveryIv, k.RecoveryWrapped))
                 : null,
             Exported<UserHelps>(forDiscord) && user.Helps is { } helps ? new HelpsRecord(helps.Encrypted) : null,
@@ -110,7 +110,7 @@ public static class DataDocumentBuilder
         h.Id, h.Name, h.Kind, h.FrequencyType, h.WeeklyTarget, h.Days is { } days ? ScheduleDayNames.ToNames(days) : null, h.TimesPerDay,
         h.ReminderTimes.ToList(), h.TimerMinutes, h.Picture, h.PortionAmount, h.PortionUnit, h.PictureOfferAnswered, PictureRules.PillSlotsOf(h),
         h.RoutineId, h.RoutineId is null ? null : h.RoutinePosition, h.ReminderExclusions.ToList(), h.PausedFrom, h.PausedUntil,
-        Utc(h.CreatedAt), Utc(h.NextReminderUtc), h.OfferNote);
+        Utc(h.CreatedAt), Utc(h.NextReminderUtc), h.OfferNote, Encrypted(h.PillSlotsCipherVersion, h.PillSlotsCipherIv, h.PillSlotsCipherText));
 
     private static AccountRecord Account(User user, bool forDiscord, IEnumerable<Feedback> feedback, IEnumerable<AuthSession> sessions)
     {

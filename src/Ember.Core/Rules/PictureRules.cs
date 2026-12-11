@@ -1,4 +1,5 @@
 using Ember.Core.Models;
+using Ember.Core.Services;
 
 namespace Ember.Core.Rules;
 
@@ -197,6 +198,26 @@ public static class PictureRules
             .Any();
     }
 
+    /// <summary>Whether some of <paramref name="slots"/> holds a name or a note.</summary>
+    public static bool HoldsText(IEnumerable<PillSlot?> slots) => slots.Any(s => s is { Name.Length: > 0 } or { Note.Length: > 0 });
+
+    /// <summary>Whether sealing <paramref name="sent"/> stores slot text the habit doesn't hold yet, which needs the health-data consent like new plaintext text.</summary>
+    public static bool WritesPillSlotCipher(Habit habit, JournalCipher? sent)
+        => sent is not null
+            && (habit.PillSlotsCipherVersion != sent.Version || habit.PillSlotsCipherIv != sent.Iv || habit.PillSlotsCipherText != sent.Text);
+
+    /// <summary>
+    /// <paramref name="slots"/> with the names and notes of <paramref name="kept"/> where they are empty, normalized: a write that
+    /// sends no slot text can't blank the text a habit still holds in plaintext (<see cref="Habit.PillSlotsCipherVersion"/>).
+    /// </summary>
+    public static List<PillSlot> KeepSlotText(IReadOnlyList<PillSlot> slots, IReadOnlyList<PillSlot> kept)
+        => NormalizePillSlots(Enumerable.Range(0, Math.Max(slots.Count, kept.Count)).Select(i =>
+        {
+            var slot = i < slots.Count ? slots[i] : new PillSlot("", "");
+            if (i >= kept.Count) return slot;
+            return slot with { Name = slot.Name.Length > 0 ? slot.Name : kept[i].Name, Note = slot.Note.Length > 0 ? slot.Note : kept[i].Note };
+        }));
+
     /// <summary>
     /// The pill slots and reminder times a write leads to for a habit whose slots and reminder times are <paramref name="slots"/> and
     /// <paramref name="reminderTimes"/>, whose picture after the write is <paramref name="picture"/> and whose check-ins per day after
@@ -280,6 +301,12 @@ public static class PictureRules
 /// </summary>
 public sealed record PillSlotChange(IReadOnlyCollection<PillSlot?>? Slots, bool TimesSent, IReadOnlyCollection<TimeOnly>? ReminderTimes,
     bool ClearReminder);
+
+/// <summary>
+/// A write's sealed pill slot text: <c>Cipher</c> replaces the stored one, null removes it. A write without a
+/// <c>PillSlotTextChange</c> keeps it.
+/// </summary>
+public sealed record PillSlotTextChange(JournalCipher? Cipher);
 
 /// <summary>
 /// What <see cref="PictureRules.ApplyPillSlots"/> leads to: the slots and reminder times to store, and the first rule the write breaks
