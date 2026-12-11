@@ -104,6 +104,7 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         POST /api/fireside/warmth/{id:int}/dismiss -> authenticated
         POST /api/habits -> authenticated
         POST /api/habits/{id:guid}/pause -> authenticated
+        POST /api/habits/{id:guid}/pill-slot-text -> authenticated
         POST /api/habits/{id:guid}/slips -> authenticated
         POST /api/me/2fa/disable -> authenticated
         POST /api/me/2fa/enable -> authenticated
