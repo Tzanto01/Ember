@@ -263,12 +263,15 @@ public static class LookoutPages
             history);
     }
 
-    private static BarsWidget ActivePerDay(ActivityInsights a, ActivityFigures? figures) => (figures is null
-        ? Bars("active-per-day", "Active users per day", "day", ["Users"], []) with { Unavailable = NoSnapshots }
-        : Bars("active-per-day", "Active users per day", "day", ["Users"], Guarded(a.PerDay.Select(d => (Bar(d), d.Count))),
-            $"{figures.History}; {SmallNote}") with
-        { Better = "up" }) with
-    { Series = [new SeriesRef("Users", MeanAggregate)] };
+    private static BarsWidget ActivePerDay(ActivityInsights a, ActivityFigures? figures)
+    {
+        var users = new[] { new SeriesRef("Users", MeanAggregate) };
+        return figures is null
+            ? Bars("active-per-day", "Active users per day", "day", [], []) with { Series = users, Unavailable = NoSnapshots }
+            : Bars("active-per-day", "Active users per day", "day", [], Guarded(a.PerDay.Select(d => (Bar(d), d.Count))),
+                $"{figures.History}; {SmallNote}") with
+            { Series = users, Better = "up" };
+    }
 
     private static StatItem WithMax(StatItem item, int max) => Equals(item.Value, Suppressed) ? item : item with { Max = max };
 
