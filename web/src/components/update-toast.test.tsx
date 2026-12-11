@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { toApiError } from '@/lib/problem';
 import { http } from '@/lib/services';
 import { updateReady } from '@/lib/startup';
+import { showToast, toast, toastMs } from '@/lib/toast';
 import { UpdateToast } from './update-toast';
 
 vi.mock('virtual:pwa-register', () => ({ registerSW: () => () => undefined }));
@@ -81,6 +82,35 @@ describe('UpdateToast', () => {
     expect(screen.getByRole('status')).toHaveTextContent("Ember can't reach its server right now");
 
     act(() => http.offlineData.set(false));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows a short confirmation that is announced once and hides by itself', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+      toast.set(null);
+    });
+    const { container } = render(<UpdateToast />);
+    const live = container.querySelector('[aria-live="polite"]')!;
+
+    act(() => showToast('Note on Walk saved.'));
+    expect(screen.getByRole('status')).toHaveTextContent('Note on Walk saved.');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'off');
+    expect(live).toHaveTextContent('Note on Walk saved.');
+
+    act(() => {
+      vi.advanceTimersByTime(toastMs);
+    });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(live).toBeEmptyDOMElement();
+  });
+
+  it('lets the confirmation be dismissed before it hides', async () => {
+    render(<UpdateToast />);
+    act(() => showToast('Note on Walk removed.'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('status')).toBeNull();
   });
 });
