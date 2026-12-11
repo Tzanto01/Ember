@@ -617,6 +617,31 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task HabitOfferNoteMigration_KeepsTheOfferOnForExistingHabits_AndNewRowsKeepWhatTheyAreGiven()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+        await migrator.MigrateAsync();
+        db.Users.Add(new User { Id = userId });
+        db.Habits.Add(new Habit { UserId = userId, Name = "Walk", OfferNote = false });
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync("20261210130000_AssignPillSlotTimes");
+        await migrator.MigrateAsync();
+        db.ChangeTracker.Clear();
+
+        (await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Walk")).OfferNote.Should().BeTrue();
+
+        db.Habits.Add(new Habit { UserId = userId, Name = "Read", OfferNote = false });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        (await db.Habits.AsNoTracking().SingleAsync(h => h.Name == "Read")).OfferNote.Should().BeFalse();
+    }
+
+    [DockerFact]
     public async Task PillSlotsMigration_GivesExistingHabitsNoSlots_AndNewRowsKeepTheirSlots()
     {
         var connectionString = await postgres.CreateDatabaseAsync();
@@ -711,7 +736,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
         await using var db = new EmberDbContext(options);
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync("20261130090000_UseUuidIds");
+        await migrator.MigrateAsync();
         var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
         db.Users.Add(new User { Id = userId });
         TimeOnly T(string value) => TimeOnly.Parse(value, CultureInfo.InvariantCulture);
@@ -747,6 +772,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         }).Entity;
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
+        await migrator.MigrateAsync("20261130090000_UseUuidIds");
 
         async Task<Dictionary<string, string>> JsonAsync()
             => (await db.Database.SqlQueryRaw<string>("SELECT \"Name\" || '|' || \"PillSlots\"::text AS \"Value\" FROM \"Habits\"").ToListAsync())

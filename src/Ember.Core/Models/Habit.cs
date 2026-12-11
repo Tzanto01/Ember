@@ -124,6 +124,12 @@ public class Habit
     public bool PictureOfferAnswered { get; set; }
 
     /// <summary>
+    /// Whether a check-in that finishes this habit's day offers a short note; only while the account's
+    /// <see cref="UserSettings.OfferHabitNote"/> is on too. The bot never reads it.
+    /// </summary>
+    public bool OfferNote { get; set; } = true;
+
+    /// <summary>
     /// The pill box slots' names, notes and times, entry i for slot i. Empty unless <see cref="Picture"/> is
     /// <see cref="HabitPicture.Pills"/>; stored as <see cref="Rules.PictureRules.NormalizePillSlots"/> leaves them, in one <c>jsonb</c>
     /// column. For a pills habit the slot times are the reminder schedule and <see cref="ReminderTimes"/> is derived from them

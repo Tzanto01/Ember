@@ -23,17 +23,17 @@ public partial class HabitService
     }
 
     /// <summary>
-    /// Creates a habit for the user as <see cref="AddHabitAsync(Guid, HabitDefinition, IReadOnlyCollection{string}?, bool)"/> does, from
-    /// the definition's fields.
+    /// Creates a habit for the user as <see cref="AddHabitAsync(Guid, HabitDefinition, IReadOnlyCollection{string}?, bool, bool)"/> does,
+    /// from the definition's fields.
     /// </summary>
     /// <exception cref="ArgumentException">The definition fails <see cref="HabitValidation.Check"/>; nothing is written.</exception>
     public Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, string name, TimeOnly? reminderTime,
         FrequencyType frequency = FrequencyType.Daily, int? weeklyTarget = null, IReadOnlyCollection<string>? reminderExclusions = null,
         ScheduleDays? days = null, int timesPerDay = 1, IReadOnlyCollection<TimeOnly>? reminderTimes = null, HabitKind kind = HabitKind.Build,
         int? timerMinutes = null, HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null,
-        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null, Guid? id = null)
+        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null, Guid? id = null, bool offerNote = true)
         => AddHabitAsync(userId, new HabitDefinition(name, kind, frequency, weeklyTarget, days, timesPerDay, reminderTime, reminderTimes,
-            timerMinutes, picture, portionAmount, portionUnit, pillSlots, id), reminderExclusions, pictureOfferAnswered);
+            timerMinutes, picture, portionAmount, portionUnit, pillSlots, id), reminderExclusions, pictureOfferAnswered, offerNote);
 
     /// <summary>
     /// Creates the habit <paramref name="definition"/> makes (<see cref="HabitDefinition.ToHabit"/>) for the user. Needs the health-data
@@ -45,7 +45,7 @@ public partial class HabitService
     /// </summary>
     /// <exception cref="ArgumentException">The definition fails <see cref="HabitValidation.Check"/>; nothing is written.</exception>
     public async Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, HabitDefinition definition,
-        IReadOnlyCollection<string>? reminderExclusions, bool pictureOfferAnswered)
+        IReadOnlyCollection<string>? reminderExclusions, bool pictureOfferAnswered, bool offerNote)
     {
         ThrowIfInvalid(HabitValidation.Check(definition));
         if (!await _consent.HasHealthDataConsentAsync(userId))
@@ -58,6 +58,7 @@ public partial class HabitService
         var habit = definition.ToHabit();
         habit.UserId = userId;
         habit.PictureOfferAnswered = pictureOfferAnswered;
+        habit.OfferNote = offerNote;
         habit.ReminderExclusions = reminderExclusions?.Distinct().ToList() ?? [];
         habit.CreatedAt = _time.GetUtcNow().UtcDateTime;
         habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, await _settings.GetTimeZoneAsync(userId), _time.GetUtcNow().UtcDateTime);
@@ -461,6 +462,7 @@ public partial class HabitService
     /// with that one; <paramref name="newReminderTimes"/> replaces them with those (empty clears the reminder), kept as
     /// <see cref="HabitRules.NormalizeReminderTimes"/> does. <paramref name="reminderExclusions"/> replaces <see cref="Habit.ReminderExclusions"/>.
     /// <paramref name="timerMinutes"/> sets <see cref="Habit.TimerMinutes"/>, <paramref name="clearTimer"/> removes it.
+    /// <paramref name="offerNote"/> sets <see cref="Habit.OfferNote"/>.
     /// <see cref="HabitWriteResult.NotFound"/> when the habit isn't the user's; <see cref="HabitWriteResult.ConsentRequired"/>, writing
     /// nothing, for a new name without the current health-data consent.
     /// </summary>
@@ -480,7 +482,8 @@ public partial class HabitService
         TimeOnly? newReminderTime, bool clearReminder, IReadOnlyCollection<string>? reminderExclusions = null,
         IReadOnlyCollection<TimeOnly>? newReminderTimes = null, int? timerMinutes = null, bool clearTimer = false,
         HabitPicture? picture = null, int? portionAmount = null, PortionUnit? portionUnit = null, bool clearPicture = false,
-        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null, bool pillSlotTimesSent = false)
+        bool pictureOfferAnswered = false, IReadOnlyCollection<PillSlot?>? pillSlots = null, bool pillSlotTimesSent = false,
+        bool? offerNote = null)
     {
         if (clearPicture && (picture is not null || portionAmount is not null || portionUnit is not null))
             throw new ArgumentException("Can't be combined with clearPicture.", nameof(picture));
@@ -511,6 +514,7 @@ public partial class HabitService
             entry.Property(h => h.PortionUnit).IsModified = true;
         }
         if (pictureOfferAnswered) habit.PictureOfferAnswered = true;
+        if (offerNote is { } offer) habit.OfferNote = offer;
         await ApplyPillSlotsAsync(habit, slotWrite, clearReminder || sentTimes is not null);
 
         await _db.SaveChangesAsync();

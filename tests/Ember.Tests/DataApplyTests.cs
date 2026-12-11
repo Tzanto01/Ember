@@ -53,6 +53,7 @@ public class DataApplyTests(PostgresFixture postgres)
         var walk = new Habit
         {
             Name = "Walk", Routine = routine, TimesPerDay = 2, CreatedAt = Created, ReminderTimes = [new TimeOnly(8, 0), new TimeOnly(18, 0)],
+            OfferNote = false,
         };
         walk.Logs.Add(new HabitLog { Date = Today.AddDays(-2), Count = 2, Completed = true });
         walk.Logs.Add(new HabitLog { Date = Today.AddDays(-1), Count = 1 });
@@ -462,6 +463,7 @@ public class DataApplyTests(PostgresFixture postgres)
         (await Db(host, db => db.Users.Where(u => u.Id == TargetId).Select(u => u.SecurityStamp).SingleAsync())).Should().NotBe(TargetStamp);
         var merged = await DocumentAsync(host, TargetId);
         merged.Habits.Select(h => h.Id).Should().Contain(source.Habits.Select(h => h.Id)).And.HaveCount(3);
+        merged.Habits.Single(h => h.Name == "Walk").OfferNote.Should().BeFalse();
         merged.Routines.Select(r => r.Id).Should().Equal(source.Routines.Select(r => r.Id));
         merged.Moods!.Select(m => m.Id).Should().Equal(source.Moods!.Select(m => m.Id));
         merged.Logs.Should().BeEquivalentTo(source.Logs);
@@ -564,6 +566,20 @@ public class DataDocumentReaderTests
     [Fact]
     public void A_written_document_reads_back_unchanged()
         => Read(Json).Document!.ToJson().Should().Be(Json);
+
+    [Fact]
+    public void A_habit_without_offerNote_from_before_v1_40_reads_with_the_offer_on()
+    {
+        var root = JsonNode.Parse(Json)!.AsObject();
+        var walk = root["habits"]![0]!.AsObject();
+        walk["offerNote"]!.GetValue<bool>().Should().BeFalse();
+        walk.Remove("offerNote");
+
+        var read = Read(root.ToJsonString());
+
+        read.Error.Should().BeNull();
+        read.Document!.Habits[0].OfferNote.Should().BeTrue();
+    }
 
     [Theory]
     [InlineData("""{ "formatVersion": 2, "habits": [] }""")]
