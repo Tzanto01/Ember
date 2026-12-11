@@ -29,8 +29,6 @@ export interface PictureProps {
   onSetCount: (count: number) => void;
   /** Asks the page to save exactly these slots; `change` says what the tap did, for the announcement and the undo toast. */
   onSetSlots: (slots: number[], change: PillChange) => void;
-  /** Says something to the page's live region. */
-  announce: (message: string) => void;
   /** Fill and grow transitions are on: neither calm mode nor reduced motion. */
   animate: boolean;
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { pillSlots, slotTap } from '@/lib/habit-visuals/progress';
 import { cn } from '@/lib/utils';
@@ -78,25 +79,26 @@ function columns(slots: number): number {
  * taken slot can be taken back; any other tap changes nothing and says why. The next open slot is outlined, and the
  * line under the box names it (the row already shows the count).
  */
-export function Pills({ habit, busy, slots: ticked, onSetSlots, announce, animate }: PictureProps) {
+export function Pills({ habit, busy, slots: ticked, onSetSlots, animate }: PictureProps) {
   const { t } = useTranslation();
+  const [hint, setHint] = useState<{ text: string; forSlots: string } | null>(null);
   const slots = pillSlots(habit, ticked);
   const next = slots.find((slot) => !slot.taken);
+  const tickedKey = ticked.join(',');
+  const labelOf = (index: number) =>
+    pillSlotText(slots[index]?.label ?? { kind: 'ordinal', position: index + 1 });
+  const say = (text: string) => {
+    setHint({ text: '', forSlots: tickedKey });
+    requestAnimationFrame(() => setHint({ text, forSlots: tickedKey }));
+  };
   const tapSlot = (slot: (typeof slots)[number]) => {
     if (busy) return;
     const tap = slotTap(slot.index, ticked, habit.timesPerDay);
-    const text = pillSlotText(slot.label);
     if (tap.kind === 'ahead')
-      announce(
-        t('habitVisuals.today.pills.blockedAhead', { slot: pillSlotText(slots[tap.next]!.label) }),
-      );
+      say(t('habitVisuals.today.pills.blockedAhead', { slot: labelOf(tap.next) }));
     else if (tap.kind === 'earlier')
-      announce(
-        t('habitVisuals.today.pills.blockedEarlier', {
-          slot: pillSlotText(slots[tap.last]!.label),
-        }),
-      );
-    else onSetSlots(tap.slots, { kind: tap.kind, slot: text });
+      say(t('habitVisuals.today.pills.blockedEarlier', { slot: labelOf(tap.last) }));
+    else onSetSlots(tap.slots, { kind: tap.kind, slot: pillSlotText(slot.label) });
   };
   const cols = columns(slots.length);
   const line = next
@@ -168,6 +170,9 @@ export function Pills({ habit, busy, slots: ticked, onSetSlots, announce, animat
         })}
       </ul>
       <ProgressText text={line} live={false} />
+      <p role="status" className="text-[0.8125rem] text-muted-foreground empty:hidden">
+        {hint?.forSlots === tickedKey ? hint.text : ''}
+      </p>
     </div>
   );
 }

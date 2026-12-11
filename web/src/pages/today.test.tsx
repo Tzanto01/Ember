@@ -490,7 +490,9 @@ describe('TodayPage', () => {
     expect(put.body).toEqual({ slots: [0] });
     put.respond(200, { ...tablets, today: { ...tablets.today, count: 1, slots: [0] } });
 
-    await waitFor(() => expect(toast.get()?.text).toBe('2nd taken back.'));
+    await waitFor(() =>
+      expect(toast.get()?.text).toBe('Tablets: 2nd taken back, 1 of 3. Next: 2nd.'),
+    );
     expect(screen.getByRole('button', { name: 'Tablets, 2nd' })).toHaveAttribute(
       'aria-pressed',
       'false',

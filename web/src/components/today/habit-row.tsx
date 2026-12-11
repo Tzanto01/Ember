@@ -308,7 +308,6 @@ export function HabitRow({
             busy={busy}
             onSetCount={onSetCount}
             onSetSlots={onSetSlots}
-            onAnnounce={onAnnounce}
           />
         )}
       </Card>

@@ -260,7 +260,7 @@ function parse(text: string): ParsedBackup {
     seenDays.add(key);
     const slots: unknown = l.slots;
     if (
-      slots !== undefined &&
+      slots != null &&
       (!Array.isArray(slots) || slots.length !== count || !validSlots(slots, habit.timesPerDay))
     )
       damaged();

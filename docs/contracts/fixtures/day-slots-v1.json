@@ -6,6 +6,7 @@
     { "name": "fewer take back the highest ticked slot", "slots": [0, 2], "count": 1, "timesPerDay": 4, "expected": [0] },
     { "name": "zero empties the day", "slots": [0, 1, 2], "count": 0, "timesPerDay": 4, "expected": [] },
     { "name": "all slots", "slots": [1], "count": 4, "timesPerDay": 4, "expected": [0, 1, 2, 3] },
+    { "name": "a tick in a slot the habit no longer has is dropped and the lowest open slot fills", "slots": [0, 2], "count": 2, "timesPerDay": 2, "expected": [0, 1] },
     { "name": "a count above the slots stops at the slots", "slots": [1], "count": 9, "timesPerDay": 4, "expected": [0, 1, 2, 3] }
   ],
   "readCases": [

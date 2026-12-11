@@ -10,6 +10,10 @@ import { Campfire } from '@/components/fire/campfire';
 import { useReminderReach, useReminderSettingsHash } from '@/components/habits/reminder-reach';
 import { FiresideToday } from '@/components/fireside/fireside-today';
 import { showsPicture } from '@/components/habit-visuals/pictures/habit-picture';
+import {
+  pillChangeOf,
+  pillChangeText,
+} from '@/components/habit-visuals/pictures/pill-slot-text';
 import { isPausedOn } from '@/components/history/kept-days';
 import { DayJournal } from '@/components/journal/day-journal';
 import { LetGoSection } from '@/components/letgo/letgo-section';
@@ -36,14 +40,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { type ServerWait, UpgradeInProgress } from '@/components/upgrade-in-progress';
 import { isOffday } from '@/lib/calendar';
 import { checkedIn, type DayEdit, reachedTarget, withDayEdit } from '@/lib/device-store';
-import { highlightMs } from '@/lib/guide/highlight';
-import {
-  pillChangeOf,
-  pillChangeText,
-} from '@/components/habit-visuals/pictures/pill-slot-text';
 import { sameSlots, slotsOf } from '@/lib/day-slots';
+import { highlightMs } from '@/lib/guide/highlight';
 import { clampCount } from '@/lib/habit-visuals/progress';
-import { showToast } from '@/lib/toast';
 import { addDays, formatDate } from '@/lib/local-date';
 import { pulse } from '@/lib/moment/voice';
 import {
@@ -59,6 +58,7 @@ import { habitQueryKey, routinesKey, type TodayData, todayKey } from '@/lib/quer
 import { loadFreshMe } from '@/components/today/fresh-me';
 import { api, auth, deviceSync } from '@/lib/services';
 import { useStore } from '@/lib/store';
+import { showToast } from '@/lib/toast';
 import {
   notTodayOpen,
   openRoutines,
@@ -86,6 +86,12 @@ const columns =
 interface Problem {
   heading: string;
   message: string;
+}
+
+/** A pill box tap's slots to save; `restore` puts back what an Undo took, without the reward or the note offer. */
+interface SlotEdit {
+  slots: number[];
+  restore?: boolean;
 }
 
 /** True when nothing was checked in yesterday and it wasn't a low day; ask only when a habit was due yesterday. */
@@ -160,7 +166,7 @@ export default function TodayPage() {
 
   const inFlight = useRef(new Set<string>());
   const latestToggle = useRef<
-    ((habit: Habit, to?: number, focusCheckAfter?: boolean, slots?: number[]) => Promise<void>) | null
+    ((habit: Habit, to?: number, focusCheckAfter?: boolean, slotEdit?: SlotEdit) => Promise<void>) | null
   >(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [rewards, setRewards] = useState<ReadonlyMap<string, RewardKeyword>>(new Map());
@@ -280,9 +286,11 @@ export default function TodayPage() {
   const offersNoteNow = (habit: Habit) => !!auth.me.get()?.offerHabitNote && offersNote(habit);
 
   /** Puts back the slots a pill box tap took back ("Undo"), on the habit as it is now. */
-  function retakeSlots(habitId: string, slots: number[]) {
+  async function retakeSlots(habitId: string, slots: number[]) {
+    for (let wait = 0; wait < 30 && inFlight.current.has(habitId); wait++)
+      await new Promise((resolve) => setTimeout(resolve, 100));
     const fresh = queryClient.getQueryData<TodayData>(todayKey)?.habits.find((h) => h.id === habitId);
-    if (fresh) void latestToggle.current?.(fresh, undefined, false, slots);
+    if (fresh) await latestToggle.current?.(fresh, undefined, false, { slots, restore: true });
   }
 
   /**
@@ -290,8 +298,10 @@ export default function TodayPage() {
    * `timesPerDay`), as "take one off" and the habit's picture send it; an unchanged count sends nothing. With `slots`
    * (a pill box tap) exactly those slots are saved, the count being how many there are.
    */
-  async function toggle(habit: Habit, to?: number, focusCheckAfter = false, slots?: number[]) {
+  async function toggle(habit: Habit, to?: number, focusCheckAfter = false, slotEdit?: SlotEdit) {
     if (inFlight.current.has(habit.id) || !data) return;
+    const slots = slotEdit?.slots;
+    const restore = slotEdit?.restore === true;
     const target = habit.timesPerDay;
     const multi = target > 1;
     const current = Math.min(habit.today.count, target);
@@ -315,10 +325,10 @@ export default function TodayPage() {
     mark(habit.id, true);
     setProblem(null);
     setOfferOffFor(null);
-    setReward(habit.id, checkIn ? readReward(reduceMotion) : null);
+    setReward(habit.id, checkIn && !restore ? readReward(reduceMotion) : null);
     if (!checkIn) dropPendingNote(habit.id);
     const offeredBefore = noteOffer.current;
-    const offer = checkIn && reaches ? ++noteOffer.current : null;
+    const offer = checkIn && reaches && !restore ? ++noteOffer.current : null;
     if (offer !== null) pendingNote.current = null;
     const refetching = queryClient.isFetching({ queryKey: todayKey }) > 0;
     await queryClient.cancelQueries({ queryKey: todayKey });
@@ -342,13 +352,13 @@ export default function TodayPage() {
           ? pillChangeOf(habit, slotsOf(habit.today), slotsOf(updated.today))
           : null;
       if (pillChange) {
-        const ticked = slotsOf(updated.today);
-        setAnnouncement(pillChangeText(habit, ticked, pillChange));
+        const said = pillChangeText(habit, slotsOf(updated.today), pillChange);
         if (pillChange.kind === 'takeBack')
-          showToast(t('habitVisuals.today.pills.takenBackToast', { slot: pillChange.slot }), {
+          showToast(said, {
             label: t('habitVisuals.today.pills.undo'),
-            run: () => retakeSlots(habit.id, slotsOf(habit.today)),
+            run: () => void retakeSlots(habit.id, slotsOf(habit.today)),
           });
+        else setAnnouncement(said);
       } else if (!showsPicture(habit) || habit.picture === 'pills')
         setAnnouncement(
           nextCount === null
@@ -609,7 +619,7 @@ export default function TodayPage() {
         void toggle(habit, current - 1, current === 1);
       }}
       onSetCount={(count) => void toggle(habit, count)}
-      onSetSlots={(slots) => void toggle(habit, undefined, false, slots)}
+      onSetSlots={(slots) => void toggle(habit, undefined, false, { slots })}
       onRewardEnd={() => rewardEnded(habit.id)}
       menu={extras.menu}
       noted={noted.has(habit.id)}

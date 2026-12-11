@@ -129,6 +129,28 @@ public class CheckInCountTests
     }
 
     [DockerFact]
+    public async Task LoweringTimesPerDay_DropsTicksInSlotsTheHabitNoLongerHasAndLeavesOtherDaysTheirSlots()
+    {
+        var (host, habitId) = await CreateAsync(timesPerDay: 3);
+        await using var _ = host;
+        var yesterday = Today.AddDays(-1);
+        await host.WithScopeAsync(async sp =>
+        {
+            var service = sp.GetRequiredService<HabitService>();
+            var userId = await TestUsers.UserIdAsync(sp, UserId);
+            await service.SetSlotsAsync(userId, habitId, Today, [0, 2]);
+            await service.SetSlotsAsync(userId, habitId, yesterday, [1]);
+            await service.SetScheduleAsync(userId, habitId, FrequencyType.Daily, null, null, 2);
+        });
+
+        var slots = await host.WithScopeAsync(async sp => (await sp.GetRequiredService<EmberDbContext>().HabitLogs
+                .Where(l => l.HabitId == habitId).OrderBy(l => l.Date).ToListAsync())
+            .Select(l => (l.Date, Slots: string.Join(',', DaySlots.Of(l)), l.Count, l.Completed)).ToList());
+
+        slots.Should().Equal((yesterday, "1", 1, false), (Today, "0,1", 2, true));
+    }
+
+    [DockerFact]
     public async Task LoweringTimesPerDay_OnASkippedPartlyDoneDay_MakesItDoneAndNoLongerSkipped()
     {
         var (host, habitId) = await CreateAsync(timesPerDay: 3);

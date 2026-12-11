@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Habit } from '@/lib/models';
@@ -21,17 +21,15 @@ const water: Habit = {
 function show(subject: Habit, busy = false) {
   const onSetCount = vi.fn<(count: number) => void>();
   const onSetSlots = vi.fn<(slots: number[], change: PillChange) => void>();
-  const onAnnounce = vi.fn<(message: string) => void>();
   const view = render(
     <HabitPictureControl
       habit={subject}
       busy={busy}
       onSetCount={onSetCount}
       onSetSlots={onSetSlots}
-      onAnnounce={onAnnounce}
     />,
   );
-  return { onSetCount, onSetSlots, onAnnounce, view };
+  return { onSetCount, onSetSlots, view };
 }
 
 afterEach(() => {
@@ -341,7 +339,7 @@ describe('Pills', () => {
   });
 
   it('changes nothing on the first slot of a day with two taken, and says why', async () => {
-    const { onSetSlots, onAnnounce } = show({
+    const { onSetSlots } = show({
       ...tablets,
       today: { ...tablets.today, slots: [0, 1] },
     });
@@ -349,13 +347,15 @@ describe('Pills', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Take tablets, 1st' }));
 
     expect(onSetSlots).not.toHaveBeenCalled();
-    expect(onAnnounce).toHaveBeenCalledWith(
-      'Nothing changed. Only the last slot taken, 2nd, can be taken back.',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Nothing changed. Only the last slot taken, 2nd, can be taken back.',
+      ),
     );
   });
 
   it('changes nothing on Evening while Morning is open, and names the slot to take first', async () => {
-    const { onSetSlots, onAnnounce } = show({
+    const { onSetSlots } = show({
       ...tablets,
       pillSlots: [
         { name: 'Morning', note: '', time: null },
@@ -368,7 +368,14 @@ describe('Pills', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Take tablets, Evening' }));
 
     expect(onSetSlots).not.toHaveBeenCalled();
-    expect(onAnnounce).toHaveBeenCalledWith('Nothing changed. Take Morning first.');
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Nothing changed. Take Morning first.'),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Take tablets, Evening' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Nothing changed. Take Morning first.'),
+    );
   });
 
   it('shows the slots the day ticked, not the first ones', () => {

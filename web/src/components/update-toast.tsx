@@ -9,7 +9,7 @@ import { publishHeight } from '@/lib/publish-height';
 import { http } from '@/lib/services';
 import { updateReady } from '@/lib/startup';
 import { useStore } from '@/lib/store';
-import { toast, toastMs } from '@/lib/toast';
+import { toast, toastActionMs, toastMs } from '@/lib/toast';
 
 function Dismiss({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
@@ -51,11 +51,12 @@ export function UpdateToast() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- shows the offline notice again when offline data changes
   useEffect(() => setOfflineHidden(false), [offline]);
 
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (!confirmation) return;
-    const timer = setTimeout(() => toast.set(null), toastMs);
+    if (!confirmation || held) return;
+    const timer = setTimeout(() => toast.set(null), confirmation.action ? toastActionMs : toastMs);
     return () => clearTimeout(timer);
-  }, [confirmation]);
+  }, [confirmation, held]);
 
   const showUpdate = !!reload && !updateHidden;
   const showOffline = offline && !offlineHidden;
@@ -73,6 +74,10 @@ export function UpdateToast() {
             key={confirmation.id}
             tone="success"
             aria-live="off"
+            onMouseEnter={() => setHeld(true)}
+            onMouseLeave={() => setHeld(false)}
+            onFocus={() => setHeld(true)}
+            onBlur={() => setHeld(false)}
             className="pointer-events-auto w-full max-w-[28rem] shadow-md motion-safe:animate-[ember-arrive_var(--ember-dur-fast)_var(--ember-ease)_both]"
           >
             <div className="flex w-full items-start gap-2">

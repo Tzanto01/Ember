@@ -42,11 +42,13 @@ public static class DaySlots
 
     /// <summary>
     /// <paramref name="mask"/> moved to <paramref name="count"/> ticks within the habit's <paramref name="timesPerDay"/> slots, as a
-    /// count-only change (the bot, a count request) does it: more ticks fill the lowest open slots, fewer take back the highest ticked.
+    /// count-only change (the bot, a count request) does it: ticks in slots the habit no longer has are dropped, more ticks fill the
+    /// lowest open slots, fewer take back the highest ticked.
     /// </summary>
     public static int Resize(int mask, int count, int timesPerDay)
     {
         var target = Math.Clamp(count, 0, timesPerDay);
+        mask &= First(timesPerDay);
         for (var slot = 0; Count(mask) < target && slot < timesPerDay; slot++) mask |= 1 << slot;
         while (Count(mask) > target) mask &= ~(1 << (31 - BitOperations.LeadingZeroCount((uint)mask)));
         return mask;

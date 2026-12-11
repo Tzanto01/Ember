@@ -35,14 +35,12 @@ export function HabitPictureControl({
   busy,
   onSetCount,
   onSetSlots,
-  onAnnounce,
 }: {
   habit: Habit;
   busy: boolean;
   onSetCount: (count: number) => void;
   /** Saves exactly these slots; without it a slot change saves the count it implies. */
   onSetSlots?: (slots: number[], change: PillChange) => void;
-  onAnnounce?: (message: string) => void;
 }) {
   const animate = !useReduceMotion();
   const Picture = habit.picture && pictures[habit.picture];
@@ -69,7 +67,6 @@ export function HabitPictureControl({
         busy={busy}
         onSetCount={onSetCount}
         onSetSlots={onSetSlots ?? ((slots) => onSetCount(slots.length))}
-        announce={onAnnounce ?? (() => {})}
         animate={animate}
       />
     </div>

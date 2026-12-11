@@ -42,7 +42,7 @@ export function pillChangeOf(
 
 /** What the page says after a pill box change: "Morning taken, 1 of 2. Next: Evening." */
 export function pillChangeText(
-  habit: Pick<Habit, 'timesPerDay' | 'pillSlots'>,
+  habit: Pick<Habit, 'name' | 'timesPerDay' | 'pillSlots'>,
   ticked: readonly number[],
   change: PillChange,
 ): string {
@@ -51,7 +51,7 @@ export function pillChangeText(
     change.kind === 'take'
       ? 'habitVisuals.today.pills.announceTaken'
       : 'habitVisuals.today.pills.announceTakenBack',
-    { slot: change.slot, done: ticked.length, target: habit.timesPerDay },
+    { name: habit.name, slot: change.slot, done: ticked.length, target: habit.timesPerDay },
   );
   return `${said} ${
     next

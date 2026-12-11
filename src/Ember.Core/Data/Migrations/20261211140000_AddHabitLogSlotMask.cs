@@ -12,9 +12,9 @@ namespace Ember.Core.Data.Migrations
     public partial class AddHabitLogSlotMask : Migration
     {
         /// <summary>
-        /// The backfill, safe to run again: only logs with check-ins and an empty mask change. The release runbook runs it again after a
-        /// rollback to a version without slots and the roll forward, for logs the older version wrote. (Reads repair a mask whose bit
-        /// count differs from <c>Count</c> on their own, <see cref="Rules.DaySlots.MaskOf"/>; this keeps the stored rows in step.)
+        /// The backfill, safe to run again: only logs with check-ins and an empty mask change. Run it again after a rollback to a
+        /// version without slots and the roll forward, for logs the older version wrote. (Reads repair a mask whose bit count differs
+        /// from <c>Count</c> on their own, <see cref="Rules.DaySlots.MaskOf"/>; this keeps the stored rows in step.)
         /// </summary>
         public const string BackfillSql = """
             UPDATE "HabitLogs" SET "SlotMask" = (1 << least("Count", 10)) - 1

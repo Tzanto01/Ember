@@ -447,12 +447,16 @@ public partial class HabitService
         if (recompute)
         {
             var today = await _settings.GetLocalTodayAsync(userId);
-            await _db.HabitLogs
-                .Where(l => l.HabitId == habitId && (l.Date == today || l.Count >= target))
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(l => l.Completed, l => l.Count >= target)
-                    .SetProperty(l => l.Skipped, l => l.Skipped && l.Count < target)
-                    .SetProperty(l => l.Count, l => l.Count > target ? target : l.Count));
+            var logs = await _db.HabitLogs.Where(l => l.HabitId == habitId && (l.Date == today || l.Count >= target)).ToListAsync();
+            foreach (var log in logs)
+            {
+                var count = Math.Min(log.Count, target);
+                log.SlotMask = DaySlots.Resize(DaySlots.MaskOf(log), count, target);
+                log.Completed = log.Count >= target;
+                log.Skipped = log.Skipped && log.Count < target;
+                log.Count = count;
+            }
+            await _db.SaveChangesAsync();
         }
         await transaction.CommitAsync();
         return habit;

@@ -179,11 +179,13 @@ describe('HabitNewPage', () => {
 
       await user.selectOptions(screen.getByLabelText('Times a day'), '2');
       expect(pills).toHaveAccessibleDescription(
-        'One slot for each of the 2 check-ins a day. Each tap on Today checks in the next slot.',
+        'One slot for each of the 2 check-ins a day. Tap the next slot on Today to check it in; the last one you took can be taken back.',
       );
       await user.click(pills);
       expect(pills).toBeChecked();
-      expect(pills).toHaveAccessibleDescription('Each tap on Today checks in the next slot.');
+      expect(pills).toHaveAccessibleDescription(
+        'Tap the next slot on Today to check it in; the last one you took can be taken back.',
+      );
       await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
       expect(screen.queryByRole('switch', { name: pictureSwitch })).toBeNull();
       await create(user);

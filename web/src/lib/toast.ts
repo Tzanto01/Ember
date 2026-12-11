@@ -11,6 +11,9 @@ export interface Toast {
 /** How long a confirmation stays, in milliseconds. */
 export const toastMs = 4000;
 
+/** How long a confirmation with an action stays, so it can be reached; hovering or focusing it holds it open. */
+export const toastActionMs = 12000;
+
 /** The confirmation showing now, if any; a newer one replaces it. */
 export const toast = new Store<Toast | null>(null);
 

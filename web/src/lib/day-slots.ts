@@ -34,7 +34,7 @@ export function resizeSlots(
   timesPerDay: number,
 ): number[] {
   const target = Math.min(Math.max(count, 0), timesPerDay);
-  const next = new Set(slots);
+  const next = new Set(slots.filter((slot) => slot < timesPerDay));
   for (let slot = 0; next.size < target && slot < timesPerDay; slot++) next.add(slot);
   const sorted = [...next].sort((a, b) => a - b);
   return sorted.slice(0, target);
