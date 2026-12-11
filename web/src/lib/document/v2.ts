@@ -138,6 +138,7 @@ export function v2ToV3(value: unknown, now: Date = new Date()): DataDocument {
       pausedUntil: or(h, 'paused_until', null),
       createdAt: field(h, 'created_at'),
       nextReminderUtc: null,
+      offerNote: true,
     };
   });
 

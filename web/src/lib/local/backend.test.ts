@@ -624,6 +624,24 @@ describe('LocalBackend through ApiClient', () => {
     expect([kept.name, kept.picture, kept.portionAmount, kept.portionUnit, kept.pictureOfferAnswered]).toEqual(['Habit 1', 'shelf', 20, 'pages', true]);
   });
 
+  it("keeps each habit's note offer: on by default and for habits stored before it, off once patched, unchanged when not sent", async () => {
+    await store.replace(seed([localHabit(1)]));
+    expect((await store.load())?.habits[0]).not.toHaveProperty('offerNote');
+    expect((await api.getHabit(uid(1))).offerNote).toBe(true);
+
+    const created = await api.createHabit({ name: 'Read', frequency: 'daily' });
+    expect(created.offerNote).toBe(true);
+    expect((await api.createHabit({ name: 'Stretch', frequency: 'daily', offerNote: false })).offerNote).toBe(false);
+
+    expect((await api.updateHabit(created.id, { offerNote: false })).offerNote).toBe(false);
+    expect((await api.updateHabit(created.id, { name: 'Read more' })).offerNote).toBe(false);
+    expect((await api.listHabits()).find((h) => h.id === created.id)?.offerNote).toBe(false);
+
+    const refused = await rejection(api.updateHabit(uid(1), { offerNote: 'no' as unknown as boolean }));
+    expect(refused.problem?.errors).toEqual({ offerNote: ['Must be true or false.'] });
+    expect((await api.getHabit(uid(1))).offerNote).toBe(true);
+  });
+
   it('stores pill slots trimmed, keeps them when missing, clears them with [] and when the picture leaves pills', async () => {
     await store.replace(seed());
     const created = await api.createHabit({

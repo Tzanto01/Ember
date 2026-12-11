@@ -237,6 +237,13 @@ function timerField(value: unknown, letGo: boolean, errors: Errors): number | nu
   return minutes;
 }
 
+/** The sent `offerNote`, or null when missing or null (create: on, update: unchanged). */
+function offerNoteField(value: unknown, errors: Errors): boolean | null {
+  if (!given(value)) return null;
+  if (typeof value !== 'boolean') errors['offerNote'] = ['Must be true or false.'];
+  return value === true;
+}
+
 type PictureFields = Pick<LocalHabit, 'picture' | 'portionAmount' | 'portionUnit'>;
 
 /**
@@ -681,6 +688,7 @@ export class LocalBackend {
       (reminder ? [reminder] : null);
     const channels = channelsField(b['reminderChannels'], errors);
     const timerMinutes = timerField(b['timerMinutes'], letGo, errors);
+    const offerNote = offerNoteField(b['offerNote'], errors);
     const picture = pictureFields(b, letGo, null, errors);
     const sentSlots = pillSlotsField(b['pillSlots'], errors);
     const write = applyPillSlots([], [], picture?.picture ?? null, frequency === 'weekly' ? 1 : timesPerDay, {
@@ -720,6 +728,7 @@ export class LocalBackend {
         createdAt: this.now().toISOString(),
         routineId: null,
         routinePosition: null,
+        offerNote: offerNote ?? true,
       });
       return d;
     });
@@ -756,6 +765,7 @@ export class LocalBackend {
     const timerMinutes = timerField(b['timerMinutes'], letGo, errors);
     const clearTimer = b['clearTimer'] === true;
     if (timerMinutes !== null && clearTimer) errors['timerMinutes'] = ["Can't be combined with clearTimer."];
+    const offerNote = offerNoteField(b['offerNote'], errors);
     const clearPicture = b['clearPicture'] === true;
     const pictureGiven = [b['picture'], b['portionAmount'], b['portionUnit']].some(given);
     if (clearPicture && pictureGiven) errors['picture'] = ["Can't be combined with clearPicture."];
@@ -788,6 +798,7 @@ export class LocalBackend {
       if (clearPicture && h.picture) Object.assign(h, { picture: null, portionAmount: null, portionUnit: null });
       else if (picture) Object.assign(h, picture);
       if (b['pictureOfferAnswered'] === true) h.pictureOfferAnswered = true;
+      if (offerNote !== null) h.offerNote = offerNote;
       if (slots.length) h.pillSlots = slots;
       else delete h.pillSlots;
       if (scheduleGiven) {

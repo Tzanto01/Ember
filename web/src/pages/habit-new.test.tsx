@@ -619,6 +619,55 @@ describe('HabitNewPage', () => {
     });
   });
 
+  describe('note offer after check-in', () => {
+    const offerSwitch = { name: 'Ask for a note after check-in' };
+
+    it('is on by default, and sends offerNote false once switched off', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      auth.me.set({ ...me, offerHabitNote: true });
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+      await user.type(await screen.findByLabelText('Name', { exact: true }), 'Walk');
+      const offer = screen.getByRole('switch', offerSwitch);
+      expect(offer).toBeChecked();
+      expect(offer).not.toHaveAccessibleDescription(/off for all habits/);
+
+      await user.click(offer);
+      await user.click(screen.getByRole('button', { name: 'Create habit' }));
+
+      expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({
+        name: 'Walk',
+        offerNote: false,
+      });
+    });
+
+    it("says where to turn offers on while the account's switch is off", async () => {
+      const fetch = mockFetch();
+      auth.me.set({ ...me, offerHabitNote: false });
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+
+      expect(await screen.findByRole('switch', offerSwitch)).toHaveAccessibleDescription(
+        /off for all habits.*Settings/,
+      );
+    });
+
+    it('is not offered or sent for a habit to let go of', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+      await user.type(await screen.findByLabelText('Name', { exact: true }), 'Coffee');
+      await user.click(screen.getByRole('switch', offerSwitch));
+      await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
+      expect(screen.queryByRole('switch', offerSwitch)).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Create habit' }));
+
+      expect((await fetch.next('POST', '/api/habits')).body).not.toHaveProperty('offerNote');
+    });
+  });
+
   describe('how a habit reminds you', () => {
     beforeEach(() => {
       auth.setMe({ ...me, discord: { linked: true, id: '1' } });

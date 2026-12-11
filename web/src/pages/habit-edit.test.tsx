@@ -194,6 +194,38 @@ describe('HabitEditPage', () => {
     expect(await save(null)).toEqual({ clearTimer: true });
   });
 
+  it("shows the habit's note offer and sends it only when switched", async () => {
+    const user = userEvent.setup();
+    const fetch = mockFetch();
+    renderPage();
+    await load(fetch, { ...stretch, offerNote: false });
+    const offer = screen.getByRole('switch', { name: 'Ask for a note after check-in' });
+    expect(offer).not.toBeChecked();
+
+    await user.click(offer);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const patch = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
+    expect(patch.body).toEqual({ offerNote: true });
+    patch.respond(200, { ...stretch, offerNote: true });
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+    expect(offer).toBeChecked();
+
+    await user.type(screen.getByLabelText('Name', { exact: true }), ' more');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect((await fetch.next('PATCH', `/api/habits/${uid(7)}`)).body).toEqual({
+      name: 'Stretch more',
+    });
+  });
+
+  it('shows the note offer on for a habit saved before it had one', async () => {
+    const fetch = mockFetch();
+    renderPage();
+    const { offerNote: _, ...older } = stretch;
+    await load(fetch, older);
+
+    expect(screen.getByRole('switch', { name: 'Ask for a note after check-in' })).toBeChecked();
+  });
+
   describe('picture on Today', () => {
     const bottle: Habit = {
       ...stretch,

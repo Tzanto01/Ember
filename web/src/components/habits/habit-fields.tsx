@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { t } from '@/lib/i18n';
 import { formatTime, weekdayLabels } from '@/lib/local-date';
 import { limits } from '@/lib/local/limits';
@@ -22,6 +23,7 @@ import {
   type HabitKind,
   type HabitPatch,
   type HabitPicture,
+  offersNote,
   type PillSlot,
   type PortionUnit,
   reminderTimesOf,
@@ -30,6 +32,8 @@ import {
   type Weekday,
   weekdays,
 } from '@/lib/models';
+import { auth } from '@/lib/services';
+import { useStore } from '@/lib/store';
 import { PictureField } from '@/components/habit-visuals/form/picture-field';
 import {
   fitPillSlotTimes,
@@ -60,13 +64,16 @@ export interface HabitFormState extends PictureFormState {
   timerMinutes: string;
   /** The reminder rows in the order they were added, each `HH:MM` or empty; at least one row. */
   reminderTimes: string[];
+  /** "Ask for a note after check-in" (build habits only). */
+  offerNote: boolean;
 }
 
 /**
  * The form read as API-ready values: name trimmed, weekly target only when weekly, days only for set weekdays
  * (all seven become `daily`), times per day 1 when weekly, the timer length null when empty or let-go, the picture
  * and its canonical portion null when plain or let-go, reminder times sorted without blanks or repeats and at
- * most one per check-in (the earliest); with the pills picture the reminder times are the slot times.
+ * most one per check-in (the earliest); with the pills picture the reminder times are the slot times; the note offer
+ * null for let-go habits, which never send it.
  */
 export interface HabitFormValue {
   name: string;
@@ -82,6 +89,7 @@ export interface HabitFormValue {
   /** Null without the pills picture; else every check-in row with its time key (see `pillSlotsToSend`). */
   pillSlots: PillSlot[] | null;
   reminderTimes: TimeOfDay[];
+  offerNote: boolean | null;
 }
 
 export const emptyHabitForm: HabitFormState = {
@@ -93,6 +101,7 @@ export const emptyHabitForm: HabitFormState = {
   timesPerDay: 1,
   timerMinutes: '',
   reminderTimes: [''],
+  offerNote: true,
   ...plainPicture,
 };
 
@@ -110,6 +119,7 @@ export function habitToForm(habit: AnyHabit, units: UnitSystem = 'metric'): Habi
     timesPerDay: habit.timesPerDay,
     timerMinutes: String(habit.timerMinutes ?? ''),
     reminderTimes: reminderTimesOf(habit).length ? [...reminderTimesOf(habit)] : [''],
+    offerNote: offersNote(habit),
     picture: habit.picture ?? null,
     portion: unit && amount !== null ? portionText(amount, unit, units) : '',
     portionUnit: unit && amount !== null ? unit : null,
@@ -223,6 +233,7 @@ export function habitFormValue(
       portionUnit: null,
       pillSlots: null,
       reminderTimes: sortedTimes(state.reminderTimes).slice(0, 1),
+      offerNote: null,
     };
   }
   const allDays = state.frequency === 'weekdays' && state.days.length === weekdays.length;
@@ -243,6 +254,7 @@ export function habitFormValue(
     reminderTimes: pills
       ? pillSlotTimes(state)
       : sortedTimes(state.reminderTimes).slice(0, frequency === 'weekly' ? 1 : state.timesPerDay),
+    offerNote: state.offerNote,
   };
 }
 
@@ -269,6 +281,8 @@ export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSys
   if (value.timerMinutes === null && habit.timerMinutes) patch.clearTimer = true;
   else if (value.timerMinutes !== null && value.timerMinutes !== habit.timerMinutes)
     patch.timerMinutes = value.timerMinutes;
+  if (value.offerNote !== null && value.offerNote !== offersNote(habit))
+    patch.offerNote = value.offerNote;
   const saved = habitToForm(habit, units);
   if (value.picture === null) {
     if (saved.picture) patch.clearPicture = true;
@@ -339,7 +353,7 @@ export interface HabitFieldsProps {
 
 /**
  * Name, "How often" (every day, set weekdays or a few times a week), the weekdays, times per day or per week,
- * the optional timer length and the picture on Today (build habits) and the optional reminder times (one per check-in a day, with "Add another time" and a line spelling out the schedule).
+ * the optional timer length, the picture on Today and "Ask for a note after check-in" (build habits) and the optional reminder times (one per check-in a day, with "Add another time" and a line spelling out the schedule).
  * With the pill box the reminder times are its slot times, and the schedule and reminder notes follow its slots.
  * Place inside the page's `form`.
  */
@@ -370,6 +384,7 @@ export function HabitFields({
   const [timerLeft, setTimerLeft] = useState(false);
   const letGo = value.kind === 'letGo';
   const pills = !letGo && value.picture === 'pills';
+  const notesOff = useStore(auth.me)?.offerHabitNote === false;
   const limit = letGo || value.frequency === 'weekly' ? 1 : value.timesPerDay;
   const times = pills ? pillSlotTimes(value) : sortedTimes(value.reminderTimes);
   const timesError = errors['reminderTimes'] ?? errors['reminderTime'] ?? null;
@@ -706,6 +721,23 @@ export function HabitFields({
           touched={touched}
           errors={errors}
         />
+      )}
+
+      {!letGo && (
+        <div className="flex min-h-[44px] items-center gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <Label htmlFor={`${id}-offer-note`}>{t('habitFields.offerNote')}</Label>
+            <p id={`${id}-offer-note-hint`} className="text-[0.875rem] text-muted-foreground">
+              {t(notesOff ? 'habitFields.offerNoteAllOff' : 'habitFields.offerNoteHint')}
+            </p>
+          </div>
+          <Switch
+            id={`${id}-offer-note`}
+            aria-describedby={`${id}-offer-note-hint`}
+            checked={value.offerNote}
+            onCheckedChange={(offerNote) => onChange({ ...value, offerNote })}
+          />
+        </div>
       )}
 
       {showReminder && (
