@@ -476,7 +476,7 @@ export const guides: Record<GuideScreen, Guide> = {
         questionKey: 'guide.privacy.journal.q',
         answerKey: 'guide.privacy.journal.a',
         target: 'journal',
-        covers: [journalSettings, 'web/src/lib/journal/journal.ts'],
+        covers: [journalSettings, 'web/src/lib/journal/journal.ts', 'web/src/components/today/note-sheet.tsx'],
       },
       {
         id: 'privacy-passphrase',
