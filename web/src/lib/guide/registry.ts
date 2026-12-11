@@ -195,6 +195,7 @@ export const guides: Record<GuideScreen, Guide> = {
         questionKey: 'guide.habit.frequency.q',
         answerKey: 'guide.habit.frequency.a',
         target: 'frequency',
+        values: { weeks: limits.periodWeeks },
         covers: ['web/src/components/habits/habit-fields.tsx', rules],
       },
       {
@@ -212,7 +213,7 @@ export const guides: Record<GuideScreen, Guide> = {
         id: 'habit-limits',
         questionKey: 'guide.habit.limits.q',
         answerKey: 'guide.habit.limits.a',
-        values: { habits: limits.habits, name: limits.habitName, weekly: limits.weeklyTarget },
+        values: { habits: limits.habits, name: limits.habitName, weekly: limits.weeklyTarget, weeks: limits.periodWeeks },
         covers: ['web/src/lib/local/limits.ts', 'web/src/components/habits/habit-fields.tsx', 'src/Ember.Core/Rules/Limits.cs'],
       },
       {
