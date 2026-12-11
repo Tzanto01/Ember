@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Ember.Api.Hosting;
+using Ember.Api.Journal;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
@@ -35,10 +36,22 @@ internal static class HabitEndpoints
         HabitTodayDto Today, HabitStatsDto Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, Guid? RoutineId,
         List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
         HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered, List<PillSlotDto> PillSlots,
-        bool OfferNote);
+        bool OfferNote, JournalEndpoints.EncryptedBlobDto? PillSlotText);
 
-    /// <summary>One pill box slot; <see cref="Time"/> is its reminder time as <c>HH:mm</c>, null for none.</summary>
+    /// <summary>
+    /// One pill box slot; <see cref="Time"/> is its reminder time as <c>HH:mm</c>, null for none. While Private mode holds the slot text
+    /// (<see cref="HabitDto.PillSlotText"/>), <see cref="Name"/> and <see cref="Note"/> are empty.
+    /// </summary>
     public sealed record PillSlotDto(string Name, string Note, string? Time);
+
+    /// <summary>The name and note of a pill slot as the client read them, for <see cref="SealPillSlotsRequest"/>; a missing one is empty.</summary>
+    public sealed record PillSlotWasDto(string? Name = null, string? Note = null);
+
+    /// <summary>
+    /// Seals a pills habit's slot text (<c>POST /habits/{id}/pill-slot-text</c>): <c>PillSlotText</c> is the blob, <c>PillSlotsWas</c> the
+    /// names and notes the client read and sealed, entry i for slot i.
+    /// </summary>
+    public sealed record SealPillSlotsRequest(JournalEndpoints.EncryptedDto? PillSlotText = null, PillSlotWasDto?[]? PillSlotsWas = null);
 
     public sealed record TemplateDto(string Key, string Name, string Description, string SuggestedReminderTime,
         HabitTemplates.FrequencyHint Frequency, int? WeeklyTarget);
@@ -87,15 +100,35 @@ internal static class HabitEndpoints
     }
 
     /// <param name="Id">The id the client chose, a UUIDv7; null lets the server make one.</param>
+    /// <param name="PillSlotText">The pill slots' sealed names and notes (slots without plaintext text); only with Private mode on.</param>
     public sealed record CreateHabitRequest(string? Name, string? Frequency, string? ReminderTime = null, int? WeeklyTarget = null,
         string?[]? Days = null, int? TimesPerDay = null, string?[]? ReminderTimes = null, string?[]? ReminderExclusions = null,
         string? Kind = null, int? TimerMinutes = null, string? Picture = null, int? PortionAmount = null, string? PortionUnit = null,
-        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, Guid? Id = null, bool? OfferNote = null);
+        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, Guid? Id = null, bool? OfferNote = null,
+        JournalEndpoints.EncryptedDto? PillSlotText = null);
+
+    /// <param name="PillSlotText">The pill slots' sealed names and notes: missing keeps the stored text, null removes it, a blob replaces it.</param>
     public sealed record UpdateHabitRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
         string? Frequency = null, int? WeeklyTarget = null, string?[]? ReminderExclusions = null, string?[]? Days = null,
         int? TimesPerDay = null, string?[]? ReminderTimes = null, string? Kind = null, int? TimerMinutes = null, bool? ClearTimer = null,
         string? Picture = null, int? PortionAmount = null, string? PortionUnit = null, bool? ClearPicture = null,
-        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, bool? OfferNote = null);
+        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, bool? OfferNote = null)
+    {
+        private readonly JournalEndpoints.EncryptedDto? _pillSlotText;
+
+        public JournalEndpoints.EncryptedDto? PillSlotText
+        {
+            get => _pillSlotText;
+            init
+            {
+                _pillSlotText = value;
+                PillSlotTextSent = true;
+            }
+        }
+
+        /// <summary>Whether <c>pillSlotText</c> was sent at all, even as null.</summary>
+        internal bool PillSlotTextSent { get; private init; }
+    }
     public sealed record SlipRequest(string? Date, string? Reason);
     public sealed record PauseRequest(string? Until);
     public sealed record DayRequest(bool? Completed, int? Count, int[]? Slots = null);
@@ -119,7 +152,7 @@ internal static class HabitEndpoints
             .Produces<HabitDto>();
 
         api.MapPost("/habits", async (CreateHabitRequest request, ClaimsPrincipal principal, HabitService habits, UserSettingsService settings,
-            ReminderService reminders) =>
+            ReminderService reminders, JournalService journal) =>
         {
             if (request.Id is { } chosen && !Ids.IsNew(chosen)) return Problems.InvalidId();
             var slotErrors = new Dictionary<string, string[]>();
@@ -130,10 +163,14 @@ internal static class HabitEndpoints
             foreach (var (field, messages) in slotErrors) errors[field] = messages;
             var userId = principal.UserId();
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
+            var cipher = slots is null && request.PillSlotText is null
+                ? null
+                : JournalValidation.PillSlotTextForm(request.PillSlotText?.ToValue(), definition.PictureState.Picture, [], slots,
+                    await journal.GetJournalKeyAsync(userId), errors);
             if (errors.Count > 0) return Problems.Validation(errors);
 
             var (result, habit) = await habits.AddHabitAsync(userId, definition with { Id = request.Id }, exclusions,
-                request.PictureOfferAnswered == true, request.OfferNote ?? true);
+                request.PictureOfferAnswered == true, request.OfferNote ?? true, cipher);
             return result switch
             {
                 HabitWriteResult.Saved or HabitWriteResult.Exists =>
@@ -146,7 +183,7 @@ internal static class HabitEndpoints
         }).Produces<HabitDto>(StatusCodes.Status201Created);
 
         api.MapPatch("/habits/{id:guid}", async (Guid id, UpdateHabitRequest request, ClaimsPrincipal principal, HabitService habits,
-            UserSettingsService settings, ReminderService reminders, ConsentService consent) =>
+            UserSettingsService settings, ReminderService reminders, ConsentService consent, JournalService journal) =>
         {
             var userId = principal.UserId();
             var habit = await habits.GetHabitAsync(userId, id);
@@ -162,8 +199,13 @@ internal static class HabitEndpoints
                     slots, slotTimesSent), habit);
             foreach (var (field, messages) in slotErrors) errors[field] = messages;
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
+            var cipher = request.PillSlotText is null && pillSlots is null
+                ? null
+                : JournalValidation.PillSlotTextForm(request.PillSlotText?.ToValue(), nextPicture, habit.PillSlots, pillSlots,
+                    await journal.GetJournalKeyAsync(userId), errors);
             if (errors.Count > 0) return Problems.Validation(errors);
-            if (((name is not null && name != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, nextPicture, pillSlots))
+            if (((name is not null && name != habit.Name) || PictureRules.WritesPillSlotText(habit.PillSlots, nextPicture, pillSlots)
+                    || PictureRules.WritesPillSlotCipher(habit, cipher))
                 && !await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
 
             if (frequency is not null || request.WeeklyTarget is not null || request.Days is not null || request.TimesPerDay is not null)
@@ -172,14 +214,41 @@ internal static class HabitEndpoints
             if ((name is not null || reminder is not null || reminderTimes is not null || request.ClearReminder == true || exclusions is not null
                     || request.TimerMinutes is not null || request.ClearTimer == true || picture is not null || request.PortionAmount is not null
                     || portionUnit is not null || clearPicture || request.PictureOfferAnswered == true || pillSlots is not null
-                    || request.OfferNote is not null)
+                    || request.OfferNote is not null || request.PillSlotTextSent)
                 && (await habits.EditHabitAsync(userId, id, name, reminder, request.ClearReminder == true, exclusions, reminderTimes,
                     request.TimerMinutes, request.ClearTimer == true, picture, request.PortionAmount, portionUnit, clearPicture,
-                    request.PictureOfferAnswered == true, pillSlots, slotTimesSent, request.OfferNote)).Result
+                    request.PictureOfferAnswered == true, pillSlots, slotTimesSent, request.OfferNote,
+                    request.PillSlotTextSent ? new PillSlotTextChange(cipher) : null)).Result
                     == HabitWriteResult.ConsentRequired)
                 return Problems.ConsentRequired();
 
             return await HabitResult(habits, settings, reminders, userId, id);
+        }).Produces<HabitDto>();
+
+        api.MapPost("/habits/{id:guid}/pill-slot-text", async (Guid id, SealPillSlotsRequest request, ClaimsPrincipal principal,
+            HabitService habits, UserSettingsService settings, ReminderService reminders, JournalService journal) =>
+        {
+            var userId = principal.UserId();
+            var errors = new Dictionary<string, string[]>();
+            if (request.PillSlotText is null) errors["pillSlotText"] = ["Required."];
+            if (request.PillSlotsWas is null) errors["pillSlotsWas"] = ["Required."];
+            else if (request.PillSlotsWas.Length > Limits.TimesPerDay || request.PillSlotsWas.Any(s => s is null
+                || s.Name?.Length > Limits.PillSlotNameLength || s.Note?.Length > Limits.PillSlotNoteLength))
+                errors["pillSlotsWas"] = [$"At most {Limits.TimesPerDay} slots, each name at most {Limits.PillSlotNameLength} and each note at most {Limits.PillSlotNoteLength} characters."];
+            var cipher = request.PillSlotText is null
+                ? null
+                : JournalValidation.WriteForm(request.PillSlotText.ToValue(), false, false, await journal.GetJournalKeyAsync(userId), errors,
+                    JournalLimits.PillSlotsCipherTextLength, "pillSlotText");
+            if (errors.Count > 0 || cipher is null) return Problems.Validation(errors);
+
+            var was = request.PillSlotsWas!.Select(s => new PillSlot(s!.Name ?? "", s.Note ?? "")).ToList();
+            return await habits.SealPillSlotsAsync(userId, id, cipher, was) switch
+            {
+                PillSlotSealResult.Sealed => await HabitResult(habits, settings, reminders, userId, id),
+                PillSlotSealResult.NotFound => Problems.NotFound(),
+                PillSlotSealResult.PrivateModeOff => Problems.Conflict("The private journal is off. Turn it on first."),
+                _ => Problems.Conflict("The slot text changed meanwhile or is already sealed. Reload and try again."),
+            };
         }).Produces<HabitDto>();
 
         api.MapDelete("/habits/{id:guid}", async (Guid id, ClaimsPrincipal principal, HabitService habits) =>
@@ -398,7 +467,10 @@ internal static class HabitEndpoints
             habit.Kind, habit.TimerMinutes,
             habit.Picture, habit.PortionAmount, habit.PortionUnit, habit.PictureOfferAnswered,
             PictureRules.PillSlotsOf(habit).Select(s => new PillSlotDto(s.Name, s.Note, s.Time is { } t ? Formats.Time(t) : null)).ToList(),
-            habit.OfferNote);
+            habit.OfferNote,
+            habit.PillSlotsCipherVersion is { } version
+                ? new JournalEndpoints.EncryptedBlobDto(version, habit.PillSlotsCipherIv!, habit.PillSlotsCipherText!)
+                : null);
     }
 
     private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped, DaySlots.Indices(day.SlotMask));

@@ -1396,6 +1396,56 @@
         }
       }
     },
+    "/api/habits/{id}/pill-slot-text": {
+      "post": {
+        "tags": [
+          "Ember.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SealPillSlotsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HabitDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/habits/{id}/pause": {
       "post": {
         "tags": [
@@ -4011,6 +4061,16 @@
               "null",
               "boolean"
             ]
+          },
+          "pillSlotText": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EncryptedDto"
+              }
+            ]
           }
         }
       },
@@ -4710,7 +4770,8 @@
           "portionUnit",
           "pictureOfferAnswered",
           "pillSlots",
-          "offerNote"
+          "offerNote",
+          "pillSlotText"
         ],
         "type": "object",
         "properties": {
@@ -4857,6 +4918,16 @@
           },
           "offerNote": {
             "type": "boolean"
+          },
+          "pillSlotText": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EncryptedBlobDto"
+              }
+            ]
           }
         }
       },
@@ -5039,7 +5110,14 @@
             "type": "boolean"
           },
           "passphrase": {
-            "$ref": "#/components/schemas/PassphraseDto"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PassphraseDto"
+              }
+            ]
           },
           "recovery": {
             "$ref": "#/components/schemas/RecoveryDto"
@@ -5666,6 +5744,23 @@
           }
         }
       },
+      "PillSlotWasDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PortionUnit": {
         "enum": [
           "ml",
@@ -5955,6 +6050,30 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          }
+        }
+      },
+      "SealPillSlotsRequest": {
+        "type": "object",
+        "properties": {
+          "pillSlotText": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EncryptedDto"
+              }
+            ]
+          },
+          "pillSlotsWas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PillSlotWasDto"
             }
           }
         }
@@ -6361,6 +6480,16 @@
             "type": [
               "null",
               "boolean"
+            ]
+          },
+          "pillSlotText": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EncryptedDto"
+              }
             ]
           }
         }
