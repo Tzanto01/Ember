@@ -44,13 +44,28 @@ export function LegalLinks() {
   );
 }
 
-/** The three legal pages as one quiet line, for places without the footer (Settings). */
-export function LegalPagesLine({ className }: { className?: string }) {
+/**
+ * The three legal pages, quiet and starting at one left edge, for places without the footer (Settings): one line, or
+ * `stacked` one under another for a column too narrow to hold them in every language (the Settings rail).
+ */
+export function LegalPagesLine({
+  stacked = false,
+  className,
+}: {
+  stacked?: boolean;
+  className?: string;
+}) {
   const { t } = useTranslation();
   return (
-    <p className={cn('flex flex-wrap gap-x-5 gap-y-2 text-[0.875rem]', className)}>
+    <p
+      className={cn(
+        'flex text-[0.875rem]',
+        stacked ? 'flex-col items-start' : 'flex-wrap gap-x-5',
+        className,
+      )}
+    >
       {legalPages.map((link) => (
-        <Link key={link.to} to={link.to} className={linkStyle}>
+        <Link key={link.to} to={link.to} className={cn(linkStyle, 'justify-start')}>
           {t(link.label)}
         </Link>
       ))}

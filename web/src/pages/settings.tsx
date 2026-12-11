@@ -603,12 +603,13 @@ export default function SettingsPage() {
 
   return (
     <SettingsStatusProvider status={status}>
-      <div className={cn('flex flex-col gap-6', wide && 'grid grid-cols-[14rem_minmax(0,40rem)] items-start gap-8 mx-auto')}>
+      <div className={cn('flex flex-col gap-6', wide && 'grid grid-cols-[16rem_minmax(0,40rem)] items-start gap-8 mx-auto')}>
         {wide && (
-          <div className="sticky top-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+1.5rem)] flex max-h-[calc(100dvh-56px-env(safe-area-inset-top)-var(--shell-notice,0px)-3rem)] flex-col gap-2 overflow-y-auto">
+          <div className="sticky top-[calc(56px+env(safe-area-inset-top)+var(--shell-notice,0px)+1.5rem)] flex max-h-[calc(100dvh-56px-env(safe-area-inset-top)-var(--shell-notice,0px)-3rem)] flex-col gap-3 overflow-y-auto">
             <nav aria-labelledby="settings-rail-label" className="flex flex-col gap-2">
-              <h2 id="settings-rail-label" className="px-3 text-[1rem] font-semibold">
-                {t('title.settings')}
+              {/* The line box of the page's 36px h1 around the small label puts both on one baseline. */}
+              <h2 id="settings-rail-label" className="px-3 text-[2.25rem]">
+                <span className="text-[1rem] font-semibold">{t('title.settings')}</span>
               </h2>
               {listed.blocks.map((block) => (
                 <div key={block.id} className="flex flex-col gap-1">
@@ -637,7 +638,7 @@ export default function SettingsPage() {
                 </ul>
               )}
             </nav>
-            <LegalPagesLine className="px-3" />
+            <LegalPagesLine stacked className="px-3" />
           </div>
         )}
 
