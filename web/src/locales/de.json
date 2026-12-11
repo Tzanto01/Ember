@@ -478,6 +478,8 @@
   "tips.dismiss": "Tipp ausblenden",
   "tips.streaks.heading": "Möchtest du Streaks sehen?",
   "tips.streaks.body": "Ein Streak zählt die Tage in Folge, an denen du einen Habit gehalten hast. Manche finden das motivierend, andere eher stressig.",
+  "streaks.grace_one": "Gnadentag: {{count}} Tag pro Woche ohne Check-in unterbricht eine Streak nicht. Das kannst du in den Einstellungen ändern.",
+  "streaks.grace_other": "Gnadentage: {{count}} Tage pro Woche ohne Check-in unterbrechen eine Streak nicht. Das kannst du in den Einstellungen ändern.",
   "tips.streaks.change": "Du kannst das jederzeit in den Einstellungen ändern.",
   "tips.streaks.show": "Streaks anzeigen",
   "tips.streaks.decline": "Nichts für mich",

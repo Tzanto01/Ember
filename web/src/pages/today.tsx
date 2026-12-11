@@ -27,6 +27,7 @@ import { checkButtonId } from '@/components/today/check-button';
 import { HabitRow, habitRowId } from '@/components/today/habit-row';
 import { NoteSheet, useNotedHabits } from '@/components/today/note-sheet';
 import { RoutineRow, routineHeadingId } from '@/components/today/routine-row';
+import { GraceNote } from '@/components/grace-note';
 import { ListMenu, RowMenu, rowMenuButton } from '@/components/today/row-menu';
 import { useReorder } from '@/components/today/use-reorder';
 import { HearthIllustration } from '@/components/today/hearth-illustration';
@@ -1014,6 +1015,7 @@ export default function TodayPage() {
               </Button>
             </Notice>
           )}
+          {showStreaks && data.habits.some((h) => (h.stats.streak ?? 0) > 0) && <GraceNote />}
           <TipSlot place="below" habits={data.habits} routines={data.routines} />
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
             {!hasHabits && (

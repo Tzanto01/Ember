@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { GraceNote } from '@/components/grace-note';
 import type { KeptDays } from '@/components/history/kept-days';
 import { cardVariants } from '@/components/ui/card';
 import type { Habit } from '@/lib/models';
@@ -65,22 +66,25 @@ export function StatTiles({ habit, monthName, doneInMonth, lowDaysInMonth, last7
   if (tiles.length === 0) return null;
 
   return (
-    <dl
-      data-guide="stats"
-      className={cn(
-        'grid gap-2',
-        tiles.length === 3 ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))]' : 'grid-cols-2',
-      )}
-    >
-      {tiles.map((tile, i) => (
-        <div
-          key={tile.label}
-          className={cn(cardVariants({ variant: 'stat' }), 'min-w-0', tiles.length === 5 && i === 4 && 'col-span-2')}
-        >
-          <dt className="text-[0.875rem]">{tile.label}</dt>
-          <dd className="m-0 mt-auto font-semibold break-words">{tile.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl
+        data-guide="stats"
+        className={cn(
+          'grid gap-2',
+          tiles.length === 3 ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))]' : 'grid-cols-2',
+        )}
+      >
+        {tiles.map((tile, i) => (
+          <div
+            key={tile.label}
+            className={cn(cardVariants({ variant: 'stat' }), 'min-w-0', tiles.length === 5 && i === 4 && 'col-span-2')}
+          >
+            <dt className="text-[0.875rem]">{tile.label}</dt>
+            <dd className="m-0 mt-auto font-semibold break-words">{tile.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {showStreaks && !week && <GraceNote />}
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { To } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
+import { GraceNote } from '@/components/grace-note';
 import { useWhatsNewShowing } from '@/components/today/whats-new-card';
 import { Button } from '@/components/ui/button';
 import { env } from '@/lib/env';
@@ -253,6 +254,7 @@ function StreaksTip({ me }: { me: Me }) {
   return (
     <TipCard id="streaks" heading={t('tips.streaks.heading')}>
       <p>{t('tips.streaks.body')}</p>
+      <GraceNote />
       <p className="text-[0.875rem] text-muted-foreground">{t('tips.streaks.change')}</p>
       {problem && <p role="alert">{problem}</p>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

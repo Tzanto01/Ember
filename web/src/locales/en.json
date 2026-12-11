@@ -479,6 +479,8 @@
   "tips.streaks.heading": "Do you want to see streaks?",
   "tips.streaks.body": "A streak counts the days in a row you kept a habit. Some people find that motivating, others find it stressful.",
   "tips.streaks.change": "You can change this any time in Settings.",
+  "streaks.grace_one": "Grace day: {{count}} day a week without a check-in won't break a streak. You can change this in Settings.",
+  "streaks.grace_other": "Grace days: {{count}} days a week without a check-in won't break a streak. You can change this in Settings.",
   "tips.streaks.show": "Show streaks",
   "tips.streaks.decline": "Not for me",
   "tips.private-journal.heading": "Want your notes locked so only you can read them?",
