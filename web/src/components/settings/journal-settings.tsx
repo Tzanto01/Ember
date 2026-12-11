@@ -33,8 +33,8 @@ const readable = [
 /**
  * Settings body for the private journal (contract "Private journal"), following `journal.state`: turn it on (with
  * the one-time recovery code), unlock this device (passphrase or recovery code, then a new passphrase), "lost
- * both", change passphrase, lock this device, decrypted export (web) and turning it off, including finishing a
- * switch-off that is under way (`journal.turningOff`). Secrets stay in the forms'
+ * both", change passphrase, lock this device, decrypted export (web) and turning it off (after one last question whose
+ * safe answer keeps it private), including finishing a switch-off that is under way (`journal.turningOff`). Secrets stay in the forms'
  * state and go when they close.
  */
 export function JournalSettings({ me }: { me: Me }) {
@@ -235,6 +235,12 @@ export function JournalSettings({ me }: { me: Me }) {
             {decrypting}
             <ConfirmJournalForm
               me={me}
+              ask={{
+                question: t('journalSettings.disableAsk.question'),
+                text: t('journalSettings.disableAsk.text'),
+                keep: t('journalSettings.disableAsk.keep'),
+                proceed: t('journalSettings.disableAsk.proceed'),
+              }}
               submitLabel={t('journalSettings.turnOff')}
               busyLabel={t('settings.turningOff')}
               onSubmit={async (password) => {

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { fakeJournal, renderWithJournal } from '@/test/fake-journal';
@@ -133,9 +133,38 @@ describe('JournalSettings', () => {
     await user.click(await screen.findByRole('button', { name: 'Turn off the private journal' }));
     await user.type(screen.getByLabelText('Your login password'), 'synthetic-login-1');
     await user.click(screen.getByRole('button', { name: 'Turn off the private journal' }));
+    expect(journal.disable).not.toHaveBeenCalled();
+    await user.click(
+      within(screen.getByRole('group', { name: 'Turn off the private journal?' })).getByRole(
+        'button',
+        { name: 'Turn off' },
+      ),
+    );
 
     expect(journal.disable).toHaveBeenCalledWith('synthetic-login-1');
     expect(await screen.findByText(/The private journal is off/)).toBeInTheDocument();
+  });
+
+  it('asks once more before turning off, and keeping it private calls nothing', async () => {
+    const { journal, user } = setup('unlocked');
+
+    await user.click(await screen.findByRole('button', { name: 'Turn off the private journal' }));
+    await user.type(screen.getByLabelText('Your login password'), 'synthetic-login-1');
+    await user.click(screen.getByRole('button', { name: 'Turn off the private journal' }));
+    const question = screen.getByRole('group', { name: 'Turn off the private journal?' });
+    expect(question).toHaveAccessibleDescription(/readable on Ember's server again/);
+    const keep = within(question).getByRole('button', { name: 'Keep it private' });
+    expect(keep).toHaveFocus();
+
+    await user.click(keep);
+    expect(screen.queryByRole('group', { name: 'Turn off the private journal?' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Turn off the private journal' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Turn off the private journal' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Turn off the private journal?' })).toBeNull();
+    expect(journal.disable).not.toHaveBeenCalled();
+    expect(journal.state.get()).toBe('unlocked');
   });
 
   it('while turning off, tells a wrong login password apart from an entry the server turned down', async () => {
@@ -143,13 +172,17 @@ describe('JournalSettings', () => {
     journal.disable
       .mockRejectedValueOnce(new ApiError(400, { status: 400, errors: { password: ['Wrong'] } }))
       .mockRejectedValueOnce(new ApiError(400, { status: 400, errors: { text: ['Too long'] } }));
+    const turnOff = async () => {
+      await user.click(screen.getByRole('button', { name: 'Turn off the private journal' }));
+      await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    };
 
     await user.click(await screen.findByRole('button', { name: 'Turn off the private journal' }));
     await user.type(screen.getByLabelText('Your login password'), 'synthetic-login-1');
-    await user.click(screen.getByRole('button', { name: 'Turn off the private journal' }));
+    await turnOff();
     expect(await screen.findByText("That login password doesn't match. Try again.")).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Turn off the private journal' }));
+    await turnOff();
     await waitFor(() => expect(journal.disable).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.queryByText("That login password doesn't match. Try again.")).toBeNull(),

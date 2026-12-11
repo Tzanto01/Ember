@@ -5,11 +5,23 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnyHabit, Habit, Me, ReminderDestination, Routine, WeeklyStats } from '@/lib/models';
 import type { Fireside } from '@/lib/fireside';
+import { noteChoiceId } from '@/components/today/note-sheet';
+import { UpdateToast } from '@/components/update-toast';
 import { findGuideTarget } from '@/lib/guide/highlight';
+import { dismissedNotices, dismissNotice } from '@/lib/notices';
 import { type TodayData, todayKey } from '@/lib/query-keys';
 import { auth, backup, deviceSync, localMode } from '@/lib/services';
 import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import TodayPage from './today';
+
+vi.mock('virtual:pwa-register', () => ({ registerSW: () => () => undefined }));
+
+// The first-note question has its own tests in note-sheet.test.tsx; here the account has answered it.
+beforeEach(() => dismissNotice(noteChoiceId(me.id)));
+afterEach(() => {
+  dismissedNotices.set([]);
+  localStorage.removeItem('ember.dismissedNotices');
+});
 
 vi.mock('@/lib/services', async (original) => {
   const { Store } = await import('@/lib/store');
@@ -1484,10 +1496,16 @@ describe('TodayPage habit notes', () => {
     auth.clearSession();
   });
 
-  it('writes a note from the row menu, shows earlier ones, and saves it as plain text', async () => {
+  const todaysNotesUrl = '/api/habit-notes?from=2026-11-01&to=2026-11-01';
+  const walkRow = () => screen.getByRole('heading', { name: 'Walk' }).closest('li')!;
+
+  it('writes a note from the row menu, shows earlier ones, saves it as plain text and marks the card', async () => {
     renderToday();
+    render(<UpdateToast />);
     await answerLoad(f, [habit]);
     await checkButton();
+    (await f.next('GET', todaysNotesUrl)).respond(200, []);
+    expect(within(walkRow()).queryByText('Has a note today')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Options for Walk' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Note' }));
@@ -1506,8 +1524,34 @@ describe('TodayPage habit notes', () => {
     const put = await f.next('PUT', `/api/habits/${uid(1)}/notes/2026-11-01`);
     expect(put.body).toEqual({ text: 'Heavy, went anyway.' });
     put.respond(200, { habitId: uid(1), date: '2026-11-01', text: 'Heavy, went anyway.' });
-    expect(await screen.findByText('Note on Walk saved.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const toast = (await screen.findByRole('button', { name: 'Dismiss' })).closest('[data-tone]')!;
+    expect(toast).toHaveTextContent('Note on Walk saved.');
+
+    await vi.waitFor(() => {
+      for (const call of f.pending.filter((c) => c.url === todaysNotesUrl)) {
+        f.pending.splice(f.pending.indexOf(call), 1);
+        call.respond(200, [{ habitId: uid(1), date: '2026-11-01', text: 'Heavy, went anyway.' }]);
+      }
+      expect(within(walkRow()).getByText('Has a note today')).toBeInTheDocument();
+    });
+  });
+
+  it('opens the note on its text box and gives focus back to the row menu when it closes', async () => {
+    renderToday();
+    await answerLoad(f, [habit]);
+    await checkButton();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Walk' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Note' }));
+    (await f.next('GET', notesUrl)).respond(200, []);
+    const dialog = await screen.findByRole('dialog', { name: 'Walk' });
+    await waitFor(() => expect(within(dialog).getByRole('textbox')).toHaveFocus());
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Options for Walk' })).toHaveFocus();
   });
 
   it('keeps the text and says so gently when the note did not save', async () => {

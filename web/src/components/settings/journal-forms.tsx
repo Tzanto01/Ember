@@ -463,13 +463,23 @@ export function PassphraseForm({
   );
 }
 
+/** A last question before a journal-wide action: `keep` is the safe answer, first and focused; `proceed` goes on. */
+export interface JournalQuestion {
+  question: string;
+  text: string;
+  keep: string;
+  proceed: string;
+}
+
 /**
  * Confirms a journal-wide action with the login password (when the account has one) and, with `typeDelete`, a
- * typed delete word.
+ * typed delete word. With `ask`, the submit first asks {@link JournalQuestion} in place of the buttons; its safe
+ * answer (or Escape) takes the question away again without calling `onSubmit`.
  */
 export function ConfirmJournalForm({
   me,
   typeDelete,
+  ask,
   submitLabel,
   busyLabel,
   onSubmit,
@@ -477,22 +487,49 @@ export function ConfirmJournalForm({
 }: {
   me: Me;
   typeDelete?: boolean;
+  ask?: JournalQuestion;
   submitLabel: string;
   busyLabel: string;
   onSubmit: (password?: string) => Promise<void>;
   onCancel?: () => void;
 }) {
   const { t } = useTranslation();
+  const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const password = useField(me.hasPassword ? loginPasswordRule : noRule);
   const confirm = useField(typeDelete ? deleteRule : noRule);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [mismatch, setMismatch] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
+  function keep(): void {
+    if (busy) return;
+    flushSync(() => setAsking(false));
+    document.getElementById(`${id}-submit`)?.focus();
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (busy || !validateAll(form.current, [password, confirm])) return;
+    if (!ask) {
+      void run();
+      return;
+    }
+    flushSync(() => {
+      setProblem(null);
+      setAsking(true);
+    });
+    document.getElementById(`${id}-keep`)?.focus();
+  }
+
+  function proceed(): void {
+    if (busy) return;
+    if (validateAll(form.current, [password, confirm])) void run();
+    else setAsking(false);
+  }
+
+  async function run(): Promise<void> {
     setBusy(true);
     setMismatch(false);
     setProblem(null);
@@ -501,9 +538,13 @@ export function ConfirmJournalForm({
       return;
     } catch (error) {
       if (error instanceof ApiError && error.status === 400 && me.hasPassword && error.problem?.errors?.['password']) {
-        flushSync(() => setMismatch(true));
+        flushSync(() => {
+          setMismatch(true);
+          setAsking(false);
+        });
         focusFirstInvalid(form.current);
       } else {
+        setAsking(false);
         setProblem(journalProblem(error));
       }
     }
@@ -514,7 +555,7 @@ export function ConfirmJournalForm({
     <form
       ref={form}
       noValidate
-      onSubmit={(event) => void submit(event)}
+      onSubmit={submit}
       className="flex flex-col gap-4"
     >
       <LoginPassword
@@ -537,22 +578,48 @@ export function ConfirmJournalForm({
         </FormField>
       )}
       <ProblemNotice text={problem} />
-      <div className="flex flex-wrap gap-3">
-        <BusyButton
-          type="submit"
-          variant={typeDelete ? 'destructive' : 'default'}
-          busy={busy}
-          busyLabel={busyLabel}
+      {ask && asking ? (
+        <div
+          role="group"
+          aria-labelledby={`${id}-question`}
+          aria-describedby={`${id}-text`}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') keep();
+          }}
+          className="flex flex-col gap-3 rounded-lg border border-border p-4"
         >
-          {typeDelete && <Trash2 aria-hidden />}
-          {submitLabel}
-        </BusyButton>
-        {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            {t('settings.cancel')}
-          </Button>
-        )}
-      </div>
+          <p id={`${id}-question`} className="font-semibold">
+            {ask.question}
+          </p>
+          <p id={`${id}-text`}>{ask.text}</p>
+          <div className="flex flex-wrap gap-3">
+            <Button id={`${id}-keep`} type="button" aria-disabled={busy || undefined} onClick={keep}>
+              {ask.keep}
+            </Button>
+            <BusyButton type="button" variant="secondary" busy={busy} busyLabel={busyLabel} onClick={proceed}>
+              {ask.proceed}
+            </BusyButton>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <BusyButton
+            id={`${id}-submit`}
+            type="submit"
+            variant={typeDelete ? 'destructive' : 'default'}
+            busy={busy}
+            busyLabel={busyLabel}
+          >
+            {typeDelete && <Trash2 aria-hidden />}
+            {submitLabel}
+          </BusyButton>
+          {onCancel && (
+            <Button type="button" variant="ghost" onClick={onCancel}>
+              {t('settings.cancel')}
+            </Button>
+          )}
+        </div>
+      )}
     </form>
   );
 }

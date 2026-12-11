@@ -11,10 +11,12 @@ const itemClass =
   'flex min-h-[44px] cursor-pointer select-none items-center gap-3 rounded-md px-3 text-base outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:cursor-default data-[disabled]:opacity-50 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
 
 function Menu({
+  habitId,
   label,
   className,
   children,
 }: {
+  habitId?: string;
   label: string;
   className?: string;
   children: ReactNode;
@@ -23,6 +25,7 @@ function Menu({
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <Button
+          data-row-menu={habitId}
           variant="ghost"
           size="icon"
           className={cn('shrink-0 text-muted-foreground', className)}
@@ -45,7 +48,13 @@ function Menu({
   );
 }
 
+/** A habit row's "⋯" button, where focus returns after the note sheet it opened closes; null when not on screen. */
+export const rowMenuButton = (habitId: string) =>
+  document.querySelector<HTMLElement>(`[data-row-menu="${habitId}"]`);
+
 export interface RowMenuProps {
+  /** The habit of the row, so {@link rowMenuButton} can find its "⋯" button. */
+  habitId?: string;
   /** What the menu is for, in its accessible name ("Options for Walk"). */
   name: string;
   /** Null leaves Move up and Move down out (rows that can't be rearranged). */
@@ -55,10 +64,10 @@ export interface RowMenuProps {
 }
 
 /** The "⋯" menu of a Today row or routine heading: Move up, Move down (the keyboard and screen-reader way to rearrange) and Note. */
-export function RowMenu({ name, move, onNote }: RowMenuProps) {
+export function RowMenu({ habitId, name, move, onNote }: RowMenuProps) {
   const { t } = useTranslation();
   return (
-    <Menu label={t('today.menu.row', { name })}>
+    <Menu habitId={habitId} label={t('today.menu.row', { name })}>
       {move && (
         <>
           <DropdownMenu.Item

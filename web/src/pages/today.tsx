@@ -21,9 +21,9 @@ import { routineTitle } from '@/components/routines/routine-title';
 import { TipSlot } from '@/components/tips/tip-slot';
 import { checkButtonId } from '@/components/today/check-button';
 import { HabitRow, habitRowId } from '@/components/today/habit-row';
-import { NoteSheet } from '@/components/today/note-sheet';
+import { NoteSheet, useNotedHabits } from '@/components/today/note-sheet';
 import { RoutineRow, routineHeadingId } from '@/components/today/routine-row';
-import { ListMenu, RowMenu } from '@/components/today/row-menu';
+import { ListMenu, RowMenu, rowMenuButton } from '@/components/today/row-menu';
 import { useReorder } from '@/components/today/use-reorder';
 import { HearthIllustration } from '@/components/today/hearth-illustration';
 import { readReward, type RewardKeyword } from '@/components/today/reward';
@@ -170,6 +170,7 @@ export default function TodayPage() {
     afterCheckIn: boolean;
     session: number;
   } | null>(null);
+  const noted = useNotedHabits(today, !!data);
   const [noteOpen, setNoteOpen] = useState(false);
   const playing = useRef(new Set<string>());
   const pendingNote = useRef<{ id: string; name: string } | null>(null);
@@ -568,6 +569,7 @@ export default function TodayPage() {
       onSetCount={(count) => void toggle(habit, count)}
       onRewardEnd={() => rewardEnded(habit.id)}
       menu={extras.menu}
+      noted={noted.has(habit.id)}
       onAnnounce={setAnnouncement}
       notToday={extras.notToday}
       checkInPaused={extras.checkInPaused}
@@ -636,6 +638,7 @@ export default function TodayPage() {
                 reorderKey: id,
                 menu: (
                   <RowMenu
+                    habitId={habit.id}
                     name={habit.name}
                     move={{
                       up: ids.indexOf(id) > 0,
@@ -817,6 +820,7 @@ export default function TodayPage() {
                       reorderKey: key,
                       menu: (
                         <RowMenu
+                          habitId={item.habit.id}
                           name={item.habit.name}
                           move={sectionMove(0, sections[0], key, item.habit.name)}
                           onNote={() => openNote(item.habit)}
@@ -843,6 +847,7 @@ export default function TodayPage() {
                   className: liftClass('letGo', key),
                   menu: (
                     <RowMenu
+                      habitId={habit.id}
                       name={habit.name}
                       move={sectionMove(1, sections[1], key, habit.name)}
                       onNote={() => openNote(habit)}
@@ -888,6 +893,7 @@ export default function TodayPage() {
                     notToday: item.reason,
                     menu: (
                       <RowMenu
+                        habitId={item.habit.id}
                         name={item.habit.name}
                         move={null}
                         onNote={() => openNote(item.habit)}
@@ -906,10 +912,10 @@ export default function TodayPage() {
               open={noteOpen}
               onOpenChange={setNoteOpen}
               afterCheckIn={note.afterCheckIn}
-              onSaved={(saved) =>
-                setAnnouncement(
-                  t(saved ? 'habitNote.saved' : 'habitNote.deleted', { name: note.habit.name }),
-                )
+              returnFocus={() =>
+                note.afterCheckIn
+                  ? document.getElementById(checkButtonId(note.habit.id))
+                  : rowMenuButton(note.habit.id)
               }
               onOffersOff={() => {
                 pendingNote.current = null;

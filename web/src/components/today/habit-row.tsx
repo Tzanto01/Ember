@@ -1,4 +1,14 @@
-import { CalendarCheck, Flame, GripVertical, Leaf, Minus, Moon, Pause, Pencil } from 'lucide-react';
+import {
+  CalendarCheck,
+  Flame,
+  GripVertical,
+  Leaf,
+  Minus,
+  Moon,
+  NotebookPen,
+  Pause,
+  Pencil,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -39,6 +49,8 @@ export interface HabitRowProps {
   highlight?: boolean;
   /** The row's "⋯" menu, next to Edit. */
   menu?: ReactNode;
+  /** Today has a note on this habit: a small note mark ends the meta line. */
+  noted?: boolean;
   /** Under Not for today: why the habit is there, which the meta line says whatever the day's state. */
   notToday?: NotTodayReason;
   /** Shows the grip while a row of its list is being moved. */
@@ -115,7 +127,7 @@ function Progress({
  * the CheckButton (or a static day slot when not checkable), with the {@link TimerControl} and the habit's
  * {@link HabitPictureControl} under them or, from `sm`, between the meta line and the check button. Multi-count habits
  * show "2 of 3 today" and a "take one off" button once started (its slot is kept before that); a rest day says so, and
- * a Not for today row always says why it is there.
+ * a Not for today row always says why it is there. A note mark ends the meta line when today has a note.
  */
 export function HabitRow({
   habit,
@@ -129,6 +141,7 @@ export function HabitRow({
   showStreaks,
   highlight = false,
   menu,
+  noted = false,
   notToday,
   grip = false,
   onAnnounce,
@@ -253,6 +266,12 @@ export function HabitRow({
         </div>
         <p className="flex min-h-[26px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
           {meta}
+          {noted && (
+            <span className="inline-flex items-center">
+              <NotebookPen aria-hidden className="size-[14px] shrink-0" />
+              <span className="sr-only">{t('today.noted')}</span>
+            </span>
+          )}
         </p>
         {checkable ? (
           <CheckButton
