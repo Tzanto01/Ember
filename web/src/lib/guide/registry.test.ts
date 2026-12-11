@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { settingsGroups } from '@/components/settings/settings-groups';
 import { de, en } from '@/lib/i18n';
 import { fingerprint, fingerprintsFile, repoRoot } from './fingerprint';
 import { guideFor, guides } from './registry';
@@ -10,12 +11,12 @@ const entries = Object.values(guides).flatMap((guide) => guide.entries);
 const placeholders = (text: string) => [...text.matchAll(/\{\{\s*(\w+)/g)].map((m) => m[1]!).sort();
 
 describe('the guide registry', () => {
-  it('gives every screen a name, a lede and 3 to 5 questions (Today, Settings and Habit 6) with unique ids', () => {
+  it('gives every screen a name, a lede and 3 to 5 questions (Today and Habit 6) with unique ids', () => {
     for (const [screen, guide] of Object.entries(guides)) {
       expect(english[guide.nameKey]).toBeTruthy();
       expect(english[guide.ledeKey]).toBeTruthy();
       expect(guide.entries.length, screen).toBeGreaterThanOrEqual(3);
-      expect(guide.entries.length, screen).toBeLessThanOrEqual(screen === 'settings' || screen === 'today' || screen === 'habit' ? 6 : 5);
+      expect(guide.entries.length, screen).toBeLessThanOrEqual(screen === 'today' || screen === 'habit' ? 6 : 5);
     }
     expect(new Set(entries.map((entry) => entry.id)).size).toBe(entries.length);
   });
@@ -67,14 +68,19 @@ describe('the guide registry', () => {
     expect(guideFor('/history/7')).toBe(guides.history);
     expect(guideFor('/habits/new')).toBe(guides.habit);
     expect(guideFor('/habits/7/edit')).toBe(guides.habit);
-    expect(guideFor('/settings')).toBe(guides.settings);
-    expect(guideFor('/settings/account')).toBe(guides.settings);
-    expect(guideFor('/settings/privacy')).toBe(guides.privacy);
-    expect(guideFor('/settings/language')).toBe(guides.languageTime);
-    expect(guideFor('/settings/journal')).toBe(guides.journal);
-    expect(guideFor('/settings/support')).toBe(guides.settings);
-    for (const path of ['/history/year', '/routines/new', '/settings/help', '/settings/feedback', '/feedback', '/help', '/moments', '/moment']) {
+    for (const path of ['/history/year', '/routines/new', '/settings/feedback', '/feedback', '/help', '/moments', '/moment']) {
       expect(guideFor(path), path).toBeNull();
     }
+  });
+
+  it('gives the Settings list the overview and every Settings group page a guide of its own', () => {
+    expect(guideFor('/settings')).toBe(guides.settings);
+    const groupGuides = settingsGroups.map((group) => guideFor(`/settings/${group.slug}`));
+    for (const [index, guide] of groupGuides.entries()) {
+      const slug = settingsGroups[index]!.slug;
+      expect(guide, slug).not.toBeNull();
+      expect(guide, slug).not.toBe(guides.settings);
+    }
+    expect(new Set(groupGuides).size).toBe(settingsGroups.length);
   });
 });

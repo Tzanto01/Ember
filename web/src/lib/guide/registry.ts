@@ -37,6 +37,8 @@ const policy = 'src/Ember.Core/Rules/ReminderPolicy.cs';
 const plan = 'web/src/lib/native/reminder-plan.ts';
 const settingsPage = 'web/src/pages/settings.tsx';
 const groups = 'web/src/components/settings/settings-groups.ts';
+const accountCard = 'web/src/components/settings/account-card.tsx';
+const crisisLines = 'web/src/components/moment/crisis-lines.tsx';
 const appearanceCard = 'web/src/components/settings/appearance-card.tsx';
 const deviceData = 'web/src/components/local/device-data-settings.tsx';
 const journalSettings = 'web/src/components/settings/journal-settings.tsx';
@@ -51,6 +53,9 @@ export type GuideScreen =
   | 'habit'
   | 'routines'
   | 'settings'
+  | 'account'
+  | 'support'
+  | 'help'
   | 'reminders'
   | 'habitsDays'
   | 'languageTime'
@@ -271,16 +276,47 @@ export const guides: Record<GuideScreen, Guide> = {
         covers: [groups, appearanceCard, languageCard],
       },
       {
-        id: 'settings-help-right-now',
-        questionKey: 'guide.settings.helpRightNow.q',
-        answerKey: 'guide.settings.helpRightNow.a',
-        covers: [groups, 'web/src/components/moment/crisis-lines.tsx'],
+        id: 'settings-sign-out',
+        questionKey: 'guide.settings.signOut.q',
+        answerKey: 'guide.settings.signOut.a',
+        covers: ['web/src/components/app-shell.tsx', accountCard, groups],
+      },
+    ],
+  },
+  account: {
+    nameKey: 'settings.group.account',
+    ledeKey: 'guide.account.lede',
+    entries: [
+      {
+        id: 'account-sign-out',
+        questionKey: 'guide.account.signOut.q',
+        answerKey: 'guide.account.signOut.a',
+        target: 'account',
+        covers: [accountCard, 'web/src/lib/auth.ts'],
+      },
+      {
+        id: 'account-lost-phone',
+        questionKey: 'guide.account.lostPhone.q',
+        answerKey: 'guide.account.lostPhone.a',
+        covers: ['web/src/components/settings/two-factor-settings.tsx', 'web/src/pages/login.tsx'],
       },
       {
         id: 'settings-sync',
         questionKey: 'guide.settings.sync.q',
         answerKey: 'guide.settings.sync.a',
         covers: ['web/src/lib/local/mode.ts', deviceData],
+      },
+    ],
+  },
+  support: {
+    nameKey: 'settings.group.support',
+    ledeKey: 'guide.support.lede',
+    entries: [
+      {
+        id: 'support-anonymous',
+        questionKey: 'guide.support.anonymous.q',
+        answerKey: 'guide.support.anonymous.a',
+        covers: ['web/src/components/settings/feedback-form.tsx', 'src/Ember.Core/Services/FeedbackService.cs'],
       },
       {
         id: 'settings-down',
@@ -294,6 +330,30 @@ export const guides: Record<GuideScreen, Guide> = {
         answerKey: 'guide.settings.techReport.a',
         values: { window: diagnosticsWindowDays, keep: diagnosticsKeepDays },
         covers: ['web/src/components/settings/diagnostics-sheet.tsx', 'web/src/lib/native/diagnostics.ts', groups],
+      },
+    ],
+  },
+  help: {
+    nameKey: 'settings.group.help',
+    ledeKey: 'guide.help.lede',
+    entries: [
+      {
+        id: 'help-region',
+        questionKey: 'guide.help.region.q',
+        answerKey: 'guide.help.region.a',
+        covers: ['web/src/lib/moment/region.ts', crisisLines],
+      },
+      {
+        id: 'help-calls',
+        questionKey: 'guide.help.calls.q',
+        answerKey: 'guide.help.calls.a',
+        covers: [crisisLines],
+      },
+      {
+        id: 'settings-help-right-now',
+        questionKey: 'guide.settings.helpRightNow.q',
+        answerKey: 'guide.settings.helpRightNow.a',
+        covers: [groups, crisisLines],
       },
     ],
   },
@@ -524,9 +584,10 @@ export const guides: Record<GuideScreen, Guide> = {
 };
 
 /**
- * The app routes with a guide, in match order. A route not listed here, like `/history/year`, gets none. On wide
- * screens `/settings` opens its first group, so Account & sign-in shows the Settings guide, and so does Feedback &
- * about. The older `/settings/feedback` gets none; it moves on to `/settings/support`.
+ * The app routes with a guide, in match order. A route not listed here, like `/history/year`, gets none. Every
+ * Settings group page has its own guide; the Settings overview guide is for the group list at `/settings`, which only
+ * phones show (wider screens open the first group). The older `/settings/feedback` gets none; it moves on to
+ * `/settings/support`.
  */
 export const guideRoutes: { path: string; screen: GuideScreen | null }[] = [
   { path: '/today', screen: 'today' },
@@ -537,15 +598,16 @@ export const guideRoutes: { path: string; screen: GuideScreen | null }[] = [
   { path: '/habits/:id/edit', screen: 'habit' },
   { path: '/routines', screen: 'routines' },
   { path: '/settings', screen: 'settings' },
-  { path: '/settings/account', screen: 'settings' },
+  { path: '/settings/account', screen: 'account' },
   { path: '/settings/language', screen: 'languageTime' },
   { path: '/settings/privacy', screen: 'privacy' },
   { path: '/settings/reminders', screen: 'reminders' },
   { path: '/settings/habits', screen: 'habitsDays' },
   { path: '/settings/journal', screen: 'journal' },
   { path: '/settings/appearance', screen: 'appearance' },
-  { path: '/settings/support', screen: 'settings' },
+  { path: '/settings/support', screen: 'support' },
   { path: '/settings/people', screen: 'fireside' },
+  { path: '/settings/help', screen: 'help' },
   { path: '/fireside', screen: 'fireside' },
   { path: '/fireside/:id', screen: 'fireside' },
 ];

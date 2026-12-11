@@ -221,6 +221,17 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     expect(router.state.historyAction).toBe('PUSH');
   });
 
+  it('on a phone, where the header has no Sign out, the list names it under Account & sign-in, which offers it', async () => {
+    const user = userEvent.setup();
+    await openSettings('/settings');
+
+    const account = screen.getByRole('link', { name: /^Account & sign-in/ });
+    expect(account).toHaveAccessibleName(/Sign out/);
+
+    await user.click(account);
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
   it('from md, docks the groups in a side rail, opens the first one and marks the current group', async () => {
     setWide(true);
     const user = userEvent.setup();
@@ -256,7 +267,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
   });
 
   const signedIn = [
-    ['/settings/account', 'Password, two-step sign-in, Discord'],
+    ['/settings/account', 'Sign out, password, two-step sign-in, Discord'],
     ['/settings/language', 'Language, your time zone, units'],
     ['/settings/privacy', 'Consent, download, delete'],
     ['/settings/reminders', 'Where and when Ember nudges you'],
