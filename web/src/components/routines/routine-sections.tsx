@@ -1,10 +1,10 @@
 import { cn } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
-import { type SubmitEvent, type KeyboardEvent, useRef, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { type SubmitEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, type Location, useLocation, useNavigate } from 'react-router';
 import { FormField, fieldMessages, focusFirstInvalid } from '@/components/form-field';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,13 @@ import { t } from '@/lib/i18n';
 import type { Habit, NewRoutine, Routine, RoutinePatch } from '@/lib/models';
 import { asApiError, type FriendlyProblem, problemToMessage } from '@/lib/problem';
 import { routinesKey, todayKey } from '@/lib/query-keys';
+import {
+  clearRoutineDraft,
+  type HabitReturn,
+  readRoutineDraft,
+  routineFormReturn,
+  saveRoutineDraft,
+} from '@/lib/routine-draft';
 import { api, localMode } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { RoutineHabits } from './routine-habits';
@@ -64,6 +71,30 @@ interface Feedback {
   text: string;
 }
 
+/**
+ * The form's first values: the routine's own, or those kept when the user left for "Create a new habit", with the
+ * habit made there added last. Only habits in `known` are listed.
+ */
+function startValues(
+  routine: Routine | null,
+  known: Set<string>,
+  { pathname, state }: Location,
+): { values: RoutineValues; addedHabitId: string | null } {
+  const back = routineFormReturn(state);
+  const draft = back ? readRoutineDraft(pathname) : null;
+  const habitIds = (draft?.habitIds ?? routine?.habitIds ?? []).filter((id) => known.has(id));
+  const added = draft && back?.addedHabitId && known.has(back.addedHabitId) ? back.addedHabitId : null;
+  if (added && !habitIds.includes(added)) habitIds.push(added);
+  return {
+    values: {
+      name: draft?.name ?? routine?.name ?? '',
+      habitIds,
+      reminderTime: draft?.reminderTime ?? routine?.reminderTime ?? '',
+    },
+    addedHabitId: added,
+  };
+}
+
 export interface RoutineDetailsProps {
   /** Null while creating. */
   routine: Routine | null;
@@ -80,15 +111,22 @@ export function RoutineDetails({ routine, habits, routines }: RoutineDetailsProp
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const root = useRef<HTMLFormElement>(null);
+  const location = useLocation();
   const known = new Set(habits.map((h) => h.id));
-  const [name, setName] = useState(routine?.name ?? '');
-  const [habitIds, setHabitIds] = useState(() => (routine?.habitIds ?? []).filter((id) => known.has(id)));
-  const [reminderTime, setReminderTime] = useState(routine?.reminderTime ?? '');
+  const [start] = useState(() => startValues(routine, known, location));
+  const [name, setName] = useState(start.values.name);
+  const [habitIds, setHabitIds] = useState(start.values.habitIds);
+  const [reminderTime, setReminderTime] = useState(start.values.reminderTime);
   const [newId] = useState(uuidv7);
   const localWeb = useStore(localMode.mode) === 'local' && !env.native;
   const [touched, setTouched] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(() => {
+    const created = habits.find((h) => h.id === start.addedHabitId);
+    return created ? { tone: 'success', text: t('routine.habits.created', { name: created.name }) } : null;
+  });
+
+  useEffect(clearRoutineDraft, []);
 
   const triedCreate = useRef(false);
 
@@ -192,6 +230,18 @@ export function RoutineDetails({ routine, habits, routines }: RoutineDetailsProp
         routineId={routine?.id ?? null}
         error={fieldErrors['habitIds'] ?? null}
       />
+      <div>
+        <Button variant="secondary" asChild>
+          <Link
+            to="/habits/new"
+            state={{ returnTo: location.pathname } satisfies HabitReturn}
+            onClick={() => saveRoutineDraft(location.pathname, { name, habitIds, reminderTime })}
+          >
+            <Plus aria-hidden />
+            {t('routine.habits.createNew')}
+          </Link>
+        </Button>
+      </div>
       {!localWeb && (
         <>
           <FormField
