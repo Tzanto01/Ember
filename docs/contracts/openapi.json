@@ -4085,6 +4085,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6569,6 +6575,12 @@
             "type": [
               "null",
               "boolean"
+            ]
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
             ]
           },
           "pillSlotText": {

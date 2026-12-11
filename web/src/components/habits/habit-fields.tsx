@@ -13,16 +13,18 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { t } from '@/lib/i18n';
-import { formatTime, weekdayLabels } from '@/lib/local-date';
+import { formatDate, formatTime, weekdayLabels } from '@/lib/local-date';
 import { limits } from '@/lib/local/limits';
 import { deriveReminderTimes, normalizePillSlots, pillSlotsOf } from '@/lib/local/picture-rules';
 import {
   type AnyHabit,
+  earliestStartDate,
   type Frequency,
   type Habit,
   type HabitKind,
   type HabitPatch,
   type HabitPicture,
+  type LocalDateString,
   offersNote,
   type PillSlot,
   type PortionUnit,
@@ -71,6 +73,8 @@ export interface HabitFormState extends PictureFormState {
   reminderTimes: string[];
   /** "Ask for a note after check-in" (build habits only). */
   offerNote: boolean;
+  /** "Started on" as `yyyy-MM-dd` (build habits only); empty on a new habit until one is picked, which means today. */
+  startDate: string;
 }
 
 /**
@@ -79,7 +83,7 @@ export interface HabitFormState extends PictureFormState {
  * day only for those with a reminder time, the timer length null when empty or let-go, the picture
  * and its canonical portion null when plain or let-go, reminder times sorted without blanks or repeats and at
  * most one per check-in (the earliest); with the pills picture the reminder times are the slot times; the note offer
- * null for let-go habits, which never send it.
+ * and the start day null for let-go habits, which never send them, and the start day null while none is picked.
  */
 export interface HabitFormValue {
   name: string;
@@ -98,6 +102,7 @@ export interface HabitFormValue {
   pillSlots: PillSlot[] | null;
   reminderTimes: TimeOfDay[];
   offerNote: boolean | null;
+  startDate: LocalDateString | null;
 }
 
 export const emptyHabitForm: HabitFormState = {
@@ -112,6 +117,7 @@ export const emptyHabitForm: HabitFormState = {
   timerMinutes: '',
   reminderTimes: [''],
   offerNote: true,
+  startDate: '',
   ...plainPicture,
 };
 
@@ -132,6 +138,7 @@ export function habitToForm(habit: AnyHabit, units: UnitSystem = 'metric'): Habi
     timerMinutes: String(habit.timerMinutes ?? ''),
     reminderTimes: reminderTimesOf(habit).length ? [...reminderTimesOf(habit)] : [''],
     offerNote: offersNote(habit),
+    startDate: habit.startDate,
     picture: habit.picture ?? null,
     portion: unit && amount !== null ? portionText(amount, unit, units) : '',
     portionUnit: unit && amount !== null ? unit : null,
@@ -169,6 +176,16 @@ export function habitTimerError({ kind, timerMinutes }: HabitFormState): string 
   return minutes >= 1 && minutes <= limits.timerMinutes
     ? null
     : t('habitFields.timerInvalid', { max: limits.timerMinutes });
+}
+
+/** A server message on `startDate` in the user's language; one the form doesn't know stays as sent. */
+export function startDateMessage(message: string): string {
+  const entry = /first entry on (\d{4}-\d{2}-\d{2})/.exec(message)?.[1];
+  if (entry) return t('habitFields.startedOnAfterEntry', { date: formatDate(entry) });
+  if (message === "Can't be after today.") return t('habitFields.startedOnFuture');
+  if (message === `Can't be before ${earliestStartDate}.`)
+    return t('habitFields.startedOnTooEarly', { date: formatDate(earliestStartDate) });
+  return message;
 }
 
 /**
@@ -279,6 +296,7 @@ export function habitFormValue(
       pillSlots: null,
       reminderTimes: sortedTimes(state.reminderTimes).slice(0, 1),
       offerNote: null,
+      startDate: null,
     };
   }
   const allDays = state.frequency === 'weekdays' && state.days.length === weekdays.length;
@@ -305,6 +323,7 @@ export function habitFormValue(
     pillSlots: pills ? pillSlotsToSend(state) : null,
     reminderTimes,
     offerNote: state.offerNote,
+    startDate: state.startDate || null,
   };
 }
 
@@ -347,6 +366,8 @@ export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSys
     patch.timerMinutes = value.timerMinutes;
   if (value.offerNote !== null && value.offerNote !== offersNote(habit))
     patch.offerNote = value.offerNote;
+  if (value.startDate !== null && value.startDate !== habit.startDate)
+    patch.startDate = value.startDate;
   const saved = habitToForm(habit, units);
   if (value.picture === null) {
     if (saved.picture) patch.clearPicture = true;
@@ -455,7 +476,7 @@ export interface HabitFieldsProps {
 
 /**
  * Name, "How often" (every day, set weekdays, a few times a week, every few weeks or once a month), the weekdays, times
- * per day, per week or the weeks, the optional timer length, the picture on Today and "Ask for a note after check-in"
+ * per day, per week or the weeks, "Started on" (build habits, today unless an earlier day is picked), the optional timer length, the picture on Today and "Ask for a note after check-in"
  * (build habits) and the optional reminder times (one per check-in a day, with "Add another time" and a line spelling
  * out the schedule); weekly and monthly habits with a reminder time also pick their reminder day.
  * With the pill box the reminder times are its slot times, and the schedule and reminder notes follow its slots; the
@@ -493,7 +514,10 @@ export function HabitFields({
   const letGo = value.kind === 'letGo';
   const pills = !letGo && value.picture === 'pills';
   const showTimer = !letGo && (!pills || timerFocused || value.timerMinutes.trim() !== '');
-  const notesOff = useStore(auth.me)?.offerHabitNote === false;
+  const me = useStore(auth.me);
+  const notesOff = me?.offerHabitNote === false;
+  const today = me?.localToday;
+  const startDateError = errors['startDate'] ? startDateMessage(errors['startDate']) : null;
   const periodic = !letGo && isPeriodic(value.frequency);
   const limit = letGo || periodic ? 1 : value.timesPerDay;
   const times = pills ? pillSlotTimes(value) : sortedTimes(value.reminderTimes);
@@ -816,6 +840,28 @@ export function HabitFields({
                 </option>
               ))}
             </NativeSelect>
+          )}
+        </FormField>
+      )}
+
+      {!letGo && (
+        <FormField
+          label={t('habitFields.startedOn')}
+          hint={t('habitFields.startedOnHint')}
+          error={startDateError}
+        >
+          {(field) => (
+            <Input
+              {...field}
+              type="date"
+              className="max-w-[14rem]"
+              min={earliestStartDate}
+              max={today}
+              value={value.startDate || today || ''}
+              onChange={(event) =>
+                event.target.value && onChange({ ...value, startDate: event.target.value })
+              }
+            />
           )}
         </FormField>
       )}

@@ -977,6 +977,50 @@ describe('HabitNewPage', () => {
       ]);
     });
 
+    it('offers Started on from today for a build habit only, and sends a picked earlier day', async () => {
+      auth.me.set(me);
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+
+      await user.type(await screen.findByLabelText('Name', { exact: true }), 'Read');
+      const started = screen.getByLabelText('Started on');
+      expect(started).toHaveValue(me.localToday);
+      expect(started).toHaveAttribute('max', me.localToday);
+      expect(started).toHaveAccessibleDescription(
+        'Pick an earlier day to fill in days before you made this habit.',
+      );
+      fireEvent.change(started, { target: { value: '2026-10-22' } });
+      await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
+      expect(screen.queryByLabelText('Started on')).toBeNull();
+      await user.click(screen.getByRole('radio', { name: 'Something to build up' }));
+      await user.click(screen.getByRole('button', { name: 'Create habit' }));
+
+      expect((await fetch.next('POST', '/api/habits')).body).toEqual({
+        id: newId,
+        name: 'Read',
+        frequency: 'daily',
+        timesPerDay: 1,
+        startDate: '2026-10-22',
+      });
+    });
+
+    it('sends no start day for a let-go habit, even after one was picked', async () => {
+      auth.me.set(me);
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+
+      await user.type(await screen.findByLabelText('Name', { exact: true }), 'Scrolling');
+      fireEvent.change(screen.getByLabelText('Started on'), { target: { value: '2026-10-22' } });
+      await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
+      await user.click(screen.getByRole('button', { name: 'Create habit' }));
+
+      expect((await fetch.next('POST', '/api/habits')).body).not.toHaveProperty('startDate');
+    });
+
     it('does not send a kind for a build habit', async () => {
       const user = userEvent.setup();
       const fetch = mockFetch();

@@ -56,8 +56,10 @@ export interface LocalHabit {
   reminderChannels: ReminderChannel[];
   pausedFrom: LocalDateString | null;
   pausedUntil: LocalDateString | null;
-  /** ISO 8601 UTC instant; the local start day is its date in the profile's time zone (as in Core). */
+  /** ISO 8601 UTC instant; its date in the profile's time zone is the creation day (as in Core). */
   createdAt: string;
+  /** v1.45; the day a build habit counts from when the user chose one other than its creation day; missing or null means the creation day. */
+  startedOn?: LocalDateString | null;
   routineId: string | null;
   routinePosition: number | null;
   /** Whether a check-in that finishes the day offers a note (v1.41); missing reads as true. */

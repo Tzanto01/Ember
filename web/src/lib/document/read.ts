@@ -104,6 +104,7 @@ const document = record({
         periodWeeks: nullable(int),
         periodAnchor: nullable(string),
         reminderDay: nullable(int),
+        startedOn: nullable(string),
       },
     ),
   ),

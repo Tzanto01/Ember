@@ -146,6 +146,32 @@ describe('data document v3', () => {
     ]);
   });
 
+  it('writes the start day last and only when set, and reads files with or without it', () => {
+    const data = deviceData();
+    data.habits.push({
+      ...data.habits[0]!,
+      id: uid(3),
+      routineId: null,
+      routinePosition: null,
+      startedOn: '2026-09-20',
+    });
+    data.habits[0]!.startedOn = null;
+    const written = JSON.parse(JSON.stringify(deviceDocument(data))) as {
+      habits: Record<string, unknown>[];
+    };
+
+    expect(written.habits.map((h) => Object.keys(h).at(-1))).toEqual([
+      'pillSlotText',
+      'pillSlotText',
+      'startedOn',
+    ]);
+    expect(readDocument(written).habits.map((h) => h.startedOn ?? null)).toEqual([
+      null,
+      null,
+      '2026-09-20',
+    ]);
+  });
+
   it.each<[string, (doc: Record<string, unknown>) => void, string]>([
     [
       'an unknown member',

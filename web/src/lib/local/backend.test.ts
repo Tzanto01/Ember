@@ -300,6 +300,107 @@ describe('LocalBackend through ApiClient', () => {
     });
   });
 
+  describe('started on', () => {
+    const stored = async (n: number) => (await store.load())!.habits.find((h) => h.id === uid(n))!;
+    const startDateErrors = async (promise: Promise<unknown>) => (await rejection(promise)).problem?.errors;
+
+    it('creates a habit from an earlier day, opens those days for check-ins and anchors its periods on the start week', async () => {
+      await store.replace(seed());
+
+      const habit = await api.createHabit({ id: uid(1), name: 'Read', frequency: 'daily', startDate: '2026-10-22' });
+      const plain = await api.createHabit({ id: uid(2), name: 'Walk', frequency: 'daily', startDate: today });
+      const biweekly = await api.createHabit({ id: uid(3), name: 'Sheets', frequency: 'weekly', periodWeeks: 2, startDate: '2026-10-14' });
+
+      expect([habit.startDate, plain.startDate, biweekly.startDate]).toEqual(['2026-10-22', today, '2026-10-14']);
+      expect((await stored(1)).startedOn).toBe('2026-10-22');
+      expect(Object.keys(await stored(2))).not.toContain('startedOn');
+      expect((await stored(3)).periodAnchor).toBe('2026-10-12');
+      await api.setDay(uid(1), '2026-10-22', true);
+      expect(await api.getDays(uid(1), '2026-10-21', '2026-10-22')).toMatchObject([
+        { date: '2026-10-21', state: 'beforestart' },
+        { date: '2026-10-22', state: 'done' },
+      ]);
+      expect((await rejection(api.setDay(uid(1), '2026-10-21', true))).problem?.type).toBe('before_habit_start');
+    });
+
+    it('refuses a start day the server refuses on create', async () => {
+      await store.replace(seed());
+      const errors = (body: Partial<Parameters<typeof api.createHabit>[0]>) =>
+        startDateErrors(api.createHabit({ name: 'A', frequency: 'daily', ...body }));
+
+      expect(await errors({ startDate: '2026-02-30' })).toEqual({ startDate: ['Must be a date as yyyy-MM-dd.'] });
+      expect(await errors({ startDate: '2026-11-02' })).toEqual({ startDate: ["Can't be after today."] });
+      expect(await errors({ startDate: '2019-12-31' })).toEqual({ startDate: ["Can't be before 2020-01-01."] });
+      expect(await errors({ kind: 'letGo', startDate: '2026-10-01' })).toEqual({ startDate: ['Only for build habits.'] });
+      expect((await store.load())!.habits).toEqual([]);
+    });
+
+    it('moves the start day earlier or back, stores the creation day as none and keeps the period anchor', async () => {
+      await store.replace(seed([localHabit(1, { frequency: 'weekly', weeklyTarget: null, periodWeeks: 2, periodAnchor: '2026-10-12' })]));
+
+      expect((await api.updateHabit(uid(1), { startDate: '2026-09-03' })).startDate).toBe('2026-09-03');
+      expect(await stored(1)).toMatchObject({ startedOn: '2026-09-03', periodAnchor: '2026-10-12' });
+
+      expect((await api.updateHabit(uid(1), { startDate: '2026-10-20' })).startDate).toBe('2026-10-20');
+      expect(Object.keys(await stored(1))).not.toContain('startedOn');
+      expect((await stored(1)).periodAnchor).toBe('2026-10-12');
+    });
+
+    it("refuses a start day after the habit's first entry, its own or an account day no other habit covers, and writes nothing", async () => {
+      const data = seed([localHabit(1), localHabit(2, { createdAt: '2026-10-25T08:00:00Z' })]);
+      data.logs = [{ habitId: uid(1), date: '2026-10-23', completed: true, count: 1 }];
+      data.habitNotes = [{ habitId: uid(1), date: '2026-10-22', text: 'Slow start' }];
+      data.lowDays = ['2026-10-24'];
+      await store.replace(data);
+
+      expect(await startDateErrors(api.updateHabit(uid(1), { name: 'Later', startDate: '2026-10-23' }))).toEqual({
+        startDate: ["Can't be after the first entry on 2026-10-22."],
+      });
+      expect((await stored(1)).name).toBe('Habit 1');
+
+      await api.updateHabit(uid(1), { startDate: '2026-10-22' });
+      expect(await startDateErrors(api.updateHabit(uid(1), { startDate: '2026-10-25' }))).toEqual({
+        startDate: ["Can't be after the first entry on 2026-10-22."],
+      });
+
+      await api.updateHabit(uid(2), { startDate: '2026-10-28' });
+      expect((await stored(2)).startedOn).toBe('2026-10-28');
+
+      await store.update((d) => ({ ...d, habitNotes: [], logs: [] }));
+      expect(await startDateErrors(api.updateHabit(uid(1), { startDate: '2026-10-25' }))).toEqual({
+        startDate: ["Can't be after the first entry on 2026-10-24."],
+      });
+    });
+
+    it('changes nothing for the current start day, even with an older account day before it', async () => {
+      const data = seed([localHabit(1)]);
+      data.lowDays = ['2026-10-15'];
+      data.notes = [{ date: '2026-10-16', text: 'Hi', mood: null }];
+      await store.replace(data);
+
+      expect((await api.updateHabit(uid(1), { startDate: '2026-10-20' })).startDate).toBe('2026-10-20');
+      expect(await startDateErrors(api.updateHabit(uid(1), { startDate: '2026-10-21' }))).toEqual({
+        startDate: ["Can't be after the first entry on 2026-10-15."],
+      });
+    });
+
+    it('moves a start earlier even when an account day older than every habit start is left', async () => {
+      const data = seed([localHabit(1)]);
+      data.lowDays = ['2026-10-15'];
+      await store.replace(data);
+
+      expect((await api.updateHabit(uid(1), { startDate: '2026-10-18' })).startDate).toBe('2026-10-18');
+    });
+
+    it('refuses a start day on a let-go habit', async () => {
+      await store.replace(seed([localHabit(1, { kind: 'letGo' })]));
+
+      expect(await startDateErrors(api.updateHabit(uid(1), { startDate: '2026-10-01' }))).toEqual({
+        startDate: ['Only for build habits.'],
+      });
+    });
+  });
+
   it('keeps several reminder times sorted on the device, the earliest when timesPerDay drops, and refuses too many', async () => {
     connect(true);
     await store.replace(seed([]));

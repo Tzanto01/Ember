@@ -285,9 +285,15 @@ public static class HabitRules
     public static bool IsAfterStartDay(Habit habit, DateOnly date, TimeZoneInfo tz)
         => StartDate(habit, tz) < date;
 
-    /// <summary>The habit's creation day in <paramref name="tz"/> (the user's current timezone): the first day that can be logged.</summary>
-    public static DateOnly StartDate(Habit habit, TimeZoneInfo tz)
-        => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(habit.CreatedAt, DateTimeKind.Utc), tz));
+    /// <summary>
+    /// The first day that can be logged: the day the user chose to start from (<see cref="Habit.StartedOn"/>), else the habit's creation
+    /// day in <paramref name="tz"/> (the user's current timezone).
+    /// </summary>
+    public static DateOnly StartDate(Habit habit, TimeZoneInfo tz) => habit.StartedOn ?? CreationDay(habit.CreatedAt, tz);
+
+    /// <summary>The local day in <paramref name="tz"/> of a habit's <see cref="Habit.CreatedAt"/>.</summary>
+    public static DateOnly CreationDay(DateTime createdAt, TimeZoneInfo tz)
+        => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(createdAt, DateTimeKind.Utc), tz));
 
     /// <summary>
     /// The reminder times sorted ascending without repeats, keeping the earliest <paramref name="max"/>

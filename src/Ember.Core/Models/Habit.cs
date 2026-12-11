@@ -188,6 +188,13 @@ public class Habit
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// The first local day the user counts the habit from, when they chose one other than the day they made it; null means the creation
+    /// day. Never after the habit's first entry or before <see cref="Rules.Limits.EarliestDate"/>, and null for let-go habits. Read it
+    /// only through <see cref="Rules.HabitRules.StartDate"/>.
+    /// </summary>
+    public DateOnly? StartedOn { get; set; }
+
     public User User { get; set; } = null!;
     public Routine? Routine { get; set; }
     public ICollection<HabitLog> Logs { get; set; } = new List<HabitLog>();

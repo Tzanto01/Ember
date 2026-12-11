@@ -28,7 +28,7 @@ public partial class RulesFixtureTests
 
     private sealed record HabitInput(Guid Id, string Frequency, int? WeeklyTarget, List<string>? Days, int TimesPerDay, DateOnly StartDate,
         DateOnly? PausedFrom, DateOnly? PausedUntil, Guid? RoutineId, List<LogInput> Logs, int? PeriodWeeks = null,
-        DateOnly? PeriodAnchor = null, int? ReminderDay = null);
+        DateOnly? PeriodAnchor = null, int? ReminderDay = null, DateOnly? StartedOn = null);
 
     private sealed record RoutineInput(Guid Id, List<Guid> HabitIds);
 
@@ -413,6 +413,7 @@ public partial class RulesFixtureTests
             PeriodWeeks = input.PeriodWeeks,
             PeriodAnchor = input.PeriodAnchor,
             ReminderDay = input.ReminderDay,
+            StartedOn = input.StartedOn,
         };
         foreach (var log in input.Logs)
             habit.Logs.Add(new HabitLog { Date = log.Date, Count = log.Count, Completed = log.Completed, Skipped = log.Skipped });

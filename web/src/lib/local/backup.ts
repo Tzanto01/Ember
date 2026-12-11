@@ -9,6 +9,7 @@ import { compareIds } from '../ids';
 import { isValidTimeZone, startOfWeek, weekdayIndex } from '../local-date';
 import {
   builtinMoods,
+  earliestStartDate,
   type MoodKey,
   type ReminderChannel,
   type SlipReason,
@@ -151,6 +152,7 @@ function parse(text: string): ParsedBackup {
   });
 
   if (doc.habits.length > limits.habits) throw new Rejected(copy.habits);
+  const today = localToday(timezone);
   const habitsById = new Map<string, LocalHabit>();
   const habits = doc.habits.map((h): LocalHabit => {
     const kind: unknown = h.kind;
@@ -178,6 +180,9 @@ function parse(text: string): ParsedBackup {
     const timesPerDay = int(h.timesPerDay, 1, isPeriodic(frequency) ? 1 : limits.timesPerDay);
     const createdAt: unknown = h.createdAt;
     if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt))) damaged();
+    const startedOn = optionalDate(h.startedOn);
+    if (startedOn && (kind === 'letGo' || startedOn > today || startedOn < earliestStartDate))
+      damaged();
     const pausedFrom = optionalDate(h.pausedFrom);
     const pausedUntil = optionalDate(h.pausedUntil);
     if (pausedFrom && pausedUntil && pausedFrom > pausedUntil) damaged();
@@ -233,6 +238,7 @@ function parse(text: string): ParsedBackup {
       pausedFrom,
       pausedUntil,
       createdAt: new Date(createdAt).toISOString(),
+      ...(startedOn ? { startedOn } : {}),
       routineId,
       routinePosition: position === null ? null : int(position, 0, Number.MAX_SAFE_INTEGER),
       offerNote,
@@ -300,7 +306,6 @@ function parse(text: string): ParsedBackup {
     return skipped ? { ...log, skipped } : log;
   });
 
-  const today = localToday(timezone);
   const slipDays = new Set<string>();
   const slips = doc.slips.map((s): LocalSlip => {
     const habit = habitsById.get(s.habitId) ?? damaged();

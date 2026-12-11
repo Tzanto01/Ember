@@ -30,6 +30,28 @@ public enum HabitWriteResult
     SlotTextChanged,
 }
 
+/// <summary>Outcome of <see cref="HabitService.SetStartDateAsync"/>.</summary>
+public enum StartDateResult
+{
+    /// <summary>The start day was stored.</summary>
+    Saved,
+
+    /// <summary>The habit doesn't exist or belongs to someone else. Nothing was written.</summary>
+    NotFound,
+
+    /// <summary>The habit is a let-go habit, which has no start day to set. Nothing was written.</summary>
+    LetGoHabit,
+
+    /// <summary>The day lies after the user's local today. Nothing was written.</summary>
+    InFuture,
+
+    /// <summary>The day lies before <see cref="Limits.EarliestDate"/>. Nothing was written.</summary>
+    BeforeEarliestDate,
+
+    /// <summary>An entry of the habit, or a low day or day note no other habit covers, lies before the day. Nothing was written.</summary>
+    AfterFirstEntry,
+}
+
 /// <summary>Outcome of <see cref="HabitService.SealPillSlotsAsync"/>.</summary>
 public enum PillSlotSealResult
 {

@@ -194,6 +194,47 @@ describe('HabitEditPage', () => {
     expect(await save(null)).toEqual({ clearTimer: true });
   });
 
+  it('shows the start day, sends it only when changed, and words a refusal gently next to the field', async () => {
+    const user = userEvent.setup();
+    const fetch = mockFetch();
+    renderPage();
+    await load(fetch, { ...stretch, startDate: '2026-10-20' });
+    const started = screen.getByLabelText('Started on');
+    expect(started).toHaveValue('2026-10-20');
+    expect(started).toHaveAttribute('max', me.localToday);
+    expect(started).toHaveAttribute('min', '2020-01-01');
+
+    await user.type(screen.getByLabelText('Name', { exact: true }), ' more');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const unchanged = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
+    expect(unchanged.body).toEqual({ name: 'Stretch more' });
+    unchanged.respond(200, { ...stretch, name: 'Stretch more', startDate: '2026-10-20' });
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+
+    fireEvent.change(started, { target: { value: '2026-10-25' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const later = await fetch.next('PATCH', `/api/habits/${uid(7)}`);
+    expect(later.body).toEqual({ startDate: '2026-10-25' });
+    later.respond(400, {
+      type: 'validation',
+      errors: { startDate: ["Can't be after the first entry on 2026-10-22."] },
+    });
+    expect(
+      await screen.findByText(
+        "There's already an entry on October 22, 2026. Pick that day or an earlier one.",
+      ),
+    ).toBeInTheDocument();
+    expect(started).toHaveAccessibleDescription(/already an entry on October 22, 2026/);
+  });
+
+  it('has no start day on a let-go habit', async () => {
+    const fetch = mockFetch();
+    renderPage();
+    await load(fetch, { ...stretch, kind: 'letGo' } as unknown as Habit);
+
+    expect(screen.queryByLabelText('Started on')).toBeNull();
+  });
+
   it("shows the habit's note offer and sends it only when switched", async () => {
     const user = userEvent.setup();
     const fetch = mockFetch();

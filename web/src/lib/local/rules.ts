@@ -46,9 +46,14 @@ export function localToday(timeZone: string, now: Date = new Date()): LocalDateS
   return zonedDate(now, timeZone);
 }
 
-/** The habit's first loggable day: the date of `createdAt` in the profile time zone (Core `StartDate`). */
+/** The habit's first loggable day: `startedOn`, else its creation day (Core `StartDate`). */
 export function habitStartDate(habit: LocalHabit, timeZone: string): LocalDateString {
-  return zonedDate(new Date(habit.createdAt), timeZone);
+  return habit.startedOn ?? creationDay(habit.createdAt, timeZone);
+}
+
+/** The date of a habit's `createdAt` in the profile time zone (Core `CreationDay`). */
+export function creationDay(createdAt: string, timeZone: string): LocalDateString {
+  return zonedDate(new Date(createdAt), timeZone);
 }
 
 function scheduledWeekday(habit: LocalHabit, index: number): boolean {

@@ -54,7 +54,8 @@
       "createdAt": "2027-01-02T08:00:00Z",
       "nextReminderUtc": "2027-01-19T07:30:00Z",
       "offerNote": true,
-      "pillSlotText": null
+      "pillSlotText": null,
+      "startedOn": "2026-12-28"
     },
     {
       "id": "22047c1e-2923-80ef-96b7-5de2464296ad",

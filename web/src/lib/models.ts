@@ -155,7 +155,8 @@ export type PeriodStats = Schemas['PeriodDto'];
  * which are then empty in `pillSlots`, missing or null when they are plaintext. v1.44: `frequency` `monthly` is once per
  * calendar month; `periodWeeks` is 1 to 4 for weekly habits (1 every week, 2 to 4 once every that many weeks, then
  * `weeklyTarget` null), null for others; `reminderDay` is the day reminders are for, weekly 1 (Monday) to 7, monthly 1 to
- * 31 (a shorter month uses its last day), or null (see `isReminderDay` in `periods.ts`).
+ * 31 (a shorter month uses its last day), or null (see `isReminderDay` in `periods.ts`). v1.45: `startDate` is the
+ * first day that can be logged, the day the user chose for a build habit or else its creation day.
  */
 type HabitFields = Narrowed<
   Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,
@@ -166,6 +167,9 @@ type HabitFields = Narrowed<
     pillSlotText?: EncryptedBlob | null;
   }
 >;
+
+/** The earliest day a habit can start on (Core `Limits.EarliestDate`). */
+export const earliestStartDate: LocalDateString = '2020-01-01';
 
 /** The habit's own note offer switch (v1.41): on unless it was turned off, so a habit saved before it reads as on. */
 export function offersNote(habit: Pick<HabitFields, 'offerNote'>): boolean {
@@ -252,7 +256,8 @@ interface DeviceReminderChannels {
  * on; `timerMinutes` (v1.28) 1 to 240, build habits only; `picture` (v1.30) build habits only, without a portion the
  * picture's default portion, and `portionAmount` together with `portionUnit`; `pillSlots` (v1.31) pills only, names
  * and notes trimmed and trailing empty slots dropped; `offerNote` (v1.41) defaults to true. `periodWeeks` (v1.44) weekly
- * only, 1 to 4 (2 to 4 without `weeklyTarget`); `reminderDay` (v1.44) weekly 1 to 7 or monthly 1 to 31.
+ * only, 1 to 4 (2 to 4 without `weeklyTarget`); `reminderDay` (v1.44) weekly 1 to 7 or monthly 1 to 31. `startDate`
+ * (v1.45) build habits only, the day to count the habit from, {@link earliestStartDate} to today; missing means today.
  */
 export type NewHabit = Narrowed<
   Schemas['CreateHabitRequest'],
@@ -279,7 +284,8 @@ export type NewHabit = Narrowed<
  * (pills only), `[]` clears them, and a picture other than pills clears them too. `reminderExclusions` (v1.14) replaces
  * the whole set. `offerNote` (v1.41) sets the habit's note offer switch. `periodWeeks` (v1.44) missing keeps it while
  * the habit stays weekly; `reminderDay` missing keeps it while the frequency stays, `clearReminderDay` or `clearReminder`
- * removes it (not together with `reminderDay`).
+ * removes it (not together with `reminderDay`). `startDate` (v1.45) build habits only: the day to count the habit from,
+ * {@link earliestStartDate} to today and not after the habit's first entry; one equal to the habit's `startDate` changes nothing.
  */
 export type HabitPatch = Narrowed<
   Omit<Schemas['UpdateHabitRequest'], 'kind'>,
