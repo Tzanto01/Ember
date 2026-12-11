@@ -4070,6 +4070,370 @@
       }
     },
     {
+      "name": "a chosen start day opens the days before the creation day, a habit without one keeps its creation day, and the day before a chosen start stays before start",
+      "today": "2027-03-14",
+      "from": "2027-03-04",
+      "timezone": "UTC",
+      "graceDaysPerWeek": 1,
+      "lowDays": [],
+      "habits": [
+        {
+          "id": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+          "frequency": "daily",
+          "weeklyTarget": null,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-03-10",
+          "startedOn": "2027-03-06",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": null,
+          "logs": [
+            {
+              "date": "2027-03-06",
+              "count": 1,
+              "completed": true
+            },
+            {
+              "date": "2027-03-07",
+              "count": 1,
+              "completed": true
+            },
+            {
+              "date": "2027-03-09",
+              "count": 1,
+              "completed": true
+            },
+            {
+              "date": "2027-03-10",
+              "count": 1,
+              "completed": true
+            },
+            {
+              "date": "2027-03-11",
+              "count": 1,
+              "completed": true
+            },
+            {
+              "date": "2027-03-12",
+              "count": 1,
+              "completed": true
+            },
+            {
+              "date": "2027-03-13",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        },
+        {
+          "id": "b1a2c3d4-faef-85a4-b3cf-63da84c98a95",
+          "frequency": "daily",
+          "weeklyTarget": null,
+          "days": null,
+          "timesPerDay": 1,
+          "startDate": "2027-03-10",
+          "pausedFrom": null,
+          "pausedUntil": null,
+          "routineId": null,
+          "logs": [
+            {
+              "date": "2027-03-10",
+              "count": 1,
+              "completed": true
+            },
+            {
+              "date": "2027-03-13",
+              "count": 1,
+              "completed": true
+            }
+          ]
+        }
+      ],
+      "routines": [],
+      "expected": {
+        "days": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": [
+            {
+              "date": "2027-03-04",
+              "state": "beforestart",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-05",
+              "state": "beforestart",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-06",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-07",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-08",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ],
+          "b1a2c3d4-faef-85a4-b3cf-63da84c98a95": [
+            {
+              "date": "2027-03-04",
+              "state": "beforestart",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-05",
+              "state": "beforestart",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-06",
+              "state": "beforestart",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-07",
+              "state": "beforestart",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-08",
+              "state": "beforestart",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-09",
+              "state": "beforestart",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-10",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-11",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-12",
+              "state": "notdone",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-13",
+              "state": "done",
+              "completed": true,
+              "count": 1,
+              "skipped": false
+            },
+            {
+              "date": "2027-03-14",
+              "state": "pending",
+              "completed": null,
+              "count": 0,
+              "skipped": false
+            }
+          ]
+        },
+        "stats": {
+          "82c5585f-faef-85a4-b3cf-63da84c98a94": {
+            "streak": 7,
+            "graceUsed": 1,
+            "bestStreak": 7,
+            "last7": 5,
+            "week": null
+          },
+          "b1a2c3d4-faef-85a4-b3cf-63da84c98a95": {
+            "streak": 1,
+            "graceUsed": 1,
+            "bestStreak": 1,
+            "last7": 2,
+            "week": null
+          }
+        },
+        "dayStats": [
+          {
+            "date": "2027-03-04",
+            "scheduled": 0,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-05",
+            "scheduled": 0,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-06",
+            "scheduled": 1,
+            "done": 1,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-07",
+            "scheduled": 1,
+            "done": 1,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-08",
+            "scheduled": 1,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          },
+          {
+            "date": "2027-03-09",
+            "scheduled": 1,
+            "done": 1,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-10",
+            "scheduled": 2,
+            "done": 2,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-11",
+            "scheduled": 2,
+            "done": 1,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-12",
+            "scheduled": 2,
+            "done": 1,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-13",
+            "scheduled": 2,
+            "done": 2,
+            "partial": 0,
+            "showedUp": true
+          },
+          {
+            "date": "2027-03-14",
+            "scheduled": 2,
+            "done": 0,
+            "partial": 0,
+            "showedUp": false
+          }
+        ],
+        "routinePending": {},
+        "routineDone": {},
+        "weekly": {
+          "totalDone": 8,
+          "totalPossible": 10,
+          "headline": "This week you showed up for 8 check-ins. Every one of those counts. \uD83D\uDCAA",
+          "footer": "That\u0027s more than half of what you set out to do.",
+          "habits": [
+            {
+              "habitId": "82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "name": "Habit 82c5585f-faef-85a4-b3cf-63da84c98a94",
+              "done": 6,
+              "possible": 7,
+              "streak": 7
+            },
+            {
+              "habitId": "b1a2c3d4-faef-85a4-b3cf-63da84c98a95",
+              "name": "Habit b1a2c3d4-faef-85a4-b3cf-63da84c98a95",
+              "done": 2,
+              "possible": 3,
+              "streak": 1
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "days before the start date",
       "today": "2027-03-14",
       "from": "2027-03-07",
