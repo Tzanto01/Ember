@@ -50,7 +50,7 @@ public static class DataDocumentBuilder
                 : [],
             Exported<HabitLog>(forDiscord)
                 ? habits.SelectMany(h => h.Logs.OrderBy(l => l.Date).Select(l => new LogRecord(
-                    h.Id, l.Date, l.Count, l.Completed, l.Skipped, l.GuildId?.ToString(CultureInfo.InvariantCulture)))).ToList()
+                    h.Id, l.Date, l.Count, l.Completed, l.Skipped, l.GuildId?.ToString(CultureInfo.InvariantCulture), [.. DaySlots.Of(l)]))).ToList()
                 : [],
             Exported<HabitSlip>(forDiscord)
                 ? habits.SelectMany(h => h.Slips.OrderBy(s => s.Date).Select(s => new SlipRecord(h.Id, s.Date, s.Count, s.Reasons.ToList()))).ToList()

@@ -132,7 +132,11 @@
       "count": 2,
       "completed": true,
       "skipped": false,
-      "guildId": "123456789012345678"
+      "guildId": "123456789012345678",
+      "slots": [
+        0,
+        1
+      ]
     },
     {
       "habitId": "51087f38-4238-87e3-bf18-55c2ae5da892",
@@ -140,7 +144,10 @@
       "count": 1,
       "completed": false,
       "skipped": false,
-      "guildId": null
+      "guildId": null,
+      "slots": [
+        1
+      ]
     },
     {
       "habitId": "51087f38-4238-87e3-bf18-55c2ae5da892",
@@ -148,7 +155,8 @@
       "count": 0,
       "completed": false,
       "skipped": true,
-      "guildId": null
+      "guildId": null,
+      "slots": []
     }
   ],
   "slips": [

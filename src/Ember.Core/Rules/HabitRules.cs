@@ -29,7 +29,7 @@ public static class HabitRules
             : !IsScheduledOn(habit, date) ? DayState.Offday
             : IsOpen(date, today) ? DayState.Pending
             : DayState.NotDone;
-        return new HabitDay(date, state, partial ? null : log?.Completed, log?.Count ?? 0, log?.Skipped ?? false);
+        return new HabitDay(date, state, partial ? null : log?.Completed, log?.Count ?? 0, log?.Skipped ?? false, DaySlots.MaskOf(log));
     }
 
     /// <summary>

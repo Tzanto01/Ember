@@ -20,7 +20,7 @@ internal static class HabitEndpoints
     [JsonDerivedType(typeof(LetGoStatsDto))]
     public abstract record HabitStatsDto;
 
-    public sealed record DayDto(DateOnly Date, DayState State, bool? Completed, int Count, bool Skipped) : HabitTodayDto;
+    public sealed record DayDto(DateOnly Date, DayState State, bool? Completed, int Count, bool Skipped, IReadOnlyList<int> Slots) : HabitTodayDto;
     public sealed record WeekDto(int Done, int Target);
     public sealed record StatsDto(int? Streak, int? GraceUsed, int? BestStreak, int Last7, WeekDto? Week) : HabitStatsDto;
     public sealed record LetGoDayDto(DateOnly Date, LetGoDayState State, int Slips, bool MadeIt) : HabitTodayDto;
@@ -98,7 +98,7 @@ internal static class HabitEndpoints
         bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, bool? OfferNote = null);
     public sealed record SlipRequest(string? Date, string? Reason);
     public sealed record PauseRequest(string? Until);
-    public sealed record DayRequest(bool? Completed, int? Count);
+    public sealed record DayRequest(bool? Completed, int? Count, int[]? Slots = null);
 
     private sealed record UserDays(TimeZoneInfo Tz, DateOnly Today, int GraceDays, IReadOnlySet<DateOnly> LowDays, User Destinations,
         HashSet<string> DestinationIds);
@@ -220,11 +220,21 @@ internal static class HabitEndpoints
         {
             var errors = new Dictionary<string, string[]>();
             if (!Formats.TryParseDate(date, out var day)) errors["date"] = [Formats.DateMessage];
-            if (request.Completed is null && request.Count is null) errors["completed"] = ["Send completed or count."];
+            if (request.Completed is null && request.Count is null && request.Slots is null) errors["completed"] = ["Send completed, count or slots."];
             if (request.Completed is not null && request.Count is not null) errors["count"] = ["Can't be combined with completed."];
+            if (request.Slots is not null && (request.Completed is not null || request.Count is not null))
+                errors["slots"] = ["Can't be combined with completed or count."];
             if (errors.Count > 0) return Problems.Validation(errors);
 
             var userId = principal.UserId();
+            if (request.Slots is { } slots)
+            {
+                if (await habits.GetHabitAsync(userId, id) is not { } slotted) return Problems.NotFound();
+                if (!DaySlots.AreValid(slots, slotted.TimesPerDay))
+                    return Problems.Validation("slots", $"Must be different slots from 0 to {slotted.TimesPerDay - 1}.");
+                return Problems.DayEdit(await habits.SetSlotsAsync(userId, id, day, slots))
+                    ?? await HabitResult(habits, settings, reminders, userId, id);
+            }
             if (request.Count is not { } count)
                 return Problems.DayEdit(await habits.CheckInAsync(userId, id, day, request.Completed!.Value))
                     ?? await HabitResult(habits, settings, reminders, userId, id);
@@ -391,5 +401,5 @@ internal static class HabitEndpoints
             habit.OfferNote);
     }
 
-    private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped);
+    private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped, DaySlots.Indices(day.SlotMask));
 }

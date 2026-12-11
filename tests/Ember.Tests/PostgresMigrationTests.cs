@@ -642,6 +642,34 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task HabitLogSlotMaskMigration_TicksTheFirstSlotsOfEveryExistingCount_AndTheRunbookSqlThenChangesNothing()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        var userId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+        await migrator.MigrateAsync();
+        var vitamins = new Habit { UserId = userId, Name = "Vitamins", Picture = HabitPicture.Pills, TimesPerDay = 3 };
+        db.Users.Add(new User { Id = userId });
+        db.Habits.Add(vitamins);
+        foreach (var (day, count) in new[] { (1, 0), (2, 1), (3, 2), (4, 3) })
+            vitamins.Logs.Add(new HabitLog { Date = new DateOnly(2027, 1, day), Count = count, Completed = count == 3 });
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync("20261211120000_AddHabitOfferNote");
+        await migrator.MigrateAsync();
+        db.ChangeTracker.Clear();
+
+        (await db.HabitLogs.AsNoTracking().OrderBy(l => l.Date).Select(l => l.SlotMask).ToListAsync()).Should().Equal(0, 0b1, 0b11, 0b111);
+
+        (await db.Database.ExecuteSqlRawAsync(AddHabitLogSlotMask.BackfillSql)).Should().Be(0, "a second run changes nothing");
+        db.HabitLogs.Add(new HabitLog { HabitId = vitamins.Id, Date = new DateOnly(2027, 1, 5), Count = 1, SlotMask = 0b100 });
+        await db.SaveChangesAsync();
+        (await db.Database.ExecuteSqlRawAsync(AddHabitLogSlotMask.BackfillSql)).Should().Be(0, "a log with slots is left alone");
+    }
+
+    [DockerFact]
     public async Task PillSlotsMigration_GivesExistingHabitsNoSlots_AndNewRowsKeepTheirSlots()
     {
         var connectionString = await postgres.CreateDatabaseAsync();

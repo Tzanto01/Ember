@@ -419,6 +419,9 @@ namespace Ember.Core.Data.Migrations
                     b.Property<bool>("Skipped")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("SlotMask")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("HabitId", "Date")

@@ -40,6 +40,6 @@ public enum DayState
 /// One local day of a habit: its <see cref="DayState"/>, whether it is done (true), logged with <c>Count</c> 0 (false: a skip, or a
 /// count lowered to 0) or neither (null: no log, or partial), the day's check-in <c>Count</c> (0 without a log) and whether the log was
 /// written by a skip (<see cref="Models.HabitLog.Skipped"/>; false without a log). A skipped day is never done; a skip that kept some
-/// check-ins leaves it partial.
+/// check-ins leaves it partial. <c>SlotMask</c> is the slots those check-ins ticked (<see cref="DaySlots.MaskOf"/>).
 /// </summary>
-public sealed record HabitDay(DateOnly Date, DayState State, bool? Completed, int Count, bool Skipped = false);
+public sealed record HabitDay(DateOnly Date, DayState State, bool? Completed, int Count, bool Skipped = false, int SlotMask = 0);

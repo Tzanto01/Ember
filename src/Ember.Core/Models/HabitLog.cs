@@ -22,6 +22,13 @@ public class HabitLog
     public int Count { get; set; }
 
     /// <summary>
+    /// The slots the day's check-ins ticked, slot <c>i</c> (0-based; a pill box's <c>i</c>th compartment) being bit <c>i</c>: its bit count
+    /// is <see cref="Count"/>. A count-only write fills the lowest open slots or takes back the highest ticked ones
+    /// (<see cref="Rules.DaySlots.Resize"/>). Read it through <see cref="Rules.DaySlots.MaskOf"/>, which repairs a mask a version without slots left behind.
+    /// </summary>
+    public int SlotMask { get; set; }
+
+    /// <summary>
     /// True when the day was written by a skip, so it is not done (<see cref="Completed"/> false): a Discord skip (<c>/habit checkin</c>
     /// or a DM reminder's Skip) keeps the day's <see cref="Count"/>, an explicit "not done" (the API, <c>/habit history</c>) writes
     /// <see cref="Count"/> 0. A skip of a day already done keeps it done and leaves this false. Any other write (a check-in, a count change,

@@ -221,13 +221,16 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             var habit = habits[l.HabitId];
             var completed = l.Completed || l.Count >= habit.TimesPerDay;
             var guildId = l.GuildId is { } g ? long.Parse(g, NumberStyles.None, CultureInfo.InvariantCulture) : (long?)null;
+            var slots = l.Slots is { } ticked ? DaySlots.Mask(ticked) : DaySlots.First(l.Count);
             if (!logs.TryGetValue((l.HabitId, l.Date), out var log))
             {
-                log = new HabitLog { Date = l.Date, Count = l.Count, Completed = completed, Skipped = l.Skipped && !completed, GuildId = guildId };
+                log = new HabitLog { Date = l.Date, Count = l.Count, SlotMask = slots, Completed = completed, Skipped = l.Skipped && !completed, GuildId = guildId };
                 habit.Logs.Add(log);
                 logs[(l.HabitId, l.Date)] = log;
                 continue;
             }
+            if (l.Count > log.Count) log.SlotMask = slots;
+            else log.SlotMask = DaySlots.MaskOf(log);
             log.Count = Math.Max(log.Count, l.Count);
             log.Completed |= completed;
             log.Skipped = !log.Completed && (log.Skipped || l.Skipped);
@@ -468,6 +471,8 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             if (import && l.Skipped && completed) local["skipped"] = ["Must be false when the day is completed."];
             if (l.GuildId is { } guild && !long.TryParse(guild, NumberStyles.None, CultureInfo.InvariantCulture, out _))
                 local["guildId"] = ["Must be a Discord server id."];
+            if (l.Slots is { } slots && (!DaySlots.AreValid(slots, import ? target : Limits.TimesPerDay) || slots.Count != l.Count))
+                local["slots"] = [$"Must be {l.Count} different slots from 0 to {target - 1}."];
             Nest(errors, path, local);
         }
 

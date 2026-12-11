@@ -62,8 +62,10 @@ public sealed record RoutineRecord(
 /// <summary>
 /// One habit's check-ins on one local day. <c>Completed</c> is the stored done flag, <c>Skipped</c> marks a day written by a skip and
 /// <c>GuildId</c> is a string because Discord snowflakes exceed JSON's safe integer range.
+/// <c>Slots</c> lists the slots the check-ins ticked (0-based, ascending, as many as <c>Count</c>); files from before v1.42 miss it, which reads as
+/// the first <c>Count</c> slots.
 /// </summary>
-public sealed record LogRecord(Guid HabitId, DateOnly Date, int Count, bool Completed, bool Skipped, string? GuildId);
+public sealed record LogRecord(Guid HabitId, DateOnly Date, int Count, bool Completed, bool Skipped, string? GuildId, List<int>? Slots = null);
 
 /// <summary>The slips of a let-go habit on one local day: how many and the reason ids picked (may be empty).</summary>
 public sealed record SlipRecord(Guid HabitId, DateOnly Date, int Count, List<string> Reasons);

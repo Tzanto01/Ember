@@ -41,7 +41,7 @@ public class HabitDaysTests
 
         days.Should().Equal(
             new HabitDay(new DateOnly(2027, 1, 9), DayState.BeforeStart, null, 0),
-            new HabitDay(new DateOnly(2027, 1, 10), DayState.Done, true, 1),
+            new HabitDay(new DateOnly(2027, 1, 10), DayState.Done, true, 1, SlotMask: 1),
             new HabitDay(new DateOnly(2027, 1, 11), DayState.NotDone, false, 0, Skipped: true),
             new HabitDay(new DateOnly(2027, 1, 12), DayState.NotDone, null, 0),
             new HabitDay(new DateOnly(2027, 1, 13), DayState.LowDay, null, 0),

@@ -4066,7 +4066,8 @@
           "state",
           "completed",
           "count",
-          "skipped"
+          "skipped",
+          "slots"
         ],
         "type": "object",
         "properties": {
@@ -4089,6 +4090,13 @@
           },
           "skipped": {
             "type": "boolean"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -4164,6 +4172,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "slots": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },

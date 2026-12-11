@@ -153,7 +153,7 @@ public partial class HabitService
     /// day's reminders whichever channel it came from (<see cref="SkipTodayRemindersAsync"/>); any other write of today takes such a skip back.
     /// </summary>
     public Task<DayEditResult> CheckInAsync(Guid userId, Guid habitId, DateOnly date, bool completed, ulong? guildId = null)
-        => WriteCountAsync(userId, habitId, date, guildId, (habit, _) => completed ? habit.TimesPerDay : 0, skip: !completed);
+        => WriteSlotsAsync(userId, habitId, date, guildId, (habit, _) => completed ? DaySlots.First(habit.TimesPerDay) : 0, skip: !completed);
 
     /// <summary>
     /// Skips the user's local <paramref name="date"/> by the same day rules as <see cref="CheckInAsync"/>: keeps the day's check-in count
@@ -161,27 +161,38 @@ public partial class HabitService
     /// On the local today it ends that day's reminders either way.
     /// </summary>
     public Task<DayEditResult> SkipDayAsync(Guid userId, Guid habitId, DateOnly date, ulong? guildId = null)
-        => WriteCountAsync(userId, habitId, date, guildId, (_, current) => current, skip: true);
+        => WriteSlotsAsync(userId, habitId, date, guildId, (_, current) => current, skip: true);
 
     /// <summary>
     /// Sets the day's check-in count to the absolute <paramref name="count"/> (0 to <see cref="Habit.TimesPerDay"/>),
     /// by the same day rules as <see cref="CheckInAsync"/>. The day is done once the count reaches the habit's target.
-    /// This is never a skip, not even for a count of 0: it clears <see cref="HabitLog.Skipped"/>.
+    /// This is never a skip, not even for a count of 0: it clears <see cref="HabitLog.Skipped"/>. More check-ins fill the lowest open slots,
+    /// fewer take back the highest ticked ones (<see cref="DaySlots.Resize"/>); <see cref="SetSlotsAsync"/> names the slots.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is outside 0 to the habit's <see cref="Habit.TimesPerDay"/>; nothing is written.</exception>
     public Task<DayEditResult> SetCountAsync(Guid userId, Guid habitId, DateOnly date, int count, ulong? guildId = null)
-        => WriteCountAsync(userId, habitId, date, guildId, (habit, _) => count >= 0 && count <= habit.TimesPerDay
-            ? count
+        => WriteSlotsAsync(userId, habitId, date, guildId, (habit, current) => count >= 0 && count <= habit.TimesPerDay
+            ? DaySlots.Resize(current, count, habit.TimesPerDay)
             : throw new ArgumentOutOfRangeException(nameof(count), count, $"Must be between 0 and {habit.TimesPerDay}."));
 
     /// <summary>
-    /// Adds one check-in to the day, capped at the habit's <see cref="Habit.TimesPerDay"/>, by the same day rules as <see cref="CheckInAsync"/>.
-    /// Clears <see cref="HabitLog.Skipped"/>.
+    /// Sets the slots the day's check-ins ticked to exactly <paramref name="slots"/> (distinct, each from 0 to the habit's
+    /// <see cref="Habit.TimesPerDay"/> - 1), by the same day rules as <see cref="CheckInAsync"/>; the count is how many there are. Never a skip.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slots"/> repeat a slot or name one outside the habit's slots; nothing is written.</exception>
+    public Task<DayEditResult> SetSlotsAsync(Guid userId, Guid habitId, DateOnly date, IReadOnlyCollection<int> slots, ulong? guildId = null)
+        => WriteSlotsAsync(userId, habitId, date, guildId, (habit, _) => DaySlots.AreValid(slots, habit.TimesPerDay)
+            ? DaySlots.Mask(slots)
+            : throw new ArgumentOutOfRangeException(nameof(slots), slots, $"Must be distinct slots from 0 to {habit.TimesPerDay - 1}."));
+
+    /// <summary>
+    /// Adds one check-in to the day, in the lowest open slot, capped at the habit's <see cref="Habit.TimesPerDay"/>, by the same day rules as
+    /// <see cref="CheckInAsync"/>. Clears <see cref="HabitLog.Skipped"/>.
     /// </summary>
     public Task<DayEditResult> AddCheckInAsync(Guid userId, Guid habitId, DateOnly date, ulong? guildId = null)
-        => WriteCountAsync(userId, habitId, date, guildId, (habit, current) => Math.Min(current + 1, habit.TimesPerDay));
+        => WriteSlotsAsync(userId, habitId, date, guildId, (habit, current) => DaySlots.Resize(current, DaySlots.Count(current) + 1, habit.TimesPerDay));
 
-    private async Task<DayEditResult> WriteCountAsync(Guid userId, Guid habitId, DateOnly date, ulong? guildId, Func<Habit, int, int> nextCount,
+    private async Task<DayEditResult> WriteSlotsAsync(Guid userId, Guid habitId, DateOnly date, ulong? guildId, Func<Habit, int, int> nextMask,
         bool skip = false)
     {
         var (habit, result) = await FindEditableHabitAsync(userId, habitId, date);
@@ -201,7 +212,7 @@ public partial class HabitService
                 Date = date,
                 GuildId = guildId.HasValue ? (long)guildId.Value : null
             };
-            ApplyCount(log, nextCount(habit, 0), habit, skip);
+            ApplySlots(log, nextMask(habit, 0), habit, skip);
             _db.HabitLogs.Add(log);
             try
             {
@@ -217,16 +228,18 @@ public partial class HabitService
             }
         }
 
-        ApplyCount(existing, nextCount(habit, existing.Count), habit, skip);
+        ApplySlots(existing, nextMask(habit, DaySlots.MaskOf(existing)), habit, skip);
         if (guildId.HasValue) existing.GuildId = (long)guildId.Value;
         await _db.SaveChangesAsync();
         return DayEditResult.Saved;
     }
 
-    private static void ApplyCount(HabitLog log, int count, Habit habit, bool skip)
+    private static void ApplySlots(HabitLog log, int mask, Habit habit, bool skip)
     {
+        var count = DaySlots.Count(mask);
         log.Completed = count >= habit.TimesPerDay || (log.Completed && count > 0 && count >= log.Count);
         log.Count = count;
+        log.SlotMask = mask;
         log.Skipped = skip && !log.Completed;
     }
 

@@ -157,6 +157,51 @@ public class DataApplyTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task A_days_ticked_slots_import_as_written_a_file_without_them_means_the_first_slots_and_the_fuller_day_keeps_its_slots_on_a_merge()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(FilledSource());
+        var walk = document.Habits.Single(h => h.Name == "Walk").Id;
+        var evening = new LogRecord(walk, Today.AddDays(-2), 1, false, false, null, [1]);
+        var legacy = new LogRecord(walk, Today.AddDays(-1), 1, false, false, null);
+
+        (await ImportAsync(host, document with { Logs = [evening, legacy] })).Outcome.Should().Be(ApplyOutcome.Applied);
+        (await DocumentAsync(host, TargetId)).Logs.Select(l => (l.Count, string.Join(',', l.Slots!))).Should().Equal((1, "1"), (1, "0"));
+
+        var later = document with
+        {
+            Logs = [evening with { Slots = [0] }, legacy with { Count = 2, Completed = true, Slots = [0, 1] }],
+        };
+        (await ImportAsync(host, later)).Outcome.Should().Be(ApplyOutcome.Applied);
+        (await DocumentAsync(host, TargetId)).Logs.Select(l => (l.Count, string.Join(',', l.Slots!))).Should()
+            .Equal([(1, "1"), (2, "0,1")], "equal counts keep the stored slots, a higher count takes its own");
+    }
+
+    [DockerFact]
+    public async Task Slots_that_repeat_leave_the_habits_slots_or_differ_in_number_from_the_count_are_refused_at_their_log()
+    {
+        await using var host = await HostAsync(Target());
+        var document = Document(FilledSource());
+        var walk = document.Habits.Single(h => h.Name == "Walk").Id;
+        var log = new LogRecord(walk, Today.AddDays(-1), 1, false, false, null, [0]);
+
+        var result = await ImportAsync(host, document with
+        {
+            Logs =
+            [
+                log with { Date = Today.AddDays(-1), Count = 2, Completed = true, Slots = [1, 1] },
+                log with { Date = Today.AddDays(-2), Slots = [2] },
+                log with { Date = Today.AddDays(-3), Slots = [0, 1] },
+                log with { Date = Today.AddDays(-4), Slots = [-1] },
+            ],
+        });
+
+        result.Outcome.Should().Be(ApplyOutcome.Invalid);
+        result.Errors.Keys.Should().BeEquivalentTo("logs[0].slots", "logs[1].slots", "logs[2].slots", "logs[3].slots");
+        (await Db(host, db => db.Habits.CountAsync(h => h.UserId == TargetId))).Should().Be(0);
+    }
+
+    [DockerFact]
     public async Task An_import_holding_another_accounts_id_writes_nothing()
     {
         await using var host = await HostAsync(FilledSource(), Target());
