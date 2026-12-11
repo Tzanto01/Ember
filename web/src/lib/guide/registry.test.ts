@@ -66,6 +66,7 @@ describe('the guide registry', () => {
   it('gives a guide to the app screens it explains and none elsewhere', () => {
     expect(guideFor('/today')).toBe(guides.today);
     expect(guideFor('/history/7')).toBe(guides.history);
+    expect(guideFor('/history/export')).toBe(guides.pdfExport);
     expect(guideFor('/habits/new')).toBe(guides.habit);
     expect(guideFor('/habits/7/edit')).toBe(guides.habit);
     for (const path of ['/history/year', '/routines/new', '/settings/feedback', '/feedback', '/help', '/moments', '/moment']) {

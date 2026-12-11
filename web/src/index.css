@@ -47,6 +47,10 @@
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-scrim: var(--scrim);
+  --color-paper: #fff;
+  --color-paper-foreground: #1c1917;
+  --color-paper-muted: #44403c;
+  --color-paper-line: #d6d3d1;
 
   --radius-sm: max(0px, calc(var(--radius) - 4px));
   --radius-md: max(0px, calc(var(--radius) - 2px));
@@ -108,6 +112,20 @@
   :focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  html,
+  body {
+    background: #fff;
+    min-height: 0;
+  }
+  .ember-scene {
+    display: none;
   }
 }
 

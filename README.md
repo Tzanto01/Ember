@@ -67,6 +67,8 @@ You can also use the web app and the Android app without an account. Your data t
 
 **History** also has a year view: the last 12 months as one heatmap, for all habits or for one habit.
 
+**Export as PDF**, on History, makes a summary of the habits you pick over the days you pick, for example to show your doctor: days done out of planned days, low days and pauses, weekly targets, and days without a slip for habits you let go. Habit notes can be added and are off by default. Ember builds it on your device and opens the system print window, where you choose "Save as PDF" (in the Android app too). Nothing is stored or sent, and it is separate from the data export in Settings.
+
 ## What makes it gentle
 
 Hard moments come first. Tap **I need a moment** on Today or on the sign-in page. Ember walks you through it in four steps:

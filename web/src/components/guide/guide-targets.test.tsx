@@ -10,6 +10,7 @@ import { me, mockFetch } from '@/test/test-support';
 import FiresidePage from '@/pages/fireside';
 import HabitEditPage from '@/pages/habit-edit';
 import HistoryPage from '@/pages/history';
+import PdfExportPage from '@/pages/pdf-export';
 import RoutinesPage from '@/pages/routines';
 import SettingsPage from '@/pages/settings';
 import TodayPage from '@/pages/today';
@@ -26,6 +27,7 @@ interface Screen {
 const screens: Record<GuideScreen, Screen> = {
   today: { mode: 'local', path: '/today', url: () => '/today', Page: TodayPage },
   history: { mode: 'local', path: '/history', url: () => '/history', Page: HistoryPage },
+  pdfExport: { mode: 'local', path: '/history/export', url: () => '/history/export', Page: PdfExportPage },
   habit: { mode: 'local', path: '/habits/:id/edit', url: (id) => `/habits/${id}/edit`, Page: HabitEditPage },
   routines: { mode: 'local', path: '/routines', url: () => '/routines', Page: RoutinesPage },
   settings: { mode: 'account', path: '/settings/:group?', url: () => '/settings', Page: SettingsPage },
