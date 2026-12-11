@@ -653,6 +653,22 @@ describe('HabitEditPage', () => {
 
       expect(await save(user, fetch)).toEqual({ frequency: 'monthly' });
     });
+
+    it('sends no reminder day when a daily habit goes to once a month on day 31 and back to every day', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      await load(fetch);
+
+      await user.click(screen.getByRole('radio', { name: 'Once a month' }));
+      await user.selectOptions(screen.getByLabelText('Reminder day of the month'), '31');
+      await user.click(screen.getByRole('radio', { name: 'Every day' }));
+      const name = screen.getByLabelText('Name', { exact: true });
+      await user.clear(name);
+      await user.type(name, 'Stretch longer');
+
+      expect(await save(user, fetch)).toEqual({ name: 'Stretch longer' });
+    });
   });
 
   it('cancels the delete confirm with Escape, but ignores Escape while the delete is in flight', async () => {
