@@ -604,7 +604,10 @@
           "date": "date",
           "guildId": "null",
           "habitId": "guid",
-          "skipped": "boolean"
+          "skipped": "boolean",
+          "slots": [
+            "integer"
+          ]
         }
       ],
       "madeItDays": [],
@@ -759,7 +762,10 @@
           "date": "date",
           "guildId": "null",
           "habitId": "guid",
-          "skipped": "boolean"
+          "skipped": "boolean",
+          "slots": [
+            "integer"
+          ]
         }
       ],
       "madeItDays": [],
@@ -997,7 +1003,10 @@
           "date": "date",
           "guildId": "null",
           "habitId": "guid",
-          "skipped": "boolean"
+          "skipped": "boolean",
+          "slots": [
+            "integer"
+          ]
         }
       ],
       "madeItDays": [],
@@ -1146,7 +1155,10 @@
           "date": "date",
           "guildId": "null",
           "habitId": "guid",
-          "skipped": "boolean"
+          "skipped": "boolean",
+          "slots": [
+            "integer"
+          ]
         }
       ],
       "madeItDays": [],

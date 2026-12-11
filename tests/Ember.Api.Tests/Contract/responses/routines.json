@@ -401,6 +401,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -469,6 +470,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "integer"

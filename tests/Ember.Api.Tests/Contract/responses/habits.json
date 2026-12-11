@@ -48,6 +48,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -104,6 +105,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -170,6 +172,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -231,6 +234,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(offday)"
       },
       "weeklyTarget": "null"
@@ -294,6 +298,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "integer"
@@ -640,6 +645,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -749,6 +755,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -819,6 +826,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -874,6 +882,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -959,7 +968,7 @@
     "body": {
       "errors": {
         "completed": [
-          "Send completed or count."
+          "Send completed, count or slots."
         ]
       },
       "status": 400,
@@ -1015,6 +1024,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -1088,6 +1098,9 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
         "state": "enum(done)"
       },
       "weeklyTarget": "integer"
@@ -1105,6 +1118,9 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
         "state": "enum(beforestart,done,notdone,partial,pending)"
       }
     ]
@@ -1201,6 +1217,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(beforestart,lowday,notdone,offday)"
       }
     ]
@@ -1217,6 +1234,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(beforestart,notdone,pending)"
       }
     ]
@@ -1233,6 +1251,9 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
         "state": "enum(done,paused)"
       }
     ]
@@ -1249,6 +1270,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(notdone,pending)"
       }
     ]
@@ -1350,6 +1372,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -1400,6 +1423,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -1455,6 +1479,9 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
         "state": "enum(lowday)"
       },
       "weeklyTarget": "integer"
@@ -1510,6 +1537,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "integer"
@@ -1702,6 +1730,7 @@
           "madeIt?": "boolean",
           "skipped?": "boolean",
           "slips?": "integer",
+          "slots?": [],
           "state": "enum(offday,paused,pending)"
         },
         "weeklyTarget": "integer|null"
@@ -1783,6 +1812,7 @@
           "madeIt?": "boolean",
           "skipped?": "boolean",
           "slips?": "integer",
+          "slots?": [],
           "state": "enum(free,offday,pending)"
         },
         "weeklyTarget": "integer|null"
@@ -2427,6 +2457,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -2653,6 +2684,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -2710,6 +2742,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(offday)"
       },
       "weeklyTarget": "null"
@@ -2768,6 +2801,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(pending)"
       },
       "weeklyTarget": "null"
@@ -2864,6 +2898,9 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
         "state": "enum(lowday)"
       },
       "weeklyTarget": "integer"
@@ -3000,6 +3037,9 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
         "state": "enum(paused)"
       },
       "weeklyTarget": "integer"
@@ -3053,6 +3093,7 @@
         "count": "integer",
         "date": "date",
         "skipped": "boolean",
+        "slots": [],
         "state": "enum(paused)"
       },
       "weeklyTarget": "null"
