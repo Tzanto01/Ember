@@ -71,7 +71,7 @@ describe('PdfExportPage', () => {
     expect(within(report).getByText('Partly done on 1 day')).toBeVisible();
     expect(within(report).getByText('1 low day')).toBeVisible();
     expect(within(report).getByText('Self-reported in Ember. Not a medical record.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save as PDF' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save as PDF' })).toHaveFocus());
     expect(f.all.map((call) => call.url).filter((url) => url.includes('/slips'))).toEqual([]);
     expect(journal.habitNotes).not.toHaveBeenCalled();
   });

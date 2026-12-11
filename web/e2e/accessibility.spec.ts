@@ -239,6 +239,7 @@ for (const { code, locale, strings } of languages) {
             await visitPage(page, '/history/export', tr('pdfExport.title'), found);
             await page.getByRole('button', { name: tr('pdfExport.preview') }).click();
             await expect(page.getByRole('article')).toBeVisible();
+            await page.evaluate(() => window.scrollTo(0, 0));
             await scan(page, '/history/export (preview)', found);
 
             await visitPage(page, '/feedback', tr('title.feedback'), found);
