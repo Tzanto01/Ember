@@ -65,7 +65,7 @@ describe('buildExport, daily habits', () => {
       lowDays: 2,
       paused: 2,
       rest: 0,
-      doneElsewhere: 1,
+      checkedInElsewhere: 1,
     });
     const outcomes = Object.fromEntries(
       report.rows.map((row) => [row.date, `${row.outcome}/${row.kind}`]),
@@ -104,10 +104,30 @@ describe('buildExport, daily habits', () => {
       planned: 5,
       done: 1,
       rest: 2,
-      doneElsewhere: 1,
+      checkedInElsewhere: 1,
       notLogged: 4,
     });
     expect(report.rows.slice(-2).map((row) => row.outcome)).toEqual(['done', 'rest']);
+  });
+
+  it('counts a partial dose on a paused day as checked in elsewhere, not as partial or planned', () => {
+    const days = [entry('2026-11-02', { state: 'paused', completed: null, count: 1 })];
+
+    const [report] = buildExport(
+      [{ habit: { ...habit, timesPerDay: 2 }, days }],
+      { from: '2026-11-02', to: '2026-11-02' },
+      '2026-11-10',
+    ) as [DailyReport];
+
+    expect(report.counts).toMatchObject({
+      planned: 0,
+      partial: 0,
+      paused: 1,
+      checkedInElsewhere: 1,
+    });
+    expect(report.rows).toEqual([
+      { date: '2026-11-02', outcome: 'partial', kind: 'paused', count: 1 },
+    ]);
   });
 
   it("starts at the habit's start and stops at today", () => {

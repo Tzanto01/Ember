@@ -36,6 +36,8 @@ interface Built {
   madeOn: LocalDateString;
   reports: HabitReport[];
   notes: ReadonlyMap<string, readonly HabitNote[]>;
+  /** Whether notes were asked for and read; the summary hides again when that no longer matches the form and the journal. */
+  withNotes: boolean;
   failed: AnyHabit[];
 }
 
@@ -58,32 +60,37 @@ export default function PdfExportPage() {
   const [built, setBuilt] = useState<Built | null>(null);
   const [printFailed, setPrintFailed] = useState(false);
   const saveButton = useRef<HTMLButtonElement>(null);
+  const busy = useRef(false);
 
-  if (built && journalState === 'locked' && built.notes.size > 0)
-    setBuilt({ ...built, notes: new Map() });
+  const notesLocked = journalState === 'locked';
+  if (built && notesLocked && built.withNotes)
+    setBuilt({ ...built, notes: new Map(), withNotes: false });
 
-  const shown = built && built.form === form && built.failed.length === 0 ? built : null;
-  const failed = built && built.form === form ? built.failed : [];
+  const current =
+    built && built.form === form && built.withNotes === (form.notes && !notesLocked) ? built : null;
+  const shown = current && current.failed.length === 0 ? current : null;
+  const failed = current?.failed ?? [];
   const today = me?.localToday ?? null;
   const resolved = form && today ? resolveRange(form.range, today) : null;
   const problem = typeof resolved === 'string' ? resolved : null;
   const shownProblem = problem && (problem !== 'missing' || attempted) ? problem : null;
-  const notesLocked = journalState === 'locked';
+  const shownRange = shown?.range;
 
   useEffect(() => {
-    if (shown) saveButton.current?.focus();
-  }, [shown]);
+    if (shownRange) saveButton.current?.focus();
+  }, [shownRange]);
 
   async function showPreview() {
     setAttempted(true);
-    if (!habits || !form || building) return;
-    const chosen = habits.filter((habit) => form.habitIds.includes(habit.id));
-    const day = (await loadFreshMe().catch(() => null))?.localToday ?? today;
-    const range = day ? resolveRange(form.range, day) : null;
-    if (!day || !range || typeof range === 'string' || chosen.length === 0) return;
+    if (!habits || !form || busy.current) return;
+    busy.current = true;
     setBuilding(true);
-    setPrintFailed(false);
     try {
+      const chosen = habits.filter((habit) => form.habitIds.includes(habit.id));
+      const day = (await loadFreshMe().catch(() => null))?.localToday ?? today;
+      const range = day ? resolveRange(form.range, day) : null;
+      if (!day || !range || typeof range === 'string' || chosen.length === 0) return;
+      setPrintFailed(false);
       const withNotes = form.notes && !notesLocked;
       const loaded = await loadExport(chosen, range, day, withNotes ? journal : null);
       setBuilt({
@@ -92,9 +99,11 @@ export default function PdfExportPage() {
         madeOn: day,
         reports: buildExport(loaded.entries, range, day),
         notes: loaded.notes,
+        withNotes,
         failed: loaded.failed,
       });
     } finally {
+      busy.current = false;
       setBuilding(false);
     }
   }
@@ -180,11 +189,13 @@ export default function PdfExportPage() {
         {shown && (
           <>
             <div className="flex flex-col items-start gap-2 print:hidden">
-              <Button ref={saveButton} onClick={() => void save()}>
+              <Button ref={saveButton} aria-describedby="pdf-save-hint" onClick={() => void save()}>
                 <FileDown aria-hidden />
                 {t('pdfExport.save')}
               </Button>
-              <p className="text-[0.875rem] text-muted-foreground">{t('pdfExport.saveHint')}</p>
+              <p id="pdf-save-hint" className="text-[0.875rem] text-muted-foreground">
+                {t('pdfExport.saveHint')}
+              </p>
               {printFailed && (
                 <Notice tone="notice">
                   <p>{t('pdfExport.printFailed')}</p>

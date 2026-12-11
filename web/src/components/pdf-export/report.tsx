@@ -92,8 +92,8 @@ function Daily({ report, detail }: { report: DailyReport; detail: ExportDetail }
           counts.lowDays > 0 && t('pdfExport.daily.low', { count: counts.lowDays }),
           counts.paused > 0 && t('pdfExport.daily.paused', { count: counts.paused }),
           counts.rest > 0 && t('pdfExport.daily.rest', { count: counts.rest }),
-          counts.doneElsewhere > 0 &&
-            t('pdfExport.daily.elsewhere', { count: counts.doneElsewhere }),
+          counts.checkedInElsewhere > 0 &&
+            t('pdfExport.daily.elsewhere', { count: counts.checkedInElsewhere }),
         ]}
       />
       {detail === 'table' && report.rows.length > 0 && (

@@ -80,8 +80,8 @@ export interface DailyCounts {
   paused: number;
   /** Days outside a set-weekday schedule that were not paused. */
   rest: number;
-  /** Days done on a paused or rest day. */
-  doneElsewhere: number;
+  /** Days with a check-in, whole or partial, on a paused or rest day. */
+  checkedInElsewhere: number;
 }
 
 export interface WeekRow {
@@ -166,7 +166,7 @@ function dailyReport(
     lowDays: 0,
     paused: 0,
     rest: 0,
-    doneElsewhere: 0,
+    checkedInElsewhere: 0,
   };
   const rows: DayRow[] = [];
   const byDate = new Map(days.map((day) => [day.date, day]));
@@ -182,7 +182,7 @@ function dailyReport(
     if (rest) counts.rest++;
     if (paused || rest) {
       const kind = paused ? 'paused' : 'rest';
-      if (done) counts.doneElsewhere++;
+      if (done || partial) counts.checkedInElsewhere++;
       rows.push({ date, kind, count, outcome: done ? 'done' : partial ? 'partial' : kind });
       continue;
     }
@@ -271,8 +271,8 @@ function letGoReport(
  *
  * Daily and set-weekday habits: a day is planned when the habit is scheduled and not paused; a day still open (today and
  * yesterday without a check-in) is left out. A check-in always counts as taken, on a low, paused or rest day too, because the
- * day's `state` hides it there (paused wins over low wins over done); taken on a paused or rest day it adds to
- * `doneElsewhere`, never to `done` or `planned`. Weekly habits count full Monday to Sunday weeks, without paused ones.
+ * day's `state` hides it there (paused wins over low wins over done); a check-in on a paused or rest day adds to
+ * `checkedInElsewhere`, never to `done`, `partial` or `planned`. Weekly habits count full Monday to Sunday weeks, without paused ones.
  * Let-go habits count days without a slip, paused days neither. Notes, moods, streaks and pill slot names are never read.
  */
 export function buildExport(

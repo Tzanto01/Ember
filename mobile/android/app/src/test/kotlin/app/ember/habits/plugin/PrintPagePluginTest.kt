@@ -101,7 +101,7 @@ class PrintPagePluginTest {
     }
 
     @Test
-    fun theSystemPrintManagerGetsTheJobNameAndTheWebViewAdapter() {
+    fun theSystemPrintManagerTakesTheJobAndTheCallResolves() {
         val call = Call(JSObject().put("jobName", "Ember export 2026-11-01 to 2026-11-30"))
         val activity = Robolectric.buildActivity(Activity::class.java).create().get()
         val manager = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager

@@ -159,6 +159,11 @@ describe('PdfExportPage', () => {
 
       await waitFor(() => expect(screen.queryByText('Took it late, felt fine')).toBeNull());
       expect(screen.getByRole('article')).toBeVisible();
+
+      journal.state.set('unlocked');
+
+      await waitFor(() => expect(screen.queryByRole('article')).toBeNull());
+      expect(screen.queryByRole('button', { name: 'Save as PDF' })).toBeNull();
     });
 
     it('offers the notes switch whatever the offer-a-note setting says, since notes can exist without offers', async () => {
@@ -179,6 +184,16 @@ describe('PdfExportPage', () => {
     expect(await screen.findByText('Pick at most 366 days.')).toBeVisible();
     expect(f.all.filter((call) => call.url.includes('/days'))).toEqual([]);
     expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('reads each habit once when Show preview is pressed twice', async () => {
+    await open([medication]);
+
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Show preview' }));
+    (await f.next('GET', daysUrl(medication.id))).respond(200, []);
+    await screen.findByRole('article');
+
+    expect(f.all.filter((call) => call.url.includes('/days'))).toHaveLength(1);
   });
 
   it('hides the summary again once the form changes', async () => {
