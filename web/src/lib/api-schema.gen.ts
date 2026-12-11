@@ -4536,6 +4536,7 @@ export interface components {
             /** Format: int32 */
             count: number;
             skipped: boolean;
+            slots: number[];
         };
         DayNoteDto: {
             /** Format: date */
@@ -4552,6 +4553,7 @@ export interface components {
             completed: null | boolean;
             /** Format: int32 */
             count: null | number;
+            slots?: null | number[];
         };
         DayStatDto: {
             /** Format: date */

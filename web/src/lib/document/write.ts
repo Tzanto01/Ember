@@ -1,3 +1,4 @@
+import { resizeSlots, slotsOf } from '../day-slots';
 import { deviceLanguage } from '../i18n';
 import { isNewId } from '../ids';
 import { offersNote, reminderTimesOf } from '../models';
@@ -112,14 +113,19 @@ export function deviceDocument(data: LocalData): DataDocument {
       createdAt: madeAt(r.id, profile.createdAt),
       nextReminderUtc: null,
     })),
-    logs: byHabit(data.logs).map((log) => ({
-      habitId: log.habitId,
-      date: log.date,
-      count: Math.min(log.count, timesPerDay.get(log.habitId)!),
-      completed: log.completed,
-      skipped: log.skipped === true,
-      guildId: null,
-    })),
+    logs: byHabit(data.logs).map((log) => {
+      const target = timesPerDay.get(log.habitId)!;
+      const count = Math.min(log.count, target);
+      return {
+        habitId: log.habitId,
+        date: log.date,
+        count,
+        completed: log.completed,
+        skipped: log.skipped === true,
+        guildId: null,
+        slots: resizeSlots(slotsOf(log), count, target),
+      };
+    }),
     slips: byHabit(data.slips ?? []).map((s) => ({
       habitId: s.habitId,
       date: s.date,

@@ -67,6 +67,18 @@ describe('ApiClient offline day edits', () => {
     },
   );
 
+  it('sends exact slots, and queues them with the optimistic answer when the network is lost', async () => {
+    await remember('getHabit');
+
+    const result = api.setDaySlots(uid(1), today, [0]);
+    const put = await mock.next('PUT', `/api/habits/${uid(1)}/days/${today}`);
+    expect(put.body).toEqual({ slots: [0] });
+    put.fail();
+
+    expect((await result).today).toMatchObject({ state: 'done', count: 1 });
+    expect(await device.edits('user-a')).toMatchObject([{ habitId: uid(1), slots: [0] }]);
+  });
+
   it('keeps a rest day resting when a check-in on it is cleared offline', async () => {
     const loaded = api.getHabit(uid(1));
     (await mock.next('GET', `/api/habits/${uid(1)}`)).respond(200, {

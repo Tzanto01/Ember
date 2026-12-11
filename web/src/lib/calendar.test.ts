@@ -142,6 +142,13 @@ describe('dayLabel', () => {
     expect(dayLabel(day('notdone', false, true))).not.toBe(dayLabel(day('notdone')));
     expect(dayLabel(day('notdone', false, true)).toLowerCase()).not.toContain('miss');
   });
+
+  it('says a low day that was done is done, and one that was not is resting', () => {
+    expect(dayLabel({ ...day('lowday', true), count: 1, completed: true })).toBe(
+      'today, low day, done',
+    );
+    expect(dayLabel({ ...day('lowday'), count: 1, completed: null })).toBe('low day, resting');
+  });
 });
 
 describe('stateWords', () => {

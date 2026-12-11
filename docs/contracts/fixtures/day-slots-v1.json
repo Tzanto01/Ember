@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "resizeCases": [
+    { "name": "more check-ins fill the lowest open slot", "slots": [2], "count": 2, "timesPerDay": 4, "expected": [0, 2] },
+    { "name": "the same number changes nothing", "slots": [2], "count": 1, "timesPerDay": 4, "expected": [2] },
+    { "name": "fewer take back the highest ticked slot", "slots": [0, 2], "count": 1, "timesPerDay": 4, "expected": [0] },
+    { "name": "zero empties the day", "slots": [0, 1, 2], "count": 0, "timesPerDay": 4, "expected": [] },
+    { "name": "all slots", "slots": [1], "count": 4, "timesPerDay": 4, "expected": [0, 1, 2, 3] },
+    { "name": "a count above the slots stops at the slots", "slots": [1], "count": 9, "timesPerDay": 4, "expected": [0, 1, 2, 3] }
+  ],
+  "readCases": [
+    { "name": "a mask that holds the count is kept", "count": 2, "slots": [0, 2], "expected": [0, 2] },
+    { "name": "a count written without slots reads as the first slots", "count": 2, "slots": [], "expected": [0, 1] },
+    { "name": "a count lowered without slots reads as the first slots", "count": 1, "slots": [0, 1], "expected": [0] },
+    { "name": "slots missing", "count": 3, "slots": null, "expected": [0, 1, 2] }
+  ],
+  "validCases": [
+    { "name": "distinct and inside", "slots": [0, 2], "timesPerDay": 3, "valid": true },
+    { "name": "one past the last slot", "slots": [3], "timesPerDay": 3, "valid": false },
+    { "name": "a repeat", "slots": [1, 1], "timesPerDay": 3, "valid": false },
+    { "name": "negative", "slots": [-1], "timesPerDay": 3, "valid": false }
+  ]
+}

@@ -112,6 +112,22 @@ describe('LocalBackend through ApiClient', () => {
     expect(cleared.today.state).toBe('pending');
   });
 
+  it('ticks exactly the slots it is given and a count change then fills or empties them like Core does', async () => {
+    await store.replace(seed([localHabit(1, { timesPerDay: 3 })]));
+
+    const evening = await api.setDaySlots(uid(1), today, [2]);
+    expect(evening.today).toEqual({ date: today, state: 'partial', completed: null, count: 1, skipped: false, slots: [2] });
+    expect((await api.getDays(uid(1), today, today))[0].slots).toEqual([2]);
+
+    expect((await api.setDayCount(uid(1), today, 2)).today.slots).toEqual([0, 2]);
+    expect((await api.setDayCount(uid(1), today, 1)).today.slots).toBeUndefined();
+    expect((await api.setDay(uid(1), today, true)).today.count).toBe(3);
+
+    const rejected = await rejection(api.setDaySlots(uid(1), today, [3]));
+    expect(rejected.status).toBe(400);
+    expect((await rejection(api.setDaySlots(uid(1), today, [1, 1]))).status).toBe(400);
+  });
+
   it('marks a skipped day on the habit, its days and the export, and a count of 0 clears the mark', async () => {
     await store.replace(seed([localHabit(1)]));
 
@@ -119,7 +135,7 @@ describe('LocalBackend through ApiClient', () => {
     expect(skipped.today).toEqual({ date: today, state: 'pending', completed: false, count: 0, skipped: true });
     expect((await api.getDays(uid(1), today, today))[0].skipped).toBe(true);
     const doc = JSON.parse(await (await api.exportData('json')).blob.text());
-    expect(doc.logs).toEqual([{ habitId: uid(1), date: today, count: 0, completed: false, skipped: true, guildId: null }]);
+    expect(doc.logs).toEqual([{ habitId: uid(1), date: today, count: 0, completed: false, skipped: true, guildId: null, slots: [] }]);
 
     expect((await api.setDayCount(uid(1), today, 0)).today.skipped).toBe(false);
   });
@@ -563,7 +579,7 @@ describe('LocalBackend through ApiClient', () => {
 
     const doc = JSON.parse(await (await api.exportData('json')).blob.text());
 
-    expect(doc.logs).toEqual([{ habitId: uid(1), date: '2026-10-25', count: 2, completed: true, skipped: false, guildId: null }]);
+    expect(doc.logs).toEqual([{ habitId: uid(1), date: '2026-10-25', count: 2, completed: true, skipped: false, guildId: null, slots: [0, 1] }]);
   });
 
   it('sets, keeps and clears a timer length, and refuses one the API would refuse', async () => {

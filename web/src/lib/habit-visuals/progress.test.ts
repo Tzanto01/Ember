@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampCount, holdChoices, nextCount, pillSlots, slotTapCount } from './progress';
+import { clampCount, holdChoices, nextCount, pillSlots, slotTap } from './progress';
 
 describe('picture taps', () => {
   it('adds one check-in per tap and does nothing once full', () => {
@@ -30,13 +30,13 @@ describe('pill box', () => {
             { name: '', note: '', time: '20:00' },
           ],
         },
-        1,
+        [0],
       ),
     ).toEqual([
       { index: 0, taken: true, label: { kind: 'time', time: '08:00' }, note: null },
       { index: 1, taken: false, label: { kind: 'time', time: '20:00' }, note: null },
     ]);
-    expect(pillSlots({ timesPerDay: 3, pillSlots: [] }, 0).map((slot) => slot.label)).toEqual([
+    expect(pillSlots({ timesPerDay: 3, pillSlots: [] }, []).map((slot) => slot.label)).toEqual([
       { kind: 'ordinal', position: 1 },
       { kind: 'ordinal', position: 2 },
       { kind: 'ordinal', position: 3 },
@@ -53,7 +53,7 @@ describe('pill box', () => {
             { name: '', note: '', time: '20:00' },
           ],
         },
-        0,
+        [],
       ).map((slot) => slot.label),
     ).toEqual([
       { kind: 'ordinal', position: 1 },
@@ -62,17 +62,17 @@ describe('pill box', () => {
     ]);
   });
 
-  it('labels a named slot with its name before its time or ordinal and gives every slot its note', () => {
+  it('labels a named slot with its name and time before a time or ordinal alone and gives every slot its note', () => {
     const pillSlotsOf = [
       { name: 'Morning', note: 'Vitamin D, magnesium', time: '08:00' },
       { name: '', note: 'Iron', time: '13:00' },
       { name: '', note: '', time: '20:00' },
     ];
-    expect(pillSlots({ timesPerDay: 3, pillSlots: pillSlotsOf }, 0)).toEqual([
+    expect(pillSlots({ timesPerDay: 3, pillSlots: pillSlotsOf }, [])).toEqual([
       {
         index: 0,
         taken: false,
-        label: { kind: 'name', name: 'Morning' },
+        label: { kind: 'name', name: 'Morning', time: '08:00' },
         note: 'Vitamin D, magnesium',
       },
       { index: 1, taken: false, label: { kind: 'time', time: '13:00' }, note: 'Iron' },
@@ -87,11 +87,24 @@ describe('pill box', () => {
             { name: 'Bedtime', note: '' },
           ],
         },
-        1,
+        [0],
       ),
     ).toEqual([
       { index: 0, taken: true, label: { kind: 'ordinal', position: 1 }, note: null },
-      { index: 1, taken: false, label: { kind: 'name', name: 'Bedtime' }, note: null },
+      {
+        index: 1,
+        taken: false,
+        label: { kind: 'name', name: 'Bedtime', time: null },
+        note: null,
+      },
+    ]);
+  });
+
+  it('shows the slots a day ticked, not the first ones', () => {
+    expect(pillSlots({ timesPerDay: 3, pillSlots: [] }, [2]).map((slot) => slot.taken)).toEqual([
+      false,
+      false,
+      true,
     ]);
   });
 
@@ -102,18 +115,33 @@ describe('pill box', () => {
       { name: 'Bedtime', note: 'Zinc' },
     ];
     expect(
-      pillSlots({ timesPerDay: 2, pillSlots: slots }, 0).map(
-        (slot) => slot.label,
-      ),
+      pillSlots({ timesPerDay: 2, pillSlots: slots }, []).map((slot) => slot.label),
     ).toEqual([
-      { kind: 'name', name: 'Morning' },
-      { kind: 'name', name: 'Noon' },
+      { kind: 'name', name: 'Morning', time: null },
+      { kind: 'name', name: 'Noon', time: null },
     ]);
   });
+});
 
-  it('fills the next open slot on an open slot and undoes back to a taken slot', () => {
-    expect(slotTapCount(2, 1, 3)).toBe(2);
-    expect(slotTapCount(0, 2, 3)).toBe(0);
-    expect(slotTapCount(1, 2, 3)).toBe(1);
+describe('a tap on a pill slot', () => {
+  it('takes only the next open slot', () => {
+    expect(slotTap(0, [], 3)).toEqual({ kind: 'take', slots: [0] });
+    expect(slotTap(1, [0], 3)).toEqual({ kind: 'take', slots: [0, 1] });
+  });
+
+  it('changes nothing on a later open slot, so Evening never ticks Morning', () => {
+    expect(slotTap(2, [], 3)).toEqual({ kind: 'ahead', next: 0 });
+    expect(slotTap(2, [0], 3)).toEqual({ kind: 'ahead', next: 1 });
+  });
+
+  it('takes back only the last taken slot and never clears the day from an earlier one', () => {
+    expect(slotTap(1, [0, 1], 3)).toEqual({ kind: 'takeBack', slots: [0], slot: 1 });
+    expect(slotTap(0, [0, 1], 3)).toEqual({ kind: 'earlier', last: 1 });
+    expect(slotTap(2, [0, 1, 2], 3)).toEqual({ kind: 'takeBack', slots: [0, 1], slot: 2 });
+  });
+
+  it('takes the next open slot after the one that was ticked out of order by another app', () => {
+    expect(slotTap(0, [1], 3)).toEqual({ kind: 'take', slots: [0, 1] });
+    expect(slotTap(2, [1], 3)).toEqual({ kind: 'ahead', next: 0 });
   });
 });

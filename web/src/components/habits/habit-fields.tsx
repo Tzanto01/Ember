@@ -347,6 +347,8 @@ export interface HabitFieldsProps {
   kindLocked?: boolean;
   /** Shown right under the name, for example the picture offer. */
   afterName?: ReactNode;
+  /** True while `afterName` holds the picture offer, which then stands in for the picture switch. */
+  pictureOffered?: boolean;
   /** New habit: choosing the bottle at once a day starts from a 2 L goal, which sets times per day. */
   startBottleGoal?: boolean;
 }
@@ -354,7 +356,8 @@ export interface HabitFieldsProps {
 /**
  * Name, "How often" (every day, set weekdays or a few times a week), the weekdays, times per day or per week,
  * the optional timer length, the picture on Today and "Ask for a note after check-in" (build habits) and the optional reminder times (one per check-in a day, with "Add another time" and a line spelling out the schedule).
- * With the pill box the reminder times are its slot times, and the schedule and reminder notes follow its slots.
+ * With the pill box the reminder times are its slot times, and the schedule and reminder notes follow its slots; the
+ * timer length is hidden then unless one is set, so it can still be cleared.
  * Place inside the page's `form`.
  */
 export function HabitFields({
@@ -370,6 +373,7 @@ export function HabitFields({
   silent = false,
   kindLocked = false,
   afterName,
+  pictureOffered = false,
   startBottleGoal = false,
 }: HabitFieldsProps) {
   const { t } = useTranslation();
@@ -382,8 +386,10 @@ export function HabitFields({
   const [dropped, setDropped] = useState<TimeOfDay[]>([]);
   const nameEdited = useRef(false);
   const [timerLeft, setTimerLeft] = useState(false);
+  const [timerFocused, setTimerFocused] = useState(false);
   const letGo = value.kind === 'letGo';
   const pills = !letGo && value.picture === 'pills';
+  const showTimer = !letGo && (!pills || timerFocused || value.timerMinutes.trim() !== '');
   const notesOff = useStore(auth.me)?.offerHabitNote === false;
   const limit = letGo || value.frequency === 'weekly' ? 1 : value.timesPerDay;
   const times = pills ? pillSlotTimes(value) : sortedTimes(value.reminderTimes);
@@ -689,7 +695,7 @@ export function HabitFields({
         </FormField>
       )}
 
-      {!letGo && (
+      {showTimer && (
         <FormField
           label={t('habitFields.timer')}
           optional
@@ -705,13 +711,17 @@ export function HabitFields({
               className="max-w-[12rem]"
               value={value.timerMinutes}
               onChange={(event) => onChange({ ...value, timerMinutes: event.target.value })}
-              onBlur={() => setTimerLeft(true)}
+              onFocus={() => setTimerFocused(true)}
+              onBlur={() => {
+                setTimerFocused(false);
+                setTimerLeft(true);
+              }}
             />
           )}
         </FormField>
       )}
 
-      {!letGo && (
+      {!letGo && !pictureOffered && (
         <PictureField
           value={value}
           onChange={changeSchedule}

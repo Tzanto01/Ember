@@ -1,3 +1,4 @@
+import { validSlots } from '../day-slots';
 import { deviceDocument } from '../document/write';
 import type { Method } from '../http';
 import { compareIds, isNewId, isRecordId, uuidv7 } from '../ids';
@@ -953,13 +954,18 @@ export class LocalBackend {
     if (!isDate(date)) errors['date'] = [dateMessage];
     const completed = b?.['completed'];
     const count = b?.['count'];
+    const slots = b?.['slots'];
     if (b) {
       const hasCompleted = completed !== null && completed !== undefined;
       const hasCount = count !== null && count !== undefined;
-      if (!hasCompleted && !hasCount) errors['completed'] = ['Send completed or count.'];
+      const hasSlots = slots !== null && slots !== undefined;
+      if (!hasCompleted && !hasCount && !hasSlots) errors['completed'] = ['Send completed, count or slots.'];
       if (hasCompleted && hasCount) errors['count'] = ["Can't be combined with completed."];
+      if (hasSlots && (hasCompleted || hasCount)) errors['slots'] = ["Can't be combined with completed or count."];
       if (hasCompleted && typeof completed !== 'boolean') errors['completed'] = ['Must be true or false.'];
       if (hasCount && !Number.isInteger(count)) errors['count'] = ['Must be a whole number.'];
+      if (hasSlots && (!Array.isArray(slots) || !slots.every(Number.isInteger)))
+        errors['slots'] = ['Must be a list of whole numbers.'];
     }
     if (Object.keys(errors).length) throw invalid(errors);
 
@@ -969,13 +975,19 @@ export class LocalBackend {
       if (isLocalLetGo(habit)) throw invalidField('kind', noCheckIns);
       if (typeof count === 'number' && (count < 0 || count > habit.timesPerDay))
         throw invalidField('count', `Must be between 0 and ${habit.timesPerDay}.`);
+      if (Array.isArray(slots) && !validSlots(slots, habit.timesPerDay))
+        throw invalidField('slots', `Must be different slots from 0 to ${habit.timesPerDay - 1}.`);
       if (date > this.today(d)) throw new Problem(422, 'in_future');
       if (date < habitStartDate(habit, d.profile.timezone)) throw new Problem(422, 'before_habit_start');
       d.logs = writeDay(
         d,
         id,
         date,
-        typeof count === 'number' ? { count } : { completed: b ? (completed as boolean) : null },
+        Array.isArray(slots)
+          ? { slots: slots as number[] }
+          : typeof count === 'number'
+            ? { count }
+            : { completed: b ? (completed as boolean) : null },
       );
       return d;
     });

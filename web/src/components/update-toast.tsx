@@ -77,6 +77,18 @@ export function UpdateToast() {
           >
             <div className="flex w-full items-start gap-2">
               <p>{confirmation.text}</p>
+              {confirmation.action && (
+                <Button
+                  variant="secondary"
+                  className="-my-1"
+                  onClick={() => {
+                    toast.set(null);
+                    confirmation.action?.run();
+                  }}
+                >
+                  {confirmation.action.label}
+                </Button>
+              )}
               <Dismiss onClick={() => toast.set(null)} />
             </div>
           </Notice>

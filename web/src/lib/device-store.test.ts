@@ -64,6 +64,22 @@ describe('withDayEdit', () => {
     expect(withDayEdit(paused, { habitId: uid(1), date: '2026-11-01', completed: null, count: 2 }).today.state).toBe('partial');
   });
 
+  it('shows an offline slot edit with exactly those slots, and a count change filling the lowest open slot or taking back the highest', () => {
+    const pills: Habit = {
+      ...habit,
+      timesPerDay: 3,
+      today: { date: '2026-11-01', state: 'partial', completed: null, count: 1, skipped: false, slots: [2] },
+    };
+    const edit = { habitId: uid(1), date: '2026-11-01', completed: null } as const;
+
+    expect(withDayEdit(pills, { ...edit, slots: [0, 2] }).today).toEqual({
+      date: '2026-11-01', state: 'partial', completed: null, count: 2, skipped: false, slots: [0, 2],
+    });
+    expect(withDayEdit(pills, { ...edit, count: 2 }).today.slots).toEqual([0, 2]);
+    expect(withDayEdit(pills, { ...edit, slots: [0, 1, 2] }).today.state).toBe('done');
+    expect(withDayEdit({ ...pills, today: { ...pills.today, count: 2, slots: [0, 2] } }, { ...edit, count: 1 }).today.slots).toBeUndefined();
+  });
+
   it('shows an offline skip as the open resting day marked skipped, and any later edit clears the mark', () => {
     const skip = { habitId: uid(1), date: '2026-11-01', completed: false } as const;
     const skipped = withDayEdit({ ...habit, today: checkedIn }, skip);

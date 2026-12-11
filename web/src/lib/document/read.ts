@@ -112,14 +112,17 @@ const document = record({
     }),
   ),
   logs: list(
-    record({
-      habitId: id,
-      date: string,
-      count: int,
-      completed: bool,
-      skipped: bool,
-      guildId: nullable(string),
-    }),
+    record(
+      {
+        habitId: id,
+        date: string,
+        count: int,
+        completed: bool,
+        skipped: bool,
+        guildId: nullable(string),
+      },
+      { slots: nullable(list(int)) },
+    ),
   ),
   slips: list(record({ habitId: id, date: string, count: int, reasons: strings })),
   madeItDays: list(record({ habitId: id, date: string })),

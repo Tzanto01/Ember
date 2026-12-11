@@ -6,6 +6,7 @@ import { auth } from '@/lib/services';
 import { calmMode } from '@/lib/theme';
 import { habit, me, uid } from '@/test/test-support';
 import { HabitPictureControl } from './habit-picture';
+import type { PillChange } from './shared';
 
 const water: Habit = {
   ...habit,
@@ -19,8 +20,18 @@ const water: Habit = {
 
 function show(subject: Habit, busy = false) {
   const onSetCount = vi.fn<(count: number) => void>();
-  const view = render(<HabitPictureControl habit={subject} busy={busy} onSetCount={onSetCount} />);
-  return { onSetCount, view };
+  const onSetSlots = vi.fn<(slots: number[], change: PillChange) => void>();
+  const onAnnounce = vi.fn<(message: string) => void>();
+  const view = render(
+    <HabitPictureControl
+      habit={subject}
+      busy={busy}
+      onSetCount={onSetCount}
+      onSetSlots={onSetSlots}
+      onAnnounce={onAnnounce}
+    />,
+  );
+  return { onSetCount, onSetSlots, onAnnounce, view };
 }
 
 afterEach(() => {
@@ -234,7 +245,7 @@ describe('Pills', () => {
       'aria-pressed',
       'false',
     );
-    expect(screen.getByText('Next: 8:00 PM')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByText('Next: 8:00 PM')).not.toHaveAttribute('aria-live');
   });
 
   it('labels a named slot with its name, shows its note under it and reads the note in its name', () => {
@@ -248,15 +259,15 @@ describe('Pills', () => {
       ],
     });
 
-    const morning = screen.getByRole('button', { name: 'Take tablets, Morning' });
+    const morning = screen.getByRole('button', { name: 'Take tablets, 8:00 AM, Morning' });
     expect(morning).toHaveAttribute('aria-pressed', 'true');
-    expect(morning).toHaveTextContent('Morning');
+    expect(morning).toHaveTextContent('8:00 AM, Morning');
     expect(screen.getByRole('button', { name: 'Take tablets, 1:00 PM' })).toBeInTheDocument();
     const bedtime = screen.getByRole('button', {
-      name: 'Take tablets, Bedtime, Vitamin D and magnesium',
+      name: 'Take tablets, 8:00 PM, Bedtime, Vitamin D and magnesium',
     });
-    expect(bedtime).toHaveTextContent('Bedtime Vitamin D and magnesium');
-    expect(screen.getByText('Next: Bedtime')).toBeInTheDocument();
+    expect(bedtime).toHaveTextContent('8:00 PM, Bedtime Vitamin D and magnesium');
+    expect(screen.getByText('Next: 8:00 PM, Bedtime')).toBeInTheDocument();
   });
 
   it('sits under the row at full width, unlike a picture that goes beside the check button', () => {
@@ -320,15 +331,58 @@ describe('Pills', () => {
     expect(screen.getByText('Als Nächstes: 3.')).toBeInTheDocument();
   });
 
-  it('checks in once from an open slot and undoes back to a taken one', async () => {
-    const { onSetCount } = show(tablets);
+  it('takes the next slot and takes back only the last one taken', async () => {
+    const { onSetSlots } = show({ ...tablets, today: { ...tablets.today, slots: [0, 1] } });
 
     await userEvent.click(screen.getByRole('button', { name: 'Take tablets, 3rd' }));
-    expect(onSetCount).toHaveBeenLastCalledWith(3);
+    expect(onSetSlots).toHaveBeenLastCalledWith([0, 1, 2], { kind: 'take', slot: '3rd' });
     await userEvent.click(screen.getByRole('button', { name: 'Take tablets, 2nd' }));
-    expect(onSetCount).toHaveBeenLastCalledWith(1);
+    expect(onSetSlots).toHaveBeenLastCalledWith([0], { kind: 'takeBack', slot: '2nd' });
+  });
+
+  it('changes nothing on the first slot of a day with two taken, and says why', async () => {
+    const { onSetSlots, onAnnounce } = show({
+      ...tablets,
+      today: { ...tablets.today, slots: [0, 1] },
+    });
+
     await userEvent.click(screen.getByRole('button', { name: 'Take tablets, 1st' }));
-    expect(onSetCount).toHaveBeenLastCalledWith(0);
+
+    expect(onSetSlots).not.toHaveBeenCalled();
+    expect(onAnnounce).toHaveBeenCalledWith(
+      'Nothing changed. Only the last slot taken, 2nd, can be taken back.',
+    );
+  });
+
+  it('changes nothing on Evening while Morning is open, and names the slot to take first', async () => {
+    const { onSetSlots, onAnnounce } = show({
+      ...tablets,
+      pillSlots: [
+        { name: 'Morning', note: '', time: null },
+        { name: 'Noon', note: '', time: null },
+        { name: 'Evening', note: '', time: null },
+      ],
+      today: { ...tablets.today, state: 'pending', count: 0, slots: [] },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Take tablets, Evening' }));
+
+    expect(onSetSlots).not.toHaveBeenCalled();
+    expect(onAnnounce).toHaveBeenCalledWith('Nothing changed. Take Morning first.');
+  });
+
+  it('shows the slots the day ticked, not the first ones', () => {
+    show({ ...tablets, today: { ...tablets.today, count: 1, slots: [2] } });
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')]),
+    ).toEqual([
+      ['Take tablets, 1st', 'false'],
+      ['Take tablets, 2nd', 'false'],
+      ['Take tablets, 3rd', 'true'],
+    ]);
   });
 
   it('ignores slot taps while the last one is still saving', async () => {

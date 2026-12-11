@@ -1,4 +1,5 @@
 import type { ExportFile } from '../api-client';
+import { explicitSlots, slotsOf, validSlots } from '../day-slots';
 import { formatVersion, readDocument } from '../document/read';
 import { type DataDocument, DocumentError } from '../document/types';
 import { v2ToV3, withFreshIds } from '../document/v2';
@@ -257,11 +258,18 @@ function parse(text: string): ParsedBackup {
     const key = `${habit.id}|${date}`;
     if (seenDays.has(key)) damaged();
     seenDays.add(key);
+    const slots: unknown = l.slots;
+    if (
+      slots !== undefined &&
+      (!Array.isArray(slots) || slots.length !== count || !validSlots(slots, habit.timesPerDay))
+    )
+      damaged();
     const log: LocalLog = {
       habitId: habit.id,
       date,
       completed: completed || count >= habit.timesPerDay,
       count,
+      ...explicitSlots(slotsOf({ count, slots: slots as number[] | undefined })),
     };
     return skipped ? { ...log, skipped } : log;
   });

@@ -1,3 +1,4 @@
+import { explicitSlots, firstSlots, resizeSlots, slotsOf } from '../day-slots';
 import { t } from '../i18n';
 import { addDays, fromParts, startOfWeek, toParts, weekdayIndex } from '../local-date';
 import { offersNote, reminderTimesOf, weekdays } from '../models';
@@ -102,6 +103,7 @@ function dayOn(
     completed: partial ? null : (log?.completed ?? null),
     count: log?.count ?? 0,
     skipped: log?.skipped === true,
+    ...(log ? explicitSlots(slotsOf(log)) : {}),
   };
 }
 
@@ -435,22 +437,27 @@ export function weeklySummary(data: LocalData, today: LocalDateString): WeeklySt
   return { totalDone, totalPossible, headline: plainText(headline), footer: plainText(footer), habits };
 }
 
-/** The logs array after one day edit: `{completed:true}` sets count = timesPerDay, `{completed:false}` (a skip) count 0, explicitly not done and `skipped`, `{completed:null}` clears (removes the log), `{count}` absolute (0…timesPerDay; completed = count >= timesPerDay at write time). Every other edit clears `skipped`. Validation of ranges is the caller's. */
+/** The logs array after one day edit: `{completed:true}` sets count = timesPerDay, `{completed:false}` (a skip) count 0, explicitly not done and `skipped`, `{completed:null}` clears (removes the log), `{count}` absolute (0…timesPerDay; completed = count >= timesPerDay at write time; more check-ins fill the lowest open slots, fewer take back the highest ticked), `{slots}` exactly those slots (distinct, each below timesPerDay; the count is how many). Every other edit clears `skipped`. Validation of ranges is the caller's. */
 export function writeDay(
   data: LocalData,
   habitId: string,
   date: LocalDateString,
-  edit: { completed: boolean | null } | { count: number },
+  edit: { completed: boolean | null } | { count: number } | { slots: number[] },
 ): LocalLog[] {
   const index = data.logs.findIndex((l) => l.habitId === habitId && l.date === date);
   if ('completed' in edit && edit.completed === null) return index < 0 ? data.logs : data.logs.filter((_, i) => i !== index);
   const target = findHabit(data, habitId).timesPerDay;
-  const count = 'count' in edit ? edit.count : edit.completed ? target : 0;
   const existing = index < 0 ? undefined : data.logs[index];
+  const slots =
+    'slots' in edit ? [...edit.slots].sort((a, b) => a - b)
+    : 'count' in edit ? resizeSlots(existing ? slotsOf(existing) : [], edit.count, target)
+    : edit.completed ? firstSlots(target)
+    : [];
+  const count = slots.length;
   const completed = count >= target || (!!existing?.completed && count > 0 && count >= existing.count);
   const log: LocalLog = 'completed' in edit && edit.completed === false
-    ? { habitId, date, completed, count, skipped: true }
-    : { habitId, date, completed, count };
+    ? { habitId, date, completed, count, ...explicitSlots(slots), skipped: true }
+    : { habitId, date, completed, count, ...explicitSlots(slots) };
   return index < 0 ? [...data.logs, log] : data.logs.map((l, i) => (i === index ? log : l));
 }
 
@@ -463,9 +470,15 @@ export function retarget(data: LocalData, habitId: string, timesPerDay: number, 
   );
 }
 
-function retargeted({ skipped, ...log }: LocalLog, timesPerDay: number): LocalLog {
+function retargeted({ skipped, slots, ...log }: LocalLog, timesPerDay: number): LocalLog {
   const done = log.count >= timesPerDay;
-  const next = { ...log, completed: done, count: Math.min(log.count, timesPerDay) };
+  const count = Math.min(log.count, timesPerDay);
+  const next = {
+    ...log,
+    completed: done,
+    count,
+    ...explicitSlots(resizeSlots(slotsOf({ count: log.count, slots }), count, timesPerDay)),
+  };
   return skipped && !done ? { ...next, skipped } : next;
 }
 

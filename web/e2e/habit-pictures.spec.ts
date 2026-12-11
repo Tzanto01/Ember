@@ -160,6 +160,16 @@ test('a pill box slot named and noted shows on Today', async ({ page }) => {
   await morning.click();
   await expect(morning).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Next: 2nd')).toBeVisible();
+
+  const third = page.getByRole('button', { name: 'Take vitamins, 3rd' });
+  await third.click();
+  await expect(third).toHaveAttribute('aria-pressed', 'false');
+  await expect(morning).toHaveAttribute('aria-pressed', 'true');
+
+  await morning.click();
+  await expect(morning).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(morning).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the same bottle journey works without an account', async ({ page }) => {

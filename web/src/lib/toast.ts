@@ -4,6 +4,8 @@ import { Store } from './store';
 export interface Toast {
   id: number;
   text: string;
+  /** A button that takes the change back (or repeats it); the toast hides after it runs. */
+  action?: { label: string; run: () => void };
 }
 
 /** How long a confirmation stays, in milliseconds. */
@@ -14,7 +16,10 @@ export const toast = new Store<Toast | null>(null);
 
 let lastId = 0;
 
-/** Shows `text` as a short confirmation that hides by itself after {@link toastMs}; screen readers hear it once. */
-export function showToast(text: string): void {
-  toast.set({ id: ++lastId, text });
+/**
+ * Shows `text` as a short confirmation that hides by itself after {@link toastMs}; screen readers hear it once. With `action` the
+ * toast carries a button, for example "Undo".
+ */
+export function showToast(text: string, action?: Toast['action']): void {
+  toast.set({ id: ++lastId, text, action });
 }

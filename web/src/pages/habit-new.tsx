@@ -17,7 +17,7 @@ import {
   type HabitFormState,
   setsReminderTimes,
 } from '@/components/habits/habit-fields';
-import { PictureOffer } from '@/components/habit-visuals/form/picture-offer';
+import { PictureOffer, useOfferedPicture } from '@/components/habit-visuals/form/picture-offer';
 import {
   habitGoalError,
   habitPictureError,
@@ -65,6 +65,7 @@ export default function HabitNewPage() {
   const [chosen, setChosen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [form, setForm] = useState(emptyHabitForm);
+  const pictureOffered = useOfferedPicture(form) !== null;
   const [touched, setTouched] = useState(false);
   const [problem, setProblem] = useState<FriendlyProblem | null>(null);
   const submitting = useRef(false);
@@ -283,6 +284,7 @@ export default function HabitNewPage() {
                 afterName={
                   <PictureOffer value={form} onChange={setForm} units={units} nameId={nameId} />
                 }
+                pictureOffered={pictureOffered}
                 showReminder={reminders}
                 silent={silent}
                 reminderNote={

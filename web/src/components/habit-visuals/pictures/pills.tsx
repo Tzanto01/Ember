@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { pillSlots, slotTapCount } from '@/lib/habit-visuals/progress';
+import { pillSlots, slotTap } from '@/lib/habit-visuals/progress';
 import { cn } from '@/lib/utils';
 import { pillSlotText } from './pill-slot-text';
 import { type PictureProps, ProgressText } from './shared';
@@ -73,14 +73,31 @@ function columns(slots: number): number {
 
 /**
  * The pill box: a full-width day box under the habit's name with one toggle compartment per check-in, labelled with
- * the slot names the user gave, else the slot's own reminder time, else "1st", "2nd", …, with a
- * slot's note under its label. An open slot checks in once (the next open slot fills); a taken slot undoes back to
- * it. The next open slot is outlined, and the line under the box names it (the row already shows the count).
+ * the slot names the user gave (with the slot's time), else the slot's own reminder time, else "1st", "2nd", …, with a
+ * slot's note under its label. Each tap names the slot it ticks: only the next open slot can be taken and only the last
+ * taken slot can be taken back; any other tap changes nothing and says why. The next open slot is outlined, and the
+ * line under the box names it (the row already shows the count).
  */
-export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps) {
+export function Pills({ habit, busy, slots: ticked, onSetSlots, announce, animate }: PictureProps) {
   const { t } = useTranslation();
-  const slots = pillSlots(habit, count);
+  const slots = pillSlots(habit, ticked);
   const next = slots.find((slot) => !slot.taken);
+  const tapSlot = (slot: (typeof slots)[number]) => {
+    if (busy) return;
+    const tap = slotTap(slot.index, ticked, habit.timesPerDay);
+    const text = pillSlotText(slot.label);
+    if (tap.kind === 'ahead')
+      announce(
+        t('habitVisuals.today.pills.blockedAhead', { slot: pillSlotText(slots[tap.next]!.label) }),
+      );
+    else if (tap.kind === 'earlier')
+      announce(
+        t('habitVisuals.today.pills.blockedEarlier', {
+          slot: pillSlotText(slots[tap.last]!.label),
+        }),
+      );
+    else onSetSlots(tap.slots, { kind: tap.kind, slot: text });
+  };
   const cols = columns(slots.length);
   const line = next
     ? t('habitVisuals.today.pills.progressNext', { slot: pillSlotText(next.label) })
@@ -121,9 +138,7 @@ export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps)
                     : t('habitVisuals.today.pills.slot', { name: habit.name, slot: text })
                 }
                 data-next={isNext ? '' : undefined}
-                onClick={() =>
-                  !busy && onSetCount(slotTapCount(slot.index, count, habit.timesPerDay))
-                }
+                onClick={() => tapSlot(slot)}
                 className={cn(
                   'flex min-h-[76px] w-full min-w-0 touch-manipulation select-none flex-col items-center justify-start gap-1.5 rounded-lg px-1 pt-2 pb-1.5 text-center hover:bg-[color-mix(in_oklch,var(--foreground)_6%,transparent)] aria-disabled:cursor-progress',
                   isNext &&
@@ -152,7 +167,7 @@ export function Pills({ habit, count, busy, onSetCount, animate }: PictureProps)
           );
         })}
       </ul>
-      <ProgressText text={line} />
+      <ProgressText text={line} live={false} />
     </div>
   );
 }

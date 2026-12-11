@@ -1,5 +1,5 @@
 import { CircleAlert } from 'lucide-react';
-import { Fragment, useId } from 'react';
+import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { pillSlotText } from '@/components/habit-visuals/pictures/pill-slot-text';
@@ -26,8 +26,9 @@ export interface PillSlotsFieldProps<T extends PictureFieldState> {
 /**
  * The pill box slots, always open: one compact row per check-in a day, labelled "1st", "2nd", … (as Today labels a
  * slot without a name or time), with an optional reminder time, name and note side by side under shared column
- * headers. On a narrow screen the label moves above its inputs. A time not later than the times above it is flagged
- * on its row.
+ * headers. On a narrow container the label moves above its inputs, and with times the time gets its own line with the
+ * name and note side by side under it, each with its own small heading. A time not later than the times above it is
+ * flagged on its row.
  */
 export function PillSlotsField<T extends PictureFieldState>({
   value,
@@ -63,7 +64,7 @@ export function PillSlotsField<T extends PictureFieldState>({
         className={cn(
           'grid items-center gap-x-2 gap-y-2',
           showTimes
-            ? 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] @[26rem]:grid-cols-[auto_auto_minmax(0,2fr)_minmax(0,3fr)]'
+            ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @[26rem]:grid-cols-[auto_auto_minmax(0,2fr)_minmax(0,3fr)]'
             : 'grid-cols-[minmax(6rem,2fr)_minmax(0,3fr)] @[16rem]:grid-cols-[auto_minmax(6rem,2fr)_minmax(0,3fr)]',
         )}
       >
@@ -72,14 +73,14 @@ export function PillSlotsField<T extends PictureFieldState>({
           className={cn('hidden', showTimes ? '@[26rem]:block' : '@[16rem]:block')}
         />
         {showTimes && (
-          <span aria-hidden className="text-[0.875rem] font-medium">
+          <span aria-hidden className={headerClass(showTimes)}>
             {t('habitVisuals.form.pillSlots.time')}
           </span>
         )}
-        <span aria-hidden className="text-[0.875rem] font-medium">
+        <span aria-hidden className={headerClass(showTimes)}>
           {t('habitVisuals.form.pillSlots.name')}
         </span>
-        <span aria-hidden className="text-[0.875rem] font-medium">
+        <span aria-hidden className={headerClass(showTimes)}>
           {t('habitVisuals.form.pillSlots.note')}
         </span>
         {rows.map((slot, index) => {
@@ -102,42 +103,51 @@ export function PillSlotsField<T extends PictureFieldState>({
                 {label}
               </span>
               {showTimes && (
+                <SlotInput
+                  label={t('habitVisuals.form.pillSlots.time')}
+                  className="col-span-full @[26rem]:col-span-1"
+                >
+                  <Input
+                    type="time"
+                    aria-label={t('habitVisuals.form.pillSlots.timeFor', { slot: label })}
+                    aria-describedby={timeError ? errorId('time') : undefined}
+                    aria-invalid={timeError ? true : undefined}
+                    className="w-auto px-2"
+                    value={slot.time ?? ''}
+                    onChange={(event) =>
+                      onChange(typePillSlot(value, index, { time: event.target.value || null }))
+                    }
+                  />
+                </SlotInput>
+              )}
+              <SlotInput label={showTimes ? t('habitVisuals.form.pillSlots.name') : null}>
                 <Input
-                  type="time"
-                  aria-label={t('habitVisuals.form.pillSlots.timeFor', { slot: label })}
-                  aria-describedby={timeError ? errorId('time') : undefined}
-                  aria-invalid={timeError ? true : undefined}
-                  className="w-auto px-2"
-                  value={slot.time ?? ''}
+                  aria-label={t('habitVisuals.form.pillSlots.nameFor', { slot: label })}
+                  aria-describedby={nameError ? errorId('name') : undefined}
+                  aria-invalid={nameError ? true : undefined}
+                  autoComplete="off"
+                  className="px-2.5"
+                  maxLength={limits.pillSlotName}
+                  value={slot.name}
                   onChange={(event) =>
-                    onChange(typePillSlot(value, index, { time: event.target.value || null }))
+                    onChange(typePillSlot(value, index, { name: event.target.value }))
                   }
                 />
-              )}
-              <Input
-                aria-label={t('habitVisuals.form.pillSlots.nameFor', { slot: label })}
-                aria-describedby={nameError ? errorId('name') : undefined}
-                aria-invalid={nameError ? true : undefined}
-                autoComplete="off"
-                className="px-2.5"
-                maxLength={limits.pillSlotName}
-                value={slot.name}
-                onChange={(event) =>
-                  onChange(typePillSlot(value, index, { name: event.target.value }))
-                }
-              />
-              <Input
-                aria-label={t('habitVisuals.form.pillSlots.noteFor', { slot: label })}
-                aria-describedby={noteError ? errorId('note') : undefined}
-                aria-invalid={noteError ? true : undefined}
-                autoComplete="off"
-                className="px-2.5"
-                maxLength={limits.pillSlotNote}
-                value={slot.note}
-                onChange={(event) =>
-                  onChange(typePillSlot(value, index, { note: event.target.value }))
-                }
-              />
+              </SlotInput>
+              <SlotInput label={showTimes ? t('habitVisuals.form.pillSlots.note') : null}>
+                <Input
+                  aria-label={t('habitVisuals.form.pillSlots.noteFor', { slot: label })}
+                  aria-describedby={noteError ? errorId('note') : undefined}
+                  aria-invalid={noteError ? true : undefined}
+                  autoComplete="off"
+                  className="px-2.5"
+                  maxLength={limits.pillSlotNote}
+                  value={slot.note}
+                  onChange={(event) =>
+                    onChange(typePillSlot(value, index, { note: event.target.value }))
+                  }
+                />
+              </SlotInput>
               {timeError && <SlotError id={errorId('time')} message={timeError} />}
               {nameError && <SlotError id={errorId('name')} message={nameError} />}
               {noteError && <SlotError id={errorId('note')} message={noteError} />}
@@ -146,6 +156,33 @@ export function PillSlotsField<T extends PictureFieldState>({
         })}
       </div>
       {error && <SlotError id={`${id}-error`} message={error} />}
+    </div>
+  );
+}
+
+/** The shared column headers; with times they only show on a wide container, where the inputs sit in one row. */
+function headerClass(showTimes: boolean): string {
+  return cn('text-[0.875rem] font-medium', showTimes && 'hidden @[26rem]:block');
+}
+
+/** One slot input with its own small heading on a narrow container (none when `label` is null). */
+function SlotInput({
+  label,
+  className,
+  children,
+}: {
+  label: string | null;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
+      {label && (
+        <span aria-hidden className="text-[0.875rem] font-medium @[26rem]:hidden">
+          {label}
+        </span>
+      )}
+      {children}
     </div>
   );
 }

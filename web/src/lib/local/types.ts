@@ -66,6 +66,8 @@ export interface LocalLog {
   count: number;
   /** v1.27; true when the day was skipped: never completed, with a count below `timesPerDay` (local Not done writes 0). Missing means false. */
   skipped?: boolean;
+  /** v1.42; the slots the check-ins ticked, as many as `count`; kept only when they are not the first `count` slots, which missing means. */
+  slots?: number[];
 }
 
 /** The slips of a let-go habit on one day (one record per habit and date, `count` at least 1). */

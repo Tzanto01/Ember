@@ -113,6 +113,14 @@ describe('HabitRow meta line', () => {
     expect(checkButton()).not.toBeNull();
   });
 
+  it('reads a habit done on a low day as done, not resting', () => {
+    const row = show({ today: { ...habit.today, state: 'lowday', completed: true, count: 1 } });
+
+    expect(row).toHaveTextContent('Done today');
+    expect(row).not.toHaveTextContent('Resting');
+    expect(checkButton()).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('says today was marked not done, keeps the check-in open and leaves a plain open day unmarked', () => {
     const marked = show({ today: { ...habit.today, completed: false, skipped: true } });
 

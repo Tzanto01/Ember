@@ -27,6 +27,7 @@ import {
   habitGoalError,
   habitPictureError,
   type PictureFieldState,
+  pillSlotRows,
   type TypedUnit,
   typedUnit,
   typeGoal,
@@ -74,7 +75,8 @@ export interface PictureFieldProps<T extends PictureFieldState> {
  * name, except that a picture just switched off stays until the name changes. When on, what one tap counts as
  * (bottle, shelf and trail) in the display unit follows, and for a daily or weekday bottle the daily goal that sets
  * times per day, with the taps and the real total under it. The pill box gets its slots with their times, names and
- * notes. The switch carries `data-picture-switch="<picture>"`.
+ * notes. The switch carries `data-picture-switch="<picture>"`. Its caption says what a tap on Today does: one check-in,
+ * or for a pill box with several check-ins a day, the next slot.
  */
 export function PictureField<T extends PictureFieldState>({
   value,
@@ -111,6 +113,13 @@ export function PictureField<T extends PictureFieldState>({
     (switchedOff?.name === value.name ? switchedOff.picture : matchPicture(value.name));
   if (!picture) return null;
   const Icon = icons[picture];
+  const slots = picture === 'pills' ? pillSlotRows(value).length : 1;
+  const hint =
+    slots === 1
+      ? t('habitVisuals.form.hint')
+      : value.picture
+        ? t('habitVisuals.form.hintPillsOn')
+        : t('habitVisuals.form.hintPills', { slots });
 
   const toggle = (on: boolean): void => {
     setSwitchedOff(on ? null : { picture, name: value.name });
@@ -125,7 +134,7 @@ export function PictureField<T extends PictureFieldState>({
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Label htmlFor={switchId}>{t(`habitVisuals.form.show.${picture}`)}</Label>
             <p id={hintId} className="text-[0.875rem] text-muted-foreground">
-              {t('habitVisuals.form.hint')}
+              {hint}
             </p>
           </div>
           <Switch

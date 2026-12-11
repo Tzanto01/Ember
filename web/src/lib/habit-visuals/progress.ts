@@ -18,9 +18,12 @@ export function holdChoices(count: number, timesPerDay: number): number[] {
   return [1, 2, 3].filter((taps) => taps <= left);
 }
 
-/** The label source of one pill box slot: the name the user gave it, a reminder time, or its 1-based ordinal to translate. */
+/**
+ * The label source of one pill box slot: the name the user gave it (with the slot's reminder time, when it has one), a
+ * reminder time, or its 1-based ordinal to translate.
+ */
 export type PillSlotLabel =
-  | { kind: 'name'; name: string }
+  | { kind: 'name'; name: string; time: TimeOfDay | null }
   | { kind: 'time'; time: TimeOfDay }
   | { kind: 'ordinal'; position: number };
 
@@ -36,21 +39,20 @@ export interface PillSlot {
 }
 
 /**
- * The pill box slots of a habit at `count`: `timesPerDay` slots, each labelled with its name when the habit's
- * `pillSlots` give it one, else with the slot's own reminder time, else with its ordinal.
+ * The pill box slots of a habit with the slots in `ticked` taken: `timesPerDay` slots, each labelled with its name (and
+ * time) when the habit's `pillSlots` give it a name, else with the slot's own reminder time, else with its ordinal.
  */
 export function pillSlots(
   habit: Pick<Habit, 'timesPerDay'> & { pillSlots?: readonly StoredPillSlot[] },
-  count: number,
+  ticked: readonly number[],
 ): PillSlot[] {
-  const taken = clampCount(count, habit.timesPerDay);
   return Array.from({ length: habit.timesPerDay }, (_, index): PillSlot => {
     const given = habit.pillSlots?.[index];
     return {
       index,
-      taken: index < taken,
+      taken: ticked.includes(index),
       label: given?.name
-        ? { kind: 'name', name: given.name }
+        ? { kind: 'name', name: given.name, time: given.time ?? null }
         : given?.time
           ? { kind: 'time', time: given.time }
           : { kind: 'ordinal', position: index + 1 },
@@ -60,10 +62,26 @@ export function pillSlots(
 }
 
 /**
- * The count after tapping pill slot `index`: an open slot checks in once (the next open slot fills), a taken slot
- * undoes back to it (`count = index`).
+ * What a tap on pill slot `index` does with the slots in `ticked`: the next open slot is taken (`take`), the last taken
+ * slot is taken back (`takeBack`), and any other slot changes nothing: a later open one (`ahead`, the next slot is named) or an
+ * earlier taken one (`earlier`, the last taken slot is named), so no tap clears more than one slot or takes Evening for Morning.
  */
-export function slotTapCount(index: number, count: number, timesPerDay: number): number {
-  const current = clampCount(count, timesPerDay);
-  return index < current ? clampCount(index, timesPerDay) : Math.min(current + 1, timesPerDay);
+export type SlotTap =
+  | { kind: 'take'; slots: number[] }
+  | { kind: 'takeBack'; slots: number[]; slot: number }
+  | { kind: 'ahead'; next: number }
+  | { kind: 'earlier'; last: number };
+
+export function slotTap(index: number, ticked: readonly number[], timesPerDay: number): SlotTap {
+  const slots = [...ticked].sort((a, b) => a - b);
+  if (ticked.includes(index)) {
+    const last = slots[slots.length - 1]!;
+    return index === last
+      ? { kind: 'takeBack', slots: slots.slice(0, -1), slot: last }
+      : { kind: 'earlier', last };
+  }
+  const next = Array.from({ length: timesPerDay }, (_, i) => i).find((i) => !ticked.includes(i));
+  return index === next
+    ? { kind: 'take', slots: [...slots, index].sort((a, b) => a - b) }
+    : { kind: 'ahead', next: next! };
 }

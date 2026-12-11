@@ -89,6 +89,8 @@ export interface LogRecord {
   completed: boolean;
   skipped: boolean;
   guildId: string | null;
+  /** v1.42: the slots the check-ins ticked, as many as `count`; missing in files from before, which reads as the first `count` slots. */
+  slots?: number[];
 }
 
 export interface SlipRecord {

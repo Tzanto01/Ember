@@ -1,9 +1,11 @@
 import { isOffday } from './calendar';
+import { explicitSlots, resizeSlots, slotsOf } from './day-slots';
 import type { AnyHabit, DayEntry, DayNoteBody, DayState, Habit, Routine } from './models';
 
 /**
  * One day edit made while offline: `completed` null means "clear the day"; `count` (v1.6) sends the absolute
- * `PUT { count }` instead and wins over `completed`. Entries stored before v1.6 have no `kind`.
+ * `PUT { count }` instead and wins over `completed`; `slots` (v1.42) sends `PUT { slots }`, the exact slots ticked, and wins over
+ * both. Entries stored before v1.6 have no `kind`.
  */
 export interface DayEdit {
   kind?: 'day';
@@ -11,6 +13,7 @@ export interface DayEdit {
   date: string;
   completed: boolean | null;
   count?: number;
+  slots?: number[];
 }
 
 /** One journal edit made while offline (v1.6): `body` null deletes the day's note. Encrypted already when private. */
@@ -82,16 +85,27 @@ function withTodayEdit(habit: Habit, edit: QueueEdit, lowDay: boolean): Habit {
       : isOffday(habit, edit.date) || habit.today.state === 'offday'
         ? 'offday'
         : 'pending';
-  if (edit.count !== undefined) {
-    const state = edit.count === 0 ? resting : stateForCount(edit.count, target);
+  if (edit.slots !== undefined || edit.count !== undefined) {
+    const slots = edit.slots ?? resizeSlots(slotsOf(habit.today), edit.count!, target);
+    const count = slots.length;
+    const state = count === 0 ? resting : stateForCount(count, target);
     const completed = state === 'done' ? true : null;
-    return { ...habit, today: { date: edit.date, state, completed, count: edit.count, skipped: false } };
+    return {
+      ...habit,
+      today: { date: edit.date, state, completed, count, skipped: false, ...explicitSlots(slots) },
+    };
   }
   const state = edit.completed === true ? 'done' : resting;
   const count = edit.completed === true ? target : 0;
   return {
     ...habit,
-    today: { date: edit.date, state, completed: edit.completed, count, skipped: edit.completed === false },
+    today: {
+      date: edit.date,
+      state,
+      completed: edit.completed,
+      count,
+      skipped: edit.completed === false,
+    },
   };
 }
 

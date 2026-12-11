@@ -41,9 +41,13 @@ export function stateWords(state: DayState, count = 0, timesPerDay = 1): string 
 
 /**
  * {@link stateWords} for one habit's day, saying so when the user marked it not done: a marked today is still `pending`
- * on the server, and a Discord skip keeps a partial count.
+ * on the server, and a Discord skip keeps a partial count. A low day that was done reads "low day, done".
  */
-export function dayWords(day: Pick<DayEntry, 'state' | 'count' | 'skipped'>, timesPerDay = 1): string {
+export function dayWords(
+  day: Pick<DayEntry, 'state' | 'count' | 'skipped' | 'completed'>,
+  timesPerDay = 1,
+): string {
+  if (day.state === 'lowday' && day.completed === true) return t('calendar.state.lowdayDone');
   const words = stateWords(day.state, day.count, timesPerDay);
   if (!day.skipped) return words;
   if (day.state === 'pending' || day.state === 'notdone') return t('calendar.marked');
@@ -53,7 +57,8 @@ export function dayWords(day: Pick<DayEntry, 'state' | 'count' | 'skipped'>, tim
 /** State text for the open day, for example "today, done", "2 of 3 done", "not done, you marked this" or "not yet". */
 export function dayLabel(day: CalendarDay, timesPerDay = 1): string {
   if (day.state === null) return t('calendar.notYet');
-  const words = dayWords({ state: day.state, count: day.count, skipped: day.skipped }, timesPerDay);
+  const { state, count, skipped, completed } = day;
+  const words = dayWords({ state, count, skipped, completed }, timesPerDay);
   return day.isToday ? t('calendar.today', { words }) : words;
 }
 

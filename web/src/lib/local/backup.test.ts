@@ -180,6 +180,22 @@ describe('BackupService', () => {
     });
   });
 
+  it('keeps the slots a day ticked through a backup, and refuses slots that disagree with the count', async () => {
+    const original = sample();
+    original.logs = original.logs.map((l) => (l.habitId === uid(2) ? { ...l, slots: [0, 2] } : l));
+    await store.replace(original);
+    const text = await (await backup.exportBackup()).blob.text();
+    const twoCheckIns = (logs: { count: number; slots?: number[] }[]) => logs.find((l) => l.count === 2);
+
+    const file = JSON.parse(text) as { logs: { count: number; slots?: number[] }[] };
+    expect(twoCheckIns(file.logs)?.slots).toEqual([0, 2]);
+    expect(twoCheckIns(parsed(backup.parseBackup(text)).data.logs)?.slots).toEqual([0, 2]);
+
+    const damaged = JSON.parse(text) as typeof file;
+    twoCheckIns(damaged.logs)!.slots = [0];
+    expect('error' in backup.parseBackup(JSON.stringify(damaged))).toBe(true);
+  });
+
   it('restores a v2 backup, with int or UUID ids, to the same data as before', async () => {
     const original = sample();
     const uuidText = fileText(v2File(original));

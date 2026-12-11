@@ -123,9 +123,10 @@ export type ReminderChannel = 'discord' | 'webpush' | 'mobile';
 /**
  * One day of a build habit. `count` is the check-ins that day, 0 to `timesPerDay`. `skipped` (v1.27): the day was
  * skipped (web Not done `{completed:false}` at count 0, or a Discord skip keeping a partial count); never on a done
- * day; any check-in, count or clear resets it.
+ * day; any check-in, count or clear resets it. `slots` (v1.42) are the slots those check-ins ticked, 0-based and as many as
+ * `count`; missing from older servers and caches, which `slotsOf` reads as the first `count` slots.
  */
-export type DayEntry = Schemas['DayDto'];
+export type DayEntry = Narrowed<Schemas['DayDto'], { slots?: number[] }>;
 
 /** `stats` of a build habit. `streak` is null for weekly habits, `week` null for daily ones. */
 export type HabitStats = Schemas['StatsDto'];

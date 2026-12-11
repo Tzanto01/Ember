@@ -11,6 +11,7 @@ import { findGuideTarget } from '@/lib/guide/highlight';
 import { dismissedNotices, dismissNotice } from '@/lib/notices';
 import { habitQueryKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { auth, backup, deviceSync, localMode } from '@/lib/services';
+import { toast } from '@/lib/toast';
 import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import TodayPage from './today';
 
@@ -457,13 +458,13 @@ describe('TodayPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('undoes a pill box back to the taken slot that was tapped, and sends nothing for a tap on a full bottle', async () => {
+  it('takes back only the last pill slot and offers Undo, and sends nothing for an earlier slot or a tap on a full bottle', async () => {
     const tablets: Habit = {
       ...habit,
       name: 'Tablets',
       timesPerDay: 3,
       picture: 'pills',
-      today: { ...habit.today, state: 'partial', count: 2 },
+      today: { ...habit.today, state: 'partial', count: 2, slots: [0, 1] },
     };
     const full: Habit = {
       ...habit,
@@ -482,10 +483,43 @@ describe('TodayPage', () => {
       await screen.findByRole('button', { name: 'Water, 2 of 2 glasses. All done for today.' }),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Tablets, 1st' }));
+    expect(f.all.filter((call) => call.method === 'PUT')).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tablets, 2nd' }));
+    const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
+    expect(put.body).toEqual({ slots: [0] });
+    put.respond(200, { ...tablets, today: { ...tablets.today, count: 1, slots: [0] } });
+
+    await waitFor(() => expect(toast.get()?.text).toBe('2nd taken back.'));
+    expect(screen.getByRole('button', { name: 'Tablets, 2nd' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    toast.get()!.action!.run();
+    const undo = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
+    expect(undo.body).toEqual({ slots: [0, 1] });
+    expect(f.all.filter((call) => call.method === 'PUT')).toHaveLength(2);
+  });
+
+  it('ticks only Evening when it is the next slot and shows the slot the day ticked', async () => {
+    const tablets: Habit = {
+      ...habit,
+      name: 'Tablets',
+      timesPerDay: 2,
+      picture: 'pills',
+      pillSlots: [
+        { name: 'Morning', note: '', time: '08:00' },
+        { name: 'Evening', note: '', time: '20:00' },
+      ],
+      today: { ...habit.today, state: 'partial', count: 1, slots: [0] },
+    };
+    renderToday();
+    await answerLoad(f, [tablets]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tablets, 8:00 PM, Evening' }));
 
     const put = await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
-    expect(put.body).toEqual({ count: 0 });
-    expect(f.all.filter((call) => call.method === 'PUT')).toHaveLength(1);
+    expect(put.body).toEqual({ slots: [0, 1] });
   });
 
   it('labels a pill slot with its own time and the slots without one by ordinal', async () => {

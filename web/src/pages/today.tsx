@@ -37,7 +37,13 @@ import { type ServerWait, UpgradeInProgress } from '@/components/upgrade-in-prog
 import { isOffday } from '@/lib/calendar';
 import { checkedIn, type DayEdit, reachedTarget, withDayEdit } from '@/lib/device-store';
 import { highlightMs } from '@/lib/guide/highlight';
+import {
+  pillChangeOf,
+  pillChangeText,
+} from '@/components/habit-visuals/pictures/pill-slot-text';
+import { sameSlots, slotsOf } from '@/lib/day-slots';
 import { clampCount } from '@/lib/habit-visuals/progress';
+import { showToast } from '@/lib/toast';
 import { addDays, formatDate } from '@/lib/local-date';
 import { pulse } from '@/lib/moment/voice';
 import {
@@ -153,6 +159,9 @@ export default function TodayPage() {
   const focusAfter = useRef<string | null>(null);
 
   const inFlight = useRef(new Set<string>());
+  const latestToggle = useRef<
+    ((habit: Habit, to?: number, focusCheckAfter?: boolean, slots?: number[]) => Promise<void>) | null
+  >(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [rewards, setRewards] = useState<ReadonlyMap<string, RewardKeyword>>(new Map());
   const [lowDayBusy, setLowDayBusy] = useState(false);
@@ -270,18 +279,27 @@ export default function TodayPage() {
   /** A check-in that finishes `habit`'s day offers a note while the account's switch and the habit's own are on. */
   const offersNoteNow = (habit: Habit) => !!auth.me.get()?.offerHabitNote && offersNote(habit);
 
+  /** Puts back the slots a pill box tap took back ("Undo"), on the habit as it is now. */
+  function retakeSlots(habitId: string, slots: number[]) {
+    const fresh = queryClient.getQueryData<TodayData>(todayKey)?.habits.find((h) => h.id === habitId);
+    if (fresh) void latestToggle.current?.(fresh, undefined, false, slots);
+  }
+
   /**
    * Saves a check-in change: without `to` the check button's toggle, else today's count set to `to` (clamped to 0 to
-   * `timesPerDay`), as "take one off" and the habit's picture send it; an unchanged count sends nothing.
+   * `timesPerDay`), as "take one off" and the habit's picture send it; an unchanged count sends nothing. With `slots`
+   * (a pill box tap) exactly those slots are saved, the count being how many there are.
    */
-  async function toggle(habit: Habit, to?: number, focusCheckAfter = false) {
+  async function toggle(habit: Habit, to?: number, focusCheckAfter = false, slots?: number[]) {
     if (inFlight.current.has(habit.id) || !data) return;
     const target = habit.timesPerDay;
     const multi = target > 1;
     const current = Math.min(habit.today.count, target);
     const done = reachedTarget(habit);
-    const set = to === undefined ? null : clampCount(to, target);
-    if (set !== null && set === (done && !multi ? 1 : current)) return;
+    const set = slots ? slots.length : to === undefined ? null : clampCount(to, target);
+    if (set !== null && set === (done && !multi ? 1 : current)) {
+      if (!slots || sameSlots(slots, slotsOf(habit.today))) return;
+    }
     inFlight.current.add(habit.id);
     if (focusCheckAfter) focusAfter.current = checkButtonId(habit.id);
     const nextCount = !multi ? null : (set ?? (done ? 0 : Math.min(current + 1, target)));
@@ -290,7 +308,9 @@ export default function TodayPage() {
     const edit: DayEdit =
       nextCount === null
         ? { habitId: habit.id, date: habit.today.date, completed: checkIn ? true : null }
-        : { habitId: habit.id, date: habit.today.date, completed: null, count: nextCount };
+        : slots
+          ? { habitId: habit.id, date: habit.today.date, completed: null, slots }
+          : { habitId: habit.id, date: habit.today.date, completed: null, count: nextCount };
     const optimistic = withDayEdit(habit, edit, data.lowDayToday === true);
     mark(habit.id, true);
     setProblem(null);
@@ -306,7 +326,9 @@ export default function TodayPage() {
     try {
       const updated =
         nextCount !== null
-          ? await api.setDayCount(habit.id, habit.today.date, nextCount)
+          ? slots
+            ? await api.setDaySlots(habit.id, habit.today.date, slots)
+            : await api.setDayCount(habit.id, habit.today.date, nextCount)
           : checkIn
             ? await api.setDay(habit.id, habit.today.date, true)
             : await api.clearDay(habit.id, habit.today.date);
@@ -315,7 +337,19 @@ export default function TodayPage() {
         pendingNote.current = playing.current.has(habit.id) ? habit : null;
         if (!pendingNote.current) openNote(habit, true);
       }
-      if (!showsPicture(habit))
+      const pillChange =
+        habit.picture === 'pills' && showsPicture(habit)
+          ? pillChangeOf(habit, slotsOf(habit.today), slotsOf(updated.today))
+          : null;
+      if (pillChange) {
+        const ticked = slotsOf(updated.today);
+        setAnnouncement(pillChangeText(habit, ticked, pillChange));
+        if (pillChange.kind === 'takeBack')
+          showToast(t('habitVisuals.today.pills.takenBackToast', { slot: pillChange.slot }), {
+            label: t('habitVisuals.today.pills.undo'),
+            run: () => retakeSlots(habit.id, slotsOf(habit.today)),
+          });
+      } else if (!showsPicture(habit) || habit.picture === 'pills')
         setAnnouncement(
           nextCount === null
             ? checkIn
@@ -467,6 +501,10 @@ export default function TodayPage() {
     }
   }
 
+  useEffect(() => {
+    latestToggle.current = toggle;
+  });
+
   const doneCount = data?.habits.filter(reachedTarget).length ?? 0;
   const checkedInCount = data?.habits.filter((h) => checkedIn(h.today)).length ?? 0;
   const lowDay = data?.lowDayToday === true;
@@ -571,6 +609,7 @@ export default function TodayPage() {
         void toggle(habit, current - 1, current === 1);
       }}
       onSetCount={(count) => void toggle(habit, count)}
+      onSetSlots={(slots) => void toggle(habit, undefined, false, slots)}
       onRewardEnd={() => rewardEnded(habit.id)}
       menu={extras.menu}
       noted={noted.has(habit.id)}

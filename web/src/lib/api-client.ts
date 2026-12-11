@@ -368,6 +368,14 @@ export class ApiClient {
     return this.dayEdit({ habitId: id, date, completed: null, count });
   }
 
+  /**
+   * `PUT /api/habits/{id}/days/{date}` `{ slots }` (v1.42, absolute): sets exactly the slots the day's check-ins ticked, as many as its
+   * count. Offline, the edit is queued and answered optimistically.
+   */
+  setDaySlots(id: string, date: LocalDateString, slots: number[]): Promise<Habit> {
+    return this.dayEdit({ habitId: id, date, completed: null, slots });
+  }
+
   /** `PUT /api/habits/{id}/days/{date}`: check-in or backfill. Offline, the edit is queued and answered optimistically. */
   setDay(id: string, date: LocalDateString, completed: boolean): Promise<Habit> {
     return this.dayEdit({ habitId: id, date, completed });
@@ -387,7 +395,9 @@ export class ApiClient {
     const habitId = replay ? String(await this.handOverIds('habit', edit.habitId, replayOf)) : edit.habitId;
     const url = `/api/habits/${habitId}/days/${seg(edit.date)}`;
     const habit =
-      edit.count !== undefined
+      edit.slots !== undefined
+        ? await this.http.request<Habit>('PUT', url, { body: { slots: edit.slots }, replay })
+        : edit.count !== undefined
         ? await this.http.request<Habit>('PUT', url, { body: { count: edit.count }, replay })
         : edit.completed === null
           ? await this.http.request<Habit>('DELETE', url, { replay })
@@ -401,7 +411,7 @@ export class ApiClient {
   private async dayEdit(edit: DayEdit): Promise<Habit> {
     const before = this.known.get(edit.habitId)?.today;
     const habit = await this.sendOrQueue(edit);
-    const count = edit.count ?? 0;
+    const count = edit.slots?.length ?? edit.count ?? 0;
     const added = before?.date === edit.date ? count > before.count : count >= (habit.timesPerDay ?? 1);
     if (edit.completed || added) this.onCheckIn?.(edit.habitId, edit.date);
     return habit;

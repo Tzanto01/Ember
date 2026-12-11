@@ -10,6 +10,12 @@ import { auth } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
+/** A pill box tap that changed a slot: taken or taken back, with the slot's text ("8:00 AM, Morning"). */
+export interface PillChange {
+  kind: 'take' | 'takeBack';
+  slot: string;
+}
+
 /** What every Today picture gets from its row. */
 export interface PictureProps {
   habit: Habit;
@@ -17,8 +23,14 @@ export interface PictureProps {
   count: number;
   /** A save for this habit is running; taps wait for it. */
   busy: boolean;
+  /** The slots today's check-ins ticked, as many as `count`. */
+  slots: number[];
   /** Asks the page to save today's count as this absolute value. */
   onSetCount: (count: number) => void;
+  /** Asks the page to save exactly these slots; `change` says what the tap did, for the announcement and the undo toast. */
+  onSetSlots: (slots: number[], change: PillChange) => void;
+  /** Says something to the page's live region. */
+  announce: (message: string) => void;
   /** Fill and grow transitions are on: neither calm mode nor reduced motion. */
   animate: boolean;
 }
@@ -69,12 +81,20 @@ export function usePictureText(habit: Habit, count: number, noPortion?: string) 
   return { progress, action, full };
 }
 
-/** The always visible text progress, read out politely when it changes. */
-export function ProgressText({ text, className }: { text: string; className?: string }) {
+/** The always visible text progress, read out politely when it changes unless `live` is off (the page says it instead). */
+export function ProgressText({
+  text,
+  className,
+  live = true,
+}: {
+  text: string;
+  className?: string;
+  live?: boolean;
+}) {
   return (
     <p
-      aria-live="polite"
-      aria-atomic="true"
+      aria-live={live ? 'polite' : undefined}
+      aria-atomic={live ? 'true' : undefined}
       className={cn('text-[0.875rem] font-semibold tabular-nums', className)}
     >
       {text}

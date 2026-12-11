@@ -139,12 +139,14 @@ describe('HabitNewPage', () => {
   });
 
   describe('picture on Today', () => {
-    async function start(name: string) {
+    /** Types the name; with `keepPlain` answers the picture offer with "Keep it plain", which brings up the switch. */
+    async function start(name: string, { keepPlain = true } = {}) {
       const user = userEvent.setup();
       const fetch = mockFetch();
       renderPage();
       (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
       await user.type(await screen.findByLabelText('Name', { exact: true }), name);
+      if (keepPlain) await user.click(screen.getByRole('button', { name: 'Keep it plain' }));
       return { user, fetch };
     }
     const create = (user: ReturnType<typeof userEvent.setup>) =>
@@ -154,12 +156,18 @@ describe('HabitNewPage', () => {
     const bottleSwitch = { name: 'Show as a bottle you fill up' };
 
     it('shows nothing about pictures for a name that matches none', async () => {
-      const { user, fetch } = await start('Journal');
+      const { user, fetch } = await start('Journal', { keepPlain: false });
       expect(screen.queryByRole('switch', { name: pictureSwitch })).toBeNull();
       expect(screen.queryByText('Tap it on Today to check in once.')).toBeNull();
       await create(user);
 
       expect((await fetch.next('POST', '/api/habits')).body).not.toHaveProperty('picture');
+    });
+
+    it('asks with the offer alone, without the switch, until the offer is answered', async () => {
+      await start('Take vitamins', { keepPlain: false });
+      expect(screen.getByRole('button', { name: 'Try the pill box' })).toBeInTheDocument();
+      expect(screen.queryByRole('switch', { name: pictureSwitch })).toBeNull();
     });
 
     it('shows one switch, off, for the matched picture, and drops it for a habit to let go of', async () => {
@@ -169,8 +177,13 @@ describe('HabitNewPage', () => {
       expect(pills).not.toBeChecked();
       expect(pills).toHaveAccessibleDescription('Tap it on Today to check in once.');
 
+      await user.selectOptions(screen.getByLabelText('Times a day'), '2');
+      expect(pills).toHaveAccessibleDescription(
+        'One slot for each of the 2 check-ins a day. Each tap on Today checks in the next slot.',
+      );
       await user.click(pills);
       expect(pills).toBeChecked();
+      expect(pills).toHaveAccessibleDescription('Each tap on Today checks in the next slot.');
       await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
       expect(screen.queryByRole('switch', { name: pictureSwitch })).toBeNull();
       await create(user);
@@ -239,6 +252,7 @@ describe('HabitNewPage', () => {
         picture: 'bottle',
         portionAmount: 300,
         portionUnit: 'ml',
+        pictureOfferAnswered: true,
       });
     });
 
@@ -260,6 +274,7 @@ describe('HabitNewPage', () => {
         name: 'Drink water',
         frequency: 'daily',
         timesPerDay: 1,
+        pictureOfferAnswered: true,
       });
     });
 
@@ -509,7 +524,7 @@ describe('HabitNewPage', () => {
     });
 
     it('offers the bottle for a water habit in English and German and sends the answer with "Try the bottle"', async () => {
-      const { user, fetch } = await start('Wasser trinken');
+      const { user, fetch } = await start('Wasser trinken', { keepPlain: false });
       const offer = { name: 'Want to see this one as a bottle you fill up?' };
       expect(screen.getByRole('group', offer)).toBeInTheDocument();
       await user.clear(screen.getByLabelText('Name', { exact: true }));
@@ -535,7 +550,6 @@ describe('HabitNewPage', () => {
 
     it('creates a plain habit marked answered with "Keep it plain", and leaves an ignored offer unanswered', async () => {
       const { user, fetch } = await start('Drink water');
-      await user.click(screen.getByRole('button', { name: 'Keep it plain' }));
       expect(screen.queryByRole('button', { name: 'Try the bottle' })).toBeNull();
       expect(screen.getByLabelText('Name', { exact: true })).toHaveFocus();
       await create(user);
@@ -545,7 +559,7 @@ describe('HabitNewPage', () => {
     });
 
     it('sends no answer when the offer is ignored', async () => {
-      const { user, fetch } = await start('Read a page');
+      const { user, fetch } = await start('Read a page', { keepPlain: false });
       expect(screen.getByRole('button', { name: 'Try the shelf' })).toBeInTheDocument();
       await create(user);
       expect((await fetch.next('POST', '/api/habits')).body).toEqual({
@@ -558,7 +572,7 @@ describe('HabitNewPage', () => {
 
     it('offers nothing with picture suggestions turned off, and keeps the switch, off', async () => {
       auth.setMe({ ...me, suggestPictures: false });
-      await start('Drink water');
+      await start('Drink water', { keepPlain: false });
       expect(screen.queryByRole('button', { name: 'Try the bottle' })).toBeNull();
       expect(screen.getByRole('switch', bottleSwitch)).not.toBeChecked();
     });
@@ -616,6 +630,28 @@ describe('HabitNewPage', () => {
       await user.click(screen.getByRole('button', { name: 'Create habit' }));
 
       expect((await fetch.next('POST', '/api/habits')).body).not.toHaveProperty('timerMinutes');
+    });
+
+    it('is hidden for a pill box, unless a length is already typed, which stays until it is cleared', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+      await user.type(await screen.findByLabelText('Name', { exact: true }), 'Take vitamins');
+      await user.type(screen.getByLabelText(/^Timer length/), '5');
+      await user.click(screen.getByRole('button', { name: 'Try the pill box' }));
+
+      const length = screen.getByLabelText(/^Timer length/);
+      expect(length).toHaveValue('5');
+      await user.clear(length);
+      expect(length).toBeInTheDocument();
+      await user.tab();
+      expect(screen.queryByLabelText(/^Timer length/)).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Create habit' }));
+
+      const body = (await fetch.next('POST', '/api/habits')).body;
+      expect(body).toMatchObject({ picture: 'pills' });
+      expect(body).not.toHaveProperty('timerMinutes');
     });
   });
 
@@ -763,7 +799,7 @@ describe('HabitNewPage', () => {
     async function pillBox(fetch: FetchMock, time?: string) {
       (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
       await user().type(await screen.findByLabelText('Name', { exact: true }), 'Take vitamins');
-      await user().click(screen.getByRole('switch', { name: 'Show as a pill box' }));
+      await user().click(screen.getByRole('button', { name: 'Try the pill box' }));
       if (time)
         fireEvent.change(screen.getByLabelText('Time for 1st slot'), { target: { value: time } });
     }
@@ -785,6 +821,7 @@ describe('HabitNewPage', () => {
         picture: 'pills',
         pillSlots: [{ name: '', note: '', time: '08:00' }],
         reminderTimes: ['08:00'],
+        pictureOfferAnswered: true,
       });
       expect(subscribe).toHaveBeenCalledTimes(1);
     });

@@ -1,35 +1,55 @@
+using System.Text.Json;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using FluentAssertions;
 
 namespace Ember.Tests;
 
+/// <summary>Core's slot rules against docs/contracts/fixtures/day-slots-v1.json, the cases the no-account client also has to match.</summary>
 public class DaySlotsTests
 {
-    [Theory]
-    [InlineData(0b0100, 2, 4, 0b0101)]
-    [InlineData(0b0100, 1, 4, 0b0100)]
-    [InlineData(0b0101, 1, 4, 0b0001)]
-    [InlineData(0b0111, 0, 4, 0)]
-    [InlineData(0b0010, 4, 4, 0b1111)]
-    [InlineData(0b0010, 9, 4, 0b1111)]
-    public void A_count_change_fills_the_lowest_open_slots_or_takes_back_the_highest_ticked(int mask, int count, int slots, int expected)
-        => DaySlots.Resize(mask, count, slots).Should().Be(expected);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    [Fact]
-    public void A_log_whose_mask_a_version_without_slots_left_behind_reads_as_its_first_slots()
+    private sealed record ResizeCase(string Name, int[] Slots, int Count, int TimesPerDay, int[] Expected);
+
+    private sealed record ReadCase(string Name, int Count, int[]? Slots, int[] Expected);
+
+    private sealed record ValidCase(string Name, int[] Slots, int TimesPerDay, bool Valid);
+
+    private static T[] Cases<T>(string section)
     {
-        DaySlots.MaskOf(new HabitLog { Count = 2, SlotMask = 0b101 }).Should().Be(0b101);
-        DaySlots.MaskOf(new HabitLog { Count = 2, SlotMask = 0 }).Should().Be(0b11, "a count written without a mask");
-        DaySlots.MaskOf(new HabitLog { Count = 1, SlotMask = 0b11 }).Should().Be(0b1, "a count lowered without a mask");
-        DaySlots.MaskOf(null).Should().Be(0);
+        var path = Path.Combine(RepoRoot(), "docs", "contracts", "fixtures", "day-slots-v1.json");
+        var cases = JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty(section).Deserialize<T[]>(Json)!;
+        cases.Should().NotBeEmpty();
+        return cases;
     }
 
-    [Theory]
-    [InlineData(new[] { 0, 2 }, 3, true)]
-    [InlineData(new[] { 3 }, 3, false)]
-    [InlineData(new[] { 1, 1 }, 3, false)]
-    [InlineData(new[] { -1 }, 3, false)]
-    public void Slots_are_distinct_and_inside_the_habits_slots(int[] slots, int timesPerDay, bool valid)
-        => DaySlots.AreValid(slots, timesPerDay).Should().Be(valid);
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(dir!.FullName, "Ember.slnx"))) dir = dir.Parent;
+        return dir.FullName;
+    }
+
+    [Fact]
+    public void A_count_change_fills_the_lowest_open_slots_or_takes_back_the_highest_ticked()
+    {
+        foreach (var c in Cases<ResizeCase>("resizeCases"))
+            DaySlots.Indices(DaySlots.Resize(DaySlots.Mask(c.Slots), c.Count, c.TimesPerDay)).Should().Equal(c.Expected, c.Name);
+    }
+
+    [Fact]
+    public void A_log_whose_slots_a_version_without_slots_left_behind_reads_as_its_first_slots()
+    {
+        foreach (var c in Cases<ReadCase>("readCases"))
+            DaySlots.Of(new HabitLog { Count = c.Count, SlotMask = DaySlots.Mask(c.Slots ?? []) }).Should().Equal(c.Expected, c.Name);
+        DaySlots.Of(null).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Slots_are_distinct_and_inside_the_habits_slots()
+    {
+        foreach (var c in Cases<ValidCase>("validCases"))
+            DaySlots.AreValid(c.Slots, c.TimesPerDay).Should().Be(c.Valid, c.Name);
+    }
 }

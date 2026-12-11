@@ -14,6 +14,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { DayCell } from '@/components/day-cell';
 import { HabitPictureControl } from '@/components/habit-visuals/pictures/habit-picture';
+import type { PillChange } from '@/components/habit-visuals/pictures/shared';
 import { habitCadence } from '@/components/habits/habit-fields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,8 @@ export interface HabitRowProps {
   onUndoOne?: () => void;
   /** Saves today's count from a tap on the habit's picture; without it the row shows no picture. */
   onSetCount?: (count: number) => void;
+  /** Saves exactly the slots a pill box tap leaves ticked; without it the row saves the count they imply. */
+  onSetSlots?: (slots: number[], change: PillChange) => void;
   /** `h4` when the row sits under a routine heading. */
   headingLevel?: 'h2' | 'h3' | 'h4';
   /** The account's `showStreaks`: false leaves the streak chip out. */
@@ -138,8 +141,8 @@ function Progress({
  * the CheckButton (or a static day slot when not checkable), with the {@link TimerControl} and the habit's
  * {@link HabitPictureControl} under them or, from `sm`, between the meta line and the check button. Multi-count habits
  * show "2 of 3 today" and a "take one off" button once started (its slot is kept before that); a rest day and a today
- * the user marked not done say so, and
- * a Not for today row always says why it is there. A note mark ends the meta line when today has a note.
+ * the user marked not done say so, a low day reads "Resting" with a moon until the habit is done, and a Not for today
+ * row always says why it is there. A note mark ends the meta line when today has a note.
  */
 export function HabitRow({
   habit,
@@ -149,6 +152,7 @@ export function HabitRow({
   onRewardEnd,
   onUndoOne,
   onSetCount,
+  onSetSlots,
   headingLevel: Heading = 'h2',
   showStreaks,
   highlight = false,
@@ -206,7 +210,7 @@ export function HabitRow({
     meta = (
       <span className="inline-flex items-start gap-1.5">
         <Moon aria-hidden className="mt-[3px] size-[14px] shrink-0" />
-        {t('today.lowDayRow')}
+        {t(done ? 'today.doneToday' : 'today.lowDayRow')}
       </span>
     );
   } else {
@@ -298,7 +302,15 @@ export function HabitRow({
           <DayCell state={paused ? 'paused' : 'beforestart'} size="slot" />
         )}
         <TimerControl habit={habit} startable={!paused && !notStarted} onAnnounce={onAnnounce} />
-        {onSetCount && <HabitPictureControl habit={habit} busy={busy} onSetCount={onSetCount} />}
+        {onSetCount && (
+          <HabitPictureControl
+            habit={habit}
+            busy={busy}
+            onSetCount={onSetCount}
+            onSetSlots={onSetSlots}
+            onAnnounce={onAnnounce}
+          />
+        )}
       </Card>
     </li>
   );

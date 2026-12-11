@@ -1,12 +1,13 @@
 import type { ComponentType } from 'react';
 import { useReduceMotion } from '@/components/moment/use-reduce-motion';
+import { slotsOf } from '@/lib/day-slots';
 import { clampCount } from '@/lib/habit-visuals/progress';
 import type { Habit, HabitPicture } from '@/lib/models';
 import { cn } from '@/lib/utils';
 import { Bottle } from './bottle';
 import { Kindling } from './kindling';
 import { Pills } from './pills';
-import type { PictureProps } from './shared';
+import type { PictureProps, PillChange } from './shared';
 import { Shelf } from './shelf';
 import { Trail } from './trail';
 
@@ -33,15 +34,24 @@ export function HabitPictureControl({
   habit,
   busy,
   onSetCount,
+  onSetSlots,
+  onAnnounce,
 }: {
   habit: Habit;
   busy: boolean;
   onSetCount: (count: number) => void;
+  /** Saves exactly these slots; without it a slot change saves the count it implies. */
+  onSetSlots?: (slots: number[], change: PillChange) => void;
+  onAnnounce?: (message: string) => void;
 }) {
   const animate = !useReduceMotion();
   const Picture = habit.picture && pictures[habit.picture];
   if (!showsPicture(habit) || !Picture) return null;
   const beside = habit.timerMinutes == null && habit.picture !== 'pills';
+  const count =
+    habit.today.state === 'done'
+      ? habit.timesPerDay
+      : clampCount(habit.today.count, habit.timesPerDay);
   return (
     <div
       data-picture={habit.picture}
@@ -54,13 +64,12 @@ export function HabitPictureControl({
     >
       <Picture
         habit={habit}
-        count={
-          habit.today.state === 'done'
-            ? habit.timesPerDay
-            : clampCount(habit.today.count, habit.timesPerDay)
-        }
+        count={count}
+        slots={slotsOf({ count, slots: habit.today.slots })}
         busy={busy}
         onSetCount={onSetCount}
+        onSetSlots={onSetSlots ?? ((slots) => onSetCount(slots.length))}
+        announce={onAnnounce ?? (() => {})}
         animate={animate}
       />
     </div>
