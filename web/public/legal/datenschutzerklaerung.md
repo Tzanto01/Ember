@@ -78,7 +78,7 @@ Gesundheitsbezogene Daten, siehe Abschnitt 4.
 | Erinnerungen in Discord, die noch Schaltflächen haben: Kanal-ID, Nachrichten-ID und Tag | Damit Ember die Nachricht schließen kann, sobald sie nicht mehr gebraucht wird. Der Eintrag wird gelöscht, wenn die Nachricht geschlossen ist. |
 | Zustellstatus der Erinnerungs-DMs: Zahl der fehlgeschlagenen Zustellungen in Folge, Zeitpunkt der Pause und des Hinweises | Wenn Discord deine Nachrichten mehrmals hintereinander nicht zustellen kann (zum Beispiel weil du DMs von Servermitgliedern ausgeschaltet hast), pausiert Ember die Erinnerungen und sagt dir das einmal. |
 
-Für jeden Habit speichern wir außerdem, welches Bild Heute für ihn zeigt, wofür ein Tippen steht (Menge und Einheit) und ob du das Bild-Angebot schon beantwortet hast. Dein Konto speichert außerdem, ob Ember dir Bilder vorschlagen darf und ob du Mengen metrisch oder imperial siehst. Diese Angaben brauchen keine eigene Einwilligung. Sie gehören zum Habit, den es nur mit deiner Einwilligung gibt, und Ember löscht sie mit ihm, auch nach einem Widerruf (Abschnitt 4).
+Für jeden Habit speichern wir außerdem, welches Bild Heute für ihn zeigt, wofür ein Tippen steht (Menge und Einheit), ob du das Bild-Angebot schon beantwortet hast und ob Ember nach dem Abhaken nach einer Notiz zu ihm fragt. Dein Konto speichert außerdem, ob Ember dir Bilder vorschlagen darf und ob du Mengen metrisch oder imperial siehst. Diese Angaben brauchen keine eigene Einwilligung. Sie gehören zum Habit, den es nur mit deiner Einwilligung gibt, und Ember löscht sie mit ihm, auch nach einem Widerruf (Abschnitt 4).
 
 Ein Pillendosen-Bild gibt jedem Fach einen Namen und eine Notiz, zum Beispiel „Morgens“ und „Vitamin D“. Der Text ist frei und kann etwas über deine Gesundheit verraten, etwa ein Medikament. Ember speichert neuen Fach-Text nur mit deiner Einwilligung (Abschnitt 4).
 
@@ -91,7 +91,7 @@ Gesundheitsbezogene Daten, siehe Abschnitt 4.
 | Daten | Wofür |
 |---|---|
 | Tagesnotiz: Text (höchstens 2000 Zeichen) und/oder Stimmung für einen Tag | Damit du deinen Tag festhalten kannst. Eine Tagesnotiz gehört zum ganzen Tag, nicht zu einem einzelnen Habit. |
-| Habit-Notiz (optional): kurzer Text (höchstens 280 Zeichen) zu einem Habit an einem Tag | Damit du zu einem Habit etwas festhalten kannst. Ember fragt nie von sich aus danach. Nur wenn du „Nach dem Check-in eine Notiz anbieten“ einschaltest, bietet Ember dir nach einem Check-in ein Feld dafür an. Diese Einstellung speichert Ember bei deinem Konto. |
+| Habit-Notiz (optional): kurzer Text (höchstens 280 Zeichen) zu einem Habit an einem Tag | Damit du zu einem Habit etwas festhalten kannst. Ember fragt nie von sich aus danach. Nur wenn du „Nach dem Abhaken eine Notiz anbieten“ einschaltest, bietet Ember dir nach einem Check-in ein Feld dafür an. Diese Einstellung speichert Ember bei deinem Konto. |
 | Eigene Stimmungen: Bezeichnung (höchstens 24 Zeichen), optional ein Emoji, ob sie archiviert ist, und Erstellungszeitpunkt | Damit du eigene Stimmungen auswählen kannst. Archivierte Stimmungen bleiben an den Tagen sichtbar, an denen du sie gesetzt hast. |
 
 Tagesnotizen, Habit-Notizen und Stimmungen liegen **im Klartext** auf dem Server, solange du das private Tagebuch (3.4) nicht einschaltest.
