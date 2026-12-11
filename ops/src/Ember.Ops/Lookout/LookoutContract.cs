@@ -74,7 +74,8 @@ public sealed record BarsWidget : Widget
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Better { get; init; }
 }
 
-public sealed record SeriesRef(string Label);
+/// <param name="Aggregate">v1.2: <c>mean</c> for a level the hub averages over a window; null (<c>sum</c>) totals a count.</param>
+public sealed record SeriesRef(string Label, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Aggregate = null);
 
 public sealed record Bar(string Label, IReadOnlyList<double> Values);
 

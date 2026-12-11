@@ -184,7 +184,7 @@ public sealed class ApiTimingsTests(V2DatabaseFixture fixture) : IAsyncLifetime
         tiles.Select(i => i.Label).Should().Equal("Requests per minute", "p50", "API p95", "5xx rate");
         tiles[3].Value.Should().Be(1d / 32, "the 32 requests of the last 24 hours had one 5xx; 2026-11-12 is older");
         ((StatsWidget)page.Widgets.Single(w => w.Id == "slowest")).Items.Select(i => (i.Label, i.Value)).Should().Equal(
-            ("/api/stats", 490d), ("/api/me", 95d), ("/api/habits", 5d));
+            ("/api/stats", "490 ms"), ("/api/me", "95 ms"), ("/api/habits", "5 ms"));
     }
 
     [Fact]
