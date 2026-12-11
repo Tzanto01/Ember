@@ -1,13 +1,19 @@
 import { isOffday } from '@/lib/calendar';
 import { isPausedOn } from '@/components/history/kept-days';
-import { addDays, daysBetween, isLocalDate, startOfWeek } from '@/lib/local-date';
+import { addDays, daysBetween, isLocalDate } from '@/lib/local-date';
 import type { DayEntry, Habit, LetGoHabit, LocalDateString, SlipDay } from '@/lib/models';
+import {
+  currentPeriod,
+  isEveryWeek,
+  isPeriodic,
+  type Period,
+  periodOf,
+  periodTarget,
+  periodWeeksOf,
+} from '@/lib/periods';
 
 /** The longest export, in days; one `getDays` call serves at most this many. */
 export const maxExportDays = 366;
-
-/** Check-ins per week a weekly habit needs when it has no target (Core `HabitRules.DefaultWeeklyTarget`). */
-const defaultWeeklyTarget = 3;
 
 export interface ExportRange {
   from: LocalDateString;
@@ -116,6 +122,31 @@ export interface WeeklyReport extends ReportBase {
   weeks: WeekRow[];
 }
 
+/** One period of a monthly or every-few-weeks habit, both ends included. */
+export interface PeriodRow {
+  from: LocalDateString;
+  to: LocalDateString;
+  checkIns: number;
+  /**
+   * `met`: it has a check-in, paused days or not. `part`: cut by the range, the habit's start or today. `paused`: a full
+   * period without a check-in that has a paused day. `part` and `paused` stay out of the periods counted.
+   */
+  status: 'met' | 'notMet' | 'part' | 'paused';
+}
+
+/** A habit due once a month (`periodWeeks` null) or once every 2 to 4 weeks (`periodWeeks`): its periods met. */
+export interface PeriodReport extends ReportBase {
+  kind: 'period';
+  frequency: 'monthly' | 'weekly';
+  /** 2 to 4 for a weekly habit, null for a monthly one. */
+  periodWeeks: number | null;
+  /** Full periods counted (see {@link PeriodRow}). */
+  periodsCounted: number;
+  periodsMet: number;
+  checkIns: number;
+  periods: PeriodRow[];
+}
+
 export interface LetGoReport extends ReportBase {
   kind: 'letGo';
   /** Days without a slip, paused days left out. */
@@ -126,7 +157,7 @@ export interface LetGoReport extends ReportBase {
 }
 
 /** One habit's summary. A new habit shape adds a case here and one in the report component. */
-export type HabitReport = DailyReport | WeeklyReport | LetGoReport;
+export type HabitReport = DailyReport | WeeklyReport | PeriodReport | LetGoReport;
 
 export function exportSpan(
   habit: { startDate: LocalDateString },
@@ -210,38 +241,95 @@ function dailyReport(
   return { ...base, counts, rows };
 }
 
+/**
+ * The periods (`periodOn` of a day) overlapping `span`, each with its check-ins inside the span and its status: `part`
+ * when the span cuts it, else `paused` with a paused day, else met when it reaches `target`. With `metOverPause` a met
+ * period stays met with a paused day.
+ */
+function periodRows(
+  days: readonly DayEntry[],
+  span: ExportRange,
+  periodOn: (date: LocalDateString) => Period,
+  target: number,
+  metOverPause: boolean,
+): PeriodRow[] {
+  const byDate = new Map(days.map((day) => [day.date, day]));
+  const rows: PeriodRow[] = [];
+  for (let start = periodOn(span.from).from; start <= span.to;) {
+    const { from, to } = periodOn(start);
+    const dates = datesOf({ from, to }).filter((date) => date >= span.from && date <= span.to);
+    const done = dates.filter((date) => checkedIn(byDate.get(date))).length;
+    const paused = dates.some((date) => byDate.get(date)?.state === 'paused');
+    const met = done >= target;
+    rows.push({
+      from,
+      to,
+      checkIns: done,
+      status:
+        dates.length < rangeDays({ from, to })
+          ? 'part'
+          : met && metOverPause
+            ? 'met'
+            : paused
+              ? 'paused'
+              : met
+                ? 'met'
+                : 'notMet',
+    });
+    start = addDays(to, 1);
+  }
+  return rows;
+}
+
+const counted = (rows: readonly PeriodRow[]) =>
+  rows.filter((row) => row.status === 'met' || row.status === 'notMet');
+
 function weeklyReport(
   habit: Habit,
   days: readonly DayEntry[],
   span: ExportRange | null,
 ): WeeklyReport {
-  const target = habit.weeklyTarget ?? defaultWeeklyTarget;
+  const target = periodTarget(habit);
   const base = { kind: 'weekly', habitId: habit.id, name: habit.name, span, target } as const;
-  const byDate = new Map(days.map((day) => [day.date, day]));
-  const weeks: WeekRow[] = [];
-  if (!span) return { ...base, weeksCounted: 0, weeksMet: 0, checkIns: 0, weeks };
-  let checkIns = 0;
-  for (let monday = startOfWeek(span.from); monday <= span.to; monday = addDays(monday, 7)) {
-    const week = datesOf({ from: monday, to: addDays(monday, 6) }).filter(
-      (date) => date >= span.from && date <= span.to,
-    );
-    const done = week.filter((date) => checkedIn(byDate.get(date))).length;
-    checkIns += done;
-    const full = week.length === 7;
-    const paused = week.some((date) => byDate.get(date)?.state === 'paused');
-    weeks.push({
-      from: monday,
-      checkIns: done,
-      status: !full ? 'part' : paused ? 'paused' : done >= target ? 'met' : 'notMet',
-    });
-  }
-  const counted = weeks.filter((week) => week.status === 'met' || week.status === 'notMet');
+  if (!span) return { ...base, weeksCounted: 0, weeksMet: 0, checkIns: 0, weeks: [] };
+  const rows = periodRows(days, span, (date) => periodOf(habit, date, null), target, false);
   return {
     ...base,
-    weeksCounted: counted.length,
-    weeksMet: counted.filter((week) => week.status === 'met').length,
-    checkIns,
-    weeks,
+    weeksCounted: counted(rows).length,
+    weeksMet: counted(rows).filter((week) => week.status === 'met').length,
+    checkIns: rows.reduce((sum, week) => sum + week.checkIns, 0),
+    weeks: rows.map(({ from, checkIns, status }) => ({ from, checkIns, status })),
+  };
+}
+
+function periodReport(
+  habit: Habit,
+  days: readonly DayEntry[],
+  span: ExportRange | null,
+): PeriodReport {
+  const base = {
+    kind: 'period',
+    habitId: habit.id,
+    name: habit.name,
+    span,
+    frequency: habit.frequency === 'monthly' ? 'monthly' : 'weekly',
+    periodWeeks: periodWeeksOf(habit),
+  } as const;
+  if (!span) return { ...base, periodsCounted: 0, periodsMet: 0, checkIns: 0, periods: [] };
+  const anchor = currentPeriod(habit)?.from ?? null;
+  const periods = periodRows(
+    days,
+    span,
+    (date) => periodOf(habit, date, anchor),
+    periodTarget(habit),
+    true,
+  );
+  return {
+    ...base,
+    periodsCounted: counted(periods).length,
+    periodsMet: counted(periods).filter((period) => period.status === 'met').length,
+    checkIns: periods.reduce((sum, period) => sum + period.checkIns, 0),
+    periods,
   };
 }
 
@@ -272,7 +360,9 @@ function letGoReport(
  * Daily and set-weekday habits: a day is planned when the habit is scheduled and not paused; a day still open (today and
  * yesterday without a check-in) is left out. A check-in always counts as taken, on a low, paused or rest day too, because the
  * day's `state` hides it there (paused wins over low wins over done); a check-in on a paused or rest day adds to
- * `checkedInElsewhere`, never to `done`, `partial` or `planned`. Weekly habits count full Monday to Sunday weeks, without paused ones.
+ * `checkedInElsewhere`, never to `done`, `partial` or `planned`. Weekly habits due every week count full Monday to Sunday weeks,
+ * without paused ones. Monthly and every-few-weeks habits count full periods: met with a check-in on any day, paused or
+ * not; one without a check-in and with a paused day stays out.
  * Let-go habits count days without a slip, paused days neither. Notes, moods, streaks and pill slot names are never read.
  */
 export function buildExport(
@@ -283,8 +373,9 @@ export function buildExport(
   return entries.map((entry) => {
     const span = exportSpan(entry.habit, range, today);
     if ('slips' in entry) return letGoReport(entry.habit, entry.slips, span);
-    return entry.habit.frequency === 'weekly'
-      ? weeklyReport(entry.habit, entry.days, span)
+    if (isEveryWeek(entry.habit)) return weeklyReport(entry.habit, entry.days, span);
+    return isPeriodic(entry.habit.frequency)
+      ? periodReport(entry.habit, entry.days, span)
       : dailyReport(entry.habit, entry.days, span, today);
   });
 }
