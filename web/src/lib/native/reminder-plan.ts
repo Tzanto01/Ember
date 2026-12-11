@@ -59,6 +59,10 @@ export const planDays = 14;
  * reminder day of a monthly habit or of the next block of an every-4-weeks habit. Habits due every week keep {@link planDays}.
  */
 export const periodPlanDays = 35;
+
+/** Whether the habit's next reminder day can lie beyond {@link planDays}: monthly and every-few-weeks habits. */
+const hasLongPeriod = (habit: Pick<Habit, 'frequency' | 'periodWeeks'>): boolean =>
+  isPeriodic(habit.frequency) && !isEveryWeek(habit);
 /** Most notifications kept pending, below Android's limit of 500 alarms per app; the soonest win. */
 export const planCap = 400;
 
@@ -285,7 +289,7 @@ export function planReminders(
     const times = reminderTimesOf(habit);
     if (!times.length || !remindsHere(habit, target)) continue;
     if (overridden.has(habit.id)) continue;
-    const days = isPeriodic(habit.frequency) && !isEveryWeek(habit) ? periodPlanDays : planDays;
+    const days = hasLongPeriod(habit) ? periodPlanDays : planDays;
     for (let offset = 0; offset < days; offset++) {
       const date = addDays(today, offset);
       if (low.has(date) || !scheduledOn(habit, date) || doneToday(habit, date) || periodSettled(habit, date)) continue;
@@ -310,10 +314,11 @@ export function planReminders(
   for (const routine of routines) {
     if (!routine.reminderTime || !remindsHere(routine, target)) continue;
     const members = habits.filter((habit) => routine.habitIds.includes(habit.id));
-    for (let offset = 0; offset < planDays; offset++) {
+    const days = members.some(hasLongPeriod) ? periodPlanDays : planDays;
+    for (let offset = 0; offset < days; offset++) {
       const date = addDays(today, offset);
       const open = pendingMembers(members, date);
-      if (low.has(date) || !open.length) continue;
+      if (low.has(date) || !open.length || (offset >= planDays && !open.some(hasLongPeriod))) continue;
       plan(routine, {
         routineId: routine.id,
         habitIds: open.map(({ id }) => id),

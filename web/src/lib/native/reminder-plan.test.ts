@@ -237,6 +237,23 @@ describe('planReminders', () => {
       expect(planned(monthly, berlinMorning)).toEqual(['2026-12-01']);
     });
 
+    it("plans a routine's reminder on a monthly member's day beyond two weeks, and none on the days in between", () => {
+      const monthly = habit({ id: uid(1), frequency: 'monthly', stats: period('2026-11-01', '2026-11-30', 0) });
+      const routine: Routine = {
+        id: uid(7),
+        name: 'Evening',
+        reminderTime: '18:00',
+        reminderChannels: ['mobile'],
+        habitIds: [uid(1)],
+        reminderExclusions: [],
+        serverReminders: false,
+      };
+
+      const plan = planReminders([monthly], 'Europe/Berlin', berlinMorning, [routine]);
+
+      expect(plan.filter((r) => r.routineId === uid(7)).map((r) => r.date)).toEqual(['2026-12-01']);
+    });
+
     it('settles a reminder in a met period, but not one in the next period', () => {
       const met = habit({ frequency: 'monthly', stats: period('2026-11-01', '2026-11-30', 1) });
 
