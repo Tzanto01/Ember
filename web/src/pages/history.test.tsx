@@ -183,6 +183,88 @@ describe('HistoryPage', () => {
     expect((await f.next('PUT', `/api/habits/${uid(1)}/days/2026-11-03`)).body).toEqual({ count: 3 });
   });
 
+  describe('Not done', () => {
+    const put = `/api/habits/${uid(1)}/days/2026-11-03`;
+    const wrote = () => f.all.some((c) => c.method === 'PUT' && c.url === put);
+
+    async function openPartlyDone(count: number) {
+      const container = renderHistory();
+      await answerHabits(f, [{ ...habit, timesPerDay: 3 }]);
+      await answerMonth(f, 1, '2026-11-01', '2026-11-04', [
+        { date: '2026-11-03', state: 'partial', completed: null, count, skipped: false },
+      ]);
+      await userEvent.click(await waitFor(() => container.querySelector<HTMLButtonElement>('#day-2026-11-03')!));
+      return container.querySelector<HTMLElement>('#day-panel')!;
+    }
+
+    it('asks first on a day with check-ins, and keeping them writes nothing and returns to Not done', async () => {
+      const panel = await openPartlyDone(2);
+      const notDone = within(panel).getByRole('button', { name: 'Not done' });
+
+      await userEvent.click(notDone);
+      const ask = within(panel).getByRole('group', { name: 'Mark this day not done?' });
+      expect(ask).toHaveAccessibleDescription(/2 check-ins/);
+      expect(within(ask).getByRole('button', { name: 'Keep them' })).toHaveFocus();
+
+      await userEvent.keyboard('{Escape}');
+      expect(within(panel).queryByRole('group', { name: 'Mark this day not done?' })).toBeNull();
+      expect(notDone).toHaveFocus();
+      expect(document.querySelector('#day-panel')).not.toBeNull();
+      expect(wrote()).toBe(false);
+    });
+
+    it('marks the day not done once confirmed', async () => {
+      const panel = await openPartlyDone(1);
+
+      await userEvent.click(within(panel).getByRole('button', { name: 'Not done' }));
+      await userEvent.click(within(panel).getByRole('button', { name: 'Mark not done' }));
+
+      expect((await f.next('PUT', put)).body).toEqual({ completed: false });
+      expect(within(panel).getByRole('button', { name: 'Not done' })).toHaveFocus();
+    });
+
+    it('marks a day without check-ins not done right away', async () => {
+      const container = renderHistory();
+      await answerHabits(f, [habit]);
+      await answerMonth(f, 1, '2026-11-01', '2026-11-04');
+      await userEvent.click(await waitFor(() => container.querySelector<HTMLButtonElement>('#day-2026-11-03')!));
+      const panel = container.querySelector<HTMLElement>('#day-panel')!;
+
+      await userEvent.click(within(panel).getByRole('button', { name: 'Not done' }));
+
+      expect(within(panel).queryByRole('group')).toBeNull();
+      expect((await f.next('PUT', put)).body).toEqual({ completed: false });
+    });
+  });
+
+  it("says a today marked not done is marked, presses only the button for the day's state and names the habit", async () => {
+    const container = renderHistory();
+    await answerHabits(f, [habit]);
+    await answerMonth(f, 1, '2026-11-01', '2026-11-04', [
+      { date: '2026-11-03', state: 'done', completed: true, count: 1, skipped: false },
+      { date: '2026-11-04', state: 'pending', completed: false, count: 0, skipped: true },
+    ]);
+    const pressed = (panel: HTMLElement) =>
+      within(panel)
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent);
+
+    await userEvent.click(await waitFor(() => container.querySelector<HTMLButtonElement>('#day-2026-11-04')!));
+    let panel = container.querySelector<HTMLElement>('#day-panel')!;
+    expect(within(panel).getByRole('heading', { level: 3 })).toHaveAccessibleName(/^Walk, .*4/);
+    expect(within(panel).getByText(/^Today, .*marked/)).toBeInTheDocument();
+    expect(within(panel).queryByText(/still open/)).toBeNull();
+    expect(pressed(panel)).toEqual(['Not done']);
+
+    await userEvent.click(container.querySelector<HTMLButtonElement>('#day-2026-11-03')!);
+    panel = container.querySelector<HTMLElement>('#day-panel')!;
+    expect(pressed(panel)).toEqual(['Done']);
+
+    await userEvent.click(container.querySelector<HTMLButtonElement>('#day-2026-11-02')!);
+    panel = container.querySelector<HTMLElement>('#day-panel')!;
+    expect(pressed(panel)).toEqual(['Clear']);
+  });
+
   it('shows the kept days of the last 7 and 30 days for a daily habit, low days included', async () => {
     renderHistory();
     await answerHabits(f, [habit]);

@@ -3,6 +3,7 @@ import { Check, Feather, Pause } from 'lucide-react';
 import { motion } from 'motion/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DayPanelHeading } from '@/components/history/day-panel';
 import { isPausedOn } from '@/components/history/kept-days';
 import { MonthCalendar } from '@/components/history/month-calendar';
 import { DayJournal } from '@/components/journal/day-journal';
@@ -319,9 +320,7 @@ export function LetGoHistory({ habit, picker }: { habit: LetGoHabit; picker: Rea
             }}
           >
             <div className="flex flex-col gap-1">
-              <h3 id="day-panel-heading" ref={heading} tabIndex={-1} className="text-[1.125rem] focus:outline-none">
-                {formatDate(openDay.date, longDate)}
-              </h3>
+              <DayPanelHeading ref={heading} habitName={habit.name} date={openDay.date} />
               <p className="text-muted-foreground">{openWords.charAt(0).toUpperCase() + openWords.slice(1)}</p>
             </div>
             <div className="flex flex-wrap gap-2">

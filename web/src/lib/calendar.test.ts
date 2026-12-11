@@ -103,8 +103,28 @@ describe('month paging', () => {
   });
 });
 
+describe('buildMonth with a day marked not done', () => {
+  const cells = buildMonth(
+    month,
+    [
+      { date: '2026-11-09', state: 'done', completed: true, count: 1, skipped: false },
+      { date: today, state: 'pending', completed: false, count: 0, skipped: true },
+    ],
+    [],
+    startDate,
+    today,
+  ).flat();
+  const cell = (date: string) => cells.find((c) => c.date === date) as CalendarDay;
+
+  it("carries the log's completed and skipped flags, and none for a day without a log", () => {
+    expect(cell(today)).toMatchObject({ state: 'pending', completed: false, skipped: true });
+    expect(cell('2026-11-09')).toMatchObject({ completed: true, skipped: false });
+    expect(cell('2026-11-08')).toMatchObject({ completed: null, skipped: false });
+  });
+});
+
 describe('dayLabel', () => {
-  const day = (state: DayState | null, isToday = false): CalendarDay => ({
+  const day = (state: DayState | null, isToday = false, skipped = false): CalendarDay => ({
     date: today,
     state,
     editable: true,
@@ -112,6 +132,8 @@ describe('dayLabel', () => {
     isToday,
     lowDay: false,
     count: 0,
+    completed: null,
+    skipped,
   });
   const states: DayState[] = ['beforestart', 'done', 'notdone', 'pending', 'lowday', 'paused', 'offday', 'partial'];
 
@@ -132,6 +154,13 @@ describe('dayLabel', () => {
   it('prefixes today for a checked-in day', () => {
     expect(dayLabel(day('done', true))).toContain(dayLabel(day('done')));
     expect(dayLabel(day('done', true))).not.toBe(dayLabel(day('done')));
+  });
+
+  it('says a marked today is not done rather than still open, and a marked past day the same way', () => {
+    expect(dayLabel(day('pending', true, true))).not.toBe(dayLabel(day('pending', true)));
+    expect(dayLabel(day('pending', true, true))).toBe(dayLabel(day('notdone', true, true)));
+    expect(dayLabel(day('notdone', false, true))).not.toBe(dayLabel(day('notdone')));
+    expect(dayLabel(day('notdone', false, true)).toLowerCase()).not.toContain('miss');
   });
 });
 
@@ -158,9 +187,16 @@ describe('dayLabel with a several-times-a-day habit', () => {
     isToday: true,
     lowDay: false,
     count: 1,
+    completed: null,
+    skipped: false,
   };
 
   it('reads the count, and puts today in front of it', () => {
     expect(dayLabel(partial, 3)).toBe('today, 1 of 3 done');
+  });
+
+  it('keeps the count of a partly done day that was then marked not done', () => {
+    expect(dayLabel({ ...partial, skipped: true }, 3)).toContain('1 of 3 done');
+    expect(dayLabel({ ...partial, skipped: true }, 3)).not.toBe(dayLabel(partial, 3));
   });
 });

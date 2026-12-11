@@ -126,7 +126,8 @@ function Progress({
  * One Today habit card in two rows: the name with the Edit icon link and menu across the top, then the meta line beside
  * the CheckButton (or a static day slot when not checkable), with the {@link TimerControl} and the habit's
  * {@link HabitPictureControl} under them or, from `sm`, between the meta line and the check button. Multi-count habits
- * show "2 of 3 today" and a "take one off" button once started (its slot is kept before that); a rest day says so, and
+ * show "2 of 3 today" and a "take one off" button once started (its slot is kept before that); a rest day and a today
+ * the user marked not done say so, and
  * a Not for today row always says why it is there. A note mark ends the meta line when today has a note.
  */
 export function HabitRow({
@@ -202,6 +203,8 @@ export function HabitRow({
       <>
         {done ? (
           <span>{t('today.doneToday')}</span>
+        ) : habit.today.skipped ? (
+          <span>{t('today.markedNotDone')}</span>
         ) : (
           multi &&
           count > 0 && (

@@ -14,6 +14,10 @@ export interface CalendarDay {
   lowDay: boolean;
   /** Check-ins that day (0 when nothing is recorded). */
   count: number;
+  /** The day's log: true done, false explicitly not done, null for no log or a partly done day. */
+  completed: boolean | null;
+  /** True when the user marked the day not done (Not done, or a Discord skip that kept a partial count). */
+  skipped: boolean;
 }
 
 /** Words for a day state, used in accessible names and the legend. Never "missed". */
@@ -35,10 +39,21 @@ export function stateWords(state: DayState, count = 0, timesPerDay = 1): string 
     : dayStateWords[state];
 }
 
-/** Accessible state text for a cell, for example "today, done", "2 of 3 done" or "not yet". */
+/**
+ * {@link stateWords} for one habit's day, saying so when the user marked it not done: a marked today is still `pending`
+ * on the server, and a Discord skip keeps a partial count.
+ */
+export function dayWords(day: Pick<DayEntry, 'state' | 'count' | 'skipped'>, timesPerDay = 1): string {
+  const words = stateWords(day.state, day.count, timesPerDay);
+  if (!day.skipped) return words;
+  if (day.state === 'pending' || day.state === 'notdone') return t('calendar.marked');
+  return day.state === 'partial' ? t('calendar.partialMarked', { words }) : words;
+}
+
+/** State text for the open day, for example "today, done", "2 of 3 done", "not done, you marked this" or "not yet". */
 export function dayLabel(day: CalendarDay, timesPerDay = 1): string {
   if (day.state === null) return t('calendar.notYet');
-  const words = stateWords(day.state, day.count, timesPerDay);
+  const words = dayWords({ state: day.state, count: day.count, skipped: day.skipped }, timesPerDay);
   return day.isToday ? t('calendar.today', { words }) : words;
 }
 
@@ -112,6 +127,8 @@ export function buildMonth(
         isToday: date === localToday,
         lowDay: low.has(date),
         count: entry?.count ?? 0,
+        completed: entry?.completed ?? null,
+        skipped: entry?.skipped === true,
       };
     }),
   );

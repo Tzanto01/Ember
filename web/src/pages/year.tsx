@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Notice } from '@/components/ui/notice';
 import { NativeSelect } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/spinner';
 import {
   daysFromEntries,
   daysFromStats,
@@ -24,6 +25,7 @@ import {
   yearStart,
 } from '@/components/year/year-data';
 import { YearHeatmap, YearLegend } from '@/components/year/year-heatmap';
+import { dayWords } from '@/lib/calendar';
 import { formatDate } from '@/lib/local-date';
 import { buildHabits, type DayEntry, type DayStat, type Habit, type LocalDateString } from '@/lib/models';
 import { journalKey, yearKey } from '@/lib/query-keys';
@@ -91,6 +93,16 @@ export default function YearPage() {
 
   const [selected, setSelected] = useState<LocalDateString | null>(null);
   const [cursor, setCursor] = useState<LocalDateString | null>(null);
+
+  const startedOnSelected = selected ? (habits ?? []).filter((h) => h.startDate <= selected) : [];
+  const dayHabitsQuery = useQuery({
+    queryKey: [...yearKey, 'day', selected, startedOnSelected.map((h) => h.id)],
+    queryFn: () =>
+      Promise.all(
+        startedOnSelected.map(async (h) => ({ habit: h, entry: (await api.getDays(h.id, selected!, selected!))[0] ?? null })),
+      ),
+    enabled: !habit && !!selected && startedOnSelected.length > 0,
+  });
 
   function closeDay() {
     const date = selected;
@@ -217,18 +229,29 @@ export default function YearPage() {
               <Card
                 id={detailId}
                 role="region"
-                aria-label={formatDate(selected, longDate)}
+                aria-labelledby={`${detailId}-heading`}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') closeDay();
                 }}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-[1.375rem]">{formatDate(selected, longDate)}</h2>
+                  <h2 id={`${detailId}-heading`}>
+                    {habit && (
+                      <>
+                        <span className="block text-[0.875rem] font-medium text-muted-foreground [overflow-wrap:anywhere]">
+                          {habit.name}
+                          <span className="sr-only">,</span>
+                        </span>{' '}
+                      </>
+                    )}
+                    <span className="block text-[1.375rem]">{formatDate(selected, longDate)}</span>
+                  </h2>
                   <Button variant="ghost" size="icon" aria-label={t('year.closeDay')} onClick={closeDay}>
                     <X aria-hidden />
                   </Button>
                 </div>
                 <p>{t('year.dayWords', { words: capitalize(openDay?.words ?? t('year.nothingRecorded')) })}</p>
+                {!habit && <DayHabits query={dayHabitsQuery} />}
                 {showMoods && openDay?.mood && (
                   <p className="flex items-center gap-2">
                     <span className="text-muted-foreground">{t('year.mood')}</span>
@@ -253,6 +276,41 @@ export default function YearPage() {
       <HistoryViewSwitch view="year" />
       {content}
     </div>
+  );
+}
+
+/** The open day's habits, each with its own state, under the all-habits summary. */
+function DayHabits({ query }: { query: UseQueryResult<{ habit: Habit; entry: DayEntry | null }[]> }) {
+  const { t } = useTranslation();
+  if (query.isError && !query.isFetching) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+        <p>{t('year.dayHabitsError')}</p>
+        <Button variant="secondary" onClick={() => void query.refetch()}>
+          {t('history.tryAgain')}
+        </Button>
+      </div>
+    );
+  }
+  if (!query.data) {
+    return query.isFetching ? (
+      <p role="status" className="flex items-center gap-2 text-muted-foreground">
+        <Spinner />
+        {t('year.dayHabitsLoading')}
+      </p>
+    ) : null;
+  }
+  return (
+    <ul aria-label={t('year.dayHabits')} className="flex flex-col gap-1">
+      {query.data.map(({ habit, entry }) => (
+        <li key={habit.id} className="[overflow-wrap:anywhere]">
+          {t('year.dayHabit', {
+            name: habit.name,
+            words: entry ? dayWords(entry, habit.timesPerDay) : t('year.nothingRecorded'),
+          })}
+        </li>
+      ))}
+    </ul>
   );
 }
 

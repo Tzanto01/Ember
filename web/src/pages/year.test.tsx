@@ -62,6 +62,29 @@ describe('YearPage', { timeout: 15_000 }, () => {
     expect(document.body).not.toHaveTextContent(/missed/i);
   });
 
+  it('lists each habit started by the open day with its own state, across all habits', async () => {
+    const user = userEvent.setup();
+    renderWithJournal(<YearPage />, fakeJournal());
+    const read = { ...habit, id: uid(2), name: 'Read' };
+    const later = { ...habit, id: uid(3), name: 'Stretch', startDate: '2026-11-04' };
+    await answerStats(f, [stat('2026-11-03', true, 1, 2)], [habit, read, later]);
+
+    await user.click(await dayButton('you showed up, 1 of 2 done'));
+    (await f.next('GET', `/api/habits/${uid(1)}/days?from=2026-11-03&to=2026-11-03`)).respond(200, [
+      { date: '2026-11-03', state: 'done', completed: true, count: 1, skipped: false },
+    ]);
+    (await f.next('GET', `/api/habits/${uid(2)}/days?from=2026-11-03&to=2026-11-03`)).respond(200, [
+      { date: '2026-11-03', state: 'notdone', completed: null, count: 0, skipped: false },
+    ]);
+
+    const list = await screen.findByRole('list', { name: 'Your habits that day' });
+    const items = within(list).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatch(/^Walk: done/);
+    expect(items[1]).toMatch(/^Read: /);
+    expect(f.all.some((c) => c.url.startsWith(`/api/habits/${uid(3)}/days`))).toBe(false);
+  });
+
   it("shows the day's mood while the journal is readable", async () => {
     const user = userEvent.setup();
     renderWithJournal(
@@ -98,7 +121,9 @@ describe('YearPage', { timeout: 15_000 }, () => {
       { date: '2026-11-04', state: 'pending', completed: null, count: 0 },
     ]);
 
-    expect(await dayButton('done')).toBeInTheDocument();
+    await user.click(await dayButton('done'));
+    expect(screen.getByRole('region', { name: /^Read, / })).toBeInTheDocument();
+    expect(f.all.some((c) => c.url.includes('from=2026-11-03&to=2026-11-03'))).toBe(false);
     await waitFor(() => expect(screen.getByText('You showed up 1 of the last 30 days.')).toBeInTheDocument());
     expect(document.querySelector('button[data-date="2026-09-30"]')).toBeNull();
     expect(document.querySelector('button[data-date="2026-10-01"]')).not.toBeNull();

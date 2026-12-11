@@ -112,6 +112,14 @@ describe('HabitRow meta line', () => {
     expect(row).not.toHaveTextContent('Checking in is still welcome');
     expect(checkButton()).not.toBeNull();
   });
+
+  it('says today was marked not done, keeps the check-in open and leaves a plain open day unmarked', () => {
+    const marked = show({ today: { ...habit.today, completed: false, skipped: true } });
+
+    expect(marked).toHaveTextContent(/marked/);
+    expect(checkButton()).not.toBeNull();
+    expect(show({})).not.toHaveTextContent(/marked/);
+  });
 });
 
 describe('HabitRow picture', () => {

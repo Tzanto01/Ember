@@ -347,6 +347,7 @@ export default function HistoryPage() {
           {openDay ? (
             <DayPanel
               day={openDay}
+              habitName={selected.name}
               busy={busy}
               problem={dayProblem}
               onEdit={editDay}
