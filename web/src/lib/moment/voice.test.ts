@@ -40,6 +40,9 @@ describe('offlineVoice', () => {
     ];
 
     expect(offlineVoice(voices, 'en', [])).toBe(1);
+    expect(
+      offlineVoice([voice('eSpeak', 'en-GB'), voice('Natural', 'en-US')], 'en', ['en-GB']),
+    ).toBe(1);
   });
 
   it('matches underscore tags such as the ones some Android voices report', () => {

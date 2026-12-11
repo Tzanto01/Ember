@@ -74,11 +74,12 @@ public class DataDocumentTests
         var rows = GoldenFile.ParseCsv(DocumentCsv.Build(document));
         var header = rows[0];
 
-        header.Should().Contain(["habit_name", "routine_name", "created_at_utc", "next_reminder_utc"])
-            .And.NotContain(["habit_id", "routine_id", "created_at"]);
+        header.Should().Contain(["habit_id", "habit_name", "routine_id", "routine_name", "created_at_utc", "next_reminder_utc"])
+            .And.NotContain("created_at");
         var habitName = Array.IndexOf(header, "habit_name");
         var referencing = rows.Skip(1).Where(r => r[0] is "log" or "slip" or "made_it" or "habit_note").ToList();
-        referencing.Should().NotBeEmpty().And.OnlyContain(r => document.Habits.Any(h => h.Name == r[habitName]));
+        var habitId = Array.IndexOf(header, "habit_id");
+        referencing.Should().NotBeEmpty().And.OnlyContain(r => document.Habits.Any(h => h.Id.ToString() == r[habitId] && h.Name == r[habitName]));
         rows.Skip(1).Single(r => r[0] == "settings")[Array.IndexOf(header, "today_order")]
             .Should().Be($"{document.Routines.Single(r => r.Id == TestIds.Routine(7)).Name};{document.Habits.Single(h => h.Id == TestIds.Habit(10)).Name}");
 

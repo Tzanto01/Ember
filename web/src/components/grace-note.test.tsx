@@ -11,9 +11,7 @@ describe('GraceNote', () => {
     auth.me.set({ ...me, graceDaysPerWeek: 1 });
     render(<GraceNote />);
     expect(
-      screen.getByText(
-        "Grace day: 1 day a week without a check-in won't break a streak. You can change this in Settings.",
-      ),
+      screen.getByText("Grace day: 1 day a week without a check-in won't break a streak."),
     ).toBeInTheDocument();
 
     act(() => auth.me.set({ ...me, graceDaysPerWeek: 2 }));

@@ -58,7 +58,7 @@ export function offlineVoice(
       (wanted && voice.lang.toLowerCase().replace('_', '-') === wanted ? 8 : 0) +
       (betterVoice.test(voice.name) ? 4 : 0) +
       (voice.default ? 2 : 0) -
-      (poorVoice.test(voice.name) ? 4 : 0);
+      (poorVoice.test(voice.name) ? 20 : 0);
     if (score > bestScore) {
       best = index;
       bestScore = score;

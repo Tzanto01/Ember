@@ -24,9 +24,8 @@ export function CrisisLines() {
   const { t } = useTranslation();
   const selectId = useId();
   const accountZone = useStore(auth.me)?.timezone;
-  const [region, setRegion] = useState<CrisisRegion>(
-    () => sessionRegion ?? detectRegion(accountZone),
-  );
+  const [picked, setPicked] = useState<CrisisRegion | null>(sessionRegion);
+  const region = picked ?? detectRegion(accountZone);
   const [announce, setAnnounce] = useState('');
   const lines = linesForRegion(region);
 
@@ -40,7 +39,7 @@ export function CrisisLines() {
           onChange={(event) => {
             const next = event.target.value as CrisisRegion;
             sessionRegion = next;
-            setRegion(next);
+            setPicked(next);
             const place = CRISIS_REGIONS.find((option) => option.region === next)?.label;
             if (place) setAnnounce(momentCopy.showingLines(place));
           }}

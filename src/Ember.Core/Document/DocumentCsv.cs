@@ -12,7 +12,8 @@ namespace Ember.Core.Document;
 /// Columns are the records' properties as snake_case paths (a nested record's properties prefixed with its name, as in
 /// <c>encrypted_iv</c>), in the order the record types first name them; a column that doesn't apply to a record type is empty.
 /// A timestamp's column ends in <c>_utc</c> (<c>created_at_utc</c>); its values are <c>yyyy-MM-ddTHH:mm:ssZ</c>. A reference to a habit or
-/// routine is its name in <c>habit_name</c> or <c>routine_name</c>, and the Today order lists names too. Lists of values are joined with
+/// routine keeps its id column (names can repeat) and adds the name in <c>habit_name</c> or <c>routine_name</c> right after it; the Today
+/// order lists names. Lists of values are joined with
 /// <c>;</c>, other lists are one JSON array (empty when the list is) and every other value is written as in the document's JSON.
 /// Rows end in CRLF. <see cref="Bytes"/> adds a UTF-8 byte order mark, so spreadsheets read umlauts and emoji right.
 /// </summary>
@@ -123,6 +124,7 @@ public static class DocumentCsv
             {
                 var lookup = property.Name == "habitId" ? names.Habits : names.Routines;
                 var name = item is Guid id && lookup.TryGetValue(id, out var found) ? found : Value(item);
+                cells.Add((column, Value(item)));
                 cells.Add((column[..^"_id".Length] + "_name", name));
             }
             else if (IsValue(property.PropertyType))

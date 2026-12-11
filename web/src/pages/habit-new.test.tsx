@@ -1212,7 +1212,7 @@ describe('HabitNewPage', () => {
       '/settings#discord',
     );
     expect(
-      screen.getByText('Once a reminder place is on: Ember sends a gentle nudge at this time.'),
+      screen.getByText('Once a reminder channel is on: Ember sends a gentle nudge at this time.'),
     ).toBeInTheDocument();
   });
 
