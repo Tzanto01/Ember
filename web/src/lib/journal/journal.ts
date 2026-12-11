@@ -337,7 +337,8 @@ export class JournalService implements JournalApi {
    */
   async sealNewHabit(body: NewHabit): Promise<NewHabit> {
     if (!body.pillSlots || !holdsSlotText(body.pillSlots)) return body;
-    const key = this.sealingKey(this.requireMe());
+    const me = this.session.me.get();
+    const key = me && this.sealingKey(me);
     if (!key) return body;
     return { ...body, pillSlots: blankSlotText(body.pillSlots), pillSlotText: await encryptPillSlots(key, slotTexts(body.pillSlots)) };
   }
@@ -348,9 +349,9 @@ export class JournalService implements JournalApi {
    * Bodies that carry their own `pillSlotText`, and everything while turning off, pass through.
    */
   async sealHabitPatch(patch: HabitPatch): Promise<HabitPatch> {
-    const me = this.requireMe();
-    if (!patch.pillSlots || patch.pillSlotText !== undefined || !me.journal.encrypted || me.journal.turningOff) return patch;
-    if (!holdsSlotText(patch.pillSlots)) return patch;
+    if (!patch.pillSlots || patch.pillSlotText !== undefined || !holdsSlotText(patch.pillSlots)) return patch;
+    const journal = this.session.me.get()?.journal;
+    if (!journal?.encrypted || journal.turningOff) return patch;
     const key = this.requireKey();
     return { ...patch, pillSlots: blankSlotText(patch.pillSlots), pillSlotText: await encryptPillSlots(key, slotTexts(patch.pillSlots)) };
   }

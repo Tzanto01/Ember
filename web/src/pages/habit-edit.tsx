@@ -92,7 +92,7 @@ export default function HabitEditPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,40rem)_18rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           <DetailsSection
-            key={`${habit.id}:${habit.pillSlots.some((slot) => slot.name || slot.note)}`}
+            key={`${habit.id}:${!!habit.pillSlotText && habit.pillSlots.some((slot) => slot.name || slot.note)}`}
             habit={habit}
             onChange={onChange}
             routine={routine}

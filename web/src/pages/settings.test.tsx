@@ -129,7 +129,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
 
   it.each([
     ['/settings/habits#timezone', '/settings/language#timezone', 'Timezone'],
-    ['/settings/privacy#journal', '/settings/journal#journal', 'Private journal'],
+    ['/settings/privacy#journal', '/settings/journal#journal', 'Private mode'],
     ['/settings/habits#moods', '/settings/journal#moods', 'Moods'],
   ])('opens the group that now holds the card of an older link %s', async (url, target, card) => {
     const { router } = await openSettings(url);
@@ -272,7 +272,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     ['/settings/privacy', 'Consent, download, delete'],
     ['/settings/reminders', 'Where and when Ember nudges you'],
     ['/settings/habits', 'Streaks, grace days, notes, pictures, routines'],
-    ['/settings/journal', 'Private journal, moods, what helps you'],
+    ['/settings/journal', 'Private mode, moods, what helps you'],
     ['/settings/appearance', 'Light or dark, theme, calm mode'],
     ['/settings/people', 'Share your fire with people you choose'],
     ['/settings/support', "Send feedback, what's new, app version"],
@@ -486,7 +486,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     expect(notice).toBeInTheDocument();
   });
 
-  it('without an account, shows the device card first and no sign-out, Discord, two-step or private journal', async () => {
+  it('without an account, shows the device card first and no sign-out, Discord, two-step or Private mode', async () => {
     localMode.mode.set('local');
     const { router } = await openSettings('/settings/account');
 
@@ -500,7 +500,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
 
     await act(() => router.navigate('/settings/privacy'));
     expect(screen.getByRole('button', { name: 'Delete everything on this device' })).toBeInTheDocument();
-    for (const name of ['Discord', 'Two-step sign-in', 'Private journal', 'Privacy', 'Your data', 'Delete your account']) {
+    for (const name of ['Discord', 'Two-step sign-in', 'Private mode', 'Privacy', 'Your data', 'Delete your account']) {
       expect(screen.queryByRole('heading', { name })).toBeNull();
     }
     expect(screen.queryByRole('button', { name: 'Delete my account' })).toBeNull();
