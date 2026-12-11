@@ -146,24 +146,54 @@ test('a habit note is written from the row menu, read again in the sheet and in 
   await expect(card.getByRole('button', { name: 'Edit note' })).toBeVisible();
 });
 
-test('"Don\'t ask again" on the note offer turns the Settings switch off for the account', async ({ page }) => {
+async function setNoteOffers(page: Page, on: boolean): Promise<void> {
+  await page.goto('/settings/habits');
+  const offers = page.getByRole('switch', { name: 'Offer a note after check-in' });
+  if ((await offers.getAttribute('aria-checked')) !== String(on)) {
+    await offers.click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+  }
+  await expect(offers).toHaveAttribute('aria-checked', String(on));
+  await page.goto('/today');
+}
+
+/** Checks the habit in again from scratch and waits until Today has handled the answer. */
+async function checkInAgain(page: Page, name: string): Promise<void> {
+  const button = page.getByRole('button', { name: `Check in ${name} for today` });
+  if ((await button.getAttribute('aria-pressed')) === 'true') {
+    await button.click();
+    await expect(page.getByText(`${name}: check-in cleared.`)).toBeAttached();
+  }
+  await button.click();
+  await expect(page.getByText(`${name}: checked in for today.`)).toBeAttached();
+}
+
+test('"Not for this habit" stops the note offer for that habit only, and the Settings switch stops it for all', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
+  // Without the reward animation the offer opens together with the check-in announcement, so no dialog then means none.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await createWebUser(page);
   await createHabit(page, 'Stretch');
-  await page.goto('/settings/habits');
-  const offer = page.getByRole('switch', { name: 'Offer a note after check-in' });
-  await offer.click();
-  await expect(page.getByText('Saved.')).toBeVisible();
-  await page.goto('/today');
+  await createHabit(page, 'Walk');
+  await setNoteOffers(page, true);
 
-  await page.getByRole('button', { name: 'Check in Stretch for today' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Stretch' });
-  await sheet.getByRole('button', { name: "Don't ask again" }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('status').filter({ hasText: 'Okay, no more note offers.' })).toBeVisible();
+  await checkInAgain(page, 'Stretch');
+  const stretchSheet = page.getByRole('dialog', { name: 'Stretch' });
+  await stretchSheet.getByRole('button', { name: 'Not for this habit' }).click();
+  await expect(stretchSheet).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Okay, no more note offers for “Stretch”.' })).toBeVisible();
 
-  await page.goto('/settings/habits');
-  await expect(page.getByRole('switch', { name: 'Offer a note after check-in' })).not.toBeChecked();
+  await page.reload();
+  await checkInAgain(page, 'Stretch');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await checkInAgain(page, 'Walk');
+  const walkSheet = page.getByRole('dialog', { name: 'Walk' });
+  await walkSheet.getByRole('button', { name: 'Not now' }).click();
+  await expect(walkSheet).toHaveCount(0);
+
+  await setNoteOffers(page, false);
+  await checkInAgain(page, 'Walk');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('with the private journal on, a habit note is stored encrypted with no plaintext', async ({ page }) => {
