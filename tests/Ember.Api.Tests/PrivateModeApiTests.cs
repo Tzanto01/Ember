@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using Ember.Core.Document;
 using Ember.Core.Models;
+using Ember.Core.Rules;
+using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
@@ -145,6 +147,45 @@ public class PrivateModeApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         var stored = await Host.Db(db => db.Habits.AsNoTracking().SingleAsync(h => h.Id == id));
         stored.PillSlotsCipherText.Should().Be(B64(40));
         stored.PillSlots.Should().Equal(new PillSlot("", "", new TimeOnly(7, 0)), new PillSlot("", "", new TimeOnly(21, 0)));
+    }
+
+    [DockerFact]
+    public async Task A_plaintext_edit_that_was_checked_before_a_seal_is_a_conflict_and_leaves_the_blob_and_blank_slots_alone()
+    {
+        var user = await Host.SignedInAsync();
+        const string repeated = """[{ "name": "Pill", "note": "Pill", "time": "08:00" }, { "name": "Pill", "time": "20:00" }]""";
+        var (id, url) = await CreatePillsAsync(user, repeated);
+        var userId = await user.IdAsync();
+        await TurnOnAsync(user);
+
+        var result = await Host.Service(async habits =>
+        {
+            await (await Seal(user, url, """[{ "name": "Pill", "note": "Pill" }, { "name": "Pill" }]""")).Expect(HttpStatusCode.OK);
+            return (await habits.EditHabitAsync(userId, id, null, null, false, pillSlots:
+                [new PillSlot("Pill", "Pill", new TimeOnly(8, 0)), new PillSlot("Pill", "", new TimeOnly(20, 0))], pillSlotTimesSent: true)).Result;
+        });
+
+        result.Should().Be(HabitWriteResult.SlotTextChanged);
+        var stored = await Host.Db(db => db.Habits.AsNoTracking().SingleAsync(h => h.Id == id));
+        stored.PillSlotsCipherText.Should().Be(B64(40));
+        stored.PillSlots.Should().Equal(new PillSlot("", "", new TimeOnly(8, 0)), new PillSlot("", "", new TimeOnly(20, 0)));
+        await (await user.Patch(url, Body("""{ "pillSlots": [{ "name": "Pill", "note": "Pill", "time": "08:00" }, { "name": "Pill", "time": "20:00" }] }""")))
+            .ExpectProblem(HttpStatusCode.BadRequest, "validation");
+    }
+
+    [DockerFact]
+    public async Task A_sealed_write_is_a_conflict_when_the_key_is_gone_by_the_time_the_habit_is_written()
+    {
+        var user = await Host.SignedInAsync();
+        var userId = await user.IdAsync();
+        var cipher = new JournalCipher(1, B64(12), B64(40));
+
+        var created = await Host.Service(habits => habits.AddHabitAsync(userId,
+            new HabitDefinition("Vitamins", Picture: HabitPicture.Pills, PillSlots: [new PillSlot("", "", new TimeOnly(8, 0))]),
+            null, false, true, cipher));
+
+        created.Result.Should().Be(HabitWriteResult.SlotTextChanged);
+        (await Host.Db(db => db.Habits.CountAsync())).Should().Be(0);
     }
 
     [DockerFact]
