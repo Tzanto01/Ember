@@ -1026,6 +1026,29 @@ describe('JournalService', () => {
       expect(server.habits[0]).toMatchObject({ pillSlotText: null, pillSlots: timeless.pillSlots });
     });
 
+    it('keeps text on slots past the check-ins a day, as plain slots do, through a read and turning off', async () => {
+      const past: Habit = {
+        ...pillHabit,
+        timesPerDay: 2,
+        reminderTimes: [],
+        pillSlots: [
+          { name: 'Iron', note: '', time: null },
+          { name: 'Zinc', note: '', time: null },
+          { name: 'Spare', note: 'Kept', time: null },
+        ],
+      };
+      server.habits = [past];
+      const first = await device();
+      await first.journal.enable(passphrase, true, loginPassword);
+
+      const { api, journal } = await device();
+      await journal.restore();
+      expect((await api.listHabits())[0]!.pillSlots).toEqual(past.pillSlots);
+
+      await journal.disable(loginPassword);
+      expect(server.habits[0]).toMatchObject({ pillSlotText: null, pillSlots: past.pillSlots });
+    });
+
     it('lists the slot text in the decrypted export', async () => {
       server.habits = [pillHabit, { ...habit, id: uid(2), name: 'Plain' }];
       const { journal } = await device();

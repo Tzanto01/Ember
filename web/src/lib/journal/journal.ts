@@ -133,11 +133,11 @@ const blankSlotText = <T extends SlotLike>(slots: readonly T[]): T[] => slots.ma
 
 /**
  * `slots` with the sealed `texts` put back, entry i on slot i; a slot without an entry reads as empty. The server drops
- * trailing slots that hold neither text nor a time, so entries past the stored slots, up to `count` (the habit's check-ins a
- * day), come back as slots without a time.
+ * trailing slots that hold neither text nor a time, so entries past the stored slots come back as slots without a time,
+ * as plaintext slots past the check-ins a day do.
  */
-function withSlotText<T extends SlotLike>(slots: readonly T[], texts: readonly PillSlotText[], count: number): T[] {
-  const length = Math.max(slots.length, Math.min(texts.length, count));
+function withSlotText<T extends SlotLike>(slots: readonly T[], texts: readonly PillSlotText[]): T[] {
+  const length = Math.max(slots.length, texts.length);
   return Array.from({ length }, (_, i) => ({
     ...(slots[i] ?? { time: null }),
     name: texts[i]?.name ?? '',
@@ -325,7 +325,7 @@ export class JournalService implements JournalApi {
     try {
       const texts = await decryptPillSlots(key, blob);
       if (this.key !== key) return habit;
-      return { ...habit, pillSlots: withSlotText(habit.pillSlots, texts, habit.timesPerDay) };
+      return { ...habit, pillSlots: withSlotText(habit.pillSlots, texts) };
     } catch {
       return habit;
     }
@@ -740,7 +740,7 @@ export class JournalService implements JournalApi {
       if (!habit.pillSlotText || this.key !== key) continue;
       const texts = await decryptPillSlots(key, habit.pillSlotText);
       await this.api.updateHabit(habit.id, {
-        pillSlots: withSlotText(habit.pillSlots, texts, habit.timesPerDay),
+        pillSlots: withSlotText(habit.pillSlots, texts),
         pillSlotText: null,
       });
     }

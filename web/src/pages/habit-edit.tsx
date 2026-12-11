@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
@@ -13,6 +13,7 @@ import {
   PauseSection,
 } from '@/components/habits/habit-edit-sections';
 import { BackLink } from '@/components/back-link';
+import { useJournal } from '@/components/journal/journal-context';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -60,6 +61,14 @@ export default function HabitEditPage() {
     },
     enabled: valid,
   });
+  const journal = useJournal();
+  const journalState = useStore(journal.state);
+  const shownWith = useRef(journalState);
+  useEffect(() => {
+    if (shownWith.current === journalState) return;
+    shownWith.current = journalState;
+    void queryClient.invalidateQueries({ queryKey });
+  }, [journalState, queryClient, queryKey]);
   const error = query.isError ? asApiError(query.error) : null;
   const habit = query.data;
   const onChange = (updated: AnyHabit) => queryClient.setQueryData(queryKey, updated);
