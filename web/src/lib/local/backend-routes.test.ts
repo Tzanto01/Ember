@@ -63,7 +63,7 @@ async function clientRequests(): Promise<{ sent: Sent[]; silent: string[] }> {
 }
 
 /** ApiClient methods that send nothing themselves (URL builders for full-page navigation, the habit cache). */
-const helpers = ['discordLinkUrl', 'discordLoginUrl', 'remember', 'seen'];
+const helpers = ['discordLinkUrl', 'discordLoginUrl', 'readHabit', 'remember', 'seen'];
 
 /**
  * Endpoints only the server has; no-account mode answers them 404 (see {@link LocalBackend}). A new endpoint lands here
@@ -101,6 +101,7 @@ const serverOnly = [
   'DELETE /api/me/journal-key',
   'GET /api/me/helps',
   'GET /api/me/journal-key',
+  `POST /api/habits/${uid(1)}/pill-slot-text`,
   'POST /api/me/journal-key/turn-off',
   'PUT /api/me/helps',
   'PUT /api/me/journal-key',

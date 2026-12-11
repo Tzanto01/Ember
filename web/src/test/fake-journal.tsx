@@ -49,6 +49,7 @@ export function fakeJournal({
     enable: unused(),
     unlock: unused(),
     setPassphrase: unused(),
+    removePassphrase: unused(),
     finishMigration: unused(),
     disable: unused(),
     discard: unused(),

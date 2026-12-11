@@ -28,6 +28,7 @@ function setup(
     enable: vi.fn<JournalApi['enable']>(),
     unlock: vi.fn<JournalApi['unlock']>(),
     setPassphrase: vi.fn<JournalApi['setPassphrase']>(),
+    removePassphrase: vi.fn<JournalApi['removePassphrase']>(),
     disable: vi.fn<JournalApi['disable']>(),
     exportDecrypted: vi.fn<JournalApi['exportDecrypted']>(),
   };

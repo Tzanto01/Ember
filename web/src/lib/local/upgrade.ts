@@ -199,6 +199,7 @@ export class UpgradeService implements UpgradeApi {
             moods: doc.moods ?? [],
             dayNotes: doc.dayNotes ?? [],
             habitNotes: doc.habitNotes ?? [],
+            habits: doc.habits ?? [],
           })),
         };
       }

@@ -70,16 +70,24 @@ export interface JournalApi {
 
   /** Re-reads the key state for the signed-in user (remembered key on this device). Call after `me` loads. */
   restore(): Promise<void>;
-  /** Turns the private journal on: new key, encrypts existing entries and moods. Resolves the one-time recovery code. */
-  enable(passphrase: string, remember: boolean, password?: string): Promise<{ recoveryCode: string }>;
-  /** Unlocks this device. After a recovery code `needsNewPassphrase` is true and `setPassphrase` must follow. */
+  /**
+   * Turns Private mode on: new key, encrypts existing entries, moods and pill slot text. Resolves the one-time recovery
+   * code. A null `passphrase` makes a key the recovery code alone opens.
+   */
+  enable(passphrase: string | null, remember: boolean, password?: string): Promise<{ recoveryCode: string }>;
+  /**
+   * Unlocks this device. After a recovery code `needsNewPassphrase` is true when the key has a passphrase the user
+   * probably forgot: a new one may follow with `setPassphrase`, nothing forces it.
+   */
   unlock(secret: JournalSecret, remember: boolean): Promise<{ needsNewPassphrase: boolean }>;
   /**
-   * Re-wraps the key with a new passphrase (`PUT` with `ifVersion`). Needs a passphrase or recovery-code `unlock`
-   * shortly before (a key remembered on this device can't be re-wrapped); `JournalLockedError` otherwise.
+   * Re-wraps the key with a new passphrase (`PUT` with `ifVersion`). Needs a passphrase or recovery-code `unlock` (or
+   * `enable`) in the last 10 minutes (a key remembered on this device can't be re-wrapped); `JournalLockedError` otherwise.
    */
   setPassphrase(passphrase: string, password?: string): Promise<void>;
-  /** Encrypts plaintext entries and moods left over while `me.journal.plaintextLeft > 0`. */
+  /** Drops the passphrase wrap, so only the recovery code unlocks. Same conditions as `setPassphrase`. */
+  removePassphrase(password?: string): Promise<void>;
+  /** Encrypts plaintext entries, moods and pill slot text left over while `me.journal.plaintextLeft > 0`. */
   finishMigration(): Promise<void>;
   /**
    * Back to a plain journal: `turn-off` (unless already turning off), decrypts and re-uploads everything, then deletes
