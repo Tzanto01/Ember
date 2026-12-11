@@ -10,7 +10,7 @@ import {
   type Routine,
   weekdays,
 } from '../models';
-import { currentPeriod, isPeriodic, isReminderDay } from '../periods';
+import { currentPeriod, isEveryWeek, isPeriodic, isReminderDay } from '../periods';
 import type { ReminderPhone } from './phone';
 
 /** The one notification id the habit timer uses; {@link reminderId} never returns it. */
@@ -55,8 +55,8 @@ function remindsHere(item: Remindable, target: ReminderTarget): boolean {
 /** Days ahead to schedule, today included, so reminders keep coming for two weeks while the app stays closed. */
 export const planDays = 14;
 /**
- * Days ahead to schedule a weekly or monthly habit's own reminders, today included: long enough to reach the next
- * reminder day of a monthly habit or of the next block of an every-4-weeks habit.
+ * Days ahead to schedule a monthly or every-few-weeks habit's own reminders, today included: long enough to reach the next
+ * reminder day of a monthly habit or of the next block of an every-4-weeks habit. Habits due every week keep {@link planDays}.
  */
 export const periodPlanDays = 35;
 /** Most notifications kept pending, below Android's limit of 500 alarms per app; the soonest win. */
@@ -285,7 +285,7 @@ export function planReminders(
     const times = reminderTimesOf(habit);
     if (!times.length || !remindsHere(habit, target)) continue;
     if (overridden.has(habit.id)) continue;
-    const days = isPeriodic(habit.frequency) ? periodPlanDays : planDays;
+    const days = isPeriodic(habit.frequency) && !isEveryWeek(habit) ? periodPlanDays : planDays;
     for (let offset = 0; offset < days; offset++) {
       const date = addDays(today, offset);
       if (low.has(date) || !scheduledOn(habit, date) || doneToday(habit, date) || periodSettled(habit, date)) continue;

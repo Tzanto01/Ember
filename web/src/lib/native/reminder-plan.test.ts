@@ -227,6 +227,16 @@ describe('planReminders', () => {
       expect(planned(biweekly(1), berlinMorning)).toEqual(['2026-11-18', '2026-11-25', '2026-12-02']);
     });
 
+    it('plans an every-week habit with no reminder day for two weeks, while a monthly habit reaches the next month', () => {
+      const weekly = habit({ frequency: 'weekly', weeklyTarget: 3, periodWeeks: 1, stats: period('2026-11-02', '2026-11-08', 0) });
+      const monthly = habit({ frequency: 'monthly', stats: period('2026-11-01', '2026-11-30', 0) });
+
+      const weeklyDates = planned(weekly, berlinMorning);
+      expect(weeklyDates).toHaveLength(planDays);
+      expect(weeklyDates.at(-1)).toBe('2026-11-15');
+      expect(planned(monthly, berlinMorning)).toEqual(['2026-12-01']);
+    });
+
     it('settles a reminder in a met period, but not one in the next period', () => {
       const met = habit({ frequency: 'monthly', stats: period('2026-11-01', '2026-11-30', 1) });
 
