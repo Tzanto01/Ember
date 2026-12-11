@@ -132,7 +132,7 @@ internal static class MeEndpoints
 
             var fileName = $"ember-export-{time.GetUtcNow():yyyy-MM-dd}";
             return format == "csv"
-                ? Results.File(Encoding.UTF8.GetBytes(DocumentCsv.Build(document)), "text/csv", $"{fileName}.csv")
+                ? Results.File(DocumentCsv.Bytes(document), "text/csv", $"{fileName}.csv")
                 : Results.File(Encoding.UTF8.GetBytes(document.ToJson()), "application/json", $"{fileName}.json");
         });
 

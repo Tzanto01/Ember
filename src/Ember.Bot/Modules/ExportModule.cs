@@ -50,9 +50,11 @@ public class ExportModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var (content, extension) = format == ExportFormat.Json ? (document.ToJson(), "json") : (DocumentCsv.Build(document), "csv");
+        var (content, extension) = format == ExportFormat.Json
+            ? (Encoding.UTF8.GetBytes(document.ToJson()), "json")
+            : (DocumentCsv.Bytes(document), "csv");
 
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
+        using var stream = new MemoryStream(content);
         var filename = $"ember-export-{DateTime.UtcNow:yyyy-MM-dd}.{extension}";
         var attachment = new FileAttachment(stream, filename, t.Get("export.attachment"));
 

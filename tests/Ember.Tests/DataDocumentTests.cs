@@ -68,6 +68,26 @@ public class DataDocumentTests
         => GoldenFile.AssertMatches("document-v3.csv", DocumentFixtures.WithCrlfRows(DocumentCsv.Build(Web(FixtureUser()))));
 
     [Fact]
+    public void Csv_NamesHabitsAndRoutinesInsteadOfIds_LabelsTimestampsUtc_AndComesWithAByteOrderMark()
+    {
+        var document = Web(FixtureUser());
+        var rows = GoldenFile.ParseCsv(DocumentCsv.Build(document));
+        var header = rows[0];
+
+        header.Should().Contain(["habit_name", "routine_name", "created_at_utc", "next_reminder_utc"])
+            .And.NotContain(["habit_id", "routine_id", "created_at"]);
+        var habitName = Array.IndexOf(header, "habit_name");
+        var referencing = rows.Skip(1).Where(r => r[0] is "log" or "slip" or "made_it" or "habit_note").ToList();
+        referencing.Should().NotBeEmpty().And.OnlyContain(r => document.Habits.Any(h => h.Name == r[habitName]));
+        rows.Skip(1).Single(r => r[0] == "settings")[Array.IndexOf(header, "today_order")]
+            .Should().Be($"{document.Routines.Single(r => r.Id == TestIds.Routine(7)).Name};{document.Habits.Single(h => h.Id == TestIds.Habit(10)).Name}");
+
+        var bytes = DocumentCsv.Bytes(document);
+        bytes.Take(3).Should().Equal(0xEF, 0xBB, 0xBF);
+        System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3).Should().Be(DocumentCsv.Build(document));
+    }
+
+    [Fact]
     public void TheGoldenUser_FillsEverySectionTheRegistryNames()
     {
         using var json = JsonDocument.Parse(Web(FixtureUser()).ToJson());

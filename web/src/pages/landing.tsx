@@ -36,6 +36,7 @@ export default function LandingPage() {
                 {t('landing.title')}
               </h1>
               <p className="max-w-[36rem] text-[1.125rem] text-muted-foreground">{pitch.description}</p>
+              <p className="max-w-[36rem] text-[1.125rem] text-muted-foreground">{t('landing.habits')}</p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Button asChild>

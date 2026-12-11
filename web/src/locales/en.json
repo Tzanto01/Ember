@@ -430,6 +430,7 @@
   "deleteAccount.stays.discord": "Messages Ember sent in Discord stay there, under Discord's own rules. The buttons on reminders lead nowhere.",
   "deleteAccount.stays.policy": "Read all of it in the privacy policy",
   "landing.title": "Welcome to Ember",
+  "landing.habits": "Ember is also a habit tracker: check in on small daily habits, with friendly reminders and no guilt on rough days.",
   "landing.momentText": "When it gets loud, Ember stays with you for a few steady minutes: name what's happening, breathe, ride it out. No account needed, and nothing from a moment is kept unless you choose to save it.",
   "landing.talk": "Need someone to talk to right now?",
   "landing.crisisLine": "Find a crisis line",
