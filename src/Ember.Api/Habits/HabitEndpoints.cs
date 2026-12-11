@@ -110,22 +110,24 @@ internal static class HabitEndpoints
     /// <param name="PillSlotText">The pill slots' sealed names and notes (slots without plaintext text); only with Private mode on.</param>
     /// <param name="PeriodWeeks">Weekly only: 1 every week, 2 to 4 once every that many weeks.</param>
     /// <param name="ReminderDay">Weekly: the ISO weekday 1 (Monday) to 7; monthly: the day of the month 1 to 31.</param>
+    /// <param name="StartDate">Build habits only: the local day to count the habit from, <c>yyyy-MM-dd</c>, from 2020-01-01 to today; missing means today.</param>
     public sealed record CreateHabitRequest(string? Name, string? Frequency, string? ReminderTime = null, int? WeeklyTarget = null,
         string?[]? Days = null, int? TimesPerDay = null, string?[]? ReminderTimes = null, string?[]? ReminderExclusions = null,
         string? Kind = null, int? TimerMinutes = null, string? Picture = null, int? PortionAmount = null, string? PortionUnit = null,
         bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, Guid? Id = null, bool? OfferNote = null,
-        JournalEndpoints.EncryptedDto? PillSlotText = null, int? PeriodWeeks = null, int? ReminderDay = null);
+        JournalEndpoints.EncryptedDto? PillSlotText = null, int? PeriodWeeks = null, int? ReminderDay = null, string? StartDate = null);
 
     /// <param name="PillSlotText">The pill slots' sealed names and notes: missing keeps the stored text, null removes it, a blob replaces it.</param>
     /// <param name="PeriodWeeks">Weekly only: 1 every week, 2 to 4 once every that many weeks; missing keeps it while the habit stays weekly.</param>
     /// <param name="ReminderDay">The weekday (weekly) or day of the month (monthly) reminders are for; missing keeps it while the frequency stays.</param>
     /// <param name="ClearReminderDay">Removes the reminder day.</param>
+    /// <param name="StartDate">Build habits only: the local day to count the habit from, <c>yyyy-MM-dd</c>, from 2020-01-01 to today and not after the habit's first entry.</param>
     public sealed record UpdateHabitRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
         string? Frequency = null, int? WeeklyTarget = null, string?[]? ReminderExclusions = null, string?[]? Days = null,
         int? TimesPerDay = null, string?[]? ReminderTimes = null, string? Kind = null, int? TimerMinutes = null, bool? ClearTimer = null,
         string? Picture = null, int? PortionAmount = null, string? PortionUnit = null, bool? ClearPicture = null,
         bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, bool? OfferNote = null, int? PeriodWeeks = null,
-        int? ReminderDay = null, bool? ClearReminderDay = null)
+        int? ReminderDay = null, bool? ClearReminderDay = null, string? StartDate = null)
     {
         private readonly JournalEndpoints.EncryptedDto? _pillSlotText;
 
@@ -177,13 +179,14 @@ internal static class HabitEndpoints
             foreach (var (field, messages) in slotErrors) errors[field] = messages;
             var userId = principal.UserId();
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
+            var startedOn = await ParseStartDateAsync(request.StartDate, definition.Kind, settings, userId, errors);
             var cipher = slots is null && request.PillSlotText is null
                 ? null
                 : JournalValidation.PillSlotTextForm(request.PillSlotText?.ToValue(), definition.PictureState.Picture, [], slots,
                     await journal.GetJournalKeyAsync(userId), errors);
             if (errors.Count > 0) return Problems.Validation(errors);
 
-            var (result, habit) = await habits.AddHabitAsync(userId, definition with { Id = request.Id }, exclusions,
+            var (result, habit) = await habits.AddHabitAsync(userId, definition with { Id = request.Id, StartedOn = startedOn }, exclusions,
                 request.PictureOfferAnswered == true, request.OfferNote ?? true, cipher);
             return result switch
             {
@@ -214,6 +217,7 @@ internal static class HabitEndpoints
                     slots, slotTimesSent, request.PeriodWeeks, request.ReminderDay, request.ClearReminderDay == true), habit);
             foreach (var (field, messages) in slotErrors) errors[field] = messages;
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
+            var startedOn = await ParseStartDateAsync(request.StartDate, habit.Kind, settings, userId, errors);
             var cipher = request.PillSlotText is null && pillSlots is null
                 ? null
                 : JournalValidation.PillSlotTextForm(request.PillSlotText?.ToValue(), nextPicture, habit.PillSlots, pillSlots,
@@ -223,6 +227,11 @@ internal static class HabitEndpoints
                     || PictureRules.WritesPillSlotCipher(habit, cipher))
                 && !await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
 
+            if (startedOn is { } startDate && startDate != HabitRules.StartDate(habit, await settings.GetTimeZoneAsync(userId)))
+            {
+                var (startResult, firstEntry) = await habits.SetStartDateAsync(userId, id, startDate);
+                if (StartDateProblem(startResult, firstEntry) is { } startProblem) return startProblem;
+            }
             if (frequency is not null || request.WeeklyTarget is not null || request.Days is not null || request.TimesPerDay is not null
                 || request.PeriodWeeks is not null || request.ReminderDay is not null || request.ClearReminderDay == true)
                 await habits.SetScheduleAsync(userId, id, frequency ?? habit.FrequencyType, request.WeeklyTarget ?? habit.WeeklyTarget, days,
@@ -415,6 +424,31 @@ internal static class HabitEndpoints
             .ToList());
         return api;
     }
+
+    /// <summary>The day a request's <c>startDate</c> names, or null when it sent none; a malformed or out of range one adds an error on <c>startDate</c>.</summary>
+    private static async Task<DateOnly?> ParseStartDateAsync(string? value, HabitKind kind, UserSettingsService settings, Guid userId,
+        Dictionary<string, string[]> errors)
+    {
+        if (value is null) return null;
+        if (!Formats.TryParseDate(value, out var date))
+        {
+            errors["startDate"] = [Formats.DateMessage];
+            return null;
+        }
+        HabitValidation.ValidateStartDate(date, kind, await settings.GetLocalTodayAsync(userId), errors);
+        return date;
+    }
+
+    private static IResult? StartDateProblem(StartDateResult result, DateOnly? firstEntry) => result switch
+    {
+        StartDateResult.Saved => null,
+        StartDateResult.NotFound => Problems.NotFound(),
+        StartDateResult.LetGoHabit => Problems.Validation("startDate", "Only for build habits."),
+        StartDateResult.InFuture => Problems.Validation("startDate", "Can't be after today."),
+        StartDateResult.BeforeEarliestDate => Problems.Validation("startDate", $"Can't be before {Limits.EarliestDate:yyyy-MM-dd}."),
+        StartDateResult.AfterFirstEntry => Problems.Validation("startDate", $"Can't be after the first entry on {firstEntry:yyyy-MM-dd}."),
+        _ => throw new ArgumentOutOfRangeException(nameof(result), result, null),
+    };
 
     private static IResult? SlipProblem(SlipResult result) => result switch
     {
