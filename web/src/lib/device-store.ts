@@ -174,9 +174,17 @@ export class DeviceStore {
     await done((await this.store(edits, 'readwrite')).delete(seq));
   }
 
-  /** Stores the user's habit list; without `routines` it keeps the routines already stored for the user. */
+  /**
+   * Stores the user's habit list; without `routines` it keeps the routines already stored for the user. A habit whose pill
+   * slot text is sealed (Private mode) is stored sealed, even when the caller read it: the names and notes never reach disk.
+   */
   async saveHabits(entry: CachedHabits): Promise<void> {
-    await this.updateCached(entry.userId, (stored) => ({ ...entry, routines: entry.routines ?? stored?.routines }));
+    const habits = entry.habits.map((habit) =>
+      habit.pillSlotText
+        ? { ...habit, pillSlots: habit.pillSlots.map((slot) => ({ ...slot, name: '', note: '' })) }
+        : habit,
+    );
+    await this.updateCached(entry.userId, (stored) => ({ ...entry, habits, routines: entry.routines ?? stored?.routines }));
   }
 
   /**

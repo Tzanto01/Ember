@@ -50,6 +50,7 @@ import {
   wrapWithRecovery,
 } from './crypto';
 import type { Keyring } from './keyring';
+import { requireStrongPassphrase } from './passphrase';
 import { t } from '../i18n';
 import {
   type JournalApi,
@@ -89,6 +90,8 @@ export interface JournalSession {
 export interface JournalOptions {
   /** PBKDF2 iterations for new wraps and the least accepted on unlock. Tests only; the default is the contract's. */
   iterations?: number;
+  /** Rejects a new passphrase that is too easy to guess; the default is {@link requireStrongPassphrase}. Tests only. */
+  passphraseCheck?: (passphrase: string, me: Me) => Promise<void>;
 }
 
 /** How long the unwrapped key bytes stay available for `setPassphrase` after an unlock. */
@@ -128,9 +131,19 @@ const slotTexts = (slots: readonly SlotLike[]): PillSlotText[] => slots.map(({ n
 /** `slots` with their names and notes emptied: what the server stores next to the sealed text. */
 const blankSlotText = <T extends SlotLike>(slots: readonly T[]): T[] => slots.map((slot) => ({ ...slot, name: '', note: '' }));
 
-/** `slots` with the sealed `texts` put back, entry i on slot i; a slot without an entry reads as empty. */
-const withSlotText = <T extends SlotLike>(slots: readonly T[], texts: readonly PillSlotText[]): T[] =>
-  slots.map((slot, i) => ({ ...slot, name: texts[i]?.name ?? '', note: texts[i]?.note ?? '' }));
+/**
+ * `slots` with the sealed `texts` put back, entry i on slot i; a slot without an entry reads as empty. The server drops
+ * trailing slots that hold neither text nor a time, so entries past the stored slots, up to `count` (the habit's check-ins a
+ * day), come back as slots without a time.
+ */
+function withSlotText<T extends SlotLike>(slots: readonly T[], texts: readonly PillSlotText[], count: number): T[] {
+  const length = Math.max(slots.length, Math.min(texts.length, count));
+  return Array.from({ length }, (_, i) => ({
+    ...(slots[i] ?? { time: null }),
+    name: texts[i]?.name ?? '',
+    note: texts[i]?.note ?? '',
+  })) as T[];
+}
 
 /**
  * The day journal (contract "Journal for the day" and "Private journal"): plain, or end-to-end encrypted with a
@@ -153,8 +166,6 @@ export class JournalService implements JournalApi {
     recovery: JournalKey['recovery'];
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
-  /** Habits whose sealed pill slot text this device last read, so an edit that blanks the slots may remove it. */
-  private readonly readableSlotText = new Set<string>();
   private migrating: Promise<void> | null = null;
   private reuploading: Promise<void> | null = null;
   private replayingHeld: Promise<void> | null = null;
@@ -163,6 +174,7 @@ export class JournalService implements JournalApi {
   onDroppedNote: ((note: DroppedNote) => void) | null = null;
   private restoring: Promise<void> | null = null;
   private readonly iterations: number;
+  private readonly passphraseCheck: (passphrase: string, me: Me) => Promise<void>;
 
   constructor(
     private readonly api: JournalSource,
@@ -171,6 +183,7 @@ export class JournalService implements JournalApi {
     options: JournalOptions = {},
   ) {
     this.iterations = options.iterations ?? passphraseIterations;
+    this.passphraseCheck = options.passphraseCheck ?? ((passphrase, me) => requireStrongPassphrase(passphrase, [me.email ?? '']));
     session.me.subscribe(() => this.refresh());
     this.refresh();
   }
@@ -308,13 +321,11 @@ export class JournalService implements JournalApi {
   async openHabit<T extends AnyHabit>(habit: T): Promise<T> {
     const blob = habit.pillSlotText;
     const key = this.key;
-    this.readableSlotText.delete(habit.id);
     if (!blob || !key || this.keyUser !== this.session.me.get()?.id) return habit;
     try {
       const texts = await decryptPillSlots(key, blob);
       if (this.key !== key) return habit;
-      this.readableSlotText.add(habit.id);
-      return { ...habit, pillSlots: withSlotText(habit.pillSlots, texts) };
+      return { ...habit, pillSlots: withSlotText(habit.pillSlots, texts, habit.timesPerDay) };
     } catch {
       return habit;
     }
@@ -332,16 +343,14 @@ export class JournalService implements JournalApi {
   }
 
   /**
-   * A habit edit's body for the server, as {@link sealNewHabit}. A body that sends slots without text removes the sealed
-   * text, but only for a habit this device read it from: never one it couldn't open (locked, another key), so a times-only
-   * edit there keeps it. Bodies that carry their own `pillSlotText`, and everything while turning off, pass through.
+   * A habit edit's body for the server, as {@link sealNewHabit}. Slots without text leave the sealed text alone (the server
+   * keeps it), so a times-only edit while locked is safe; removing the text is the caller's explicit `pillSlotText: null`.
+   * Bodies that carry their own `pillSlotText`, and everything while turning off, pass through.
    */
-  async sealHabitPatch(habitId: string, patch: HabitPatch): Promise<HabitPatch> {
+  async sealHabitPatch(patch: HabitPatch): Promise<HabitPatch> {
     const me = this.requireMe();
     if (!patch.pillSlots || patch.pillSlotText !== undefined || !me.journal.encrypted || me.journal.turningOff) return patch;
-    if (!holdsSlotText(patch.pillSlots)) {
-      return this.readableSlotText.has(habitId) && this.key ? { ...patch, pillSlotText: null } : patch;
-    }
+    if (!holdsSlotText(patch.pillSlots)) return patch;
     const key = this.requireKey();
     return { ...patch, pillSlots: blankSlotText(patch.pillSlots), pillSlotText: await encryptPillSlots(key, slotTexts(patch.pillSlots)) };
   }
@@ -415,7 +424,10 @@ export class JournalService implements JournalApi {
     password?: string,
   ): Promise<{ recoveryCode: string }> {
     const me = this.requireMe();
-    if (passphrase !== null && !passphrase.trim()) throw new RangeError(t('journal.error.passphrase'));
+    if (passphrase !== null) {
+      if (!passphrase.trim()) throw new RangeError(t('journal.error.passphrase'));
+      await this.passphraseCheck(passphrase, me);
+    }
     const raw = newJournalKeyBytes();
     try {
       const recovery = await newRecoveryCode();
@@ -489,7 +501,13 @@ export class JournalService implements JournalApi {
    */
   async setPassphrase(passphrase: string, password?: string): Promise<void> {
     if (!passphrase.trim()) throw new RangeError(t('journal.error.passphrase'));
+    await this.passphraseCheck(passphrase, this.requireMe());
     await this.rewrapKey((raw) => wrapWithPassphrase(raw, passphrase, this.iterations), password);
+  }
+
+  /** Whether the key has a passphrase wrap, from the server; false means only the recovery code unlocks. */
+  async hasPassphrase(): Promise<boolean> {
+    return (await this.api.getJournalKey()).passphrase !== null;
   }
 
   /** Drops the passphrase wrap: the recovery code stays the way to unlock. Same conditions as {@link setPassphrase}. */
@@ -614,7 +632,6 @@ export class JournalService implements JournalApi {
     this.epoch++;
     this.key = null;
     this.keyUser = null;
-    this.readableSlotText.clear();
     this.dropRewrap();
     this.refresh();
     await this.keyring.forget();
@@ -718,6 +735,14 @@ export class JournalService implements JournalApi {
   private async reupload(): Promise<void> {
     const key = this.requireKey();
     const userId = this.keyUser;
+    for (const habit of await this.api.listHabits()) {
+      if (!habit.pillSlotText || this.key !== key) continue;
+      const texts = await decryptPillSlots(key, habit.pillSlotText);
+      await this.api.updateHabit(habit.id, {
+        pillSlots: withSlotText(habit.pillSlots, texts, habit.timesPerDay),
+        pillSlotText: null,
+      });
+    }
     for (const mood of await this.api.listMoods()) {
       if (isEncrypted(mood)) {
         await this.api.updateMood(mood.id, await decryptMood(key, mood.encrypted));
@@ -739,11 +764,6 @@ export class JournalService implements JournalApi {
       }
       return this.reuploadDone(key, userId);
     });
-    for (const habit of await this.api.listHabits()) {
-      if (!habit.pillSlotText || this.key !== key) continue;
-      const texts = await decryptPillSlots(key, habit.pillSlotText);
-      await this.api.updateHabit(habit.id, { pillSlots: withSlotText(habit.pillSlots, texts), pillSlotText: null });
-    }
     this.bump();
   }
 
@@ -790,6 +810,15 @@ export class JournalService implements JournalApi {
     )
       return;
     const userId = me.id;
+    for (const habit of await this.api.listHabits()) {
+      if (this.key !== key) return;
+      if (habit.picture === 'pills' && !habit.pillSlotText && holdsSlotText(habit.pillSlots)) {
+        if ((await this.sealSlotText(key, habit)) && (await this.migrateDone(key, userId))) {
+          this.bump();
+          return;
+        }
+      }
+    }
     for (const mood of await this.api.listMoods()) {
       if (!isEncrypted(mood)) {
         await this.api.updateMood(mood.id, { encrypted: await encryptMood(key, mood) });
@@ -811,12 +840,6 @@ export class JournalService implements JournalApi {
       }
       return this.migrateDone(key, userId);
     });
-    for (const habit of await this.api.listHabits()) {
-      if (this.key !== key) break;
-      if (habit.picture === 'pills' && !habit.pillSlotText && holdsSlotText(habit.pillSlots)) {
-        if (await this.sealSlotText(key, habit) && (await this.migrateDone(key, userId))) break;
-      }
-    }
     this.bump();
   }
 

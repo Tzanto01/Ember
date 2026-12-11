@@ -45,7 +45,7 @@ export async function checkPassphrase(
   userInputs: readonly string[] = [],
 ): Promise<PassphraseCheck> {
   const normalized = passphrase.normalize('NFC');
-  if ([...normalized].length < minPassphraseLength) return { ok: false, reason: 'short' };
+  if (Array.from(normalized).length < minPassphraseLength) return { ok: false, reason: 'short' };
   const { estimateGuessesLog10 } = await loadEstimator();
   const known = userInputs
     .flatMap((input) => input.split(/[^\p{L}\p{N}]+/u))
@@ -53,6 +53,23 @@ export async function checkPassphrase(
   return estimateGuessesLog10(normalized, known) >= minPassphraseGuessesLog10
     ? { ok: true }
     : { ok: false, reason: 'weak' };
+}
+
+/** A new passphrase that {@link checkPassphrase} refused. */
+export class WeakPassphraseError extends Error {
+  constructor(readonly reason: 'short' | 'weak') {
+    super(`The passphrase is too ${reason === 'short' ? 'short' : 'easy to guess'}.`);
+    this.name = 'WeakPassphraseError';
+  }
+}
+
+/** Resolves when `passphrase` passes {@link checkPassphrase}; rejects with {@link WeakPassphraseError} or {@link PassphraseCheckUnavailableError}. */
+export async function requireStrongPassphrase(
+  passphrase: string,
+  userInputs: readonly string[] = [],
+): Promise<void> {
+  const result = await checkPassphrase(passphrase, userInputs);
+  if (!result.ok) throw new WeakPassphraseError(result.reason);
 }
 
 /** A uniform random integer in `[0, bound)`, without modulo bias. */

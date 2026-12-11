@@ -66,7 +66,7 @@ export interface HabitCodec {
   openHabit<T extends AnyHabit>(habit: T): Promise<T>;
   /** `body` as the server takes it while Private mode is on: slot text sealed into `pillSlotText`, the slots' names and notes blank. */
   sealNewHabit(body: NewHabit): Promise<NewHabit>;
-  sealHabitPatch(habitId: string, patch: HabitPatch): Promise<HabitPatch>;
+  sealHabitPatch(patch: HabitPatch): Promise<HabitPatch>;
 }
 
 const seg = encodeURIComponent;
@@ -334,7 +334,7 @@ export class ApiClient {
 
   /** `PATCH /api/habits/{id}`. */
   async updateHabit(id: string, patch: HabitPatch): Promise<AnyHabit> {
-    const sent = (await this.habitCodec?.sealHabitPatch(id, patch)) ?? patch;
+    const sent = (await this.habitCodec?.sealHabitPatch(patch)) ?? patch;
     return this.readHabit(await this.http.request<AnyHabit>('PATCH', `/api/habits/${id}`, { body: sent }));
   }
 

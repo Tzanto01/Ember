@@ -85,6 +85,8 @@ export interface JournalApi {
    * `enable`) in the last 10 minutes (a key remembered on this device can't be re-wrapped); `JournalLockedError` otherwise.
    */
   setPassphrase(passphrase: string, password?: string): Promise<void>;
+  /** Whether the key has a passphrase wrap (asks the server); false means only the recovery code unlocks. */
+  hasPassphrase(): Promise<boolean>;
   /** Drops the passphrase wrap, so only the recovery code unlocks. Same conditions as `setPassphrase`. */
   removePassphrase(password?: string): Promise<void>;
   /** Encrypts plaintext entries, moods and pill slot text left over while `me.journal.plaintextLeft > 0`. */

@@ -185,13 +185,18 @@ export async function newRecoveryCode(): Promise<{ code: string; bytes: Bytes }>
   return { code: chars.match(/.{4}/g)!.join('-'), bytes };
 }
 
+/** A typed recovery code or one of its groups as the code's own characters: uppercase, no spaces or dashes, `I`/`L` read as `1`, `O` as `0`. */
+export function normalizeRecoveryCode(code: string): string {
+  return code.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+}
+
 /**
  * The 16 secret bytes of a typed recovery code (see {@link newRecoveryCode}). Normalizes it first: uppercase, spaces
  * and dashes removed, `I`/`L` read as `1`, `O` as `0`. Rejects with `WrongSecretError` when it isn't 32 base32
  * characters or the checksum doesn't match.
  */
 export async function recoveryCodeBytes(code: string): Promise<Bytes> {
-  const chars = code.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  const chars = normalizeRecoveryCode(code);
   if (chars.length !== 32) throw new WrongSecretError();
   let bits = 0n;
   for (const char of chars) {
