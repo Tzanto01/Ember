@@ -111,12 +111,6 @@
   }
 }
 
-/* Headings and status lines the app moves focus to: keyboard users see where focus landed (unlayered, so it wins over `focus:outline-none`). */
-:is(h1, h2, h3, p)[tabindex='-1']:focus-visible {
-  outline: 3px solid var(--ring);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

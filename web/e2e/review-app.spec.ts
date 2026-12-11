@@ -306,7 +306,9 @@ for (const { code, strings } of languages) {
       await expect(page.getByText(tr('habitNew.loading'))).toHaveCount(0);
       await expect(page.getByRole('button', { name: tr('habitNew.scratch') })).toBeVisible();
       await snap('/habits/new', 'template picker');
-      await page.getByRole('button', { name: tr('templates.hydration.name') }).click();
+      // The template's leading emoji is hidden from the accessible name.
+      const hydration = tr('templates.hydration.name').replace(/^\p{Extended_Pictographic}️?\s+/u, '');
+      await page.getByRole('button', { name: hydration }).click();
       await expect(name).toBeVisible();
       await snap('/habits/new', 'from a template');
       await page.getByRole('button', { name: tr('habitNew.back') }).click();
