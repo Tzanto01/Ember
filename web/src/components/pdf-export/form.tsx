@@ -54,7 +54,7 @@ export function ExportFormFields({
   form,
   today,
   problem,
-  notesChoice,
+  notesLocked,
   busy,
   onChange,
   onSubmit,
@@ -64,8 +64,8 @@ export function ExportFormFields({
   today: LocalDateString;
   /** What is wrong with the custom range, when it is time to say so. */
   problem: RangeProblem | null;
-  /** `locked` shows the notes switch off and disabled with a hint, `hidden` leaves it out. */
-  notesChoice: 'shown' | 'locked' | 'hidden';
+  /** The private journal is locked: the notes switch is off and disabled, with a hint. */
+  notesLocked: boolean;
   busy: boolean;
   onChange: (form: ExportForm) => void;
   onSubmit: () => void;
@@ -92,6 +92,7 @@ export function ExportFormFields({
   return (
     <form
       noValidate
+      data-guide="pdf-form"
       className="flex flex-col gap-6 print:hidden"
       onSubmit={(event) => {
         event.preventDefault();
@@ -201,27 +202,25 @@ export function ExportFormFields({
       </Group>
 
       <div className={cardVariants()}>
-        {notesChoice !== 'hidden' && (
-          <div className="flex items-start gap-3">
-            <div className="flex min-h-[44px] items-center">
-              <Switch
-                id={`${id}-notes`}
-                checked={form.notes && notesChoice === 'shown'}
-                disabled={notesChoice === 'locked'}
-                aria-describedby={`${id}-notes-hint`}
-                onCheckedChange={(notes) => onChange({ ...form, notes })}
-              />
-            </div>
-            <div className="flex flex-col pt-[10px]">
-              <Label htmlFor={`${id}-notes`} className="font-normal">
-                {t('pdfExport.notes.label')}
-              </Label>
-              <p id={`${id}-notes-hint`} className="text-[0.875rem] text-muted-foreground">
-                {notesChoice === 'locked' ? t('pdfExport.notes.locked') : t('pdfExport.notes.hint')}
-              </p>
-            </div>
+        <div className="flex items-start gap-3">
+          <div className="flex min-h-[44px] items-center">
+            <Switch
+              id={`${id}-notes`}
+              checked={form.notes && !notesLocked}
+              disabled={notesLocked}
+              aria-describedby={`${id}-notes-hint`}
+              onCheckedChange={(notes) => onChange({ ...form, notes })}
+            />
           </div>
-        )}
+          <div className="flex flex-col pt-[10px]">
+            <Label htmlFor={`${id}-notes`} className="font-normal">
+              {t('pdfExport.notes.label')}
+            </Label>
+            <p id={`${id}-notes-hint`} className="text-[0.875rem] text-muted-foreground">
+              {notesLocked ? t('pdfExport.notes.locked') : t('pdfExport.notes.hint')}
+            </p>
+          </div>
+        </div>
         <FormField label={t('pdfExport.line.label')} hint={t('pdfExport.line.hint')} optional>
           {(field) => (
             <Input

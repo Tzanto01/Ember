@@ -19,7 +19,7 @@ const rowDate: Intl.DateTimeFormatOptions = {
   year: 'numeric',
 };
 const longDate: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
-const cell = 'border-b border-neutral-300 px-2 py-1 text-left align-top';
+const cell = 'border-b px-2 py-1 text-left align-top';
 
 function Summary({ items }: { items: (string | false)[] }) {
   return (
@@ -45,10 +45,10 @@ function Table({
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr>
-          <th scope="col" className={`${cell} border-neutral-500 font-semibold`}>
+          <th scope="col" className={`${cell} border-paper-muted font-semibold`}>
             {head[0]}
           </th>
-          <th scope="col" className={`${cell} border-neutral-500 font-semibold`}>
+          <th scope="col" className={`${cell} border-paper-muted font-semibold`}>
             {head[1]}
           </th>
         </tr>
@@ -103,8 +103,8 @@ function Daily({ report, detail }: { report: DailyReport; detail: ExportDetail }
         >
           {report.rows.map((row) => (
             <tr key={row.date} className="break-inside-avoid">
-              <td className={cell}>{formatDate(row.date, rowDate)}</td>
-              <td className={cell}>{dayWords(row, report.timesPerDay)}</td>
+              <td className={`${cell} border-paper-line`}>{formatDate(row.date, rowDate)}</td>
+              <td className={`${cell} border-paper-line`}>{dayWords(row, report.timesPerDay)}</td>
             </tr>
           ))}
         </Table>
@@ -138,10 +138,10 @@ function Weekly({ report, detail }: { report: WeeklyReport; detail: ExportDetail
         >
           {report.weeks.map((week) => (
             <tr key={week.from} className="break-inside-avoid">
-              <td className={cell}>
+              <td className={`${cell} border-paper-line`}>
                 {t('pdfExport.weekly.week', { date: formatDate(week.from, rowDate) })}
               </td>
-              <td className={cell}>
+              <td className={`${cell} border-paper-line`}>
                 {t('pdfExport.weekly.row', { count: week.checkIns, target: report.target })},{' '}
                 {t(`pdfExport.weekly.status.${week.status}`)}
               </td>
@@ -240,7 +240,7 @@ export function Report({
     <article
       id="pdf-report"
       aria-labelledby="pdf-report-heading"
-      className="flex flex-col gap-6 rounded-xl border border-neutral-300 bg-white p-5 text-neutral-900 shadow-card print:rounded-none print:border-0 print:p-0 print:text-[11pt] print:shadow-none md:p-8"
+      className="flex flex-col gap-6 rounded-xl border border-paper-line bg-paper p-5 text-paper-foreground shadow-card print:rounded-none print:border-0 print:p-0 print:text-[11pt] print:shadow-none md:p-8"
     >
       <header className="flex flex-col gap-1">
         <h2 id="pdf-report-heading" className="text-[1.5rem] [overflow-wrap:anywhere]">
@@ -252,7 +252,7 @@ export function Report({
             to: formatDate(to, longDate),
           })}
         </p>
-        <p className="text-neutral-700">
+        <p className="text-paper-muted">
           {t('pdfExport.report.created', { date: formatDate(madeOn, longDate) })}
         </p>
       </header>
@@ -264,10 +264,10 @@ export function Report({
           detail={detail}
         />
       ))}
-      <p className="text-[0.875rem] text-neutral-700 break-inside-avoid">
+      <p className="text-[0.875rem] text-paper-muted break-inside-avoid">
         {t('pdfExport.report.reading')}
       </p>
-      <footer className="border-t border-neutral-300 pt-3 text-[0.875rem] text-neutral-700">
+      <footer className="border-t border-paper-line pt-3 text-[0.875rem] text-paper-muted">
         {t('pdfExport.report.footer')}
       </footer>
     </article>

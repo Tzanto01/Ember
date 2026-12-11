@@ -161,11 +161,11 @@ describe('PdfExportPage', () => {
       expect(screen.getByRole('article')).toBeVisible();
     });
 
-    it('leaves the notes switch out when habit notes are off in Settings', async () => {
+    it('offers the notes switch whatever the offer-a-note setting says, since notes can exist without offers', async () => {
       auth.setMe({ ...me, localToday: today, offerHabitNote: false });
       await open([medication]);
 
-      expect(screen.queryByRole('switch')).toBeNull();
+      expect(screen.getByRole('switch', { name: 'Include my habit notes' })).toBeEnabled();
     });
   });
 

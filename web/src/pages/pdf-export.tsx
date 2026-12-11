@@ -68,8 +68,7 @@ export default function PdfExportPage() {
   const resolved = form && today ? resolveRange(form.range, today) : null;
   const problem = typeof resolved === 'string' ? resolved : null;
   const shownProblem = problem && (problem !== 'missing' || attempted) ? problem : null;
-  const notesChoice =
-    me?.offerHabitNote === false ? 'hidden' : journalState === 'locked' ? 'locked' : 'shown';
+  const notesLocked = journalState === 'locked';
 
   useEffect(() => {
     if (shown) saveButton.current?.focus();
@@ -85,7 +84,7 @@ export default function PdfExportPage() {
     setBuilding(true);
     setPrintFailed(false);
     try {
-      const withNotes = form.notes && notesChoice === 'shown';
+      const withNotes = form.notes && !notesLocked;
       const loaded = await loadExport(chosen, range, day, withNotes ? journal : null);
       setBuilt({
         form,
@@ -155,7 +154,7 @@ export default function PdfExportPage() {
           form={form}
           today={today}
           problem={shownProblem}
-          notesChoice={notesChoice}
+          notesLocked={notesLocked}
           busy={building}
           onChange={(next) => setEdited(next)}
           onSubmit={() => {
