@@ -70,7 +70,7 @@ function TemplateTitle({ template }: { template: HabitTemplate }) {
   );
 }
 
-/** `/habits/new`: pick a template (skipped when none load), then the habit form; "Create habit" lands on `/today`. */
+/** `/habits/new`: pick a template (skipped when none load), then the habit form; "Create habit" lands on `/today`, or back on the routine form it was opened from. */
 export default function HabitNewPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -234,6 +234,7 @@ export default function HabitNewPage() {
       {routineForm ? (
         <BackLink
           to={routineForm}
+          replace
           state={backToRoutine()}
           label={t('habitNew.routineLabel')}
           name={t('habitNew.backToRoutine')}
@@ -368,7 +369,11 @@ export default function HabitNewPage() {
                   </Button>
                 )}
                 <Button variant="ghost" block asChild>
-                  <Link to={routineForm ?? '/today'} state={routineForm && backToRoutine()}>
+                  <Link
+                    to={routineForm ?? '/today'}
+                    replace={!!routineForm}
+                    state={routineForm && backToRoutine()}
+                  >
                     {t('habitNew.cancel')}
                   </Link>
                 </Button>

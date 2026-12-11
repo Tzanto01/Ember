@@ -13,10 +13,12 @@ export interface BackLinkProps {
   viaHistory?: boolean;
   /** Router state handed to `to`. */
   state?: unknown;
+  /** Replaces the current history entry instead of adding one. */
+  replace?: boolean;
 }
 
 /** The "‹ Parent" link above a child screen's heading: a way up without the device back button. */
-export function BackLink({ to, label, name, viaHistory, state }: BackLinkProps) {
+export function BackLink({ to, label, name, viaHistory, state, replace }: BackLinkProps) {
   const navigate = useNavigate();
 
   function back(event: MouseEvent<HTMLAnchorElement>): void {
@@ -30,6 +32,7 @@ export function BackLink({ to, label, name, viaHistory, state }: BackLinkProps) 
       <Link
         to={to}
         state={state}
+        replace={replace}
         onClick={back}
         aria-label={name}
         className="-ml-2 inline-flex min-h-[44px] items-center gap-1 rounded-md px-2 font-medium text-muted-foreground no-underline hover:bg-accent hover:text-accent-foreground"

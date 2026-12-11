@@ -17,7 +17,7 @@ vi.mock('@/lib/services', async (original) => {
   };
 });
 
-function renderRoutineForm() {
+function renderRoutineForm(entry: string | { pathname: string; state: unknown } = '/routines/new') {
   const router = createMemoryRouter(
     [
       { path: '/routines/new', Component: RoutineEditPage },
@@ -25,7 +25,7 @@ function renderRoutineForm() {
       { path: '/routines', element: <h1>Routines</h1> },
       { path: '/today', element: <h1>Today</h1> },
     ],
-    { initialEntries: ['/routines/new'] },
+    { initialEntries: [entry] },
   );
   render(
     <QueryClientProvider
@@ -109,6 +109,17 @@ describe('creating a habit from the routine form', () => {
     expect(screen.getByRole('list', { name: 'Habits in this routine' }).textContent).toContain(
       'Walk',
     );
+    expect(screen.queryByText(/is created and added/)).toBeNull();
+  });
+
+  it('ignores a return state that no kept draft goes with, as when history brings the form back', async () => {
+    const f = mockFetch();
+    renderRoutineForm({ pathname: '/routines/new', state: { fromHabitForm: true, addedHabitId: uid(2) } });
+    (await f.next('GET', '/api/routines')).respond(200, []);
+    (await f.next('GET', '/api/habits')).respond(200, [habit, { ...habit, id: uid(2), name: 'Water' }]);
+
+    expect(await screen.findByLabelText('Name', { exact: true })).toHaveValue('');
+    expect(screen.getByText('None yet. Add the habits you do together below.')).toBeInTheDocument();
     expect(screen.queryByText(/is created and added/)).toBeNull();
   });
 });

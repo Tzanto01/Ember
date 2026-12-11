@@ -83,7 +83,7 @@ function startValues(
   const back = routineFormReturn(state);
   const draft = back ? readRoutineDraft(pathname) : null;
   const habitIds = (draft?.habitIds ?? routine?.habitIds ?? []).filter((id) => known.has(id));
-  const added = back?.addedHabitId && known.has(back.addedHabitId) ? back.addedHabitId : null;
+  const added = draft && back?.addedHabitId && known.has(back.addedHabitId) ? back.addedHabitId : null;
   if (added && !habitIds.includes(added)) habitIds.push(added);
   return {
     values: {
