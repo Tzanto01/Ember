@@ -53,6 +53,7 @@ export const journal = new JournalService(
   new Keyring(env.native ? capacitorSecureStore : null),
 );
 auth.journal = journal;
+api.habitCodec = journal;
 offlineQueue.resealNote = (edit) => journal.resealNote(edit);
 journal.onDroppedNote = (note) => offlineQueue.droppedNotes.update((notes) => [...notes, note]);
 /** "What helps me", end-to-end encrypted, in memory only; the signed-in shell loads it. */

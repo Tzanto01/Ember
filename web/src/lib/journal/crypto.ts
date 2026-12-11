@@ -12,6 +12,7 @@ export const maxCiphertextLength = 16 * 1024;
 const recoveryInfo = 'ember-journal-recovery-v1';
 const moodAad = 'ember-mood:v1';
 const helpsAad = 'ember:helps:v1';
+const pillSlotsAad = 'ember-pill-slots:v1';
 const crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const maxIterations = 10_000_000;
 
@@ -184,13 +185,18 @@ export async function newRecoveryCode(): Promise<{ code: string; bytes: Bytes }>
   return { code: chars.match(/.{4}/g)!.join('-'), bytes };
 }
 
+/** A typed recovery code or one of its groups as the code's own characters: uppercase, no spaces or dashes, `I`/`L` read as `1`, `O` as `0`. */
+export function normalizeRecoveryCode(code: string): string {
+  return code.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+}
+
 /**
  * The 16 secret bytes of a typed recovery code (see {@link newRecoveryCode}). Normalizes it first: uppercase, spaces
  * and dashes removed, `I`/`L` read as `1`, `O` as `0`. Rejects with `WrongSecretError` when it isn't 32 base32
  * characters or the checksum doesn't match.
  */
 export async function recoveryCodeBytes(code: string): Promise<Bytes> {
-  const chars = code.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  const chars = normalizeRecoveryCode(code);
   if (chars.length !== 32) throw new WrongSecretError();
   let bits = 0n;
   for (const char of chars) {
@@ -294,6 +300,38 @@ export async function decryptMood(
   const { label, emoji } = await open(key, blob, utf8(moodAad));
   if (typeof label !== 'string' || !stringOrNull(emoji)) throw new Error('Unexpected payload.');
   return { label, emoji };
+}
+
+/** Largest `ct` the API takes for a habit's sealed pill slot text: 8 KiB of base64. */
+export const maxPillSlotsCiphertextLength = 8 * 1024;
+
+/** One pill box slot's name and note, as sealed (the slot's time stays readable). */
+export interface PillSlotText {
+  name: string;
+  note: string;
+}
+
+/**
+ * Encrypts a habit's pill slot names and notes, entry i for slot i. The AAD binds the kind only (no habit id, so the
+ * blob survives an import or merge). Throws `RangeError` when `ct` would exceed 8 KiB.
+ */
+export async function encryptPillSlots(key: CryptoKey, slots: readonly PillSlotText[]): Promise<EncryptedBlob> {
+  const blob = await seal(key, { v: 1, slots: slots.map(({ name, note }) => ({ name, note })) }, utf8(pillSlotsAad));
+  if (blob.ct.length > maxPillSlotsCiphertextLength) throw new RangeError(t('journal.error.cipherTooLong'));
+  return blob;
+}
+
+/**
+ * Decrypts a habit's pill slot text, entry i for slot i. Rejects for another key or kind or an unknown `v`; a missing or
+ * malformed entry reads as empty text.
+ */
+export async function decryptPillSlots(key: CryptoKey, blob: EncryptedBlob): Promise<PillSlotText[]> {
+  const { v, slots } = await open(key, blob, utf8(pillSlotsAad));
+  if (v !== 1 || !Array.isArray(slots)) throw new Error('Unexpected payload.');
+  return slots.map((slot: unknown) => {
+    const { name, note } = (slot && typeof slot === 'object' ? slot : {}) as Record<string, unknown>;
+    return { name: typeof name === 'string' ? name : '', note: typeof note === 'string' ? note : '' };
+  });
 }
 
 /** Encrypts the "What helps me" list. Throws `RangeError` when `ct` would exceed 16 KiB. */

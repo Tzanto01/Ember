@@ -97,6 +97,9 @@ export type PortionUnit = NonNullable<Schemas['PortionUnit']>;
  */
 export type PillSlot = Omit<Schemas['PillSlotDto'], 'time'> & { time?: string | null };
 
+/** A pill slot's name and note as plain text, for sealing and `pillSlotsWas`. */
+export type PillSlotWas = Schemas['PillSlotWasDto'];
+
 /** The `secondReminderMinutes` choices; 0 is off. */
 export const secondReminderChoices = [0, 15, 30, 60, 120] as const;
 export type SecondReminderMinutes = (typeof secondReminderChoices)[number];

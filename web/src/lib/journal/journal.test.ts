@@ -6,8 +6,9 @@ import { AuthService } from '../auth';
 import { DeviceStore, isDayEdit } from '../device-store';
 import { legacyId } from '../ids';
 import { Http } from '../http';
-import type { EncryptedBlob, JournalKey, Me, StoredDayNote, StoredHabitNote, StoredMood } from '../models';
+import type { EncryptedBlob, Habit, JournalKey, Me, StoredDayNote, StoredHabitNote, StoredMood } from '../models';
 import type { SecureStore } from '../native/token-store';
+import type { JournalRecords } from '../document/types';
 import { OfflineQueue } from '../offline-queue';
 import {
   type FakeCall,
@@ -21,15 +22,33 @@ import {
 import {
   decryptHabitNote,
   decryptNote,
+  decryptPillSlots,
   encryptNote,
   fromBase64,
   importJournalKey,
   toBase64,
   unwrapWithPassphrase,
 } from './crypto';
-import { JournalService } from './journal';
+import { type JournalOptions, JournalService } from './journal';
 import { Keyring } from './keyring';
+import { suggestPassphrase, WeakPassphraseError } from './passphrase';
 import { JournalLockedError, WrongSecretError } from './types';
+
+interface HabitBody {
+  pillSlots?: { name: string; note: string; time?: string | null }[];
+  pillSlotText?: EncryptedBlob | null;
+  pillSlotsWas?: { name?: string; note?: string }[];
+}
+
+/** The server drops trailing slots with no name, no note and no time (`PictureRules.NormalizePillSlots`). */
+function normalizeSlots<T extends { name: string; note: string; time?: string | null }>(slots: T[]): T[] {
+  let end = slots.length;
+  while (end > 0 && !slots[end - 1]!.name && !slots[end - 1]!.note && !slots[end - 1]!.time) end--;
+  return slots.slice(0, end);
+}
+
+const holdsText = (slots: readonly { name: string; note: string }[]) => slots.some((s) => s.name || s.note);
+const blankText = <T extends { name: string; note: string }>(slots: readonly T[]) => slots.map((s) => ({ ...s, name: '', note: '' }));
 
 const iterations = 1000;
 const passphrase = 'quiet harbour lantern';
@@ -41,7 +60,10 @@ class FakeServer {
   notes = new Map<string, StoredDayNote>();
   /** Habit notes by `<habitId>|<date>`. */
   habitNotes = new Map<string, StoredHabitNote>();
-  habits = [habit];
+  habits: Habit[] = [habit];
+  /** How many seal requests answer 409 before one may succeed. */
+  sealConflicts = 0;
+  sealCalls = 0;
   moods = new Map<string, StoredMood>();
   key: JournalKey | null = null;
   turningOff = false;
@@ -67,7 +89,46 @@ class FakeServer {
   private left(encrypted: boolean): number {
     if (!this.key) return 0;
     const all = [...this.notes.values(), ...this.moods.values(), ...this.habitNotes.values()];
-    return all.filter((v) => 'encrypted' in v === encrypted).length;
+    const pills = this.habits.filter((h) => (encrypted ? !!h.pillSlotText : !h.pillSlotText && holdsText(h.pillSlots)));
+    return all.filter((v) => 'encrypted' in v === encrypted).length + pills.length;
+  }
+
+  /** `POST .../pill-slot-text` and `PATCH /api/habits/{id}` with the server's pill slot text rules (contract "Private mode v1.43"). */
+  private writeHabit(call: FakeCall, id: string, sealing: boolean, body: HabitBody): void {
+    const index = this.habits.findIndex((h) => h.id === id);
+    if (index < 0) return call.respond(404);
+    const current = this.habits[index]!;
+    const keyOn = !!this.key && !this.turningOff;
+    if (sealing) {
+      const was = (body.pillSlotsWas ?? []).map((s) => [s.name ?? '', s.note ?? '']);
+      const stored = current.pillSlots.map((s) => [s.name, s.note]);
+      const same = Array.from({ length: Math.max(was.length, stored.length) }, (_, i) =>
+        JSON.stringify(was[i] ?? ['', '']) === JSON.stringify(stored[i] ?? ['', '']),
+      ).every(Boolean);
+      this.sealCalls++;
+      if (!keyOn || current.pillSlotText || !holdsText(current.pillSlots) || !same || this.sealConflicts-- > 0)
+        return call.respond(409, { type: 'conflict' });
+      this.habits[index] = { ...current, pillSlots: blankText(current.pillSlots), pillSlotText: body.pillSlotText! };
+      return call.respond(200, { ...this.habits[index], pillSlots: normalizeSlots(this.habits[index]!.pillSlots) });
+    }
+    const sent = body.pillSlots;
+    const next = { ...current };
+    if (sent) {
+      const changesText = sent.some((s, i) => (s.name || s.note) && (s.name !== current.pillSlots[i]?.name || s.note !== current.pillSlots[i]?.note));
+      if (keyOn && changesText) return call.respond(400, { type: 'validation' });
+      const keep = keyOn && body.pillSlotText === undefined;
+      next.pillSlots = normalizeSlots(
+        sent.map((s, i) => ({
+          name: keep ? s.name || current.pillSlots[i]?.name || '' : s.name,
+          note: keep ? s.note || current.pillSlots[i]?.note || '' : s.note,
+          time: s.time ?? null,
+        })),
+      );
+    }
+    if (body.pillSlotText !== undefined) next.pillSlotText = body.pillSlotText;
+    if (next.pillSlotText && holdsText(next.pillSlots)) return call.respond(400, { type: 'validation' });
+    this.habits[index] = next;
+    call.respond(200, next);
   }
 
   private handle(call: FakeCall): void {
@@ -103,7 +164,19 @@ class FakeServer {
         },
       });
     }
-    if (route === 'GET /api/habits') return call.respond(200, this.habits);
+    if (route === 'GET /api/habits')
+      return call.respond(200, this.habits.map((h) => ({ ...h, pillSlots: normalizeSlots(h.pillSlots) })));
+    const habitWrite = /^\/api\/habits\/([0-9a-f-]{36})(\/pill-slot-text)?$/.exec(path);
+    if (habitWrite && (call.method === 'PATCH' || (call.method === 'POST' && habitWrite[2])))
+      return this.writeHabit(call, habitWrite[1]!, !!habitWrite[2], call.body as HabitBody);
+    if (route === 'POST /api/habits') {
+      const sent = call.body as HabitBody & { id: string };
+      if (this.key && !this.turningOff && sent.pillSlots?.some((s) => s.name || s.note))
+        return call.respond(400, { type: 'validation' });
+      const created = { ...habit, id: sent.id, picture: 'pills' as const, pillSlots: normalizeSlots((sent.pillSlots ?? []).map((s) => ({ ...s, time: s.time ?? null }))), pillSlotText: sent.pillSlotText ?? null };
+      this.habits.push(created);
+      return call.respond(201, created);
+    }
     if (route.startsWith(`PUT /api/habits/${uid(1)}/days/`)) {
       this.dayEdits++;
       return call.respond(200, habit);
@@ -199,11 +272,13 @@ class FakeServer {
     }
     if (route === 'DELETE /api/me/journal-key') {
       const encrypted = (v: object) => 'encrypted' in v;
+      const sealedHabits = this.habits.some((h) => h.pillSlotText);
       if (body.discardEncrypted) {
+        this.habits = this.habits.map((h) => ({ ...h, pillSlotText: null }));
         for (const [date, n] of this.notes) if (encrypted(n)) this.notes.delete(date);
         for (const [key, n] of this.habitNotes) if (encrypted(n)) this.habitNotes.delete(key);
         for (const [id, m] of this.moods) if (encrypted(m)) this.moods.delete(id);
-      } else if ([...this.notes.values(), ...this.moods.values(), ...this.habitNotes.values()].some(encrypted)) {
+      } else if (sealedHabits || [...this.notes.values(), ...this.moods.values(), ...this.habitNotes.values()].some(encrypted)) {
         return call.respond(409, { type: 'conflict' });
       }
       this.key = null;
@@ -230,12 +305,12 @@ describe('JournalService', () => {
   });
 
   /** One device signed in as the server's user; `secure` makes it a native build. */
-  async function device(secure: SecureStore | null = null) {
+  async function device(secure: SecureStore | null = null, options: JournalOptions = { passphraseCheck: async () => undefined }) {
     const http = new Http({ native: false, apiBase: '' });
     const queue = new OfflineQueue(new DeviceStore());
     const api = new ApiClient(http, queue);
     const auth = new AuthService(api, queue, null, null);
-    const journal = new JournalService(api, auth, new Keyring(secure), { iterations });
+    const journal = new JournalService(api, auth, new Keyring(secure), { iterations, ...options });
     auth.journal = journal;
     queue.resealNote = (edit) => journal.resealNote(edit);
     journal.onDroppedNote = (note) => queue.droppedNotes.update((notes) => [...notes, note]);
@@ -247,7 +322,8 @@ describe('JournalService', () => {
       queue.replay(baseMe.id, (edit) =>
         isDayEdit(edit) ? api.sendDayEdit(edit, baseMe.id) : api.sendNoteEdit(edit, baseMe.id),
       );
-    return { auth, journal, queue, replay };
+    api.habitCodec = journal;
+    return { api, auth, journal, queue, replay };
   }
 
   async function rawKey(): Promise<string> {
@@ -788,6 +864,297 @@ describe('JournalService', () => {
       expect(queue.droppedNotes.get()).toEqual([
         { date: '2026-10-28', text: 'Refused by the server.' },
       ]);
+    });
+  });
+
+  describe('pill slot text', () => {
+    const pillHabit: Habit = {
+      ...habit,
+      picture: 'pills',
+      timesPerDay: 2,
+      reminderTimes: ['08:00', '20:00'],
+      pillSlots: [
+        { name: 'Morning', note: 'With food', time: '08:00' },
+        { name: 'Evening', note: '', time: '20:00' },
+      ],
+    };
+
+    async function slotKey(): Promise<CryptoKey> {
+      return importJournalKey(fromBase64(await rawKey()));
+    }
+
+    it('seals plaintext slot text when Private mode turns on, keeps the times readable, and reads it back after an unlock', async () => {
+      server.habits = [pillHabit];
+      const { journal, auth } = await device();
+
+      await journal.enable(passphrase, false, loginPassword);
+
+      const stored = server.habits[0]!;
+      expect(stored.pillSlots).toEqual([
+        { name: '', note: '', time: '08:00' },
+        { name: '', note: '', time: '20:00' },
+      ]);
+      expect(await decryptPillSlots(await slotKey(), stored.pillSlotText!)).toEqual([
+        { name: 'Morning', note: 'With food' },
+        { name: 'Evening', note: '' },
+      ]);
+      const seal = mock.all.find((c) => c.url === `/api/habits/${uid(1)}/pill-slot-text`)!;
+      expect(seal.body).toMatchObject({ pillSlotsWas: [{ name: 'Morning', note: 'With food' }, { name: 'Evening', note: '' }] });
+      expect(auth.me.get()?.journal.plaintextLeft).toBe(0);
+
+      const other = await device();
+      expect((await other.api.listHabits())[0]!.pillSlots.map((s) => s.name)).toEqual(['', '']);
+      await other.journal.unlock({ passphrase }, false);
+      expect((await other.api.listHabits())[0]!.pillSlots).toEqual(pillHabit.pillSlots);
+    });
+
+    it('seals a changed slot list on a habit edit and on a create, so no request carries the text', async () => {
+      server.habits = [{ ...pillHabit, pillSlots: [{ name: '', note: '', time: '08:00' }, { name: '', note: '', time: '20:00' }] }];
+      const { journal, api } = await device();
+      await journal.enable(passphrase, false, loginPassword);
+      mock.all.length = 0;
+
+      const edited = await api.updateHabit(uid(1), {
+        pillSlots: [{ name: 'Magnesium', note: 'Before bed', time: '08:00' }, { name: '', note: '', time: '20:00' }],
+      });
+      const created = await api.createHabit({
+        name: 'Iron',
+        frequency: 'daily',
+        picture: 'pills',
+        pillSlots: [{ name: 'Iron tablet', note: '', time: null }],
+      });
+
+      const sent = JSON.stringify(mock.all.map((c) => c.body));
+      expect(sent).not.toContain('Magnesium');
+      expect(sent).not.toContain('Before bed');
+      expect(sent).not.toContain('Iron tablet');
+      expect(edited.pillSlots[0]).toMatchObject({ name: 'Magnesium', note: 'Before bed' });
+      expect(created.pillSlots[0]).toMatchObject({ name: 'Iron tablet' });
+      const key = await slotKey();
+      expect(await decryptPillSlots(key, server.habits[0]!.pillSlotText!)).toEqual([
+        { name: 'Magnesium', note: 'Before bed' },
+        { name: '', note: '' },
+      ]);
+      expect(server.habits[1]!.pillSlots.every((s) => !s.name && !s.note)).toBe(true);
+    });
+
+    it('keeps the sealed text for an edit that sends blank slots, and removes it only on an explicit null', async () => {
+      server.habits = [pillHabit];
+      const first = await device();
+      await first.journal.enable(passphrase, false, loginPassword);
+      const blanks = [{ name: '', note: '', time: '07:00' }, { name: '', note: '', time: '20:00' }];
+
+      const locked = await device();
+      await locked.api.listHabits();
+      await locked.api.updateHabit(uid(1), { pillSlots: blanks });
+      expect(server.habits[0]!.pillSlotText).not.toBeNull();
+      expect(server.habits[0]!.pillSlots[0]!.time).toBe('07:00');
+
+      await locked.journal.unlock({ passphrase }, false);
+      await locked.api.updateHabit(uid(1), { pillSlots: blanks });
+      expect(server.habits[0]!.pillSlotText).not.toBeNull();
+
+      await locked.api.updateHabit(uid(1), { pillSlots: blanks, pillSlotText: null });
+      expect(server.habits[0]!.pillSlotText).toBeNull();
+    });
+
+    it('refuses to save slot text while locked, without a request', async () => {
+      server.habits = [pillHabit];
+      const first = await device();
+      await first.journal.enable(passphrase, false, loginPassword);
+      const { api } = await device();
+      const before = mock.all.length;
+
+      await expect(api.updateHabit(uid(1), { pillSlots: pillHabit.pillSlots })).rejects.toBeInstanceOf(JournalLockedError);
+      await expect(
+        api.createHabit({ name: 'Iron', frequency: 'daily', picture: 'pills', pillSlots: [{ name: 'Iron', note: '' }] }),
+      ).rejects.toBeInstanceOf(JournalLockedError);
+      expect(mock.all.length).toBe(before);
+    });
+
+    it('seals again after a 409 and skips a habit the server keeps refusing, so the next one still migrates', async () => {
+      const second: Habit = { ...pillHabit, id: uid(2), name: 'Iron', pillSlots: [{ name: 'Iron', note: '', time: '09:00' }] };
+      server.habits = [pillHabit, second];
+      server.sealConflicts = 1;
+      const { journal } = await device();
+
+      await journal.enable(passphrase, false, loginPassword);
+
+      expect(server.habits.map((h) => !!h.pillSlotText)).toEqual([true, true]);
+      expect(server.sealCalls).toBe(3);
+    });
+
+    it('does not retry a habit whose seal conflicts twice and finishes the others', async () => {
+      const second: Habit = { ...pillHabit, id: uid(2), name: 'Iron', pillSlots: [{ name: 'Iron', note: '', time: '09:00' }] };
+      server.habits = [pillHabit, second];
+      server.sealConflicts = 2;
+      const { journal } = await device();
+
+      await journal.enable(passphrase, false, loginPassword);
+
+      expect(server.habits.map((h) => !!h.pillSlotText)).toEqual([false, true]);
+    });
+
+    it('writes the text back as plaintext and drops the sealed text when Private mode goes off', async () => {
+      server.habits = [pillHabit];
+      const { journal } = await device();
+      await journal.enable(passphrase, false, loginPassword);
+      expect(server.habits[0]!.pillSlotText).toBeTruthy();
+
+      await journal.disable(loginPassword);
+
+      expect(server.habits[0]).toMatchObject({ pillSlotText: null, pillSlots: pillHabit.pillSlots });
+      expect(server.key).toBeNull();
+    });
+
+    it('reads back and restores text on trailing slots that have no time, which the server drops once they are blank', async () => {
+      const timeless: Habit = {
+        ...pillHabit,
+        reminderTimes: [],
+        pillSlots: [{ name: 'Iron', note: '', time: null }, { name: 'Zinc', note: 'Evening', time: null }],
+      };
+      server.habits = [timeless];
+      const first = await device();
+      await first.journal.enable(passphrase, true, loginPassword);
+      expect(server.habits[0]!.pillSlotText).toBeTruthy();
+
+      const { api, journal } = await device();
+      await journal.restore();
+      expect((await api.listHabits())[0]!.pillSlots).toEqual(timeless.pillSlots);
+
+      await journal.disable(loginPassword);
+      expect(server.habits[0]).toMatchObject({ pillSlotText: null, pillSlots: timeless.pillSlots });
+    });
+
+    it('keeps text on slots past the check-ins a day, as plain slots do, through a read and turning off', async () => {
+      const past: Habit = {
+        ...pillHabit,
+        timesPerDay: 2,
+        reminderTimes: [],
+        pillSlots: [
+          { name: 'Iron', note: '', time: null },
+          { name: 'Zinc', note: '', time: null },
+          { name: 'Spare', note: 'Kept', time: null },
+        ],
+      };
+      server.habits = [past];
+      const first = await device();
+      await first.journal.enable(passphrase, true, loginPassword);
+
+      const { api, journal } = await device();
+      await journal.restore();
+      expect((await api.listHabits())[0]!.pillSlots).toEqual(past.pillSlots);
+
+      await journal.disable(loginPassword);
+      expect(server.habits[0]).toMatchObject({ pillSlotText: null, pillSlots: past.pillSlots });
+    });
+
+    it('lists the slot text in the decrypted export', async () => {
+      server.habits = [pillHabit, { ...habit, id: uid(2), name: 'Plain' }];
+      const { journal } = await device();
+      await journal.enable(passphrase, false, loginPassword);
+
+      const file = JSON.parse(await (await journal.exportDecrypted()).blob.text()) as { pillSlots: unknown };
+
+      expect(file.pillSlots).toEqual([
+        {
+          habitId: uid(1),
+          habitName: 'Walk',
+          slots: [
+            { name: 'Morning', note: 'With food', time: '08:00' },
+            { name: 'Evening', note: '', time: '20:00' },
+          ],
+        },
+      ]);
+    });
+
+    it('seals the pills habits of a document for an import, and leaves other habits alone', async () => {
+      const { journal } = await device();
+      await journal.enable(passphrase, false, loginPassword);
+      const record = (id: string, picture: string | null, pillSlots: { name: string; note: string; time?: string | null }[]) =>
+        ({ id, picture, pillSlots, pillSlotText: null }) as unknown as JournalRecords['habits'][number];
+
+      const sealed = await journal.sealRecords({
+        moods: [],
+        dayNotes: [],
+        habitNotes: [],
+        habits: [record(uid(1), 'pills', [{ name: 'Morning', note: 'Food', time: '08:00' }]), record(uid(2), null, [])],
+      });
+
+      expect(sealed.habits[0]!.pillSlots).toEqual([{ name: '', note: '', time: '08:00' }]);
+      expect(await decryptPillSlots(await slotKey(), sealed.habits[0]!.pillSlotText as EncryptedBlob)).toEqual([
+        { name: 'Morning', note: 'Food' },
+      ]);
+      expect(sealed.habits[1]!.pillSlotText).toBeNull();
+    });
+  });
+
+  describe('the passphrase bar', () => {
+    it('refuses a weak new passphrase in enable and setPassphrase before any key is sent, and accepts a strong one', async () => {
+      const { journal } = await device(null, {});
+
+      await expect(journal.enable('Summer2026!Summer', false, loginPassword)).rejects.toBeInstanceOf(WeakPassphraseError);
+      await expect(journal.enable('short', false, loginPassword)).rejects.toBeInstanceOf(WeakPassphraseError);
+      expect(mock.all.some((c) => c.method === 'PUT' && c.url === '/api/me/journal-key')).toBe(false);
+
+      const { recoveryCode } = await journal.enable(await suggestPassphrase(), false, loginPassword);
+      expect(recoveryCode).toBeTruthy();
+      await expect(journal.setPassphrase('aaaaaaaaaaaaaaaa', loginPassword)).rejects.toBeInstanceOf(WeakPassphraseError);
+    });
+
+    it('still lets an old, weaker passphrase unlock', async () => {
+      const first = await device();
+      await first.journal.enable('old pass', false, loginPassword);
+
+      const { journal } = await device(null, {});
+      await journal.unlock({ passphrase: 'old pass' }, false);
+
+      expect(journal.state.get()).toBe('unlocked');
+    });
+  });
+
+  describe('a key without a passphrase', () => {
+    it('is opened by the recovery code only, and a passphrase can be added and dropped after an unlock', async () => {
+      const first = await device();
+      const { recoveryCode } = await first.journal.enable(null, false, loginPassword);
+      expect(server.key!.passphrase).toBeNull();
+
+      const { journal } = await device();
+      await expect(journal.unlock({ passphrase }, false)).rejects.toBeInstanceOf(WrongSecretError);
+      expect(await journal.unlock({ recoveryCode }, false)).toEqual({ needsNewPassphrase: false });
+      expect(journal.state.get()).toBe('unlocked');
+
+      await journal.setPassphrase(passphrase, loginPassword);
+      expect(server.key!.passphrase).not.toBeNull();
+      expect(server.key!.version).toBe(2);
+
+      const again = await device();
+      await again.journal.unlock({ passphrase }, false);
+      await again.journal.unlock({ recoveryCode }, false);
+      await again.journal.removePassphrase(loginPassword);
+      expect(server.key!.passphrase).toBeNull();
+      expect(server.key!.version).toBe(3);
+    });
+
+    it('can add a passphrase right after turning on, and sends no secret', async () => {
+      const { journal } = await device();
+      const { recoveryCode } = await journal.enable(null, false, loginPassword);
+
+      await journal.setPassphrase(passphrase, loginPassword);
+
+      expect(server.key!.passphrase).not.toBeNull();
+      const sent = JSON.stringify(mock.all.map((c) => [c.url, c.body]));
+      expect(sent).not.toContain(passphrase);
+      expect(sent).not.toContain(recoveryCode.replace(/-/g, ''));
+    });
+
+    it('asks for a new passphrase after a recovery code only when the key had one', async () => {
+      const first = await device();
+      const { recoveryCode } = await first.journal.enable(passphrase, false, loginPassword);
+
+      const { journal } = await device();
+
+      expect(await journal.unlock({ recoveryCode }, false)).toEqual({ needsNewPassphrase: true });
     });
   });
 

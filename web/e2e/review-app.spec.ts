@@ -653,6 +653,7 @@ for (const { code, strings } of languages) {
 
       await expect(page.getByText(tr('helps.needsPrivate'))).toBeVisible();
       await snap('journal off, What helps me needs it');
+      await journal.getByLabel(tr('journalSettings.passphrase.optionalLabel')).check();
       await field('journalSettings.passphrase.label').fill('short');
       await field('journalSettings.passphrase.again').fill('other');
       await journal.getByRole('button', { name: tr('journalSettings.turnOn') }).click();
@@ -664,7 +665,17 @@ for (const { code, strings } of languages) {
       await journal.getByRole('button', { name: tr('journalSettings.turnOn') }).click();
       await expect(journal.locator('code')).toBeVisible();
       await snap('journal recovery code step');
-      await journal.getByLabel(tr('journalSettings.recoveryStep.saved')).check();
+      const codeGroups =
+        ((await journal.locator('code').textContent()) ?? '').replace(/\s/g, '').match(/.{4}/g) ?? [];
+      const groupLabel = new RegExp(
+        `^${tr('journalSettings.recoveryStep.group', { n: '@' }).replace('@', '(\\d)')}$`,
+      );
+      const asked = journal.getByLabel(groupLabel);
+      await expect(asked).toHaveCount(2);
+      for (const input of await asked.all()) {
+        const label = await input.evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? '');
+        await input.fill(codeGroups[Number(groupLabel.exec(label)?.[1]) - 1] ?? '');
+      }
       await journal
         .getByRole('button', { name: tr('journalSettings.recoveryStep.finish') })
         .click();

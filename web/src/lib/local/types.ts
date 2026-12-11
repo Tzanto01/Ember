@@ -275,7 +275,7 @@ export interface UpgradeApi {
    * `recoveryCode` is the new journal's recovery code; then the code stays on the device and the mode stays `upgrading`
    * until {@link acknowledge}. Safe to call again after an interruption.
    */
-  run(options?: { privateJournal?: { passphrase: string; remember: boolean; password?: string } }): Promise<UpgradeResult>;
+  run(options?: { privateJournal?: { passphrase: string | null; remember: boolean; password?: string } }): Promise<UpgradeResult>;
   /** The recovery code of a finished upgrade into the signed-in account that hasn't been acknowledged yet, else null. */
   pendingRecoveryCode(): Promise<string | null>;
   /** The recovery code is saved: removes it with the rest of the device record and leaves `upgrading` mode. */

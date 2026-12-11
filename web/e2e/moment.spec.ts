@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createWebUser, SECRET } from './support/accounts';
+import { createWebUser } from './support/accounts';
+import { enableRememberedJournal } from './support/extras';
 import {
   createUserWithHabit,
   dayNotes,
   enableJournal,
-  fillNewPassphrase,
-  journalSection,
   newPassphrase,
   openPage,
 } from './support/security';
@@ -204,8 +203,8 @@ test('unlocked private journal: the reflection is saved encrypted and shows in T
   expect(JSON.stringify(stored)).not.toContain('meeting');
 
   await page.goto('/today');
-  await expect(page.getByText('Your private journal is locked on this device.')).toBeVisible();
-  await page.getByLabel('Journal passphrase').fill(passphrase);
+  await expect(page.getByText('Private mode is locked on this device.')).toBeVisible();
+  await page.getByLabel('Passphrase', { exact: true }).fill(passphrase);
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
   const journal = page.getByLabel('A few words');
   await expect(journal).toHaveValue(/^Moment \d{2}:\d{2} · Too much \/ overloaded · Strong/);
@@ -221,7 +220,7 @@ test('a plain-journal account reaches Reflect with no Save and a way to Journal 
   await momentDoor(page).click();
   await reachReflect(page);
   await expectNoSave(page);
-  await expect(page.getByText(/needs the private journal/)).toBeVisible();
+  await expect(page.getByText(/needs Private mode/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open Journal & reflections' })).toBeVisible();
 });
 
@@ -239,17 +238,7 @@ test('a cold start on /moment loads the account once at Reflect and saves with t
   page,
 }) => {
   await createWebUser(page);
-  await page.goto('/settings/journal');
-  const section = journalSection(page);
-  await fillNewPassphrase(section, 'Journal passphrase', newPassphrase());
-  await section.getByLabel('Your login password').fill(SECRET);
-  await section.getByLabel('Remember on this device').check();
-  await section.getByRole('button', { name: 'Turn on the private journal' }).click();
-  await section.getByLabel("I've saved my recovery code").check();
-  await section.getByRole('button', { name: 'Finish' }).click();
-  await expect(
-    section.getByRole('status').filter({ hasText: 'Your private journal is ready.' }),
-  ).toBeVisible();
+  await enableRememberedJournal(page);
 
   await openPage(page, 'Today');
   await momentDoor(page).click();

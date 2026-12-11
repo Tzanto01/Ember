@@ -412,7 +412,7 @@ describe('UpgradeService', () => {
     expect(result).toEqual({
       ok: false,
       reason: 'failed',
-      message: 'Unlock your private journal on this device, then try again.',
+      message: 'Unlock Private mode on this device, then try again.',
     });
     expect(server.imports).toEqual([]);
     expect(await store.exists()).toBe(true);

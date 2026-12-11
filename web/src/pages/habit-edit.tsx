@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
@@ -13,6 +13,7 @@ import {
   PauseSection,
 } from '@/components/habits/habit-edit-sections';
 import { BackLink } from '@/components/back-link';
+import { useJournal } from '@/components/journal/journal-context';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -60,6 +61,14 @@ export default function HabitEditPage() {
     },
     enabled: valid,
   });
+  const journal = useJournal();
+  const journalState = useStore(journal.state);
+  const shownWith = useRef(journalState);
+  useEffect(() => {
+    if (shownWith.current === journalState) return;
+    shownWith.current = journalState;
+    void queryClient.invalidateQueries({ queryKey });
+  }, [journalState, queryClient, queryKey]);
   const error = query.isError ? asApiError(query.error) : null;
   const habit = query.data;
   const onChange = (updated: AnyHabit) => queryClient.setQueryData(queryKey, updated);
@@ -91,7 +100,12 @@ export default function HabitEditPage() {
     content = (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,40rem)_18rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
-          <DetailsSection key={habit.id} habit={habit} onChange={onChange} routine={routine} />
+          <DetailsSection
+            key={`${habit.id}:${!!habit.pillSlotText && habit.pillSlots.some((slot) => slot.name || slot.note)}`}
+            habit={habit}
+            onChange={onChange}
+            routine={routine}
+          />
           {habit.reminderChannels && <HabitRemindersSection habit={habit} onChange={onChange} />}
           <PauseSection habit={habit} onChange={onChange} />
           <DeleteSection habit={habit} />

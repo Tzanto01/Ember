@@ -22,6 +22,12 @@ public enum HabitWriteResult
 
     /// <summary>A create whose chosen id belongs to another account. Nothing was written.</summary>
     IdTaken,
+
+    /// <summary>
+    /// The pill slot text changed meanwhile (another device sealed it) or Private mode stopped being on, so the write would have stored
+    /// plaintext slot text next to a key or a sealed blob without one. Nothing was written.
+    /// </summary>
+    SlotTextChanged,
 }
 
 /// <summary>Outcome of <see cref="HabitService.SetStartDateAsync"/>.</summary>

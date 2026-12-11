@@ -42,7 +42,9 @@ public partial class HabitService
     /// (<see cref="HabitWriteResult.LimitReached"/>). A chosen <see cref="HabitDefinition.Id"/> that is already the user's habit returns
     /// it unchanged (<see cref="HabitWriteResult.Exists"/>), so a retried create stores nothing twice; one another account holds is
     /// <see cref="HabitWriteResult.IdTaken"/>. A concurrent create with the same id ends the same way through the primary key. The habit
-    /// comes back with <see cref="HabitWriteResult.Saved"/> and <see cref="HabitWriteResult.Exists"/> only.
+    /// comes back with <see cref="HabitWriteResult.Saved"/> and <see cref="HabitWriteResult.Exists"/> only. Sealed slot text
+    /// (<paramref name="pillSlotText"/>) needs Private mode on and not turning off, checked with the key row locked
+    /// (<see cref="HabitWriteResult.SlotTextChanged"/>).
     /// </summary>
     /// <exception cref="ArgumentException">The definition fails <see cref="HabitValidation.Check"/>; nothing is written.</exception>
     public async Task<(HabitWriteResult Result, Habit? Habit)> AddHabitAsync(Guid userId, HabitDefinition definition,
@@ -64,6 +66,10 @@ public partial class HabitService
         if (await _db.Habits.CountAsync(h => h.UserId == userId) >= Limits.HabitsPerUser)
             return (HabitWriteResult.LimitReached, null);
 
+        await using var transaction = pillSlotText is null ? null : await _db.Database.BeginTransactionAsync();
+        if (transaction is not null && await LockPrivateModeKeyAsync(userId) != PrivateModeKeyState.On)
+            return (HabitWriteResult.SlotTextChanged, null);
+
         var habit = definition.ToHabit();
         habit.UserId = userId;
         habit.PictureOfferAnswered = pictureOfferAnswered;
@@ -83,9 +89,11 @@ public partial class HabitService
         catch (DbUpdateException e) when (definition.Id is not null && DbErrors.IsPrimaryKeyTaken(e, "Habits"))
         {
             _db.ChangeTracker.Clear();
+            if (transaction is not null) await transaction.RollbackAsync();
             return await ChosenHabitIdInUseAsync(userId, habit.Id) ?? (HabitWriteResult.IdTaken, null);
         }
 
+        if (transaction is not null) await transaction.CommitAsync();
         return (HabitWriteResult.Saved, habit);
     }
 
@@ -551,7 +559,9 @@ public partial class HabitService
     /// <paramref name="timerMinutes"/> sets <see cref="Habit.TimerMinutes"/>, <paramref name="clearTimer"/> removes it.
     /// <paramref name="offerNote"/> sets <see cref="Habit.OfferNote"/>.
     /// <see cref="HabitWriteResult.NotFound"/> when the habit isn't the user's; <see cref="HabitWriteResult.ConsentRequired"/>, writing
-    /// nothing, for a new name without the current health-data consent.
+    /// nothing, for a new name without the current health-data consent. <see cref="HabitWriteResult.SlotTextChanged"/>, writing nothing,
+    /// when the write would store plaintext slot text next to a Private mode key (another device sealed the text since the caller
+    /// looked), or a sealed blob while the key is gone or turning off.
     /// </summary>
     /// <exception cref="ArgumentException">The result fails <see cref="HabitValidation.CheckEdit"/>, or <paramref name="clearPicture"/>
     /// comes with a picture or portion; nothing is written.</exception>
@@ -578,14 +588,23 @@ public partial class HabitService
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
 
         if (habit is null) return (HabitWriteResult.NotFound, null);
-        await using var transaction = habit.Picture == HabitPicture.Pills ? await _db.Database.BeginTransactionAsync() : null;
+        var sealing = pillSlotText?.Cipher is not null;
+        await using var transaction = habit.Picture == HabitPicture.Pills || picture == HabitPicture.Pills || sealing
+            ? await _db.Database.BeginTransactionAsync()
+            : null;
+        var keyState = transaction is null ? PrivateModeKeyState.Absent : await LockPrivateModeKeyAsync(userId);
         await LockAndReloadAsync(habit);
         var pictureState = PictureRules.Apply(HabitPictureState.Of(habit), picture, portionAmount, portionUnit, clearPicture);
         IReadOnlyCollection<TimeOnly>? sentTimes = clearReminder ? null : newReminderTimes ?? (newReminderTime is { } time ? [time] : null);
         var slotWrite = PictureRules.ApplyPillSlots(habit.PillSlots, habit.ReminderTimes, pictureState.Picture, habit.TimesPerDay,
             new(pillSlots, pillSlotTimesSent, sentTimes, clearReminder));
-        if (pillSlotText is null && pillSlots is not null && pictureState.Picture == HabitPicture.Pills && await HoldsPrivateModeKeyAsync(userId))
-            slotWrite = slotWrite with { Slots = PictureRules.KeepSlotText(slotWrite.Slots, habit.PillSlots) };
+        if (sealing && keyState != PrivateModeKeyState.On) return (HabitWriteResult.SlotTextChanged, null);
+        if (!sealing && pillSlots is not null && pictureState.Picture == HabitPicture.Pills && keyState == PrivateModeKeyState.On)
+        {
+            if (PictureRules.WritesPillSlotText(habit.PillSlots, pictureState.Picture, pillSlots))
+                return (HabitWriteResult.SlotTextChanged, null);
+            if (pillSlotText is null) slotWrite = slotWrite with { Slots = PictureRules.KeepSlotText(slotWrite.Slots, habit.PillSlots) };
+        }
         if (pillSlotText?.Cipher is not null) ThrowIfSealedTextInvalid(pictureState.Picture, slotWrite.Slots, nameof(pillSlotText));
         ThrowIfInvalid(HabitValidation.CheckEdit(habit.Kind, newName, clearReminder ? 0 : newReminderTimes?.Distinct().Count() ?? 0,
             clearTimer ? null : timerMinutes, pictureState, slotWrite));
@@ -681,7 +700,20 @@ public partial class HabitService
         return await _db.Habits.AnyAsync(h => h.Id == habitId && h.UserId == userId) ? PillSlotSealResult.Mismatch : PillSlotSealResult.NotFound;
     }
 
-    private Task<bool> HoldsPrivateModeKeyAsync(Guid userId) => _db.JournalKeys.AnyAsync(k => k.UserId == userId && !k.TurningOff);
+    private enum PrivateModeKeyState { Absent, TurningOff, On }
+
+    /// <summary>
+    /// Takes the user's Private mode key row <c>FOR SHARE</c> until the caller's transaction ends and returns its state, so a key delete or
+    /// a seal (both lock the row <c>FOR UPDATE</c> first, then the habit rows) can't run between the check and the write. Lock the key
+    /// before any habit row, as they do.
+    /// </summary>
+    private async Task<PrivateModeKeyState> LockPrivateModeKeyAsync(Guid userId)
+    {
+        var turningOff = await _db.Database
+            .SqlQuery<bool>($"""SELECT "TurningOff" AS "Value" FROM "JournalKeys" WHERE "UserId" = {userId} FOR SHARE""")
+            .ToListAsync();
+        return turningOff.Count == 0 ? PrivateModeKeyState.Absent : turningOff[0] ? PrivateModeKeyState.TurningOff : PrivateModeKeyState.On;
+    }
 
     /// <exception cref="ArgumentException">Sealed slot text for a habit that isn't a pills habit or whose slots still hold plaintext text.</exception>
     private static void ThrowIfSealedTextInvalid(HabitPicture? picture, IEnumerable<PillSlot> slots, string parameter)

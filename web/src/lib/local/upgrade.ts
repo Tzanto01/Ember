@@ -128,7 +128,7 @@ export class UpgradeService implements UpgradeApi {
   }
 
   async run(
-    options: { privateJournal?: { passphrase: string; remember: boolean; password?: string } } = {},
+    options: { privateJournal?: { passphrase: string | null; remember: boolean; password?: string } } = {},
   ): Promise<UpgradeResult> {
     const me = this.auth.me.get();
     if (this.localMode.mode.get() !== 'upgrading' || !me) return failed(t('upgrade.error.signIn'));
@@ -199,6 +199,7 @@ export class UpgradeService implements UpgradeApi {
             moods: doc.moods ?? [],
             dayNotes: doc.dayNotes ?? [],
             habitNotes: doc.habitNotes ?? [],
+            habits: doc.habits ?? [],
           })),
         };
       }

@@ -1,7 +1,9 @@
 import { CircleAlert } from 'lucide-react';
 import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useJournal } from '@/components/journal/journal-context';
 import { Input } from '@/components/ui/input';
+import { useStore } from '@/lib/store';
 import { pillSlotText } from '@/components/habit-visuals/pictures/pill-slot-text';
 import { limits } from '@/lib/local/limits';
 import { cn } from '@/lib/utils';
@@ -38,6 +40,11 @@ export function PillSlotsField<T extends PictureFieldState>({
 }: PillSlotsFieldProps<T>) {
   const { t } = useTranslation();
   const id = useId();
+  const journal = useJournal();
+  const journalState = useStore(journal.state);
+  const turningOff = useStore(journal.turningOff);
+  const privateText = journalState !== 'off' && !turningOff;
+  const textLocked = journalState === 'locked' && !turningOff;
   const rows = pillSlotRows(value);
 
   return (
@@ -57,7 +64,13 @@ export function PillSlotsField<T extends PictureFieldState>({
             showTimes
               ? 'habitVisuals.form.pillSlots.hintTimes'
               : 'habitVisuals.form.pillSlots.hint',
-          )}
+          )}{' '}
+          {privateText &&
+            t(
+              textLocked
+                ? 'habitVisuals.form.pillSlots.locked'
+                : 'habitVisuals.form.pillSlots.private',
+            )}
         </p>
       </div>
       <div
@@ -128,6 +141,7 @@ export function PillSlotsField<T extends PictureFieldState>({
                   autoComplete="off"
                   className="px-2.5"
                   maxLength={limits.pillSlotName}
+                  disabled={textLocked}
                   value={slot.name}
                   onChange={(event) =>
                     onChange(typePillSlot(value, index, { name: event.target.value }))
@@ -142,6 +156,7 @@ export function PillSlotsField<T extends PictureFieldState>({
                   autoComplete="off"
                   className="px-2.5"
                   maxLength={limits.pillSlotNote}
+                  disabled={textLocked}
                   value={slot.note}
                   onChange={(event) =>
                     onChange(typePillSlot(value, index, { note: event.target.value }))

@@ -74,7 +74,7 @@ describe('DeviceDataSettings', () => {
     expect(confirm).toHaveTextContent(
       '3 habits, 40 check-ins, 2 low days, 1 routine, 5 journal entries and 1 mood. Restoring it replaces everything on this device now.',
     );
-    expect(confirm).toHaveTextContent(/4 private journal entries and moods in it .* left out/);
+    expect(confirm).toHaveTextContent(/4 Private mode entries and moods in it .* left out/);
     expect(screen.getByRole('heading', { name: "Replace what's on this device?" })).toHaveFocus();
     expect(backup.restoreBackup).not.toHaveBeenCalled();
 

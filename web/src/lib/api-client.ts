@@ -10,6 +10,7 @@ import {
   type DayNoteBody,
   type DayStat,
   type DeleteAccountRequest,
+  type EncryptedBlob,
   type EmailCode,
   type ExportFormat,
   type FeedbackRequest,
@@ -30,6 +31,7 @@ import {
   type NewHabit,
   type NewMoodBody,
   type NewRoutine,
+  type PillSlotWas,
   type PushSubscriptionRequest,
   type ReminderDestination,
   type ResetPasswordRequest,
@@ -52,6 +54,19 @@ import { asApiError, problemToMessage } from './problem';
 export interface ExportFile {
   blob: Blob;
   fileName: string;
+}
+
+/**
+ * Reads and writes the pill slot text of habits kept in Private mode (contract "Private mode v1.43"); `JournalService`
+ * provides it. A habit read here has its slots' names and notes filled in; a write that carries slot text leaves it
+ * only sealed.
+ */
+export interface HabitCodec {
+  /** `habit` with its sealed slot text read into `pillSlots`; `habit` itself when it holds none or the journal is locked. */
+  openHabit<T extends AnyHabit>(habit: T): Promise<T>;
+  /** `body` as the server takes it while Private mode is on: slot text sealed into `pillSlotText`, the slots' names and notes blank. */
+  sealNewHabit(body: NewHabit): Promise<NewHabit>;
+  sealHabitPatch(patch: HabitPatch): Promise<HabitPatch>;
 }
 
 const seg = encodeURIComponent;
@@ -89,6 +104,8 @@ export class ApiClient {
    * that reaches `timesPerDay`); set by the composition root.
    */
   onCheckIn: ((habitId: string, date: LocalDateString) => void) | null = null;
+  /** Reads and seals pill slot text; set by the composition root. */
+  habitCodec: HabitCodec | null = null;
   /** Resolves the old int ids that queued edits from before v1.34 carry; set by the composition root. */
   handOverIds: HandOverIds = derivedIds;
 
@@ -96,6 +113,10 @@ export class ApiClient {
     private readonly http: Http,
     private readonly offline: OfflineQueue,
   ) {}
+
+  private async readHabit<T extends AnyHabit>(habit: T): Promise<T> {
+    return this.habitCodec && habit.pillSlotText ? this.habitCodec.openHabit(habit) : habit;
+  }
 
   private remember<T extends AnyHabit>(habit: T): T {
     const any: AnyHabit = habit;
@@ -287,7 +308,7 @@ export class ApiClient {
   /** `GET /api/habits`. */
   async listHabits(): Promise<AnyHabit[]> {
     const habits = await this.http.request<AnyHabit[]>('GET', '/api/habits');
-    const seen = habits.map((habit) => this.remember(habit));
+    const seen = (await Promise.all(habits.map((habit) => this.readHabit(habit)))).map((habit) => this.remember(habit));
     this.onHabits?.(seen);
     return seen;
   }
@@ -299,20 +320,31 @@ export class ApiClient {
 
   /** `GET /api/habits/{id}`. */
   async getHabit(id: string): Promise<AnyHabit> {
-    return this.remember(await this.http.request<AnyHabit>('GET', `/api/habits/${id}`));
+    return this.remember(await this.readHabit(await this.http.request<AnyHabit>('GET', `/api/habits/${id}`)));
   }
 
   /**
    * `POST /api/habits`: 409 `habit_limit`, 403 `consent_required`. Without a `body.id` it sends a new UUIDv7; pass one
    * kept across tries so a retried create stores the habit once. The same goes for routines and moods.
    */
-  createHabit(body: NewHabit): Promise<AnyHabit> {
-    return this.http.request('POST', '/api/habits', { body: { id: uuidv7(), ...body } });
+  async createHabit(body: NewHabit): Promise<AnyHabit> {
+    const sent = (await this.habitCodec?.sealNewHabit(body)) ?? body;
+    return this.readHabit(await this.http.request<AnyHabit>('POST', '/api/habits', { body: { id: uuidv7(), ...sent } }));
   }
 
   /** `PATCH /api/habits/{id}`. */
-  updateHabit(id: string, patch: HabitPatch): Promise<AnyHabit> {
-    return this.http.request('PATCH', `/api/habits/${id}`, { body: patch });
+  async updateHabit(id: string, patch: HabitPatch): Promise<AnyHabit> {
+    const sent = (await this.habitCodec?.sealHabitPatch(patch)) ?? patch;
+    return this.readHabit(await this.http.request<AnyHabit>('PATCH', `/api/habits/${id}`, { body: sent }));
+  }
+
+  /**
+   * `POST /api/habits/{id}/pill-slot-text` (v1.43): seals the slot text of a habit that still holds it in plaintext.
+   * `was` is the plaintext the client read and sealed; 409 `conflict` when it changed meanwhile or Private mode isn't on.
+   */
+  async sealPillSlotText(id: string, pillSlotText: EncryptedBlob, was: PillSlotWas[]): Promise<AnyHabit> {
+    const body = { pillSlotText, pillSlotsWas: was };
+    return this.readHabit(await this.http.request<AnyHabit>('POST', `/api/habits/${id}/pill-slot-text`, { body }));
   }
 
   /** `DELETE /api/habits/{id}`. */
@@ -321,8 +353,8 @@ export class ApiClient {
   }
 
   /** `POST /api/habits/{id}/pause`: `until` null resumes. */
-  pauseHabit(id: string, until: LocalDateString | null): Promise<AnyHabit> {
-    return this.http.request('POST', `/api/habits/${id}/pause`, { body: { until } });
+  async pauseHabit(id: string, until: LocalDateString | null): Promise<AnyHabit> {
+    return this.readHabit(await this.http.request<AnyHabit>('POST', `/api/habits/${id}/pause`, { body: { until } }));
   }
 
   /** `GET /api/habits/{id}/days`, oldest first. Default: 14 days ending today; at most 366 per call. */
@@ -405,7 +437,7 @@ export class ApiClient {
               body: { completed: edit.completed },
               replay,
             });
-    return this.remember(habit);
+    return this.remember(await this.readHabit(habit));
   }
 
   private async dayEdit(edit: DayEdit): Promise<Habit> {

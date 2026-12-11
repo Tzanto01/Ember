@@ -125,8 +125,8 @@ describe('DayJournal', { timeout: 15_000 }, () => {
     const journal = fakeJournal({ state: 'locked', notes: [{ date: '2026-11-01', text: 'Secret', mood: 'meh' }] });
     renderWithJournal(<DayJournal date="2026-11-01" />, journal);
 
-    expect(screen.getByText('Your private journal is locked on this device.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Journal passphrase')).toBeInTheDocument();
+    expect(screen.getByText('Private mode is locked on this device.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Passphrase')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /A few words/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(journal.notes).not.toHaveBeenCalled();
@@ -144,7 +144,7 @@ describe('DayJournal', { timeout: 15_000 }, () => {
     };
     renderWithJournal(<DayJournal date="2026-11-01" />, journal);
 
-    await user.type(screen.getByLabelText('Journal passphrase'), 'correct horse battery');
+    await user.type(screen.getByLabelText('Passphrase'), 'correct horse battery');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
 
     expect(journal.unlock).toHaveBeenCalledWith({ passphrase: 'correct horse battery' }, false);
@@ -167,7 +167,7 @@ describe('DayJournal', { timeout: 15_000 }, () => {
     await user.type(screen.getByLabelText('Recovery code'), 'ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
 
-    expect(await screen.findByRole('button', { name: 'Save new passphrase' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Save passphrase' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /A few words/ })).not.toBeInTheDocument();
   });
 
@@ -258,7 +258,7 @@ describe('DayJournal', { timeout: 15_000 }, () => {
     await user.type(await screen.findByLabelText('New passphrase'), 'warm kettle morning');
     await user.type(screen.getByLabelText('Type it again'), 'warm kettle morning');
     await user.type(screen.getByLabelText('Your login password'), 'synthetic-login-1');
-    await user.click(screen.getByRole('button', { name: 'Save new passphrase' }));
+    await user.click(screen.getByRole('button', { name: 'Save passphrase' }));
 
     expect(journal.forget).toHaveBeenCalled();
     expect(
@@ -273,7 +273,7 @@ describe('DayJournal', { timeout: 15_000 }, () => {
     await unlockWithRecoveryCode(journal);
 
     expect(await screen.findByRole('textbox', { name: /A few words/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save new passphrase' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save passphrase' })).toBeNull();
   });
 
   it('moves focus to the card heading and says so after unlocking', async () => {
@@ -288,7 +288,7 @@ describe('DayJournal', { timeout: 15_000 }, () => {
     };
     renderWithJournal(<DayJournal date="2026-11-01" />, journal);
 
-    await user.type(screen.getByLabelText('Journal passphrase'), 'correct horse battery');
+    await user.type(screen.getByLabelText('Passphrase'), 'correct horse battery');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
 
     expect(await screen.findByText('Unlocked on this device.')).toBeInTheDocument();

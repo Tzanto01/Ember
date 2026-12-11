@@ -332,8 +332,12 @@ export function setsReminderTimes(body: Pick<HabitPatch, 'reminderTimes' | 'pill
   return !!body.reminderTimes?.length || !!body.pillSlots?.some((slot) => slot.time);
 }
 
+const holdsText = (slots: readonly { name: string; note: string }[]): boolean =>
+  slots.some((slot) => slot.name || slot.note);
+
 /**
  * The `PATCH /api/habits/{id}` body that brings `habit` to `form`: only the changed fields, empty when nothing changed.
+ * Emptying slot text this device could read (`habit` carries it sealed) sends `pillSlotText: null`, which removes it.
  * A pill box sends its slots with their times whenever they changed or the picture becomes pills, together with the
  * `reminderTimes` they give, so a server from before slot times keeps the same reminders.
  */
@@ -384,6 +388,8 @@ export function habitPatch(habit: AnyHabit, form: HabitFormState, units: UnitSys
   ) {
     patch.pillSlots = value.pillSlots;
     patch.reminderTimes = value.reminderTimes;
+    if (habit.pillSlotText && holdsText(saved.pillSlots) && !holdsText(value.pillSlots))
+      patch.pillSlotText = null;
   } else if (
     value.picture !== 'pills' &&
     value.reminderTimes.join() !== reminderTimesOf(habit).join()

@@ -26,6 +26,8 @@ export interface Field {
   invalid: boolean;
   error: string | null;
   touch(): void;
+  /** Replaces the value, for a suggestion or a reset. */
+  set(value: string): void;
   /** Spread onto the `Input`. */
   input: {
     value: string;
@@ -44,6 +46,7 @@ export function useField(validate: Validator, initial = ''): Field {
     invalid: message !== null,
     error: touched ? message : null,
     touch: () => setTouched(true),
+    set: setValue,
     input: {
       value,
       onChange: (event) => setValue(event.target.value),

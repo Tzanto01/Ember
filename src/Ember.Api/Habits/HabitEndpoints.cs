@@ -148,6 +148,8 @@ internal static class HabitEndpoints
     public sealed record PauseRequest(string? Until);
     public sealed record DayRequest(bool? Completed, int? Count, int[]? Slots = null);
 
+    private const string SlotTextChangedDetail = "The slot text changed meanwhile or Private mode isn't on. Reload and try again.";
+
     private sealed record UserDays(TimeZoneInfo Tz, DateOnly Today, int GraceDays, IReadOnlySet<DateOnly> LowDays, User Destinations,
         HashSet<string> DestinationIds);
 
@@ -195,6 +197,7 @@ internal static class HabitEndpoints
                 HabitWriteResult.ConsentRequired => Problems.ConsentRequired(),
                 HabitWriteResult.LimitReached => Problems.HabitLimit(),
                 HabitWriteResult.IdTaken => Problems.IdTaken(),
+                HabitWriteResult.SlotTextChanged => Problems.Conflict(SlotTextChangedDetail),
                 _ => throw new InvalidOperationException($"A habit create doesn't end with {result}."),
             };
         }).Produces<HabitDto>(StatusCodes.Status201Created);
@@ -243,9 +246,9 @@ internal static class HabitEndpoints
                 && (await habits.EditHabitAsync(userId, id, name, reminder, request.ClearReminder == true, exclusions, reminderTimes,
                     request.TimerMinutes, request.ClearTimer == true, picture, request.PortionAmount, portionUnit, clearPicture,
                     request.PictureOfferAnswered == true, pillSlots, slotTimesSent, request.OfferNote,
-                    request.PillSlotTextSent ? new PillSlotTextChange(cipher) : null)).Result
-                    == HabitWriteResult.ConsentRequired)
-                return Problems.ConsentRequired();
+                    request.PillSlotTextSent ? new PillSlotTextChange(cipher) : null)).Result is var edited
+                && edited is HabitWriteResult.ConsentRequired or HabitWriteResult.SlotTextChanged)
+                return edited == HabitWriteResult.SlotTextChanged ? Problems.Conflict(SlotTextChangedDetail) : Problems.ConsentRequired();
 
             return await HabitResult(habits, settings, reminders, userId, id);
         }).Produces<HabitDto>();

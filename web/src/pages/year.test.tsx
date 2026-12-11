@@ -103,7 +103,7 @@ describe('YearPage', { timeout: 15_000 }, () => {
     await answerStats(f, [stat('2026-11-03', true)]);
 
     expect(await dayButton('you showed up, 1 of 1 done')).toBeInTheDocument();
-    expect(screen.getByText(/Moods stay hidden while your private journal is locked/)).toBeInTheDocument();
+    expect(screen.getByText(/Moods stay hidden while Private mode is locked/)).toBeInTheDocument();
     expect([...document.querySelectorAll('button[data-date]')].some((b) => /mood/.test(b.getAttribute('aria-label')!))).toBe(false);
     expect(journal.notes).not.toHaveBeenCalled();
   });

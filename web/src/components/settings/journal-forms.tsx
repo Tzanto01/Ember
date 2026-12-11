@@ -1,5 +1,5 @@
-import { Trash2 } from 'lucide-react';
-import { type SubmitEvent, type ReactNode, useId, useRef, useState } from 'react';
+import { Download, Trash2, Wand2 } from 'lucide-react';
+import { type SubmitEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { BusyButton } from '@/components/auth/busy-button';
@@ -11,7 +11,18 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input, PasswordInput } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Notice } from '@/components/ui/notice';
+import { saveFile } from '@/lib/browser-download';
+import { env } from '@/lib/env';
 import { t } from '@/lib/i18n';
+import { normalizeRecoveryCode } from '@/lib/journal/crypto';
+import {
+  checkPassphrase,
+  minPassphraseLength,
+  PassphraseCheckUnavailableError,
+  preparePassphraseCheck,
+  suggestPassphrase,
+  WeakPassphraseError,
+} from '@/lib/journal/passphrase';
 import { JournalLockedError, WrongSecretError } from '@/lib/journal/types';
 import type { Me } from '@/lib/models';
 import { ApiError, problemToMessage } from '@/lib/problem';
@@ -19,7 +30,7 @@ import { CopyButton, GroupedCode } from './secret-codes';
 
 const passphraseRule: Validator = (value) => {
   if (!value) return t('journalSettings.passphrase.empty');
-  return value.length >= 10 ? null : t('journalSettings.passphrase.short');
+  return Array.from(value.normalize('NFC')).length >= minPassphraseLength ? null : t('journalSettings.passphrase.short');
 };
 const requiredPassphrase: Validator = (value) => (value ? null : t('journalSettings.passphrase.required'));
 const requiredRecovery: Validator = (value) =>
@@ -37,6 +48,8 @@ const deleteRule: Validator = (value) => {
 /** A gentle message for a failed journal action, or null when the app already handled it. */
 export function journalProblem(error: unknown): string | null {
   if (error instanceof JournalLockedError) return t('journalSettings.problem.locked');
+  if (error instanceof WeakPassphraseError) return t('journalSettings.passphrase.weak');
+  if (error instanceof PassphraseCheckUnavailableError) return t('journalSettings.passphrase.checkUnavailable');
   if (error instanceof ApiError) return error.handled ? null : problemToMessage(error).message;
   return t('journalSettings.problem.device');
 }
@@ -49,8 +62,17 @@ function ProblemNotice({ text }: { text: string | null }) {
   ) : null;
 }
 
-function Remember({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
-  const { t } = useTranslation();
+export function CheckRow({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  hint: string;
+}) {
   const id = useId();
   return (
     <div className="flex items-start gap-3">
@@ -64,18 +86,30 @@ function Remember({ checked, onChange }: { checked: boolean; onChange: (value: b
       </div>
       <div className="flex min-w-0 flex-col pt-[10px]">
         <Label htmlFor={id} className="font-normal">
-          {t('journalSettings.remember.label')}
+          {label}
         </Label>
         <p id={`${id}-hint`} className="text-[0.875rem] text-muted-foreground">
-          {t('journalSettings.remember.hint')}
+          {hint}
         </p>
       </div>
     </div>
   );
 }
 
+export function Remember({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <CheckRow
+      checked={checked}
+      onChange={onChange}
+      label={t('journalSettings.remember.label')}
+      hint={t('journalSettings.remember.hint')}
+    />
+  );
+}
+
 /** The login password, for accounts that have one, with a hidden username for password managers. */
-function LoginPassword({ me, field, error }: { me: Me; field: Field; error: string | null }) {
+export function LoginPassword({ me, field, error }: { me: Me; field: Field; error: string | null }) {
   const { t } = useTranslation();
   if (!me.hasPassword) return null;
   return (
@@ -103,8 +137,13 @@ function LoginPassword({ me, field, error }: { me: Me; field: Field; error: stri
   );
 }
 
-/** A new passphrase typed twice. */
-function useNewPassphrase() {
+type NewPassphrase = ReturnType<typeof useNewPassphrase>;
+
+/**
+ * A new passphrase typed twice, with "Suggest one" and the strength check (`strong`). The check runs on submit: the
+ * estimator is a lazy chunk, and when it can't load the passphrase is refused, as it is optional.
+ */
+export function useNewPassphrase(email: string | null | undefined) {
   const passphrase = useField(passphraseRule);
   const confirm = useField((value) =>
     !value
@@ -113,25 +152,49 @@ function useNewPassphrase() {
         ? null
         : t('journalSettings.passphrase.mismatch'),
   );
-  return { passphrase, confirm };
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ value: string; unavailable: boolean } | null>(null);
+  useEffect(() => preparePassphraseCheck(), []);
+
+  async function suggest(): Promise<void> {
+    try {
+      const words = await suggestPassphrase();
+      passphrase.set(words);
+      confirm.set(words);
+      setSuggestion(words);
+      setRefused(null);
+    } catch {
+      setRefused({ value: passphrase.value, unavailable: true });
+    }
+  }
+
+  async function strong(): Promise<boolean> {
+    try {
+      const result = await checkPassphrase(passphrase.value, [email ?? '']);
+      if (!result.ok) setRefused({ value: passphrase.value, unavailable: false });
+      return result.ok;
+    } catch {
+      setRefused({ value: passphrase.value, unavailable: true });
+      return false;
+    }
+  }
+
+  const strengthError =
+    refused && refused.value === passphrase.value
+      ? t(refused.unavailable ? 'journalSettings.passphrase.checkUnavailable' : 'journalSettings.passphrase.weak')
+      : null;
+  return { passphrase, confirm, suggestion, suggest, strong, strengthError };
 }
 
-function NewPassphraseFields({
-  passphrase,
-  confirm,
-  label,
-}: {
-  passphrase: Field;
-  confirm: Field;
-  label?: string;
-}) {
+export function NewPassphraseFields({ state, label }: { state: NewPassphrase; label?: string }) {
   const { t } = useTranslation();
+  const { passphrase, confirm, suggestion, strengthError } = state;
   return (
     <>
       <FormField
         label={label ?? t('journalSettings.passphrase.label')}
         hint={t('journalSettings.passphrase.hint')}
-        error={passphrase.error}
+        error={passphrase.error ?? strengthError}
       >
         {(control) => (
           <PasswordInput {...control} {...passphrase.input} autoComplete="new-password" />
@@ -140,6 +203,21 @@ function NewPassphraseFields({
       <FormField label={t('journalSettings.passphrase.again')} error={confirm.error}>
         {(control) => <PasswordInput {...control} {...confirm.input} autoComplete="new-password" />}
       </FormField>
+      <div className="flex flex-col items-start gap-2">
+        <Button type="button" variant="secondary" onClick={() => void state.suggest()}>
+          <Wand2 aria-hidden />
+          {t('journalSettings.passphrase.suggest')}
+        </Button>
+        <div role="status" className="flex flex-col items-start gap-2">
+          {suggestion && (
+            <>
+              <p>{t('journalSettings.passphrase.suggested')}</p>
+              <code className="select-all break-words rounded-md bg-muted px-3 py-2 font-mono text-foreground">{suggestion}</code>
+              <CopyButton text={suggestion}>{t('journalSettings.passphrase.copySuggestion')}</CopyButton>
+            </>
+          )}
+        </div>
+      </div>
     </>
   );
 }
@@ -151,33 +229,34 @@ export function EnableForm({
   progress,
 }: {
   me: Me;
-  onSubmit: (passphrase: string, remember: boolean, password?: string) => Promise<void>;
+  onSubmit: (passphrase: string | null, remember: boolean, password?: string) => Promise<void>;
   progress: ReactNode;
 }) {
   const { t } = useTranslation();
   const form = useRef<HTMLFormElement>(null);
-  const { passphrase, confirm } = useNewPassphrase();
+  const newPassphrase = useNewPassphrase(me.email);
+  const { passphrase, confirm } = newPassphrase;
   const password = useField(me.hasPassword ? loginPasswordRule : noRule);
-  const [remember, setRemember] = useState(false);
+  const [withPassphrase, setWithPassphrase] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [mismatch, setMismatch] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (
-      busy ||
-      !validateAll(
-        form.current,
-        me.hasPassword ? [passphrase, confirm, password] : [passphrase, confirm],
-      )
-    )
-      return;
+    const fields = [...(withPassphrase ? [passphrase, confirm] : []), ...(me.hasPassword ? [password] : [])];
+    if (busy || !validateAll(form.current, fields)) return;
     setBusy(true);
+    if (withPassphrase && !(await newPassphrase.strong())) {
+      setBusy(false);
+      focusFirstInvalid(form.current);
+      return;
+    }
     setMismatch(false);
     setProblem(null);
     try {
-      await onSubmit(passphrase.value, remember, me.hasPassword ? password.value : undefined);
+      await onSubmit(withPassphrase ? passphrase.value : null, remember, me.hasPassword ? password.value : undefined);
     } catch (error) {
       if (error instanceof ApiError && error.status === 400 && me.hasPassword && error.problem?.errors?.['password']) {
         flushSync(() => setMismatch(true));
@@ -196,7 +275,13 @@ export function EnableForm({
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-4"
     >
-      <NewPassphraseFields passphrase={passphrase} confirm={confirm} />
+      <CheckRow
+        checked={withPassphrase}
+        onChange={setWithPassphrase}
+        label={t('journalSettings.passphrase.optionalLabel')}
+        hint={t('journalSettings.passphrase.optionalHint')}
+      />
+      {withPassphrase && <NewPassphraseFields state={newPassphrase} />}
       <Remember checked={remember} onChange={setRemember} />
       <LoginPassword
         me={me}
@@ -214,57 +299,81 @@ export function EnableForm({
   );
 }
 
-/** The one-time journal recovery code; finishing needs the "saved it" tick. */
+const recoveryGroupSize = 4;
+
+/** Two distinct group positions of a recovery code, in order. */
+function pickGroups(count: number): [number, number] {
+  const draw = crypto.getRandomValues(new Uint8Array(2));
+  const first = draw[0]! % count;
+  const second = (first + 1 + (draw[1]! % (count - 1))) % count;
+  return first < second ? [first, second] : [second, first];
+}
+
+/**
+ * The one-time recovery code of Private mode, with Copy and (web) Download. Finishing needs two of its groups typed
+ * back, which shows the code was written down or saved, and a password manager can fill it from either.
+ */
 export function RecoveryStep({ code, onFinish }: { code: string; onFinish: () => void }) {
   const { t } = useTranslation();
-  const id = useId();
-  const box = useRef<HTMLButtonElement>(null);
-  const [saved, setSaved] = useState(false);
-  const [tried, setTried] = useState(false);
-  const error = tried && !saved ? t('journalSettings.recoveryStep.tick') : null;
+  const form = useRef<HTMLFormElement>(null);
+  const groups = normalizeRecoveryCode(code).match(new RegExp(`.{${recoveryGroupSize}}`, 'g')) ?? [];
+  const [asked] = useState(() => pickGroups(groups.length));
+  const groupRule = (position: number): Validator => (value) =>
+    !value.trim()
+      ? t('journalSettings.recoveryStep.groupRequired')
+      : normalizeRecoveryCode(value) === groups[position]
+        ? null
+        : t('journalSettings.recoveryStep.groupWrong', { n: position + 1 });
+  const first = useField(groupRule(asked[0]));
+  const second = useField(groupRule(asked[1]));
 
-  function finish(): void {
-    if (saved) {
-      onFinish();
-      return;
-    }
-    flushSync(() => setTried(true));
-    box.current?.focus();
+  function download(): void {
+    saveFile({
+      blob: new Blob([`${t('journalSettings.recoveryStep.fileHeading')}\n\n${code}\n`], { type: 'text/plain' }),
+      fileName: 'ember-private-mode-recovery-code.txt',
+    });
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (validateAll(form.current, [first, second])) onFinish();
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <form ref={form} noValidate onSubmit={submit} className="flex flex-col gap-4">
       <Notice tone="info" heading={t('journalSettings.recoveryStep.heading')}>
         <p>{t('journalSettings.recoveryStep.text')}</p>
       </Notice>
       <GroupedCode value={code} label={t('journalSettings.recoveryStep.code')} />
-      <CopyButton text={code}>{t('journalSettings.recoveryStep.copy')}</CopyButton>
-      <div className="flex flex-col gap-2">
-        <div className="flex min-h-[44px] items-center gap-3">
-          <Checkbox
-            ref={box}
-            id={id}
-            checked={saved}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${id}-error` : undefined}
-            onCheckedChange={(value) => setSaved(value === true)}
-          />
-          <Label htmlFor={id} className="min-w-0 font-normal">
-            {t('journalSettings.recoveryStep.saved')}
-          </Label>
-        </div>
-        {error && (
-          <p id={`${id}-error`} className="text-[0.875rem] text-destructive">
-            {error}
-          </p>
+      <div className="flex flex-wrap items-start gap-3">
+        <CopyButton text={code}>{t('journalSettings.recoveryStep.copy')}</CopyButton>
+        {!env.native && (
+          <Button type="button" variant="secondary" onClick={download}>
+            <Download aria-hidden />
+            {t('journalSettings.recoveryStep.download')}
+          </Button>
         )}
       </div>
+      <p>{t('journalSettings.recoveryStep.retype', { first: asked[0] + 1, second: asked[1] + 1 })}</p>
+      {[first, second].map((field, index) => (
+        <FormField key={asked[index]} label={t('journalSettings.recoveryStep.group', { n: asked[index]! + 1 })} error={field.error}>
+          {(control) => (
+            <Input
+              {...control}
+              {...field.input}
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className="font-mono"
+            />
+          )}
+        </FormField>
+      ))}
       <div>
-        <Button type="button" onClick={finish}>
-          {t('journalSettings.recoveryStep.finish')}
-        </Button>
+        <Button type="submit">{t('journalSettings.recoveryStep.finish')}</Button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -273,14 +382,27 @@ export function UnlockForm({ onUnlocked }: { onUnlocked: (needsNewPassphrase: bo
   const { t } = useTranslation();
   const journal = useJournal();
   const form = useRef<HTMLFormElement>(null);
-  const [useRecovery, setUseRecovery] = useState(false);
+  const [chooseRecovery, setUseRecovery] = useState(false);
+  const [hasPassphrase, setHasPassphrase] = useState<boolean | null>(null);
   const passphrase = useField(requiredPassphrase);
   const recovery = useField(requiredRecovery);
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const useRecovery = chooseRecovery || hasPassphrase === false;
   const field = useRecovery ? recovery : passphrase;
+
+  useEffect(() => {
+    let current = true;
+    journal.hasPassphrase().then(
+      (has) => current && setHasPassphrase(has),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [journal]);
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -306,7 +428,7 @@ export function UnlockForm({ onUnlocked }: { onUnlocked: (needsNewPassphrase: bo
   }
 
   function toggle(): void {
-    setUseRecovery((value) => !value);
+    setUseRecovery(!useRecovery);
     setWrong(false);
     setProblem(null);
   }
@@ -345,11 +467,13 @@ export function UnlockForm({ onUnlocked }: { onUnlocked: (needsNewPassphrase: bo
           {(control) => <PasswordInput {...control} {...passphrase.input} autoComplete="current-password" />}
         </FormField>
       )}
-      <div>
-        <Button type="button" variant="link" className="px-0 text-left [overflow-wrap:anywhere]" onClick={toggle}>
-          {useRecovery ? t('journalSettings.unlock.usePassphrase') : t('journalSettings.unlock.useRecovery')}
-        </Button>
-      </div>
+      {hasPassphrase !== false && (
+        <div>
+          <Button type="button" variant="link" className="px-0 text-left [overflow-wrap:anywhere]" onClick={toggle}>
+            {useRecovery ? t('journalSettings.unlock.usePassphrase') : t('journalSettings.unlock.useRecovery')}
+          </Button>
+        </div>
+      )}
       <Remember checked={remember} onChange={setRemember} />
       <ProblemNotice text={problem} />
       <div>
@@ -362,30 +486,31 @@ export function UnlockForm({ onUnlocked }: { onUnlocked: (needsNewPassphrase: bo
 }
 
 /**
- * Chooses a new passphrase (`setPassphrase`). With `current`, it first unlocks with the current passphrase (change
- * passphrase); without, it follows a recovery-code unlock.
+ * Chooses a new passphrase (`setPassphrase`). `unlockWith` says what it first asks for to open the key: the current
+ * passphrase (change it) or the recovery code (add one); null follows an unlock that just happened.
  */
 export function PassphraseForm({
   me,
-  current,
+  unlockWith,
   submitLabel,
   onDone,
   onCancel,
   onExpired,
 }: {
   me: Me;
-  current: boolean;
+  unlockWith: 'passphrase' | 'recovery' | null;
   submitLabel: string;
   onDone: () => void;
   onCancel?: () => void;
-  /** The recovery unlock is too old to re-wrap the key. */
+  /** The unlock is too old to re-wrap the key. */
   onExpired?: () => void;
 }) {
   const { t } = useTranslation();
   const journal = useJournal();
   const form = useRef<HTMLFormElement>(null);
-  const old = useField(current ? requiredPassphrase : noRule);
-  const { passphrase, confirm } = useNewPassphrase();
+  const old = useField(unlockWith === 'passphrase' ? requiredPassphrase : unlockWith === 'recovery' ? requiredRecovery : noRule);
+  const newPassphrase = useNewPassphrase(me.email);
+  const { passphrase, confirm } = newPassphrase;
   const password = useField(me.hasPassword ? loginPasswordRule : noRule);
   const [remember, setRemember] = useState(() => journal.remembered.get());
   const [busy, setBusy] = useState(false);
@@ -395,17 +520,24 @@ export function PassphraseForm({
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const fields = [
-      ...(current ? [old] : []),
+      ...(unlockWith ? [old] : []),
       passphrase,
       confirm,
       ...(me.hasPassword ? [password] : []),
     ];
     if (busy || !validateAll(form.current, fields)) return;
     setBusy(true);
+    if (!(await newPassphrase.strong())) {
+      setBusy(false);
+      focusFirstInvalid(form.current);
+      return;
+    }
     setWrong(null);
     setProblem(null);
     try {
-      if (current) await journal.unlock({ passphrase: old.value }, remember);
+      if (unlockWith) {
+        await journal.unlock(unlockWith === 'passphrase' ? { passphrase: old.value } : { recoveryCode: old.value }, remember);
+      }
       await journal.setPassphrase(passphrase.value, me.hasPassword ? password.value : undefined);
       onDone();
       return;
@@ -433,7 +565,7 @@ export function PassphraseForm({
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-4"
     >
-      {current && (
+      {unlockWith === 'passphrase' && (
         <FormField
           label={t('journalSettings.passphrase.current')}
           error={old.error ?? (wrong === 'old' ? t('journalSettings.passphrase.wrong') : null)}
@@ -441,8 +573,22 @@ export function PassphraseForm({
           {(control) => <PasswordInput {...control} {...old.input} autoComplete="current-password" />}
         </FormField>
       )}
-      <NewPassphraseFields passphrase={passphrase} confirm={confirm} label={t('journalSettings.passphrase.new')} />
-      {current && <Remember checked={remember} onChange={setRemember} />}
+      {unlockWith === 'recovery' && (
+        <FormField
+          label={t('journalSettings.recovery.label')}
+          hint={t('journalSettings.recovery.hint')}
+          error={old.error ?? (wrong === 'old' ? t('journalSettings.recovery.wrong') : null)}
+        >
+          {(control) => (
+            <Input {...control} {...old.input} type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} className="font-mono" />
+          )}
+        </FormField>
+      )}
+      <NewPassphraseFields
+        state={newPassphrase}
+        label={unlockWith === 'recovery' ? t('journalSettings.passphrase.label') : t('journalSettings.passphrase.new')}
+      />
+      {unlockWith && <Remember checked={remember} onChange={setRemember} />}
       <LoginPassword
         me={me}
         field={password}
@@ -458,6 +604,72 @@ export function PassphraseForm({
             {t('settings.cancel')}
           </Button>
         )}
+      </div>
+    </form>
+  );
+}
+
+/** Drops the passphrase wrap (`removePassphrase`) after the recovery code, which stays the way in, is typed. */
+export function RemovePassphraseForm({ me, onDone, onCancel }: { me: Me; onDone: () => void; onCancel: () => void }) {
+  const { t } = useTranslation();
+  const journal = useJournal();
+  const form = useRef<HTMLFormElement>(null);
+  const recovery = useField(requiredRecovery);
+  const password = useField(me.hasPassword ? loginPasswordRule : noRule);
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState<'recovery' | 'password' | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (busy || !validateAll(form.current, me.hasPassword ? [recovery, password] : [recovery])) return;
+    setBusy(true);
+    setWrong(null);
+    setProblem(null);
+    try {
+      await journal.unlock({ recoveryCode: recovery.value }, journal.remembered.get());
+      await journal.removePassphrase(me.hasPassword ? password.value : undefined);
+      onDone();
+      return;
+    } catch (error) {
+      if (error instanceof WrongSecretError) {
+        flushSync(() => setWrong('recovery'));
+        focusFirstInvalid(form.current);
+      } else if (error instanceof ApiError && error.status === 400 && me.hasPassword && error.problem?.errors?.['password']) {
+        flushSync(() => setWrong('password'));
+        focusFirstInvalid(form.current);
+      } else {
+        setProblem(journalProblem(error));
+      }
+    }
+    setBusy(false);
+  }
+
+  return (
+    <form ref={form} noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+      <p>{t('journalSettings.removePassphrase.text')}</p>
+      <FormField
+        label={t('journalSettings.recovery.label')}
+        hint={t('journalSettings.recovery.hint')}
+        error={recovery.error ?? (wrong === 'recovery' ? t('journalSettings.recovery.wrong') : null)}
+      >
+        {(control) => (
+          <Input {...control} {...recovery.input} type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} className="font-mono" />
+        )}
+      </FormField>
+      <LoginPassword
+        me={me}
+        field={password}
+        error={password.error ?? (wrong === 'password' ? t('journalSettings.loginPassword.mismatch') : null)}
+      />
+      <ProblemNotice text={problem} />
+      <div className="flex flex-wrap gap-3">
+        <BusyButton type="submit" busy={busy} busyLabel={t('settings.saving')}>
+          {t('journalSettings.removePassphrase.submit')}
+        </BusyButton>
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {t('settings.cancel')}
+        </Button>
       </div>
     </form>
   );

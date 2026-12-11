@@ -3,9 +3,11 @@ import {
   decryptHabitNote,
   decryptMood,
   decryptNote,
+  decryptPillSlots,
   encryptHabitNote,
   encryptMood,
   encryptNote,
+  encryptPillSlots,
   importJournalKey,
   newJournalKeyBytes,
   newRecoveryCode,
@@ -123,6 +125,26 @@ describe('journal crypto', () => {
     await expect(decryptHabitNote(key, '2026-11-02', blob)).rejects.toThrow();
     await expect(decryptNote(key, '2026-11-01', blob)).rejects.toThrow();
     await expect(decryptHabitNote(key, '2026-11-01', entry)).rejects.toThrow();
+  });
+
+  it('round-trips pill slot text, keeps it apart from other kinds, and reads a missing entry as empty', async () => {
+    const key = await importJournalKey(newJournalKeyBytes());
+    const slots = [{ name: 'Morning', note: 'With food' }, { name: '', note: '' }, { name: 'Night', note: '' }];
+    const blob = await encryptPillSlots(key, slots);
+    const entry = await encryptNote(key, '2026-11-01', { text: 'Tea', mood: null });
+
+    expect(await decryptPillSlots(key, blob)).toEqual(slots);
+    await expect(decryptPillSlots(await importJournalKey(newJournalKeyBytes()), blob)).rejects.toThrow();
+    await expect(decryptPillSlots(key, entry)).rejects.toThrow();
+    await expect(decryptNote(key, '2026-11-01', blob)).rejects.toThrow();
+  });
+
+  it('refuses pill slot text over 8 KiB of base64', async () => {
+    const key = await importJournalKey(newJournalKeyBytes());
+    const full = (length: number) => Array.from({ length: 10 }, () => ({ name: 'n'.repeat(24), note: 'x'.repeat(length) }));
+
+    await expect(encryptPillSlots(key, full(800))).rejects.toBeInstanceOf(RangeError);
+    await expect(encryptPillSlots(key, full(80))).resolves.toBeTruthy();
   });
 
   it('refuses a ciphertext over 16 KiB of base64', async () => {

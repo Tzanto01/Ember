@@ -133,6 +133,24 @@ describe('DeviceStore routines in the habit cache', () => {
     expect(kept?.routines).toEqual([routine]);
   });
 
+  it('never stores the names and notes of a pill box whose text is sealed, though the list was read with them', async () => {
+    const store = new DeviceStore();
+    const sealed = { v: 1 as const, iv: 'aXY=', ct: 'Y3Q=' };
+    const pills: Habit = {
+      ...habit,
+      picture: 'pills',
+      pillSlots: [{ name: 'Magnesium', note: 'With food', time: '08:00' }],
+      pillSlotText: sealed,
+    };
+
+    await store.saveHabits({ ...entry, habits: [pills, { ...habit, id: uid(2), pillSlots: [{ name: 'Plain', note: '', time: null }] }] });
+
+    const stored = (await store.habits(entry.userId))!.habits as Habit[];
+    expect(stored[0]!.pillSlots).toEqual([{ name: '', note: '', time: '08:00' }]);
+    expect(stored[0]!.pillSlotText).toEqual(sealed);
+    expect(stored[1]!.pillSlots[0]!.name).toBe('Plain');
+  });
+
   it('stores nothing when routines arrive for a user without a cached entry', async () => {
     const store = new DeviceStore();
 

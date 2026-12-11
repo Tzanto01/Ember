@@ -148,7 +148,7 @@ describe('MomentPage', () => {
     await quickToReflect();
     expect(
       screen.getByText(
-        'Saving a reflection needs the private journal. Nothing from this moment was saved.',
+        'Saving a reflection needs Private mode. Nothing from this moment was saved.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Journal & reflections' })).toHaveAttribute(
@@ -175,10 +175,10 @@ describe('MomentPage', () => {
     });
     const user = await quickToReflect();
 
-    expect(screen.getByLabelText('Journal passphrase')).toBeInTheDocument();
+    expect(screen.getByLabelText('Passphrase')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Journal passphrase'), 'correct horse battery');
+    await user.type(screen.getByLabelText('Passphrase'), 'correct horse battery');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
     const box = await screen.findByRole('textbox', { name: /What set it off/ });
     expect(box).toHaveFocus();

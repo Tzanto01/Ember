@@ -204,11 +204,12 @@ export interface AccountRecord {
     | null;
 }
 
-/** The journal sections of a document: the records a private journal holds encrypted. */
+/** The sections of a document a private journal holds encrypted: the records, and the habits whose pill slot text is sealed. */
 export interface JournalRecords {
   moods: MoodRecord[];
   dayNotes: DayNoteRecord[];
   habitNotes: HabitNoteRecord[];
+  habits: HabitRecord[];
 }
 
 /** A file that isn't a readable data document; `path` is the first wrong document path (`''` for the whole file). */

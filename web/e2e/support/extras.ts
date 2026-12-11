@@ -1,7 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 import { createWebUser, SECRET, uniqueEmail } from './accounts';
 import { findOutboxLink } from './outbox';
-import { fillNewPassphrase, journalSection, newPassphrase, openPage } from './security';
+import {
+  fillNewPassphrase,
+  finishRecoveryStep,
+  journalSection,
+  newPassphrase,
+  openPage,
+} from './security';
 
 export const reflectionTrigger = 'Synthetic trigger: a long meeting';
 
@@ -12,14 +18,14 @@ export async function enableRememberedJournal(
 ): Promise<string> {
   await page.goto('/settings/journal');
   const section = journalSection(page);
-  await fillNewPassphrase(section, 'Journal passphrase', passphrase);
+  await section.getByLabel('Also use a passphrase').check();
+  await fillNewPassphrase(section, 'Passphrase', passphrase);
   await section.getByLabel('Your login password').fill(SECRET);
   await section.getByLabel('Remember on this device').check();
-  await section.getByRole('button', { name: 'Turn on the private journal' }).click();
-  await section.getByLabel("I've saved my recovery code").check();
-  await section.getByRole('button', { name: 'Finish' }).click();
+  await section.getByRole('button', { name: 'Turn on Private mode' }).click();
+  await finishRecoveryStep(section);
   await expect(
-    section.getByRole('status').filter({ hasText: 'Your private journal is ready.' }),
+    section.getByRole('status').filter({ hasText: 'Private mode is ready.' }),
   ).toBeVisible();
   return passphrase;
 }
