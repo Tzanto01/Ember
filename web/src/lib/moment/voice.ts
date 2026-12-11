@@ -19,7 +19,7 @@ function stored(): boolean {
 export const voiceOn = new Store(stored());
 
 let spoken = 0;
-let pending = false;
+let deviceSpoke = false;
 const nativeVoices = new Map<Language, { lang: string; index: number }>();
 /** Per app language, whether this device has an offline voice for it (unknown until {@link checkVoice} ran). */
 export const voiceAvailable = new Store<Partial<Record<Language, boolean>>>({});
@@ -98,18 +98,19 @@ async function deviceCanSpeak(language: Language): Promise<boolean> {
  */
 export function speak(text: string, language: Language): void {
   const turn = ++spoken;
-  pending = true;
   stopClip();
   if (!hasClip(text, language)) {
     speakWithDevice(text, language, turn);
     return;
   }
+  stopDevice();
   void playClip(text, language, () => turn === spoken).then((played) => {
     if (!played && turn === spoken) speakWithDevice(text, language, turn);
   });
 }
 
 function speakWithDevice(text: string, language: Language, turn: number): void {
+  deviceSpoke = true;
   if (!env.native) {
     const voice = webVoice(language);
     const synth = globalThis.speechSynthesis;
@@ -143,8 +144,12 @@ function speakWithDevice(text: string, language: Language, turn: number): void {
 export function stopVoice(): void {
   spoken++;
   stopClip();
-  if (!pending) return;
-  pending = false;
+  stopDevice();
+}
+
+function stopDevice(): void {
+  if (!deviceSpoke) return;
+  deviceSpoke = false;
   if (!env.native) {
     globalThis.speechSynthesis?.cancel();
     return;

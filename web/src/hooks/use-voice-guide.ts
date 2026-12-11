@@ -4,7 +4,7 @@ import { env } from '@/lib/env';
 import { isLanguage, type Language } from '@/lib/i18n';
 import { momentCopy } from '@/lib/moment/copy';
 import { checkVoice, voiceAvailable, voiceOn } from '@/lib/moment/voice';
-import { prefetchClips, warmClips } from '@/lib/moment/voice-clips';
+import { prefetchClips, unlockAudioOnNextInput, warmClips } from '@/lib/moment/voice-clips';
 import { useStore } from '@/lib/store';
 
 /** The lines the breathing player and the timer speak on a beat, kept decoded so they start at once. */
@@ -38,6 +38,7 @@ export function useVoiceGuide(): { available: boolean; active: boolean; language
 
   useEffect(() => {
     if (!active) return;
+    unlockAudioOnNextInput();
     if (!env.native) void prefetchClips(language);
     void warmClips(cues(), language);
   }, [active, language]);

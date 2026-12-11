@@ -4,7 +4,7 @@
   "settings": {
     "length_scale": 1.12
   },
-  "settingsKey": "6d26328bfded",
+  "settingsKey": "d47f5b9a4cd5",
   "model": {
     "file": "de_DE-thorsten-medium.onnx",
     "sha256": "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f",
@@ -16,164 +16,164 @@
   },
   "clips": {
     "Setz oder stell dich so hin, wie es sich okay anfühlt. Deine Augen können offen bleiben.": {
-      "file": "d53ef6f38ac16485.webm",
-      "bytes": 15746
+      "file": "d53ef6f38ac16485-d47f5b9a4cd5.webm",
+      "bytes": 15412
     },
     "Wir atmen auf 4 ein und auf 6 aus, also beim Ausatmen etwas länger.": {
-      "file": "22819d3348d66006.webm",
-      "bytes": 15652
+      "file": "22819d3348d66006-d47f5b9a4cd5.webm",
+      "bytes": 15940
     },
     "Spür nach, wie es dir jetzt geht. Jede Veränderung ist okay, und wenn sich nichts verändert, auch.": {
-      "file": "c0cb8523f5ffc593.webm",
-      "bytes": 17613
+      "file": "c0cb8523f5ffc593-d47f5b9a4cd5.webm",
+      "bytes": 17552
     },
     "Wenn dir schwindlig wird, atme einfach normal.": {
-      "file": "955ba9cb4d491967.webm",
-      "bytes": 8487
+      "file": "955ba9cb4d491967-d47f5b9a4cd5.webm",
+      "bytes": 8442
     },
     "Wenn es sich okay anfühlt, leg eine Hand auf deine Brust oder deinen Arm.": {
-      "file": "34f043123e823180.webm",
-      "bytes": 13385
+      "file": "34f043123e823180-d47f5b9a4cd5.webm",
+      "bytes": 13073
     },
     "Sag dir: Das tut gerade weh. Verletzt zu sein gehört zum Menschsein dazu.": {
-      "file": "f6dab9ad31517a46.webm",
-      "bytes": 14156
+      "file": "f6dab9ad31517a46-d47f5b9a4cd5.webm",
+      "bytes": 14330
     },
     "Frag dich: Kann man das, was passiert ist, auch anders sehen? Menschen sind oft müde, haben viel um die Ohren oder stecken in ihrem eigenen Tag.": {
-      "file": "339aec408ec00dd6.webm",
-      "bytes": 26330
+      "file": "339aec408ec00dd6-d47f5b9a4cd5.webm",
+      "bytes": 25849
     },
     "Was würdest du einem lieben Menschen sagen, dem es so geht? Sag es dir selbst, mit derselben warmen Stimme.": {
-      "file": "50195a7874ffaf55.webm",
-      "bytes": 17908
+      "file": "50195a7874ffaf55-d47f5b9a4cd5.webm",
+      "bytes": 17732
     },
     "Probier diese Worte: Ich darf das fühlen. Ich bin trotzdem wichtig.": {
-      "file": "62ebf6cc084e19cb.webm",
-      "bytes": 11985
+      "file": "62ebf6cc084e19cb-d47f5b9a4cd5.webm",
+      "bytes": 12104
     },
     "Schau dich um. Nenn 5 Dinge, die du sehen kannst.": {
-      "file": "1a3170ae41a2b4bb.webm",
-      "bytes": 10784
+      "file": "1a3170ae41a2b4bb-d47f5b9a4cd5.webm",
+      "bytes": 10706
     },
     "Spür 4 Dinge, zum Beispiel deine Füße auf dem Boden oder den Stoff deiner Kleidung.": {
-      "file": "53d222958725c1aa.webm",
-      "bytes": 15488
+      "file": "53d222958725c1aa-d47f5b9a4cd5.webm",
+      "bytes": 15999
     },
     "Hör hin. Nenn 3 Dinge, die du hören kannst.": {
-      "file": "b36af4a046b92f02.webm",
-      "bytes": 9442
+      "file": "b36af4a046b92f02-d47f5b9a4cd5.webm",
+      "bytes": 9359
     },
     "Finde 2 Dinge, die du riechen kannst, oder denk an 2 Gerüche, die du magst.": {
-      "file": "17129db89d0827dd.webm",
-      "bytes": 13875
+      "file": "17129db89d0827dd-d47f5b9a4cd5.webm",
+      "bytes": 13780
     },
     "Nenn 1 Sache, die du schmecken kannst, oder nimm einen Schluck Wasser.": {
-      "file": "3519db82de061f37.webm",
-      "bytes": 11582
+      "file": "3519db82de061f37-d47f5b9a4cd5.webm",
+      "bytes": 11593
     },
     "Spür, wo du gerade sitzt oder stehst. Du bist hier, genau jetzt.": {
-      "file": "5ae4a0c49297d159.webm",
-      "bytes": 11791
+      "file": "5ae4a0c49297d159-d47f5b9a4cd5.webm",
+      "bytes": 12180
     },
     "Lass diese Übung aus, wenn sich Kälte für dich unangenehm anfühlt.": {
-      "file": "57b73910a8a896be.webm",
-      "bytes": 11723
+      "file": "57b73910a8a896be-d47f5b9a4cd5.webm",
+      "bytes": 11695
     },
     "Wenn du kannst, lass kühles Wasser über deine Hände laufen oder halte kurz etwas Kühles fest.": {
-      "file": "cc627fd03e87509e.webm",
-      "bytes": 16865
+      "file": "cc627fd03e87509e-d47f5b9a4cd5.webm",
+      "bytes": 16709
     },
     "Spür die Kühle auf deiner Haut. Bleib eine kleine Weile dabei.": {
-      "file": "4facc5c417297136.webm",
-      "bytes": 11584
+      "file": "4facc5c417297136-d47f5b9a4cd5.webm",
+      "bytes": 11095
     },
     "Sag, wo du bist, laut oder in Gedanken.": {
-      "file": "e6f8df2798a1dedd.webm",
-      "bytes": 8488
+      "file": "e6f8df2798a1dedd-d47f5b9a4cd5.webm",
+      "bytes": 8339
     },
     "Sag, welcher Tag heute ist.": {
-      "file": "a2934ec78e7bde39.webm",
-      "bytes": 6310
+      "file": "a2934ec78e7bde39-d47f5b9a4cd5.webm",
+      "bytes": 5929
     },
     "Nenn drei Dinge, die du gerade sehen kannst.": {
-      "file": "13e88187a94641a2.webm",
-      "bytes": 7999
+      "file": "13e88187a94641a2-d47f5b9a4cd5.webm",
+      "bytes": 7965
     },
     "Du bist hier, an diesem Ort, an diesem Tag.": {
-      "file": "7430e104b7f67879.webm",
-      "bytes": 8240
+      "file": "7430e104b7f67879-d47f5b9a4cd5.webm",
+      "bytes": 8444
     },
     "Starke Gefühle und Impulse steigen wie eine Welle an, erreichen ihren Höhepunkt und ebben wieder ab. Du musst nicht nach ihnen handeln.": {
-      "file": "b31cdfe642d10226.webm",
-      "bytes": 24959
+      "file": "b31cdfe642d10226-d47f5b9a4cd5.webm",
+      "bytes": 25305
     },
     "Spür, wo du es in deinem Körper merkst. Nimm es einfach wahr. Du musst nichts daran ändern.": {
-      "file": "28f9534d18acf377.webm",
-      "bytes": 16538
+      "file": "28f9534d18acf377-d47f5b9a4cd5.webm",
+      "bytes": 16229
     },
     "Bleib 90 Sekunden bei der Welle. Spür, wie sie steigt und sich verändert.": {
-      "file": "dd7c91b375b1e2cd.webm",
-      "bytes": 14706
+      "file": "dd7c91b375b1e2cd-d47f5b9a4cd5.webm",
+      "bytes": 14659
     },
     "Spür nach, wie die Welle jetzt ist. Was auch immer sie gerade tut, ist okay.": {
-      "file": "ca17e9eb4d2ff067.webm",
-      "bytes": 14521
+      "file": "ca17e9eb4d2ff067-d47f5b9a4cd5.webm",
+      "bytes": 14784
     },
     "Gib dem Gedanken einen kurzen Namen, etwa „der Streit“ oder „diese Nachricht“.": {
-      "file": "59bdb34ccf7e31ad.webm",
-      "bytes": 12681
+      "file": "59bdb34ccf7e31ad-d47f5b9a4cd5.webm",
+      "bytes": 12905
     },
     "Such dir eine Zeit später am Tag oder morgen aus, um darüber nachzudenken. Stell dir vor, du legst ihn bis dahin in ein Regal.": {
-      "file": "e6c20e3017fd0be9.webm",
-      "bytes": 23504
+      "file": "e6c20e3017fd0be9-d47f5b9a4cd5.webm",
+      "bytes": 23954
     },
     "Atme einmal langsam ein und lass den Atem lange wieder raus.": {
-      "file": "dc1e66d64eaa2d9f.webm",
-      "bytes": 11176
+      "file": "dc1e66d64eaa2d9f-d47f5b9a4cd5.webm",
+      "bytes": 11275
     },
     "Der Gedanke wartet so lange. Du kannst ihn zu der Zeit, die du gewählt hast, wieder aufgreifen.": {
-      "file": "d5c9e3c3664c7f9e.webm",
-      "bytes": 16263
+      "file": "d5c9e3c3664c7f9e-d47f5b9a4cd5.webm",
+      "bytes": 16306
     },
     "Ein Verlangen ist wie eine Welle. Es baut sich auf, erreicht seinen Höhepunkt und ebbt wieder ab, auch wenn du nichts tust.": {
-      "file": "893fa3ed9e954d86.webm",
-      "bytes": 21015
+      "file": "893fa3ed9e954d86-d47f5b9a4cd5.webm",
+      "bytes": 21204
     },
     "Spür, wo du den Drang in deinem Körper merkst. Im Mund, in der Brust, in den Händen, im Bauch? Nimm es einfach wahr.": {
-      "file": "661b59382857458b.webm",
-      "bytes": 22011
+      "file": "661b59382857458b-d47f5b9a4cd5.webm",
+      "bytes": 21605
     },
     "Beobachte den Drang 90 Sekunden lang. Spür, wie er steigt, sich verändert und wieder abflaut. Du musst ihm nicht nachgeben.": {
-      "file": "aa445427feb67db3.webm",
-      "bytes": 24727
+      "file": "aa445427feb67db3-d47f5b9a4cd5.webm",
+      "bytes": 24065
     },
     "Spür nach, wie der Drang jetzt ist. Was auch immer er gerade tut, ist okay. Er zieht vorbei, auch wenn er später wiederkommt.": {
-      "file": "82e6a475f40e6e58.webm",
-      "bytes": 23993
+      "file": "82e6a475f40e6e58-d47f5b9a4cd5.webm",
+      "bytes": 23686
     },
     "Wenn es sich zu viel anfühlt, kannst du jederzeit aufhören.": {
-      "file": "9efac88281a4b73b.webm",
-      "bytes": 10198
+      "file": "9efac88281a4b73b-d47f5b9a4cd5.webm",
+      "bytes": 10230
     },
     "Einatmen": {
-      "file": "110f32f80e53d934.webm",
-      "bytes": 3307
+      "file": "110f32f80e53d934-d47f5b9a4cd5.webm",
+      "bytes": 3191
     },
     "Halten": {
-      "file": "4f9123ba04333a5a.webm",
-      "bytes": 2563
+      "file": "4f9123ba04333a5a-d47f5b9a4cd5.webm",
+      "bytes": 2586
     },
     "Ausatmen": {
-      "file": "18741c229e677c7a.webm",
-      "bytes": 3433
+      "file": "18741c229e677c7a-d47f5b9a4cd5.webm",
+      "bytes": 3473
     },
     "Alle Runden geschafft.": {
-      "file": "153d2b5854f57456.webm",
-      "bytes": 4457
+      "file": "153d2b5854f57456-d47f5b9a4cd5.webm",
+      "bytes": 4333
     },
     "Die Zeit ist um. Nimm dir, so viel du brauchst.": {
-      "file": "0d17b23d619f69f1.webm",
-      "bytes": 10193
+      "file": "0d17b23d619f69f1-d47f5b9a4cd5.webm",
+      "bytes": 10079
     }
   }
 }

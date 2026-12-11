@@ -32,12 +32,13 @@ function spokenLines(language: 'en' | 'de'): string[] {
   return [...new Set(lines)];
 }
 
-const clipName = (text: string) =>
-  `${createHash('sha256').update(text).digest('hex').slice(0, 16)}.webm`;
+const clipName = (text: string, settingsKey: string) =>
+  `${createHash('sha256').update(text).digest('hex').slice(0, 16)}-${settingsKey}.webm`;
 
 describe.each(['en', 'de'] as const)('the pre-rendered guide clips (%s)', (language) => {
   const folder = join(publicVoice, language);
   const manifest = (language === 'en' ? englishManifest : germanManifest) as {
+    settingsKey: string;
     clips: Record<string, { file: string; bytes: number }>;
   };
 
@@ -46,7 +47,9 @@ describe.each(['en', 'de'] as const)('the pre-rendered guide clips (%s)', (langu
     const problems = lines.flatMap((line) => {
       const clip = manifest.clips[line];
       if (!clip) return [`no clip, run tools/voice/render.py: ${line}`];
-      if (clip.file !== clipName(line)) return [`clip does not match its text: ${line}`];
+      if (clip.file !== clipName(line, manifest.settingsKey)) {
+        return [`clip does not match its text: ${line}`];
+      }
       if (
         !existsSync(join(folder, clip.file)) ||
         statSync(join(folder, clip.file)).size !== clip.bytes
@@ -72,17 +75,21 @@ describe.each(['en', 'de'] as const)('the pre-rendered guide clips (%s)', (langu
 describe('speaking a guide line', () => {
   const started = vi.fn();
   const decode = vi.fn();
+  let audioState = 'running';
 
   beforeEach(() => {
     vi.resetModules();
     started.mockClear();
     decode.mockReset().mockResolvedValue({});
+    audioState = 'running';
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
     vi.stubGlobal(
       'AudioContext',
       class {
-        state = 'running';
+        state = audioState;
         destination = {};
-        resume = () => Promise.resolve();
+        resume = () =>
+          audioState === 'running' ? Promise.resolve() : new Promise(() => undefined);
         decodeAudioData = decode;
         createBufferSource = () => ({
           connect: () => undefined,
@@ -146,14 +153,38 @@ describe('speaking a guide line', () => {
     await vi.waitFor(() => expect(voice.voiceAvailable.get().en).toBe(true));
   });
 
-  it('offers no voice without device voice or Web Audio, and fetches no clip while voice is off', async () => {
-    vi.unstubAllGlobals();
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
+  it('offers no voice when the browser cannot play Opus and the device has no voice', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
     const voice = await import('./voice');
     fakeSpeech();
     voice.checkVoice('en');
     await vi.waitFor(() => expect(voice.voiceAvailable.get().en).toBe(false));
-    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('fetches no clip just to find out whether voice is available', async () => {
+    await ready();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('lets the device voice take over when the audio output stays locked', async () => {
+    audioState = 'suspended';
+    const { speak, device } = await ready();
+    speak('Breathe in', 'en');
+    await vi.waitFor(() => expect(device.spoken.map((s) => s.text)).toEqual(['Breathe in']));
+    expect(started).not.toHaveBeenCalled();
+  });
+
+  it('fetches every clip of a language once and drops cached clips the manifest no longer lists', async () => {
+    const stale = { url: 'http://localhost/voice/en/0000000000000000-old.webm' };
+    const kept = { url: `http://localhost/voice/en/${englishManifest.clips['Breathe in']!.file}` };
+    const remove = vi.fn();
+    vi.stubGlobal('caches', {
+      open: () => Promise.resolve({ keys: () => Promise.resolve([stale, kept]), delete: remove }),
+    });
+    const { prefetchClips } = await import('./voice-clips');
+    await prefetchClips('en');
+    await prefetchClips('en');
+    expect(fetch).toHaveBeenCalledTimes(40);
+    expect(remove).toHaveBeenCalledExactlyOnceWith(stale);
   });
 });

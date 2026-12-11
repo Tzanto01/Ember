@@ -24,6 +24,8 @@ THREADS = 2
 BITRATE = "24k"
 TARGET_RMS = 0.07
 PEAK_CEILING = 0.89
+# Bump when trim_and_level or encode change in a way the constants above don't show.
+PIPELINE_VERSION = 1
 
 # The five UI strings the guide speaks; practice steps are every step with `text`.
 UI_KEYS = ("moment.breath.in", "moment.breath.hold", "moment.breath.out", "moment.breath.done", "moment.timer.done")
@@ -55,8 +57,9 @@ def lines(language: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def clip_name(text: str) -> str:
-    return hashlib.sha256(text.encode("utf8")).hexdigest()[:16] + ".webm"
+def clip_name(text: str, key: str) -> str:
+    """Hash of the text plus the settings key, so re-rendering with other settings gives new URLs (caches never serve old audio)."""
+    return f"{hashlib.sha256(text.encode('utf8')).hexdigest()[:16]}-{key}.webm"
 
 
 def sha256_of(path: Path) -> str:
@@ -76,14 +79,30 @@ def read_manifest(language: str) -> dict:
     return json.loads(path.read_text("utf8")) if path.exists() else {}
 
 
-def settings_key(language: str, model_sha: str | None) -> str:
-    """Identifies voice, model and settings; a different key re-renders every clip of the language."""
+def settings_key(language: str, model_sha: str, extra_sha: str) -> str:
+    """Identifies everything that shapes the audio; a different key re-renders every clip of the language."""
     spec = VOICES[language]
     payload = json.dumps(
-        {"engine": spec["engine"], "voice": spec["voice"], "settings": spec["settings"], "model": model_sha},
+        {
+            "engine": spec["engine"],
+            "voice": spec["voice"],
+            "settings": spec["settings"],
+            "model": model_sha,
+            "extra": extra_sha,
+            "pipeline": [PIPELINE_VERSION, BITRATE, TARGET_RMS, PEAK_CEILING],
+        },
         sort_keys=True,
     )
     return hashlib.sha256(payload.encode("utf8")).hexdigest()[:12]
+
+
+def manifest_key(language: str, manifest: dict) -> str | None:
+    """The key the current voice, settings and pipeline give for the model files the manifest records."""
+    model = manifest.get("model", {})
+    try:
+        return settings_key(language, model["sha256"], model[VOICES[language]["extra"]])
+    except KeyError:
+        return None
 
 
 def problems(language: str) -> list[str]:
@@ -91,10 +110,14 @@ def problems(language: str) -> list[str]:
     manifest = read_manifest(language)
     clips = manifest.get("clips", {})
     wanted = lines(language)
-    found = [f"missing: {text[:60]!r}" for text in wanted if text not in clips]
+    found = []
+    if manifest and manifest.get("settingsKey") != manifest_key(language, manifest):
+        found.append("voice, settings or render pipeline changed since the clips were rendered: render again")
+    found += [f"missing: {text[:60]!r}" for text in wanted if text not in clips]
     found += [f"stale (line no longer in the guide): {text[:60]!r}" for text in clips if text not in wanted]
     for text, entry in clips.items():
-        if text in wanted and (entry["file"] != clip_name(text) or not (OUT / language / entry["file"]).is_file()):
+        name = clip_name(text, manifest.get("settingsKey", ""))
+        if text in wanted and (entry["file"] != name or not (OUT / language / entry["file"]).is_file()):
             found.append(f"no clip file: {text[:60]!r}")
     kept = {entry["file"] for entry in clips.values()}
     directory = OUT / language
@@ -169,18 +192,16 @@ def render(language: str, models: Path) -> None:
     spec = VOICES[language]
     model_sha = sha256_of(models / spec["model"])
     extra_sha = sha256_of(models / spec["extra"])
-    key = settings_key(language, model_sha)
-    old = read_manifest(language)
-    same_voice = old.get("settingsKey") == key
+    key = settings_key(language, model_sha, extra_sha)
     directory = OUT / language
     directory.mkdir(parents=True, exist_ok=True)
     speak, versions = synthesizer(language, models)
     clips = {}
     wanted = lines(language)
     for number, text in enumerate(wanted, 1):
-        name = clip_name(text)
+        name = clip_name(text, key)
         target = directory / name
-        if not (same_voice and text in old.get("clips", {}) and target.is_file()):
+        if not target.is_file():
             samples, rate = speak(text)
             encode(trim_and_level(samples, rate), rate, target)
             print(f"{language} {number}/{len(wanted)} {name} {target.stat().st_size} B", flush=True)

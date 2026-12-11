@@ -16,6 +16,7 @@ const resumeWait = 300;
 const prefetched = new Set<Language>();
 /** Decoded clips of the lines passed to {@link warmClips}, kept so a breathing cue starts at once. */
 const warm = new Map<string, AudioBuffer>();
+const warming = new Map<string, Promise<void>>();
 
 let context: AudioContext | undefined;
 let playing: AudioBufferSourceNode | undefined;
@@ -28,9 +29,13 @@ function clipUrl(text: string, language: Language): string | undefined {
   return file ? `${folder(language)}/${file}` : undefined;
 }
 
-/** True when this browser can play clips and the language has some. */
+/** True when this browser can play WebM Opus through Web Audio and the language has clips. */
 export function clipsAvailable(language: Language): boolean {
-  return typeof AudioContext !== 'undefined' && Object.keys(manifests[language].clips).length > 0;
+  return (
+    typeof AudioContext !== 'undefined' &&
+    document.createElement('audio').canPlayType('audio/webm; codecs="opus"') !== '' &&
+    Object.keys(manifests[language].clips).length > 0
+  );
 }
 
 /** True when {@link playClip} will try a clip for `text`. */
@@ -54,6 +59,13 @@ export function unlockAudio(): void {
   }
 }
 
+/** Unlocks audio output in the next tap or key press, for voice that was already on when the page loaded. */
+export function unlockAudioOnNextInput(): void {
+  for (const type of ['pointerdown', 'keydown']) {
+    document.addEventListener(type, unlockAudio, { once: true, capture: true });
+  }
+}
+
 async function decode(text: string, language: Language): Promise<AudioBuffer | undefined> {
   const url = clipUrl(text, language);
   const audio = audioContext();
@@ -66,14 +78,20 @@ async function decode(text: string, language: Language): Promise<AudioBuffer | u
 /** Loads and decodes the clips of `texts` and keeps them in memory. Never throws. */
 export async function warmClips(texts: readonly string[], language: Language): Promise<void> {
   await Promise.all(
-    texts.map(async (text) => {
-      if (warm.has(key(text, language))) return;
-      try {
-        const buffer = await decode(text, language);
-        if (buffer) warm.set(key(text, language), buffer);
-      } catch {
-        return;
+    texts.map((text) => {
+      const id = key(text, language);
+      if (warm.has(id)) return Promise.resolve();
+      let request = warming.get(id);
+      if (!request) {
+        request = decode(text, language)
+          .then((buffer) => {
+            if (buffer) warm.set(id, buffer);
+          })
+          .catch(() => undefined)
+          .finally(() => warming.delete(id));
+        warming.set(id, request);
       }
+      return request;
     }),
   );
 }
@@ -132,9 +150,10 @@ export async function playClip(
 export async function prefetchClips(language: Language): Promise<void> {
   if (prefetched.has(language)) return;
   prefetched.add(language);
+  const urls = Object.keys(manifests[language].clips).map((text) => clipUrl(text, language)!);
+  const fetched = await Promise.allSettled(urls.map((url) => fetch(url)));
+  if (fetched.some((result) => result.status === 'rejected')) prefetched.delete(language);
   try {
-    const urls = Object.keys(manifests[language].clips).map((text) => clipUrl(text, language)!);
-    for (const url of urls) await fetch(url);
     const cache = await globalThis.caches?.open(clipCache);
     for (const request of (await cache?.keys()) ?? []) {
       const path = new URL(request.url).pathname;
@@ -142,6 +161,6 @@ export async function prefetchClips(language: Language): Promise<void> {
         await cache?.delete(request);
     }
   } catch {
-    prefetched.delete(language);
+    return;
   }
 }
