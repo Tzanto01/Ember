@@ -131,8 +131,14 @@ export type ReminderChannel = 'discord' | 'webpush' | 'mobile';
  */
 export type DayEntry = Narrowed<Schemas['DayDto'], { slots?: number[] }>;
 
-/** `stats` of a build habit. `streak` is null for weekly habits, `week` null for daily ones. */
+/**
+ * `stats` of a build habit. `streak`, `graceUsed` and `bestStreak` are null for weekly and monthly habits; `week` is set
+ * for weekly habits due every week only; `period` (v1.44) for every weekly and monthly habit, null for the others.
+ */
 export type HabitStats = Schemas['StatsDto'];
+
+/** `stats.period` (v1.44): the period holding the user's local today, its completed check-ins and its target. */
+export type PeriodStats = Schemas['PeriodDto'];
 
 /**
  * The fields of every habit. `weeklyTarget` is 1 to 6 for weekly habits, else null; `days` 1 to 6 distinct weekdays,
@@ -146,7 +152,10 @@ export type HabitStats = Schemas['StatsDto'];
  * `reminderTimes`, entry i for slot i, empty unless the picture is pills; `offerNote` (v1.41) whether a check-in that
  * finishes the day offers a note while the account's `offerHabitNote` is on, missing on habits saved before it and then
  * read as true (see {@link offersNote}); `pillSlotText` (v1.43) the pill slots' names and notes sealed by Private mode,
- * which are then empty in `pillSlots`, missing or null when they are plaintext.
+ * which are then empty in `pillSlots`, missing or null when they are plaintext. v1.44: `frequency` `monthly` is once per
+ * calendar month; `periodWeeks` is 1 to 4 for weekly habits (1 every week, 2 to 4 once every that many weeks, then
+ * `weeklyTarget` null), null for others; `reminderDay` is the day reminders are for, weekly 1 (Monday) to 7, monthly 1 to
+ * 31 (a shorter month uses its last day), or null (see `isReminderDay` in `periods.ts`).
  */
 type HabitFields = Narrowed<
   Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,
@@ -242,7 +251,8 @@ interface DeviceReminderChannels {
  * `reminderTimes` wins over `reminderTime`; `reminderExclusions` (v1.14) are destination ids this habit does not remind
  * on; `timerMinutes` (v1.28) 1 to 240, build habits only; `picture` (v1.30) build habits only, without a portion the
  * picture's default portion, and `portionAmount` together with `portionUnit`; `pillSlots` (v1.31) pills only, names
- * and notes trimmed and trailing empty slots dropped; `offerNote` (v1.41) defaults to true.
+ * and notes trimmed and trailing empty slots dropped; `offerNote` (v1.41) defaults to true. `periodWeeks` (v1.44) weekly
+ * only, 1 to 4 (2 to 4 without `weeklyTarget`); `reminderDay` (v1.44) weekly 1 to 7 or monthly 1 to 31.
  */
 export type NewHabit = Narrowed<
   Schemas['CreateHabitRequest'],
@@ -267,7 +277,9 @@ export type NewHabit = Narrowed<
  * picture's portion. `clearPicture` removes the picture and its portion (not together with `picture` or a portion).
  * `pictureOfferAnswered` true records the answer, false changes nothing. `pillSlots` (v1.31) replaces the pill slots
  * (pills only), `[]` clears them, and a picture other than pills clears them too. `reminderExclusions` (v1.14) replaces
- * the whole set. `offerNote` (v1.41) sets the habit's note offer switch.
+ * the whole set. `offerNote` (v1.41) sets the habit's note offer switch. `periodWeeks` (v1.44) missing keeps it while
+ * the habit stays weekly; `reminderDay` missing keeps it while the frequency stays, `clearReminderDay` or `clearReminder`
+ * removes it (not together with `reminderDay`).
  */
 export type HabitPatch = Narrowed<
   Omit<Schemas['UpdateHabitRequest'], 'kind'>,

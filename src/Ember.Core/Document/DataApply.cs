@@ -207,7 +207,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         foreach (var h in document.Habits)
         {
             if (habits.ContainsKey(h.Id)) continue;
-            var habit = Define(h).Habit;
+            var habit = Define(h, tz).Habit;
             habit.UserId = userId;
             if (!merge) habit.ReminderExclusions = [];
             habit.NextReminderUtc = HabitRules.NextReminderUtc(habit, tz, now);
@@ -381,15 +381,18 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             CreatedAt = Microseconds(Utc(habit.CreatedAt)),
         }, DataDocument.JsonOptions);
 
-    /// <summary>The habit a record describes, read through <see cref="HabitValidation.ValidateNew"/>, with the errors it breaks.</summary>
-    private static (Habit Habit, Dictionary<string, string[]> Errors) Define(HabitRecord h)
+    /// <summary>
+    /// The habit a record describes, read through <see cref="HabitValidation.ValidateNew"/>, with the errors it breaks. An every-few-weeks
+    /// habit keeps its period anchor when it is a Monday, else counts from the Monday of its start week in <paramref name="tz"/>.
+    /// </summary>
+    private static (Habit Habit, Dictionary<string, string[]> Errors) Define(HabitRecord h, TimeZoneInfo tz)
     {
         var (definition, errors) = HabitValidation.ValidateNew(new HabitDraft(
             h.Name, null, WireFormat.Name(h.Frequency), h.WeeklyTarget, h.Days?.ToArray(), h.TimesPerDay,
             h.ReminderTimes.Select(t => (string?)WireFormat.Time(t)).Distinct().ToArray(), WireFormat.Name(h.Kind), h.TimerMinutes,
             h.Picture is { } picture ? WireFormat.Name(picture) : null, h.PortionAmount,
-            h.PortionUnit is { } unit ? WireFormat.Name(unit) : null, h.PillSlots.ToArray<PillSlot?>(), h.Id));
-        var habit = definition.ToHabit();
+            h.PortionUnit is { } unit ? WireFormat.Name(unit) : null, h.PillSlots.ToArray<PillSlot?>(), h.Id, h.PeriodWeeks, h.ReminderDay));
+        var habit = (definition with { PeriodAnchor = h.PeriodAnchor }).ToHabit();
         habit.PausedFrom = h.PausedFrom;
         habit.PausedUntil = h.PausedUntil;
         habit.PictureOfferAnswered = h.PictureOfferAnswered;
@@ -401,6 +404,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         habit.RoutinePosition = h.RoutineId is null ? 0 : h.RoutinePosition ?? 0;
         habit.ReminderExclusions = h.ReminderExclusions.OfType<string>().Distinct().ToList();
         habit.CreatedAt = Utc(h.CreatedAt);
+        if (habit.PeriodWeeks is not null) habit.PeriodAnchor ??= HabitRules.WeekStart(HabitRules.StartDate(habit, tz));
         return (habit, errors);
     }
 
@@ -447,7 +451,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
         {
             var (habit, invalid) = h.PillSlots is null || h.ReminderTimes is null || h.ReminderExclusions is null
                 ? (null, new Dictionary<string, string[]> { ["habit"] = ["Lists can't be null."] })
-                : Define(h);
+                : Define(h, tz);
             foreach (var (field, messages) in invalid) local[field] = messages;
             if (import && h.PausedFrom is not null && h.PausedUntil is null) local["pausedFrom"] = ["Needs pausedUntil."];
             else if (import && h.PausedFrom > h.PausedUntil) local["pausedFrom"] = ["Can't be after pausedUntil."];

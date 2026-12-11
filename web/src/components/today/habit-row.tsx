@@ -22,7 +22,8 @@ import { Card } from '@/components/ui/card';
 import { reachedTarget } from '@/lib/device-store';
 import { highlightRing } from '@/lib/guide/highlight';
 import { formatDate } from '@/lib/local-date';
-import type { Habit } from '@/lib/models';
+import type { Habit, LocalDateString } from '@/lib/models';
+import { currentPeriod, isEveryWeek, periodWeeksOf } from '@/lib/periods';
 import type { NotTodayReason } from '@/lib/today-plan';
 import { cn } from '@/lib/utils';
 import { TimerControl } from './timer-control';
@@ -56,6 +57,8 @@ export interface HabitRowProps {
   noted?: boolean;
   /** Under Not for today: why the habit is there, which the meta line says whatever the day's state. */
   notToday?: NotTodayReason;
+  /** With `doneForPeriod`: the first day of the next period, which an every-few-weeks or monthly habit names. */
+  backOn?: LocalDateString;
   /** Shows the grip while a row of its list is being moved. */
   grip?: boolean;
   /** Under Not for today: a paused habit still gets its check button (keeping the paused line). */
@@ -99,21 +102,28 @@ function Progress({
   showStreaks: boolean;
 }) {
   const { t } = useTranslation();
-  const week = habit.stats.week;
-  if (week) {
+  const period = currentPeriod(habit);
+  if (period) {
+    const weeks = periodWeeksOf(habit);
     return (
       <span className="inline-flex items-center gap-2">
         <span aria-hidden="true" className="inline-flex gap-1">
-          {Array.from({ length: week.target }, (_, i) => (
-            <DayCell key={i} state={i < week.done ? 'done' : 'notdone'} size="pip" />
+          {Array.from({ length: period.target }, (_, i) => (
+            <DayCell key={i} state={i < period.done ? 'done' : 'notdone'} size="pip" />
           ))}
         </span>
         <span>
           <Trans
             t={t}
-            i18nKey="today.weekDone"
-            values={{ done: week.done, target: week.target }}
-            components={{ num: <RollingNumber value={week.done} roll={roll} /> }}
+            i18nKey={
+              habit.frequency === 'monthly'
+                ? 'today.monthDone'
+                : weeks
+                  ? 'today.weeksDone'
+                  : 'today.weekDone'
+            }
+            values={{ done: period.done, target: period.target, weeks }}
+            components={{ num: <RollingNumber value={period.done} roll={roll} /> }}
           />
         </span>
       </span>
@@ -159,6 +169,7 @@ export function HabitRow({
   menu,
   noted = false,
   notToday,
+  backOn,
   grip = false,
   onAnnounce,
   reorderKey,
@@ -188,11 +199,13 @@ export function HabitRow({
     );
   } else if (notToday === 'notStarted' || (!notToday && notStarted)) {
     meta = <span>{t('today.starts', { date: formatDate(habit.startDate, shortDate) })}</span>;
-  } else if (notToday === 'doneForWeek') {
+  } else if (notToday === 'doneForPeriod') {
     meta = (
       <span className="inline-flex items-start gap-1.5">
         <CalendarCheck aria-hidden className="mt-[3px] size-[14px] shrink-0" />
-        {t('today.doneForWeek')}
+        {backOn && !isEveryWeek(habit)
+          ? t('today.doneForPeriod', { date: formatDate(backOn, shortDate) })
+          : t('today.doneForWeek')}
       </span>
     );
   } else if (notToday === 'restDay' || state === 'offday') {

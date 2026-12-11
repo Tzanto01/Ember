@@ -373,6 +373,7 @@
       "pausedFrom": "null",
       "pausedToday": "boolean",
       "pausedUntil": "null",
+      "periodWeeks": "null",
       "picture": "null",
       "pictureOfferAnswered": "boolean",
       "pillSlotText": "null",
@@ -382,6 +383,7 @@
       "reminderChannels": [
         "enum(mobile)"
       ],
+      "reminderDay": "null",
       "reminderExclusions": [],
       "reminderTime": "null",
       "reminderTimes": [],
@@ -392,6 +394,7 @@
         "bestStreak": "integer",
         "graceUsed": "integer",
         "last7": "integer",
+        "period": "null",
         "streak": "integer",
         "week": "null"
       },
@@ -436,6 +439,7 @@
       "pausedFrom": "null",
       "pausedToday": "boolean",
       "pausedUntil": "null",
+      "periodWeeks": "integer",
       "picture": "null",
       "pictureOfferAnswered": "boolean",
       "pillSlotText": "null",
@@ -445,6 +449,7 @@
       "reminderChannels": [
         "enum(mobile)"
       ],
+      "reminderDay": "null",
       "reminderExclusions": [
         "browser-{n}"
       ],
@@ -459,6 +464,12 @@
         "bestStreak": "null",
         "graceUsed": "null",
         "last7": "integer",
+        "period": {
+          "done": "integer",
+          "from": "date",
+          "target": "integer",
+          "to": "date"
+        },
         "streak": "null",
         "week": {
           "done": "integer",

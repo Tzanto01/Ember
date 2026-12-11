@@ -14,5 +14,6 @@ export const limits = {
   pillSlotNote: 80,
   timerMinutes: 240,
   weeklyTarget: 6,
+  periodWeeks: 4,
   rangeDays: 366,
 } as const;

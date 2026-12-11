@@ -118,7 +118,7 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
             .UpdateAsync(m =>
             {
                 m.Content = t.Get("reminder.set.title") + " " + t.Format("reminder.set.line", habit.Name, ScheduleText(t, habit), $"{habit.ReminderTime:HH\\:mm}")
-                    + " " + t.Get("reminder.set.got-this") + ReplacedText(t, replaced) + discordNote;
+                    + " " + t.Get("reminder.set.got-this") + ReminderDayHint(t, habit) + ReplacedText(t, replaced) + discordNote;
                 m.Embed = null;
                 m.Components = new ComponentBuilder().Build();
             });
@@ -140,17 +140,34 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
         => await reminders.DefaultDiscordRemindersOnAsync(userId) ? "" : DiscordRemindersAsk.OffText(t);
 
     /// <summary>
-    /// "every day", "on Mon, Wed" for a habit on set weekdays, or for a weekly habit the days without a check-in until the
-    /// week's target is met.
+    /// "every day", "on Mon, Wed" for a habit on set weekdays, or for a periodic habit its reminder days
+    /// (<see cref="HabitRules.IsReminderDay"/>) until its period is done: every open day of the week, or its reminder weekday, for a
+    /// weekly habit; its reminder weekday (Monday without one) for one due every few weeks; its day of the month (the 1st without
+    /// one) for a monthly one.
     /// </summary>
     internal static string ScheduleText(Texts t, Habit habit)
-        => habit.FrequencyType switch
+    {
+        if (habit.FrequencyType == FrequencyType.Weekdays)
+            return t.Format("reminder.schedule.weekdays", string.Join(", ", ScheduleDayNames.ToNames(habit.Days.GetValueOrDefault())
+                .Select(n => HabitText.DayName(t, n))));
+        if (habit.FrequencyType == FrequencyType.Monthly)
         {
-            FrequencyType.Weekdays => t.Format("reminder.schedule.weekdays", string.Join(", ", ScheduleDayNames.ToNames(habit.Days.GetValueOrDefault())
-                .Select(n => HabitText.DayName(t, n)))),
-            FrequencyType.Weekly => t.Plural("reminder.schedule.weekly", habit.WeeklyTarget ?? HabitRules.DefaultWeeklyTarget),
-            _ => t.Get("reminder.schedule.daily"),
-        };
+            var day = habit.ReminderDay ?? 1;
+            return t.Format(day > 28 ? "reminder.schedule.monthly.late" : "reminder.schedule.monthly", HabitText.DayOfMonth(t, day));
+        }
+        if (!HabitRules.IsPeriodic(habit)) return t.Get("reminder.schedule.daily");
+
+        var weekday = t.Culture.DateTimeFormat.GetDayName((DayOfWeek)((habit.ReminderDay ?? 1) % 7));
+        if (!HabitRules.IsEveryWeek(habit)) return t.Format("reminder.schedule.weeks", weekday, habit.PeriodWeeks);
+        var target = HabitRules.PeriodTarget(habit);
+        return habit.ReminderDay is null
+            ? t.Plural("reminder.schedule.weekly", target)
+            : t.Plural("reminder.schedule.weekly-day", target, weekday);
+    }
+
+    /// <summary>For a periodic habit: a new line saying its reminder day is chosen in the web app. "" for other habits.</summary>
+    internal static string ReminderDayHint(Texts t, Habit habit)
+        => HabitRules.IsPeriodic(habit) ? "\n" + t.Get("reminder.day-on-web") : "";
 
     /// <summary>A reminder time typed as 24-hour (<c>21:30</c>, <c>9:05</c>) or 12-hour (<c>9pm</c>, <c>9:30 PM</c>) clock time.</summary>
     internal static bool TryParseTime(string input, out TimeOnly time)
@@ -259,7 +276,7 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
             .WithColor(0xE8873A)
             .WithTitle(t.Get("reminder.set.title"))
             .WithDescription(t.Format("reminder.set.line", habit.Name, ScheduleText(t, habit), $"{parsed:HH\\:mm}")
-                + ReplacedText(t, replaced) + discordNote)
+                + ReminderDayHint(t, habit) + ReplacedText(t, replaced) + discordNote)
             .WithFooter(t.Get("reminder.set.footer"))
             .Build();
 

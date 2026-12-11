@@ -30,11 +30,35 @@ internal static class HabitText
         var times = h.TimesPerDay > 1 ? " · " + t.Format("habit.freq.per-day", h.TimesPerDay) : "";
         return h.FrequencyType switch
         {
+            FrequencyType.Weekly when h.PeriodWeeks is >= 2 and var weeks => t.Format("habit.freq.every-weeks", weeks),
             FrequencyType.Weekly => t.Format("habit.freq.weekly", h.WeeklyTarget ?? HabitRules.DefaultWeeklyTarget),
+            FrequencyType.Monthly => t.Get("habit.freq.monthly"),
             FrequencyType.Weekdays => string.Join(" ", ScheduleDayNames.ToNames(h.Days.GetValueOrDefault()).Select(n => DayName(t, n))) + times,
             _ => t.Get("habit.freq.daily") + times,
         };
     }
+
+    /// <summary>
+    /// The name of a periodic habit's current period (<see cref="HabitRules.PeriodOf"/>) as a label: "This week", "These 2 weeks" or
+    /// "This month".
+    /// </summary>
+    internal static string PeriodLabel(Texts t, Habit h) => h.FrequencyType switch
+    {
+        FrequencyType.Monthly => t.Get("habit.period.month"),
+        _ when h.PeriodWeeks is >= 2 and var weeks => t.Format("habit.period.weeks", weeks),
+        _ => t.Get("habit.period.week"),
+    };
+
+    /// <summary>A periodic habit's progress in its current period (<see cref="HabitRules.PeriodProgress"/>): "This month: **0/1**".</summary>
+    internal static string PeriodProgressText(Texts t, Habit h, DateOnly today)
+    {
+        var (_, _, done, target) = HabitRules.PeriodProgress(h, today);
+        return t.Format("habit.progress.period", PeriodLabel(t, h), done, target);
+    }
+
+    /// <summary>The day of the month as an ordinal: "1st", "22nd", "31st" / "1.", "22.", "31.".</summary>
+    internal static string DayOfMonth(Texts t, int day)
+        => t.Format(day % 10 is >= 1 and <= 3 && day / 10 != 1 ? $"date.ordinal.{day % 10}" : "date.ordinal.other", day);
 
     /// <summary>
     /// " · paused until {day}" for a habit paused on the user's local <paramref name="today"/> (<see cref="HabitRules.IsPausedOn"/>), so a pause
@@ -104,11 +128,12 @@ internal static class HabitText
     internal static string ListProgress(Texts t, Habit h, DateOnly today, int grace, IReadOnlySet<DateOnly> lowDays, TimeZoneInfo tz, bool showStreaks)
     {
         if (h.Kind == HabitKind.LetGo) return DaysFreeText(t, LetGoRules.StatsOn(h, today, tz).DaysFree);
-        if (h.FrequencyType == FrequencyType.Weekly)
+        if (HabitRules.IsEveryWeek(h))
         {
-            var (done, target) = HabitRules.WeeklyProgress(h, today);
+            var (_, _, done, target) = HabitRules.PeriodProgress(h, today);
             return t.Format("habit.progress.weekly", done, target, HabitRules.FlexibleStreak(h, today, 28, lowDays: null, TimeZoneInfo.Utc));
         }
+        if (HabitRules.IsPeriodic(h)) return PeriodProgressText(t, h, today);
 
         var last7 = t.Format("habit.progress.last7", HabitRules.FlexibleStreak(h, today, 7, lowDays, tz));
         if (!showStreaks) return last7;

@@ -126,6 +126,43 @@ public class DataApplyTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task Period_habits_export_their_weeks_anchor_and_reminder_day_only_where_set_and_import_back_with_them()
+    {
+        var source = FilledSource();
+        source.Habits.Add(new Habit { Name = "Haircut", FrequencyType = FrequencyType.Monthly, ReminderDay = 31, CreatedAt = Created });
+        source.Habits.Add(new Habit
+        {
+            Name = "Sheets", FrequencyType = FrequencyType.Weekly, PeriodWeeks = 2, PeriodAnchor = new DateOnly(2027, 1, 4), ReminderDay = 3,
+            CreatedAt = Created.AddMinutes(2),
+        });
+        await using var host = await HostAsync(source, Target());
+        var document = await TakeDocumentAsync(host);
+        var written = JsonNode.Parse(document.ToJson())!["habits"]!.AsArray().ToDictionary(h => h!["name"]!.GetValue<string>(), h => h!.AsObject());
+
+        written["Walk"].Select(p => p.Key).Should().NotContain(["periodWeeks", "periodAnchor", "reminderDay"]);
+        (written["Haircut"].ContainsKey("periodWeeks"), written["Haircut"]["reminderDay"]!.GetValue<int>()).Should().Be((false, 31));
+        written["Sheets"]["periodAnchor"]!.GetValue<string>().Should().Be("2027-01-04");
+
+        (await ImportAsync(host, document)).Outcome.Should().Be(ApplyOutcome.Applied);
+        (await DocumentAsync(host, TargetId)).Habits.Should().BeEquivalentTo(document.Habits, o => o.Excluding(h => h.NextReminderUtc));
+    }
+
+    [DockerFact]
+    public async Task An_imported_every_few_weeks_habit_whose_anchor_is_missing_or_no_Monday_counts_from_its_start_week()
+    {
+        await using var host = await HostAsync(Target());
+        var created = new DateTime(2027, 1, 6, 12, 0, 0, DateTimeKind.Utc);
+        var source = Consented(new User { Id = SourceId, Settings = new() { Timezone = "UTC" } });
+        source.Habits.Add(new Habit { Name = "Sheets", FrequencyType = FrequencyType.Weekly, PeriodWeeks = 2, PeriodAnchor = new DateOnly(2027, 1, 5), CreatedAt = created });
+        source.Habits.Add(new Habit { Name = "Towels", FrequencyType = FrequencyType.Weekly, PeriodWeeks = 3, CreatedAt = created.AddMinutes(1) });
+
+        (await ImportAsync(host, Document(source))).Outcome.Should().Be(ApplyOutcome.Applied);
+
+        (await Db(host, db => db.Habits.Where(h => h.UserId == TargetId).OrderBy(h => h.CreatedAt).Select(h => h.PeriodAnchor).ToListAsync()))
+            .Should().Equal(new DateOnly(2027, 1, 4), new DateOnly(2027, 1, 4));
+    }
+
+    [DockerFact]
     public async Task A_day_both_hold_keeps_the_higher_count_stays_done_combines_slips_and_joins_plain_notes_once()
     {
         await using var host = await HostAsync(FilledSource(), Target());

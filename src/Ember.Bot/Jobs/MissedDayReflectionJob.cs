@@ -13,8 +13,8 @@ namespace Ember.Bot.Jobs;
 /// <summary>
 /// Fires once per day at <see cref="LocalSendHour"/>:00 in each user's local time.
 /// Checks whether any daily habits are neither done nor skipped yesterday, which is
-/// still open (see <see cref="HabitRules.OpenDays"/> and <see cref="HabitRules.IsOpenDaily"/>), or weekly habits are
-/// below target for the week and weren't done yesterday (<see cref="HabitRules.WeeklyCatchUp"/>), and sends a low-pressure DM with
+/// still open (see <see cref="HabitRules.OpenDays"/> and <see cref="HabitRules.IsOpenDaily"/>), or weekly, every-few-weeks or monthly
+/// habits are below target near their period's end and weren't done yesterday (<see cref="HabitRules.PeriodCatchUp"/>), and sends a low-pressure DM with
 /// "Log yesterday" (only when a daily habit is open), "It was a low day" and dismiss buttons.
 ///
 /// Scheduling: a sweep every 15 minutes picks the users whose local time is in the first
@@ -65,7 +65,7 @@ public class MissedDayReflectionJob : IJob
         if (dueIds.Count == 0) return;
 
         var users = await habits.GetUsersWithHabitsAsync(dueIds, context.CancellationToken,
-            logsSince: DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).AddDays(-8));
+            logsSince: HabitRules.PeriodLogsFrom(DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).AddDays(-2)));
 
         foreach (var user in users)
         {
@@ -92,23 +92,23 @@ public class MissedDayReflectionJob : IJob
         if (user.DayMarks.Any(m => m.Kind == Ember.Core.Models.DayMarkKind.LowDay && m.Date == yesterday)) return;
 
         var open = new List<string>();
-        var weekly = new List<(string Name, string Progress)>();
+        var periodic = new List<(Habit Habit, string Progress)>();
         var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
 
         foreach (var habit in user.Habits)
         {
-            if (habit.FrequencyType != Ember.Core.Models.FrequencyType.Weekly)
+            if (!HabitRules.IsPeriodic(habit))
             {
                 if (HabitRules.IsOpenDaily(habit, yesterday, tz))
                     open.Add(habit.Name);
             }
-            else if (HabitRules.WeeklyCatchUp(habit, yesterday, tz) is (var doneCount, var target))
+            else if (HabitRules.PeriodCatchUp(habit, yesterday, tz) is (var doneCount, var target))
             {
-                weekly.Add((habit.Name, $"{doneCount}/{target}"));
+                periodic.Add((habit, $"{doneCount}/{target}"));
             }
         }
 
-        if (open.Count == 0 && weekly.Count == 0) return;
+        if (open.Count == 0 && periodic.Count == 0) return;
 
         var t = BotTexts.For(user.Settings.Language);
         var parts = new List<string>();
@@ -116,10 +116,11 @@ public class MissedDayReflectionJob : IJob
             parts.Add(t.Format("missedday.open.one", open[0]));
         else if (open.Count > 1)
             parts.Add(t.Format("missedday.open.many", string.Join("\n", open.Select(m => $"• **{m}**"))));
-        if (weekly.Count == 1)
-            parts.Add(t.Format("missedday.weekly.one", weekly[0].Progress, weekly[0].Name));
-        else if (weekly.Count > 1)
-            parts.Add(t.Format("missedday.weekly.many", string.Join("\n", weekly.Select(w => t.Format("missedday.weekly.line", w.Name, w.Progress)))));
+        if (periodic.Count == 1)
+            parts.Add(t.Format($"missedday.{PeriodKey(periodic[0].Habit)}.one", periodic[0].Progress, periodic[0].Habit.Name, periodic[0].Habit.PeriodWeeks));
+        else if (periodic.Count > 1)
+            parts.Add(t.Format(periodic.All(p => HabitRules.IsEveryWeek(p.Habit)) ? "missedday.weekly.many" : "missedday.period.many",
+                string.Join("\n", periodic.Select(p => t.Format($"missedday.{PeriodKey(p.Habit)}.line", p.Habit.Name, p.Progress, p.Habit.PeriodWeeks)))));
         var opening = string.Join("\n\n", parts);
 
         var closing = t.Get($"missedday.closing.{yesterday.DayNumber % ClosingLineCount}");
@@ -141,4 +142,8 @@ public class MissedDayReflectionJob : IJob
 
         await _discord.SendMessageAsync(discordId, embed: embed, components: components.Build());
     }
+
+    /// <summary>The text family naming the habit's period: "weekly" (this week), "weeks" (these N weeks) or "month" (this month).</summary>
+    private static string PeriodKey(Habit habit)
+        => habit.FrequencyType == FrequencyType.Monthly ? "month" : HabitRules.IsEveryWeek(habit) ? "weekly" : "weeks";
 }

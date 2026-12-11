@@ -73,6 +73,12 @@ export interface HabitRecord {
   offerNote?: boolean;
   /** v1.43, always written last; optional when read. The pills slot names and notes sealed as one blob. */
   pillSlotText?: EncryptedRecord | null;
+  /** v1.44, after `pillSlotText`, written only when set: 2 to 4 for a weekly habit due every that many weeks (read: 1 to 4). */
+  periodWeeks?: number | null;
+  /** v1.44, written only with `periodWeeks`: the Monday (`yyyy-MM-dd`) its periods are counted from. */
+  periodAnchor?: string | null;
+  /** v1.44, written only when set: the reminder weekday 1 to 7 of a weekly habit, the day of the month 1 to 31 of a monthly one. */
+  reminderDay?: number | null;
 }
 
 export interface RoutineRecord {

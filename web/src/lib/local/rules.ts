@@ -12,8 +12,10 @@ import type {
   LetGoStats,
   LetGoToday,
   LocalDateString,
+  PeriodStats,
   WeeklyStats,
 } from '../models';
+import { isEveryWeek, isPeriodic, periodOf, periodTarget } from '../periods';
 import { pillSlotsOf } from './picture-rules';
 import type { LocalData, LocalHabit, LocalLog, LocalSlip } from './types';
 
@@ -263,12 +265,17 @@ function flexibleStreak(
   return kept.size;
 }
 
-function weeklyProgress(habit: LocalHabit, logs: Map<LocalDateString, LocalLog>, today: LocalDateString): { done: number; target: number } {
-  const monday = startOfWeek(today);
-  const sunday = addDays(monday, 6);
+/** The Monday the habit's every-few-weeks periods count from: its anchor, else the Monday of its creation week (Core `PeriodOf`). */
+function periodAnchorOf(habit: LocalHabit): LocalDateString {
+  return habit.periodAnchor ?? startOfWeek(new Date(habit.createdAt).toISOString().slice(0, 10));
+}
+
+/** A periodic habit's period holding `today`, its completed check-ins on any day of it, and its target (Core `PeriodProgress`). */
+function periodProgress(habit: LocalHabit, logs: Map<LocalDateString, LocalLog>, today: LocalDateString): PeriodStats {
+  const { from, to } = periodOf(habit, today, periodAnchorOf(habit));
   let done = 0;
-  for (const log of logs.values()) if (log.completed && log.date >= monday && log.date <= sunday) done++;
-  return { done, target: habit.weeklyTarget ?? 3 };
+  for (const log of logs.values()) if (log.completed && log.date >= from && log.date <= to) done++;
+  return { from, to, done, target: periodTarget(habit) };
 }
 
 /** The full API `Habit` DTO (today, stats, pausedToday, startDate, routineId, reminderChannels, days, timesPerDay, …). */
@@ -304,6 +311,8 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
       routineId: null,
       reminderExclusions: [],
       serverReminders: false,
+      periodWeeks: null,
+      reminderDay: null,
     };
   }
   const logs = logsOf(data, habitId);
@@ -311,13 +320,15 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
   const start = habitStartDate(habit, data.profile.timezone);
   const last7 = flexibleStreak(habit, logs, lowDays, start, today);
   let stats: HabitStats;
-  if (habit.frequency === 'weekly') {
-    stats = { streak: null, graceUsed: null, bestStreak: null, last7, week: weeklyProgress(habit, logs, today) };
+  if (isPeriodic(habit.frequency)) {
+    const period = periodProgress(habit, logs, today);
+    const week = isEveryWeek(habit) ? { done: period.done, target: period.target } : null;
+    stats = { streak: null, graceUsed: null, bestStreak: null, last7, week, period };
   } else {
     const input = streakInput(habit, logs, lowDays, data.profile.graceDaysPerWeek);
     const todayNumber = dayNumber(today);
     const { streak, graceUsed } = consecutiveStreak(input, todayNumber);
-    stats = { streak, graceUsed, bestStreak: bestStreak(input, todayNumber), last7, week: null };
+    stats = { streak, graceUsed, bestStreak: bestStreak(input, todayNumber), last7, week: null, period: null };
   }
   return {
     kind: 'build',
@@ -347,6 +358,8 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
     routineId: habit.routineId,
     reminderExclusions: [],
     serverReminders: false,
+    periodWeeks: habit.frequency === 'weekly' ? (habit.periodWeeks ?? 1) : null,
+    reminderDay: isPeriodic(habit.frequency) ? (habit.reminderDay ?? null) : null,
   };
 }
 
@@ -366,7 +379,7 @@ export function dayStats(data: LocalData, from: LocalDateString, to: LocalDateSt
     for (const { habit, start } of habits) {
       const log = logs.get(`${habit.id}|${date}`);
       if (date >= start && !isPausedOn(habit, date) && isScheduledOn(habit, date)
-        && (habit.frequency !== 'weekly' || (log && (log.completed || log.count > 0)))) scheduled++;
+        && (!isPeriodic(habit.frequency) || (log && (log.completed || log.count > 0)))) scheduled++;
       if (!log) continue;
       if (log.completed) done++;
       else if (log.count > 0) partial++;
@@ -424,11 +437,15 @@ export function weeklySummary(data: LocalData, today: LocalDateString): WeeklySt
       for (let d = from; d <= weekEnd; d = addDays(d, 1)) {
         if (start < d && isScheduledOn(habit, d) && !isPausedOn(habit, d) && !lowDays.has(d)) activeDays++;
       }
-      const possible = Math.max(habit.frequency === 'weekly' ? Math.min(habit.weeklyTarget ?? 3, activeDays) : activeDays, done);
-      const streak =
-        habit.frequency === 'weekly'
-          ? null
-          : consecutiveStreak(streakInput(habit, logs, lowDays, data.profile.graceDaysPerWeek), todayNumber).streak;
+      const possible = Math.max(
+        !isPeriodic(habit.frequency) ? activeDays
+        : isEveryWeek(habit) ? Math.min(periodTarget(habit), activeDays)
+        : done,
+        done,
+      );
+      const streak = isPeriodic(habit.frequency)
+        ? null
+        : consecutiveStreak(streakInput(habit, logs, lowDays, data.profile.graceDaysPerWeek), todayNumber).streak;
       return { habitId: habit.id, name: habit.name, done, possible, streak };
     });
   const totalDone = habits.reduce((sum, h) => sum + h.done, 0);

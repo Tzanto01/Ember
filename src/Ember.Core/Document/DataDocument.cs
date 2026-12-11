@@ -49,14 +49,18 @@ public sealed record DataDocument(
 /// empty unless the picture is pills. <c>ReminderExclusions</c> lists the reminder destination ids the habit does not remind on.
 /// <c>OfferNote</c> may be missing (files from before v1.41), which reads as true. <c>PillSlotText</c> is the sealed names and notes of
 /// the pill slots while Private mode holds them (their names and notes in <c>PillSlots</c> are then empty), null otherwise and in files
-/// from before v1.43.
+/// from before v1.43. <c>PeriodWeeks</c> and <c>PeriodAnchor</c> (weekly habits due every few weeks) and <c>ReminderDay</c> (weekly and
+/// monthly habits) are written only when set, so files without such habits read as before v1.44.
 /// </summary>
 public sealed record HabitRecord(
     Guid Id, string Name, HabitKind Kind, FrequencyType Frequency, int? WeeklyTarget, List<string>? Days, int TimesPerDay,
     List<TimeOnly> ReminderTimes, int? TimerMinutes, HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit,
     bool PictureOfferAnswered, List<PillSlot> PillSlots, Guid? RoutineId, int? RoutinePosition, List<string> ReminderExclusions,
     DateOnly? PausedFrom, DateOnly? PausedUntil, DateTime CreatedAt, DateTime? NextReminderUtc, bool OfferNote = true,
-    EncryptedValue? PillSlotText = null);
+    EncryptedValue? PillSlotText = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PeriodWeeks = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? PeriodAnchor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ReminderDay = null);
 
 /// <summary>One routine, in the account's routine order; its members are the habits with its id as <c>RoutineId</c>.</summary>
 public sealed record RoutineRecord(

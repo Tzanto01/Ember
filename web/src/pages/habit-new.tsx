@@ -46,6 +46,7 @@ import { env } from '@/lib/env';
 import { formatTime } from '@/lib/local-date';
 import { splitTemplateName, templateDescription, templateName } from '@/lib/local/templates';
 import type { HabitKind, HabitTemplate, NewHabit } from '@/lib/models';
+import { isPeriodic } from '@/lib/periods';
 import { asApiError, type FriendlyProblem, problemToMessage } from '@/lib/problem';
 import { api, localMode } from '@/lib/services';
 import { useStore } from '@/lib/store';
@@ -190,7 +191,8 @@ export default function HabitNewPage() {
     const body: NewHabit = { name: value.name, frequency: value.frequency };
     if (form.kind === 'letGo') body.kind = 'letGo';
     if (value.days !== null) body.days = value.days;
-    if (value.frequency !== 'weekly') body.timesPerDay = value.timesPerDay;
+    if (!isPeriodic(value.frequency)) body.timesPerDay = value.timesPerDay;
+    if (value.periodWeeks !== null && value.periodWeeks > 1) body.periodWeeks = value.periodWeeks;
     if (value.timerMinutes !== null) body.timerMinutes = value.timerMinutes;
     if (value.picture !== null) body.picture = value.picture;
     if (value.portionAmount !== null) {
@@ -207,6 +209,7 @@ export default function HabitNewPage() {
     if (value.weeklyTarget !== null) body.weeklyTarget = value.weeklyTarget;
     if (reminders && localPhone) body.reminderChannels = phoneOn ? ['mobile'] : [];
     if (times.length || value.pillSlots) body.reminderTimes = times;
+    if (times.length && value.reminderDay !== null) body.reminderDay = value.reminderDay;
     submitting.current = true;
     setProblem(null);
     create.mutate({
@@ -391,6 +394,7 @@ export default function HabitNewPage() {
                     preview.weeklyTarget,
                     preview.days,
                     preview.timesPerDay,
+                    preview.periodWeeks,
                   )
             }
           />

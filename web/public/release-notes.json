@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.11.0-beta.1",
+    "date": "2026-12-11",
+    "notes": {
+      "en": [
+        "Habits can now be due every 2, 3 or 4 weeks, or once a month. One check-in at any time in that stretch is enough, there's no streak to keep, and once it's done, Today tells you when it's back. With a reminder time you pick the day: a weekday, or a day of the month, where shorter months use their last day. On Discord, the schedule buttons offer Every 2 weeks and Once a month.",
+        "A habit you do a few times a week can now remind you on one weekday instead of every day until it's done."
+      ],
+      "de": [
+        "Habits können jetzt alle 2, 3 oder 4 Wochen oder einmal im Monat dran sein. Ein Check-in irgendwann in dieser Zeit reicht, es gibt keine Streak zu halten, und ist er erledigt, sagt dir Heute, ab wann er wieder dran ist. Mit einer Erinnerungszeit wählst du den Tag: einen Wochentag oder einen Tag im Monat, wobei kürzere Monate ihren letzten Tag nehmen. Auf Discord bieten die Zeitplan-Buttons „Alle 2 Wochen“ und „Einmal im Monat“ an.",
+        "Ein Habit, den du ein paar Mal pro Woche machst, kann dich jetzt an einem Wochentag erinnern statt jeden Tag, bis er erledigt ist."
+      ]
+    }
+  },
+  {
     "version": "0.10.0-beta.7",
     "date": "2026-12-10",
     "notes": {

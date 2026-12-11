@@ -5,6 +5,7 @@ import {
   buildExport,
   type DailyReport,
   type LetGoReport,
+  type PeriodReport,
   resolveRange,
   type WeeklyReport,
 } from './build';
@@ -215,6 +216,83 @@ describe('buildExport, weekly habits', () => {
     ) as [WeeklyReport];
 
     expect(report).toMatchObject({ target: 3, weeksMet: 1 });
+  });
+});
+
+describe('buildExport, monthly and every-few-weeks habits', () => {
+  const period = (from: string, to: string) => ({
+    ...habit.stats,
+    streak: null,
+    graceUsed: null,
+    bestStreak: null,
+    period: { from, to, done: 0, target: 1 },
+  });
+  const paused = (date: string) => entry(date, { state: 'paused', completed: null, count: 0 });
+
+  it('counts full calendar months: met by one check-in even in a pause, a paused month without one left out', () => {
+    const monthly = {
+      ...habit,
+      frequency: 'monthly' as const,
+      startDate: '2026-06-01',
+      stats: period('2026-11-01', '2026-11-30'),
+    };
+    const days = [
+      entry('2026-07-20', { state: 'paused' }),
+      paused('2026-07-21'),
+      paused('2026-09-10'),
+      entry('2026-11-02'),
+    ];
+
+    const [report] = buildExport(
+      [{ habit: monthly, days }],
+      { from: '2026-06-15', to: '2026-11-05' },
+      '2026-11-05',
+    ) as [PeriodReport];
+
+    expect(report.periods.map((p) => [p.from, p.to, p.checkIns, p.status])).toEqual([
+      ['2026-06-01', '2026-06-30', 0, 'part'],
+      ['2026-07-01', '2026-07-31', 1, 'met'],
+      ['2026-08-01', '2026-08-31', 0, 'notMet'],
+      ['2026-09-01', '2026-09-30', 0, 'paused'],
+      ['2026-10-01', '2026-10-31', 0, 'notMet'],
+      ['2026-11-01', '2026-11-30', 1, 'part'],
+    ]);
+    expect(report).toMatchObject({
+      kind: 'period',
+      frequency: 'monthly',
+      periodWeeks: null,
+      periodsCounted: 3,
+      periodsMet: 1,
+      checkIns: 2,
+    });
+  });
+
+  it('tiles every-few-weeks periods from the current period, also before it', () => {
+    const triweekly = {
+      ...habit,
+      frequency: 'weekly' as const,
+      periodWeeks: 3,
+      startDate: '2026-09-01',
+      stats: period('2026-10-26', '2026-11-15'),
+    };
+
+    const [report] = buildExport(
+      [{ habit: triweekly, days: [entry('2026-10-08')] }],
+      { from: '2026-09-14', to: '2026-11-05' },
+      '2026-11-05',
+    ) as [PeriodReport];
+
+    expect(report.periods.map((p) => [p.from, p.to, p.status])).toEqual([
+      ['2026-09-14', '2026-10-04', 'notMet'],
+      ['2026-10-05', '2026-10-25', 'met'],
+      ['2026-10-26', '2026-11-15', 'part'],
+    ]);
+    expect(report).toMatchObject({
+      frequency: 'weekly',
+      periodWeeks: 3,
+      periodsCounted: 2,
+      periodsMet: 1,
+    });
   });
 });
 

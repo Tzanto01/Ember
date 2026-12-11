@@ -2,7 +2,8 @@ import { validSlots } from '../day-slots';
 import { deviceDocument } from '../document/write';
 import type { Method } from '../http';
 import { compareIds, isNewId, isRecordId, uuidv7 } from '../ids';
-import { addDays, daysBetween, isLocalDate, isValidTimeZone } from '../local-date';
+import { addDays, daysBetween, isLocalDate, isValidTimeZone, startOfWeek } from '../local-date';
+import { defaultWeeklyTarget, isPeriodic } from '../periods';
 import {
   builtinMoods,
   type DayNote,
@@ -77,6 +78,7 @@ const invalid = (errors: Errors) => new Problem(400, 'validation', undefined, er
 const invalidField = (field: string, message: string) => invalid({ [field]: [message] });
 const notFound = () => new Problem(404, 'not_found');
 const dateMessage = 'Must be a date as yyyy-MM-dd.';
+const frequencyMessage = 'Must be daily, weekly, weekdays or monthly.';
 const letGoOnly = 'Only for let-go habits.';
 const noCheckIns = 'Let-go habits record slips, not check-ins.';
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -111,7 +113,7 @@ export function isEmoji(value: unknown): value is string {
 
 /** The frequency, or null when `value` isn't one. */
 export function parseFrequency(value: unknown): Frequency | null {
-  return value === 'daily' || value === 'weekly' || value === 'weekdays' ? value : null;
+  return value === 'daily' || value === 'weekly' || value === 'weekdays' || value === 'monthly' ? value : null;
 }
 
 /** 1 to 6 distinct weekdays, Monday first, or null when `value` isn't that. */
@@ -187,11 +189,32 @@ function channelsField(value: unknown, errors: Errors): ReminderChannel[] | null
   return channels;
 }
 
-function weeklyTargetField(value: unknown, frequency: Frequency | null, errors: Errors): void {
+/** A sent weekly target: for weekly habits due every week only (`periodWeeks` null), 1 to the limit. */
+function weeklyTargetField(value: unknown, frequency: Frequency | null, periodWeeks: number | null, errors: Errors): void {
   if (value === null || value === undefined) return;
   if (frequency !== 'weekly') errors['weeklyTarget'] = ['Only for weekly habits.'];
+  else if (periodWeeks !== null) errors['weeklyTarget'] = ['Only for weekly habits due every week.'];
   else if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > limits.weeklyTarget)
     errors['weeklyTarget'] = [`Must be between 1 and ${limits.weeklyTarget}.`];
+}
+
+/** A sent `periodWeeks` as stored: 2 to the limit, null for every week (1) and after an error. */
+function periodWeeksField(value: unknown, frequency: Frequency | null, errors: Errors): number | null {
+  if (value === null || value === undefined) return null;
+  if (frequency !== 'weekly') errors['periodWeeks'] = ['Only for weekly habits.'];
+  else if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > limits.periodWeeks)
+    errors['periodWeeks'] = [`Must be between 1 and ${limits.periodWeeks}.`];
+  else return (value as number) >= 2 ? (value as number) : null;
+  return null;
+}
+
+/** A sent reminder day: for weekly habits the weekday 1 (Monday) to 7, for monthly ones the day of the month 1 to 31. */
+function reminderDayField(value: unknown, frequency: Frequency | null, errors: Errors): void {
+  if (value === null || value === undefined) return;
+  const max = frequency === 'weekly' ? 7 : frequency === 'monthly' ? 31 : 0;
+  if (!max) errors['reminderDay'] = ['Only for weekly and monthly habits.'];
+  else if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > max)
+    errors['reminderDay'] = [`Must be between 1 and ${max}.`];
 }
 
 function daysField(
@@ -219,7 +242,7 @@ function daysField(
 
 function timesPerDayField(value: unknown, frequency: Frequency | null, errors: Errors): number {
   const times = value as number;
-  if (frequency === 'weekly' && times !== 1) errors['timesPerDay'] = ['Always 1 for weekly habits.'];
+  if (isPeriodic(frequency) && times !== 1) errors['timesPerDay'] = ['Always 1 for weekly and monthly habits.'];
   else if (!Number.isInteger(value) || times < 1 || times > limits.timesPerDay)
     errors['timesPerDay'] = [`Must be between 1 and ${limits.timesPerDay}.`];
   return times;
@@ -680,19 +703,22 @@ export class LocalBackend {
     if (name === null) errors['name'] = [`Must be 1 to ${limits.habitName} characters.`];
     const reminder = reminderField(b['reminderTime'], errors);
     const frequency = parseFrequency(b['frequency']);
-    if (!frequency) errors['frequency'] = ['Must be daily, weekly or weekdays.'];
-    weeklyTargetField(b['weeklyTarget'], frequency, errors);
+    if (!frequency) errors['frequency'] = [frequencyMessage];
+    const periodWeeks = periodWeeksField(b['periodWeeks'], frequency, errors);
+    weeklyTargetField(b['weeklyTarget'], frequency, periodWeeks, errors);
+    reminderDayField(b['reminderDay'], frequency, errors);
     const days = daysField(b['days'], frequency, null, errors);
     const timesPerDay = timesPerDayField(b['timesPerDay'] ?? 1, frequency, errors);
+    const perDay = isPeriodic(frequency) ? 1 : timesPerDay;
     const times =
-      reminderTimesField(b['reminderTimes'], frequency === 'weekly' ? 1 : timesPerDay, errors) ??
+      reminderTimesField(b['reminderTimes'], perDay, errors) ??
       (reminder ? [reminder] : null);
     const channels = channelsField(b['reminderChannels'], errors);
     const timerMinutes = timerField(b['timerMinutes'], letGo, errors);
     const offerNote = offerNoteField(b['offerNote'], errors);
     const picture = pictureFields(b, letGo, null, errors);
     const sentSlots = pillSlotsField(b['pillSlots'], errors);
-    const write = applyPillSlots([], [], picture?.picture ?? null, frequency === 'weekly' ? 1 : timesPerDay, {
+    const write = applyPillSlots([], [], picture?.picture ?? null, perDay, {
       slots: sentSlots,
       timesSent: !!sentSlots?.some((s) => s.time),
       reminderTimes: times,
@@ -712,9 +738,14 @@ export class LocalBackend {
         id: created,
         name: name!,
         frequency: frequency!,
-        weeklyTarget: frequency === 'weekly' ? ((b['weeklyTarget'] as number | null | undefined) ?? 3) : null,
+        weeklyTarget:
+          frequency === 'weekly' && periodWeeks === null
+            ? ((b['weeklyTarget'] as number | null | undefined) ?? defaultWeeklyTarget)
+            : null,
+        ...(periodWeeks !== null ? { periodWeeks, periodAnchor: startOfWeek(this.today(d)) } : {}),
+        ...(given(b['reminderDay']) ? { reminderDay: b['reminderDay'] as number } : {}),
         days: frequency === 'weekdays' ? days : null,
-        timesPerDay: frequency === 'weekly' ? 1 : timesPerDay,
+        timesPerDay: perDay,
         timerMinutes,
         picture: picture?.picture ?? null,
         portionAmount: picture?.portionAmount ?? null,
@@ -752,16 +783,29 @@ export class LocalBackend {
       errors['reminderTime'] = ["Can't be combined with clearReminder."];
     const frequencyGiven = b['frequency'] !== null && b['frequency'] !== undefined;
     const frequency = parseFrequency(b['frequency']);
-    if (frequencyGiven && !frequency) errors['frequency'] = ['Must be daily, weekly or weekdays.'];
+    if (frequencyGiven && !frequency) errors['frequency'] = [frequencyMessage];
     const newFrequency = frequencyGiven ? frequency : habit.frequency;
-    weeklyTargetField(b['weeklyTarget'], frequency ?? habit.frequency, errors);
+    const periodWeeks = given(b['periodWeeks'])
+      ? periodWeeksField(b['periodWeeks'], newFrequency, errors)
+      : newFrequency === 'weekly' && habit.frequency === 'weekly' ? (habit.periodWeeks ?? null)
+      : null;
+    weeklyTargetField(b['weeklyTarget'], frequency ?? habit.frequency, periodWeeks, errors);
+    const clearReminderDay = b['clearReminderDay'] === true;
+    if (given(b['reminderDay']) && clearReminderDay) errors['reminderDay'] = ["Can't be combined with clearReminderDay."];
+    else if (given(b['reminderDay']) && clearReminder) errors['reminderDay'] = ["Can't be combined with clearReminder."];
+    else reminderDayField(b['reminderDay'], newFrequency, errors);
+    const reminderDay =
+      clearReminderDay || clearReminder ? null
+      : given(b['reminderDay']) ? (b['reminderDay'] as number)
+      : newFrequency === habit.frequency ? (habit.reminderDay ?? null)
+      : null;
     const days = daysField(b['days'], newFrequency, habit.days, errors);
     const timesPerDay = timesPerDayField(
-      b['timesPerDay'] ?? (newFrequency === 'weekly' ? 1 : habit.timesPerDay),
+      b['timesPerDay'] ?? (isPeriodic(newFrequency) ? 1 : habit.timesPerDay),
       newFrequency,
       errors,
     );
-    const times = reminderTimesField(b['reminderTimes'], newFrequency === 'weekly' ? 1 : timesPerDay, errors);
+    const times = reminderTimesField(b['reminderTimes'], isPeriodic(newFrequency) ? 1 : timesPerDay, errors);
     if (times !== null && clearReminder) errors['reminderTimes'] = ["Can't be combined with clearReminder."];
     const timerMinutes = timerField(b['timerMinutes'], letGo, errors);
     const clearTimer = b['clearTimer'] === true;
@@ -772,7 +816,7 @@ export class LocalBackend {
     if (clearPicture && pictureGiven) errors['picture'] = ["Can't be combined with clearPicture."];
     const picture = clearPicture ? null : pictureFields(b, letGo, habit, errors);
     const nextPicture = clearPicture ? null : (picture?.picture ?? habit.picture ?? null);
-    const target = newFrequency === 'weekly' ? 1 : timesPerDay;
+    const target = isPeriodic(newFrequency) ? 1 : timesPerDay;
     const change = {
       slots: pillSlotsField(b['pillSlots'], errors),
       timesSent: pillSlotTimesSent(b['pillSlots']),
@@ -785,9 +829,9 @@ export class LocalBackend {
     const channels = channelsField(b['reminderChannels'], errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
-    const scheduleGiven = [b['frequency'], b['weeklyTarget'], b['days'], b['timesPerDay']].some(
-      (value) => value !== null && value !== undefined,
-    );
+    const scheduleGiven =
+      [b['frequency'], b['weeklyTarget'], b['days'], b['timesPerDay'], b['periodWeeks'], b['reminderDay']].some(given) ||
+      clearReminderDay;
     const data = await this.update((d) => {
       const h = d.habits.find((x) => x.id === id);
       if (!h) throw notFound();
@@ -804,12 +848,18 @@ export class LocalBackend {
       else delete h.pillSlots;
       if (scheduleGiven) {
         if (target !== h.timesPerDay) d.logs = retarget(d, id, target, this.today(d));
+        const restart = newFrequency !== h.frequency || periodWeeks !== (h.periodWeeks ?? null) || !h.periodAnchor;
+        h.periodAnchor = periodWeeks === null ? null : restart ? startOfWeek(this.today(d)) : h.periodAnchor;
+        h.periodWeeks = periodWeeks;
         h.weeklyTarget =
-          newFrequency === 'weekly' ? ((b['weeklyTarget'] as number | null | undefined) ?? h.weeklyTarget ?? 3) : null;
+          newFrequency === 'weekly' && periodWeeks === null
+            ? ((b['weeklyTarget'] as number | null | undefined) ?? h.weeklyTarget ?? defaultWeeklyTarget)
+            : null;
+        h.reminderDay = isPeriodic(newFrequency) ? reminderDay : null;
         h.frequency = newFrequency!;
         h.days = newFrequency === 'weekdays' ? days : null;
         h.timesPerDay = target;
-      }
+      } else if (clearReminder) h.reminderDay = null;
       h.reminderTimes = reminderTimes;
       h.reminderTime = reminderTimes[0] ?? null;
       return d;

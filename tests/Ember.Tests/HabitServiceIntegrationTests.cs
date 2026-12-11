@@ -42,6 +42,34 @@ public class HabitServiceIntegrationTests
     }
 
     [DockerFact]
+    public async Task EveryFewWeeks_CountsFromTheStartWeek_RestartsOnlyWhenTheWeeksChange_AndAnotherScheduleDropsThePeriod()
+    {
+        // Wednesday 2027-03-17, then Saturday 2027-03-27 (UTC, the test user's timezone).
+        var time = new FakeTimeProvider(new DateTimeOffset(2027, 3, 17, 12, 0, 0, TimeSpan.Zero));
+        await using var host = await IntegrationTestHost.CreateAsync(time: time);
+        async Task<Habit> Schedule(Func<HabitService, Guid, Guid, Task<Habit?>> change, Guid habitId)
+            => (await host.WithScopeAsync(async sp => await change(sp.GetRequiredService<HabitService>(), await TestUsers.UserIdAsync(sp, 123), habitId)))!;
+
+        var created = await host.WithScopeAsync(async sp =>
+        {
+            await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, 123));
+            return (await sp.GetRequiredService<HabitService>().AddHabitAsync(await TestUsers.UserIdAsync(sp, 123),
+                new HabitDefinition("Sheets", Frequency: FrequencyType.Weekly, PeriodWeeks: 2, ReminderDay: 3), null, false, true)).Habit!;
+        });
+        created.PeriodAnchor.Should().Be(new DateOnly(2027, 3, 15));
+
+        time.Advance(TimeSpan.FromDays(10));
+        var kept = await Schedule((s, u, h) => s.SetScheduleAsync(u, h, FrequencyType.Weekly, 3, null, 1, periodWeeks: 2, reminderDay: 5), created.Id);
+        (kept.PeriodWeeks, kept.PeriodAnchor, kept.ReminderDay, kept.WeeklyTarget).Should().Be((2, new DateOnly(2027, 3, 15), 5, (int?)null));
+
+        var longer = await Schedule((s, u, h) => s.SetScheduleAsync(u, h, FrequencyType.Weekly, null, null, 1, periodWeeks: 3, reminderDay: 5), created.Id);
+        (longer.PeriodWeeks, longer.PeriodAnchor).Should().Be((3, new DateOnly(2027, 3, 22)));
+
+        var everyWeek = await Schedule((s, u, h) => s.SetScheduleAsync(u, h, FrequencyType.Weekly, 4, null, 1), created.Id);
+        (everyWeek.PeriodWeeks, everyWeek.PeriodAnchor, everyWeek.ReminderDay, everyWeek.WeeklyTarget).Should().Be(((int?)null, (DateOnly?)null, (int?)null, 4));
+    }
+
+    [DockerFact]
     public async Task EditHabitAsync_ClearingReminderClearsNextReminder()
     {
         await using var host = await IntegrationTestHost.CreateAsync();

@@ -23,7 +23,16 @@ const weekly = (id: number, done: number, target: number, count: number) =>
       count,
       skipped: false,
     },
-    stats: { ...habit.stats, week: { done, target } },
+    periodWeeks: 1,
+    stats: { ...habit.stats, week: { done, target }, period: { from: '2026-10-26', to: date, done, target } },
+  });
+
+/** A once-a-period habit (target 1) with `done` check-ins in its period `from`..`to` and `count` today. */
+const periodic = (id: number, change: Partial<Habit>, from: string, to: string, done: number, count = 0) =>
+  make(id, `Chore ${id}`, {
+    ...change,
+    today: { date, state: count > 0 ? 'done' : 'pending', completed: count > 0 ? true : null, count, skipped: false },
+    stats: { ...habit.stats, period: { from, to, done, target: 1 } },
   });
 
 const routine = (n: number, members: (number | string)[], reminderTime: string | null = null): Routine => ({
@@ -67,8 +76,34 @@ describe('planToday sections', () => {
 
     expect(plan.today.map((i) => i.key)).toEqual([`h:${uid(1)}`, `h:${uid(2)}`]);
     expect(plan.notToday).toEqual([
-      { key: `h:${uid(3)}`, habit: metBefore, reason: 'doneForWeek' },
-      { key: `h:${uid(4)}`, habit: metBeforeAndCheckedInAgain, reason: 'doneForWeek' },
+      { key: `h:${uid(3)}`, habit: metBefore, reason: 'doneForPeriod', backOn: '2026-11-02' },
+      { key: `h:${uid(4)}`, habit: metBeforeAndCheckedInAgain, reason: 'doneForPeriod', backOn: '2026-11-02' },
+    ]);
+  });
+
+  it('keeps a monthly or every-few-weeks habit for today until its period is done, then says when it is back', () => {
+    const monthlyOpen = periodic(1, { frequency: 'monthly' }, '2026-11-01', '2026-11-30', 0);
+    const monthlyDoneToday = periodic(2, { frequency: 'monthly' }, '2026-11-01', '2026-11-30', 1, 1);
+    const biweeklyDone = periodic(3, { frequency: 'weekly', periodWeeks: 2 }, '2026-10-26', '2026-11-08', 1);
+    const monthlyDone = periodic(4, { frequency: 'monthly' }, '2026-11-01', '2026-11-30', 1);
+
+    const plan = planToday([monthlyOpen, monthlyDoneToday, biweeklyDone, monthlyDone], [], null, date);
+
+    expect(plan.today.map((i) => i.key)).toEqual([`h:${uid(1)}`, `h:${uid(2)}`]);
+    expect(plan.notToday.map(({ key, reason, backOn }) => ({ key, reason, backOn }))).toEqual([
+      { key: `h:${uid(3)}`, reason: 'doneForPeriod', backOn: '2026-11-09' },
+      { key: `h:${uid(4)}`, reason: 'doneForPeriod', backOn: '2026-12-01' },
+    ]);
+  });
+
+  it('reads a weekly habit cached before periods from its week count, Monday to Sunday', () => {
+    const cached = make(1, 'Swim', {
+      frequency: 'weekly',
+      weeklyTarget: 2,
+      stats: { ...habit.stats, week: { done: 2, target: 2 }, period: null },
+    });
+    expect(planToday([cached], [], null, date).notToday).toEqual([
+      { key: `h:${uid(1)}`, habit: cached, reason: 'doneForPeriod', backOn: '2026-11-02' },
     ]);
   });
 

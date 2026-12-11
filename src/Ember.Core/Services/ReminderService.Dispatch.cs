@@ -38,11 +38,11 @@ public partial class ReminderService
     public Task<int> CountCompletedBetweenAsync(Guid habitId, DateOnly after, DateOnly before, CancellationToken cancellationToken = default)
         => _db.HabitLogs.CountAsync(l => l.HabitId == habitId && l.Date > after && l.Date < before && l.Completed, cancellationToken);
 
-    /// <summary>Completed logs of the habit in the Monday–Sunday week (<see cref="HabitRules.WeekStart"/>) of the user's local <paramref name="today"/>.</summary>
-    public Task<int> CountCompletedInWeekAsync(Guid habitId, DateOnly today, CancellationToken cancellationToken = default)
+    /// <summary>Completed logs of the habit in its period (<see cref="HabitRules.PeriodOf"/>) holding the user's local <paramref name="today"/>.</summary>
+    public Task<int> CountCompletedInPeriodAsync(Habit habit, DateOnly today, CancellationToken cancellationToken = default)
     {
-        var monday = HabitRules.WeekStart(today);
-        return CountCompletedBetweenAsync(habitId, monday.AddDays(-1), monday.AddDays(7), cancellationToken);
+        var (start, end) = HabitRules.PeriodOf(habit, today);
+        return CountCompletedBetweenAsync(habit.Id, start.AddDays(-1), end.AddDays(1), cancellationToken);
     }
 
     /// <summary>Saves pending changes to entities loaded through this service.</summary>
@@ -92,12 +92,13 @@ public partial class ReminderService
             .Select(r => (r.Id, r.DueAt)).ToList();
 
     /// <summary>
-    /// The routine (tracked) with its member habits and their logs of the last two UTC days onward (enough for any local today),
-    /// and its user with logins and push subscriptions, regardless of owner. Persist edits with <see cref="SaveChangesAsync"/>.
+    /// The routine (tracked) with its member habits and their logs from the period start (<see cref="HabitRules.PeriodLogsFrom"/>) of
+    /// the day two UTC days back onward (enough for the period of any local today or yesterday), and its user with logins and push
+    /// subscriptions, regardless of owner. Persist edits with <see cref="SaveChangesAsync"/>.
     /// </summary>
     public Task<Routine?> GetRoutineWithUserAsync(Guid routineId, CancellationToken cancellationToken = default)
     {
-        var since = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).AddDays(-2);
+        var since = HabitRules.PeriodLogsFrom(DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).AddDays(-2));
         return _db.Routines
             .Include(r => r.Habits).ThenInclude(h => h.Logs.Where(l => l.Date >= since))
             .Include(r => r.User).ThenInclude(u => u.Logins)

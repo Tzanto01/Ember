@@ -804,6 +804,7 @@
       "pausedFrom": "null",
       "pausedToday": "boolean",
       "pausedUntil": "null",
+      "periodWeeks": "null",
       "picture": "enum(pills)",
       "pictureOfferAnswered": "boolean",
       "pillSlotText": "null",
@@ -819,6 +820,7 @@
       "reminderChannels": [
         "enum(mobile)"
       ],
+      "reminderDay": "null",
       "reminderExclusions": [],
       "reminderTime": "time",
       "reminderTimes": [
@@ -831,6 +833,7 @@
         "bestStreak": "integer",
         "graceUsed": "integer",
         "last7": "integer",
+        "period": "null",
         "streak": "integer",
         "week": "null"
       },
@@ -876,6 +879,7 @@
       "pausedFrom": "null",
       "pausedToday": "boolean",
       "pausedUntil": "null",
+      "periodWeeks": "null",
       "picture": "enum(pills)",
       "pictureOfferAnswered": "boolean",
       "pillSlotText": {
@@ -895,6 +899,7 @@
       "reminderChannels": [
         "enum(mobile)"
       ],
+      "reminderDay": "null",
       "reminderExclusions": [],
       "reminderTime": "time",
       "reminderTimes": [
@@ -907,6 +912,7 @@
         "bestStreak": "integer",
         "graceUsed": "integer",
         "last7": "integer",
+        "period": "null",
         "streak": "integer",
         "week": "null"
       },
@@ -947,6 +953,7 @@
       "pausedFrom": "null",
       "pausedToday": "boolean",
       "pausedUntil": "null",
+      "periodWeeks": "null",
       "picture": "enum(pills)",
       "pictureOfferAnswered": "boolean",
       "pillSlotText": "null",
@@ -962,6 +969,7 @@
       "reminderChannels": [
         "enum(mobile)"
       ],
+      "reminderDay": "null",
       "reminderExclusions": [],
       "reminderTime": "time",
       "reminderTimes": [
@@ -974,6 +982,7 @@
         "bestStreak": "integer",
         "graceUsed": "integer",
         "last7": "integer",
+        "period": "null",
         "streak": "integer",
         "week": "null"
       },
@@ -1024,6 +1033,7 @@
       "pausedFrom": "null",
       "pausedToday": "boolean",
       "pausedUntil": "null",
+      "periodWeeks": "null",
       "picture": "enum(pills)",
       "pictureOfferAnswered": "boolean",
       "pillSlotText": {
@@ -1043,6 +1053,7 @@
       "reminderChannels": [
         "enum(mobile)"
       ],
+      "reminderDay": "null",
       "reminderExclusions": [],
       "reminderTime": "time",
       "reminderTimes": [
@@ -1055,6 +1066,7 @@
         "bestStreak": "integer",
         "graceUsed": "integer",
         "last7": "integer",
+        "period": "null",
         "streak": "integer",
         "week": "null"
       },
@@ -2538,6 +2550,7 @@
       "pausedFrom": "null",
       "pausedToday": "boolean",
       "pausedUntil": "null",
+      "periodWeeks": "null",
       "picture": "enum(pills)",
       "pictureOfferAnswered": "boolean",
       "pillSlotText": {
@@ -2557,6 +2570,7 @@
       "reminderChannels": [
         "enum(mobile)"
       ],
+      "reminderDay": "null",
       "reminderExclusions": [],
       "reminderTime": "time",
       "reminderTimes": [
@@ -2569,6 +2583,7 @@
         "bestStreak": "integer",
         "graceUsed": "integer",
         "last7": "integer",
+        "period": "null",
         "streak": "integer",
         "week": "null"
       },

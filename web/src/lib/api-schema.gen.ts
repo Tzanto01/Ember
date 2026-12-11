@@ -4570,6 +4570,10 @@ export interface components {
             id?: null | string;
             offerNote?: null | boolean;
             pillSlotText?: null | components["schemas"]["EncryptedDto"];
+            /** Format: int32 */
+            periodWeeks?: null | number;
+            /** Format: int32 */
+            reminderDay?: null | number;
         };
         CreateRoutineRequest: {
             name: null | string;
@@ -4709,7 +4713,7 @@ export interface components {
         /** @enum {unknown} */
         FrequencyHint: "daily" | "weekly";
         /** @enum {unknown} */
-        FrequencyType: "daily" | "weekly" | "weekdays";
+        FrequencyType: "daily" | "weekly" | "weekdays" | "monthly";
         FriendPatch: {
             muted: null | boolean;
             shareFlame: null | boolean;
@@ -4753,6 +4757,10 @@ export interface components {
             pillSlots: components["schemas"]["PillSlotDto"][];
             offerNote: boolean;
             pillSlotText: null | components["schemas"]["EncryptedBlobDto"];
+            /** Format: int32 */
+            periodWeeks: null | number;
+            /** Format: int32 */
+            reminderDay: null | number;
         };
         /** @enum {unknown} */
         HabitKind: "build" | "letGo";
@@ -4934,6 +4942,16 @@ export interface components {
         PauseRequest: {
             until: null | string;
         };
+        PeriodDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            target: number;
+        };
         PhoneRequest: {
             installId: null | string;
             label: null | string;
@@ -5049,6 +5067,7 @@ export interface components {
             /** Format: int32 */
             last7: number;
             week: null | components["schemas"]["WeekDto"];
+            period: null | components["schemas"]["PeriodDto"];
         };
         StoredDayNoteDto: components["schemas"]["DayNoteDto"] | components["schemas"]["EncryptedDayNoteDto"];
         StoredHabitNoteDto: components["schemas"]["HabitNoteDto"] | components["schemas"]["EncryptedHabitNoteDto"];
@@ -5098,6 +5117,11 @@ export interface components {
             pictureOfferAnswered?: null | boolean;
             pillSlots?: null | components["schemas"]["PillSlotRequest"][];
             offerNote?: null | boolean;
+            /** Format: int32 */
+            periodWeeks?: null | number;
+            /** Format: int32 */
+            reminderDay?: null | number;
+            clearReminderDay?: null | boolean;
             pillSlotText?: null | components["schemas"]["EncryptedDto"];
         };
         UpdateRoutineRequest: {

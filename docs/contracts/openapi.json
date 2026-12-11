@@ -4071,6 +4071,20 @@
                 "$ref": "#/components/schemas/EncryptedDto"
               }
             ]
+          },
+          "periodWeeks": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reminderDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -4718,7 +4732,8 @@
         "enum": [
           "daily",
           "weekly",
-          "weekdays"
+          "weekdays",
+          "monthly"
         ]
       },
       "FriendPatch": {
@@ -4771,7 +4786,9 @@
           "pictureOfferAnswered",
           "pillSlots",
           "offerNote",
-          "pillSlotText"
+          "pillSlotText",
+          "periodWeeks",
+          "reminderDay"
         ],
         "type": "object",
         "properties": {
@@ -4928,6 +4945,20 @@
                 "$ref": "#/components/schemas/EncryptedBlobDto"
               }
             ]
+          },
+          "periodWeeks": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reminderDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5678,6 +5709,33 @@
           }
         }
       },
+      "PeriodDto": {
+        "required": [
+          "from",
+          "to",
+          "done",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PhoneRequest": {
         "required": [
           "installId",
@@ -6193,7 +6251,8 @@
           "graceUsed",
           "bestStreak",
           "last7",
-          "week"
+          "week",
+          "period"
         ],
         "type": "object",
         "properties": {
@@ -6229,6 +6288,16 @@
               },
               {
                 "$ref": "#/components/schemas/WeekDto"
+              }
+            ]
+          },
+          "period": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PeriodDto"
               }
             ]
           }
@@ -6477,6 +6546,26 @@
             }
           },
           "offerNote": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "periodWeeks": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reminderDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "clearReminderDay": {
             "type": [
               "null",
               "boolean"

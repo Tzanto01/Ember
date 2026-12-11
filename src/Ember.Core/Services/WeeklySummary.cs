@@ -76,15 +76,16 @@ public static class WeeklySummary
                 activeDays++;
         }
 
-        var possible = habit.FrequencyType == FrequencyType.Weekly
-            ? Math.Min(habit.WeeklyTarget ?? HabitRules.DefaultWeeklyTarget, activeDays)
-            : activeDays;
+        // A habit due every few weeks or monthly is never short in a 7-day window: its period can end later.
+        var possible = !HabitRules.IsPeriodic(habit) ? activeDays
+            : HabitRules.IsEveryWeek(habit) ? Math.Min(HabitRules.PeriodTarget(habit), activeDays)
+            : done;
 
         // A check-in logged on a paused day still counts as done; never report
         // more done than possible.
         possible = Math.Max(possible, done);
 
-        var (streak, graceUsed) = habit.FrequencyType != FrequencyType.Weekly
+        var (streak, graceUsed) = !HabitRules.IsPeriodic(habit)
             ? HabitRules.ConsecutiveStreak(habit, weekEnd.AddDays(1), graceDays, lowDays)
             : (0, 0);
 

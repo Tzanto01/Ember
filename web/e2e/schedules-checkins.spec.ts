@@ -19,11 +19,13 @@ function weekdayName(date: string): string {
 async function createScheduledHabit(
   page: Page,
   name: string,
-  options: { days?: string[]; timesPerDay?: number; offToday?: boolean },
+  options: { days?: string[]; timesPerDay?: number; offToday?: boolean; often?: string; weeks?: number },
 ): Promise<void> {
   await page.goto('/habits/new');
   await page.getByRole('button', { name: 'Start from scratch' }).click();
   await page.getByLabel('Name', { exact: true }).fill(name);
+  if (options.often) await page.getByText(options.often, { exact: true }).click();
+  if (options.weeks) await page.getByLabel('Once every').selectOption(String(options.weeks));
   if (options.days) {
     await page.getByText('On set days', { exact: true }).click();
     for (const day of dayNames) {
@@ -91,6 +93,45 @@ test('a habit done several times a day steps through partial to done and survive
   await page.reload();
   await expect(page.getByRole('button', { name: /^Check in Water for today/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(card(page, 'Water').getByText('Done today')).toBeVisible();
+});
+
+test('a monthly habit counts one check-in for the month, keeps it over a reload, and shows the month in History', async ({
+  page,
+}) => {
+  await createWebUser(page);
+  await createScheduledHabit(page, 'Water plants', { often: 'Once a month' });
+
+  const plants = card(page, 'Water plants');
+  await expect(plants.getByText('0 of 1 this month')).toBeVisible();
+  await expect(plants.getByText(/streak/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Check in Water plants for today' }).click();
+  await expect(page.getByRole('button', { name: 'Check in Water plants for today' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await page.reload();
+  await expect(card(page, 'Water plants').getByText('Done today')).toBeVisible();
+  await expect(card(page, 'Water plants').getByText('1 of 1 this month')).toBeVisible();
+
+  await card(page, 'Water plants').getByRole('link', { name: /^Edit / }).click();
+  await expect(page.getByRole('radio', { name: 'Once a month' })).toBeChecked();
+  await expect(page.getByLabel('Times a day')).toHaveCount(0);
+
+  await page.goto('/history');
+  await expect(page.getByText('This month', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Kept \d+ of/)).toHaveCount(0);
+});
+
+test('an every-few-weeks habit shows its weeks on Today and keeps them in the edit form', async ({ page }) => {
+  await createWebUser(page);
+  await createScheduledHabit(page, 'Clean the fridge', { often: 'Every few weeks', weeks: 3 });
+
+  await expect(card(page, 'Clean the fridge').getByText('0 of 1 these 3 weeks')).toBeVisible();
+  await card(page, 'Clean the fridge').getByRole('link', { name: /^Edit / }).click();
+  await expect(page.getByRole('radio', { name: 'Every few weeks' })).toBeChecked();
+  await expect(page.getByLabel('Once every')).toHaveValue('3');
+  await expect(page.getByLabel('Times per week')).toHaveCount(0);
 });
 
 test('raising the target keeps a past done day done', async ({ page }) => {

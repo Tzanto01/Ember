@@ -66,8 +66,25 @@ describe('StatTiles', () => {
     expect(screen.getByText('12 done · 2 low days')).toBeInTheDocument();
   });
 
+});
+
+describe('StatTiles of weekly and monthly habits', () => {
+  const showPeriodic = (overrides: Partial<Habit>, stats: Partial<HabitStats>) =>
+    render(
+      <StatTiles
+        habit={{ ...habit, ...overrides, stats: { ...habit.stats, streak: null, bestStreak: null, ...stats } }}
+        monthName="October"
+        doneInMonth={null}
+        lowDaysInMonth={0}
+        last7Days={{ kept: 5, span: 7 }}
+        last30Days={{ kept: 20, span: 30 }}
+        showStreaks
+      />,
+    );
+  const week = (done: number) => ({ from: '2026-10-26', to: '2026-11-01', done, target: 3 });
+
   it('shows weekly progress when something is done this week', () => {
-    show({ streak: null, week: { done: 2, target: 3 } });
+    showPeriodic({ frequency: 'weekly', weeklyTarget: 3 }, { week: { done: 2, target: 3 }, period: week(2) });
 
     expect(screen.getByText('This week')).toBeInTheDocument();
     expect(screen.getByText('2 of 3')).toBeInTheDocument();
@@ -75,9 +92,29 @@ describe('StatTiles', () => {
   });
 
   it('shows the weekly target when nothing is done this week', () => {
-    show({ streak: null, week: { done: 0, target: 3 } });
+    showPeriodic({ frequency: 'weekly', weeklyTarget: 3 }, { week: { done: 0, target: 3 }, period: week(0) });
 
     expect(screen.getByText('3 a week')).toBeInTheDocument();
+  });
+
+  it('shows the month of a monthly habit as still open, without kept-day tiles', () => {
+    showPeriodic(
+      { frequency: 'monthly' },
+      { period: { from: '2026-11-01', to: '2026-11-30', done: 0, target: 1 } },
+    );
+
+    expect(screen.getByText('This month').nextSibling).toHaveTextContent('Still open');
+    expect(screen.queryByText(/Kept|Last 30 days|Current streak/)).toBeNull();
+  });
+
+  it('names the weeks of an every-few-weeks habit and its progress', () => {
+    showPeriodic(
+      { frequency: 'weekly', periodWeeks: 2 },
+      { period: { from: '2026-10-26', to: '2026-11-08', done: 1, target: 1 } },
+    );
+
+    expect(screen.getByText('These 2 weeks').nextSibling).toHaveTextContent('1 of 1');
+    expect(screen.queryByText('This week')).toBeNull();
   });
 });
 

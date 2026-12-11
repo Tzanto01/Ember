@@ -23,20 +23,27 @@ internal static class HabitEndpoints
 
     public sealed record DayDto(DateOnly Date, DayState State, bool? Completed, int Count, bool Skipped, IReadOnlyList<int> Slots) : HabitTodayDto;
     public sealed record WeekDto(int Done, int Target);
-    public sealed record StatsDto(int? Streak, int? GraceUsed, int? BestStreak, int Last7, WeekDto? Week) : HabitStatsDto;
+
+    /// <summary>A periodic habit's period holding today (<see cref="HabitRules.PeriodProgress"/>): its first and last day, check-ins and target.</summary>
+    public sealed record PeriodDto(DateOnly From, DateOnly To, int Done, int Target);
+
+    public sealed record StatsDto(int? Streak, int? GraceUsed, int? BestStreak, int Last7, WeekDto? Week, PeriodDto? Period) : HabitStatsDto;
     public sealed record LetGoDayDto(DateOnly Date, LetGoDayState State, int Slips, bool MadeIt) : HabitTodayDto;
     public sealed record LetGoStatsDto(int DaysFree, int LongestStretch, int FreeDaysThisMonth, int SlipDaysLast30) : HabitStatsDto;
     public sealed record SlipDto(DateOnly Date, int Count, List<string> Reasons);
     public sealed record MadeItDto(DateOnly Date);
 
-    /// <summary>A habit; <see cref="Kind"/> says which forms of <see cref="Today"/> and <see cref="Stats"/> it carries.</summary>
+    /// <summary>
+    /// A habit; <see cref="Kind"/> says which forms of <see cref="Today"/> and <see cref="Stats"/> it carries. <see cref="PeriodWeeks"/>
+    /// is set for weekly habits only (1 every week), <see cref="ReminderDay"/> only for weekly and monthly ones that have one.
+    /// </summary>
     public sealed record HabitDto(
         Guid Id, string Name, FrequencyType Frequency, int? WeeklyTarget, string? ReminderTime,
         DateOnly? PausedFrom, DateOnly? PausedUntil, bool PausedToday, DateTime CreatedAt, DateOnly StartDate,
         HabitTodayDto Today, HabitStatsDto Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, Guid? RoutineId,
         List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
         HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered, List<PillSlotDto> PillSlots,
-        bool OfferNote, JournalEndpoints.EncryptedBlobDto? PillSlotText);
+        bool OfferNote, JournalEndpoints.EncryptedBlobDto? PillSlotText, int? PeriodWeeks, int? ReminderDay);
 
     /// <summary>
     /// One pill box slot; <see cref="Time"/> is its reminder time as <c>HH:mm</c>, null for none. While Private mode holds the slot text
@@ -101,18 +108,24 @@ internal static class HabitEndpoints
 
     /// <param name="Id">The id the client chose, a UUIDv7; null lets the server make one.</param>
     /// <param name="PillSlotText">The pill slots' sealed names and notes (slots without plaintext text); only with Private mode on.</param>
+    /// <param name="PeriodWeeks">Weekly only: 1 every week, 2 to 4 once every that many weeks.</param>
+    /// <param name="ReminderDay">Weekly: the ISO weekday 1 (Monday) to 7; monthly: the day of the month 1 to 31.</param>
     public sealed record CreateHabitRequest(string? Name, string? Frequency, string? ReminderTime = null, int? WeeklyTarget = null,
         string?[]? Days = null, int? TimesPerDay = null, string?[]? ReminderTimes = null, string?[]? ReminderExclusions = null,
         string? Kind = null, int? TimerMinutes = null, string? Picture = null, int? PortionAmount = null, string? PortionUnit = null,
         bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, Guid? Id = null, bool? OfferNote = null,
-        JournalEndpoints.EncryptedDto? PillSlotText = null);
+        JournalEndpoints.EncryptedDto? PillSlotText = null, int? PeriodWeeks = null, int? ReminderDay = null);
 
     /// <param name="PillSlotText">The pill slots' sealed names and notes: missing keeps the stored text, null removes it, a blob replaces it.</param>
+    /// <param name="PeriodWeeks">Weekly only: 1 every week, 2 to 4 once every that many weeks; missing keeps it while the habit stays weekly.</param>
+    /// <param name="ReminderDay">The weekday (weekly) or day of the month (monthly) reminders are for; missing keeps it while the frequency stays.</param>
+    /// <param name="ClearReminderDay">Removes the reminder day.</param>
     public sealed record UpdateHabitRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
         string? Frequency = null, int? WeeklyTarget = null, string?[]? ReminderExclusions = null, string?[]? Days = null,
         int? TimesPerDay = null, string?[]? ReminderTimes = null, string? Kind = null, int? TimerMinutes = null, bool? ClearTimer = null,
         string? Picture = null, int? PortionAmount = null, string? PortionUnit = null, bool? ClearPicture = null,
-        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, bool? OfferNote = null)
+        bool? PictureOfferAnswered = null, PillSlotRequest?[]? PillSlots = null, bool? OfferNote = null, int? PeriodWeeks = null,
+        int? ReminderDay = null, bool? ClearReminderDay = null)
     {
         private readonly JournalEndpoints.EncryptedDto? _pillSlotText;
 
@@ -161,7 +174,8 @@ internal static class HabitEndpoints
             var (slots, _) = PillSlotRequest.ToSlots(request.PillSlots, slotErrors);
             var (definition, errors) = HabitValidation.ValidateNew(new HabitDraft(request.Name, request.ReminderTime, request.Frequency,
                 request.WeeklyTarget, request.Days, request.TimesPerDay, request.ReminderTimes, request.Kind, request.TimerMinutes,
-                request.Picture, request.PortionAmount, request.PortionUnit, slots));
+                request.Picture, request.PortionAmount, request.PortionUnit, slots, PeriodWeeks: request.PeriodWeeks,
+                ReminderDay: request.ReminderDay));
             foreach (var (field, messages) in slotErrors) errors[field] = messages;
             var userId = principal.UserId();
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
@@ -195,11 +209,12 @@ internal static class HabitEndpoints
             var clearPicture = request.ClearPicture == true;
             var slotErrors = new Dictionary<string, string[]>();
             var (slots, slotTimesSent) = PillSlotRequest.ToSlots(request.PillSlots, slotErrors);
-            var ((name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit, nextPicture, pillSlots), errors) =
+            var ((name, reminder, frequency, days, timesPerDay, reminderTimes, picture, portionUnit, nextPicture, pillSlots, periodWeeks,
+                    reminderDay), errors) =
                 HabitValidation.ValidateChange(new HabitChange(request.Name, request.ReminderTime, request.ClearReminder == true,
                     request.Frequency, request.WeeklyTarget, request.Days, request.TimesPerDay, request.ReminderTimes, request.Kind,
                     request.TimerMinutes, request.ClearTimer == true, request.Picture, request.PortionAmount, request.PortionUnit, clearPicture,
-                    slots, slotTimesSent), habit);
+                    slots, slotTimesSent, request.PeriodWeeks, request.ReminderDay, request.ClearReminderDay == true), habit);
             foreach (var (field, messages) in slotErrors) errors[field] = messages;
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
             var cipher = request.PillSlotText is null && pillSlots is null
@@ -211,9 +226,10 @@ internal static class HabitEndpoints
                     || PictureRules.WritesPillSlotCipher(habit, cipher))
                 && !await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
 
-            if (frequency is not null || request.WeeklyTarget is not null || request.Days is not null || request.TimesPerDay is not null)
+            if (frequency is not null || request.WeeklyTarget is not null || request.Days is not null || request.TimesPerDay is not null
+                || request.PeriodWeeks is not null || request.ReminderDay is not null || request.ClearReminderDay == true)
                 await habits.SetScheduleAsync(userId, id, frequency ?? habit.FrequencyType, request.WeeklyTarget ?? habit.WeeklyTarget, days,
-                    timesPerDay);
+                    timesPerDay, periodWeeks, reminderDay);
             if ((name is not null || reminder is not null || reminderTimes is not null || request.ClearReminder == true || exclusions is not null
                     || request.TimerMinutes is not null || request.ClearTimer == true || picture is not null || request.PortionAmount is not null
                     || portionUnit is not null || clearPicture || request.PictureOfferAnswered == true || pillSlots is not null
@@ -454,7 +470,8 @@ internal static class HabitEndpoints
         {
             var s = HabitRules.StatsOn(habit, user.Today, user.GraceDays, user.LowDays, user.Tz);
             today = ToDayDto(HabitRules.DayOn(habit, user.Today, user.Today, user.Tz, user.LowDays));
-            stats = new StatsDto(s.Streak, s.GraceUsed, s.BestStreak, s.Last7, s.Week is { } week ? new WeekDto(week.Done, week.Target) : null);
+            stats = new StatsDto(s.Streak, s.GraceUsed, s.BestStreak, s.Last7, s.Week is { } week ? new WeekDto(week.Done, week.Target) : null,
+                s.Period is { } period ? new PeriodDto(period.From, period.To, period.Done, period.Target) : null);
         }
         var targets = ReminderDestinations.Resolve(user.Destinations, habit.ReminderExclusions);
 
@@ -474,7 +491,9 @@ internal static class HabitEndpoints
             habit.OfferNote,
             habit.PillSlotsCipherVersion is { } version
                 ? new JournalEndpoints.EncryptedBlobDto(version, habit.PillSlotsCipherIv!, habit.PillSlotsCipherText!)
-                : null);
+                : null,
+            habit.FrequencyType == FrequencyType.Weekly ? habit.PeriodWeeks ?? 1 : null,
+            habit.ReminderDay);
     }
 
     private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped, DaySlots.Indices(day.SlotMask));

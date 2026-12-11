@@ -293,6 +293,73 @@ public class BotHandlerFlowTests
     }
 
     [DockerFact]
+    public async Task Frequency_buttons_switch_between_weekly_every_two_weeks_monthly_and_daily_and_reset_what_the_new_schedule_lacks()
+    {
+        await using var host = await HostAsync();
+        var habitId = await SeedHabitAsync(host);
+        Task SetReminderDayAsync(int day) => host.WithScopeAsync(sp =>
+            sp.GetRequiredService<EmberDbContext>().Habits.Where(h => h.Id == habitId).ExecuteUpdateAsync(s => s.SetProperty(h => h.ReminderDay, day)));
+        async Task<(FrequencyType, int?, int?, DateOnly?, int?)> ScheduleAsync()
+        {
+            var h = await HabitAsync(host, habitId);
+            return (h.FrequencyType, h.WeeklyTarget, h.PeriodWeeks, h.PeriodAnchor, h.ReminderDay);
+        }
+
+        await FrequencyAsync(host, m => m.SetWeeklyTargetAsync(habitId.ToString(), "3"));
+        await SetReminderDayAsync(3);
+        await FrequencyAsync(host, m => m.SetEveryWeeksAsync(habitId.ToString(), "2"));
+        var everyTwoWeeks = await ScheduleAsync();
+        await FrequencyAsync(host, m => m.SetMonthlyAsync(habitId.ToString()));
+        var monthly = await ScheduleAsync();
+        await SetReminderDayAsync(15);
+        await FrequencyAsync(host, m => m.SetMonthlyAsync(habitId.ToString()));
+        var monthlyAgain = await ScheduleAsync();
+        await FrequencyAsync(host, m => m.SetEveryWeeksAsync(habitId.ToString(), "2"));
+        await FrequencyAsync(host, m => m.SetWeeklyTargetAsync(habitId.ToString(), "3"));
+        var weekly = await ScheduleAsync();
+        await FrequencyAsync(host, m => m.SetEveryWeeksAsync(habitId.ToString(), "2"));
+        await HabitActionAsync(host, m => m.OnFreqDailyAsync(habitId.ToString(), "daily"));
+        var daily = await ScheduleAsync();
+
+        var monday = new DateOnly(2027, 1, 11);
+        everyTwoWeeks.Should().Be((FrequencyType.Weekly, (int?)null, (int?)2, (DateOnly?)monday, (int?)3), "the weekday stays while it stays weekly");
+        monthly.Should().Be((FrequencyType.Monthly, (int?)null, (int?)null, (DateOnly?)null, (int?)null), "a weekday is no day of the month");
+        monthlyAgain.Should().Be((FrequencyType.Monthly, (int?)null, (int?)null, (DateOnly?)null, (int?)15));
+        weekly.Should().Be((FrequencyType.Weekly, (int?)3, (int?)null, (DateOnly?)null, (int?)null));
+        daily.Should().Be((FrequencyType.Daily, (int?)null, (int?)null, (DateOnly?)null, (int?)null));
+    }
+
+    [DockerTheory]
+    [InlineData("1")]
+    [InlineData("5")]
+    [InlineData("x")]
+    public async Task Frequency_every_weeks_button_outside_two_to_four_weeks_changes_nothing(string weeks)
+    {
+        await using var host = await HostAsync();
+        var habitId = await SeedHabitAsync(host);
+
+        var replies = await FrequencyAsync(host, m => m.SetEveryWeeksAsync(habitId.ToString(), weeks));
+
+        replies.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Get("freq.retry"));
+        (await HabitAsync(host, habitId)).FrequencyType.Should().Be(FrequencyType.Daily);
+    }
+
+    [DockerFact]
+    public async Task Frequency_times_select_on_a_monthly_habit_is_refused()
+    {
+        await using var host = await HostAsync();
+        var habitId = await SeedHabitAsync(host);
+        await FrequencyAsync(host, m => m.SetMonthlyAsync(habitId.ToString()));
+
+        var shown = await FrequencyAsync(host, m => m.ShowTimesAsync(habitId.ToString()));
+        var set = await FrequencyAsync(host, m => m.SetTimesAsync(habitId.ToString(), ["2"]));
+
+        shown.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Get("freq.times.weekly"));
+        set.Sent.Should().ContainSingle().Which.Text.Should().Be(English.Get("freq.times.weekly"));
+        (await HabitAsync(host, habitId)).TimesPerDay.Should().Be(1);
+    }
+
+    [DockerFact]
     public async Task Frequency_days_select_turns_the_chosen_weekdays_into_the_schedule_bitmask()
     {
         await using var host = await HostAsync();
@@ -363,7 +430,9 @@ public class BotHandlerFlowTests
         var letGo = await FrequencyAsync(host, m => m.ShowMenuAsync(letGoId.ToString()));
 
         BotHandlers.ComponentIds(build.Sent.Single().Components).Should().Contain(
-            [$"freq:weekly:{buildId}:3", $"freq:weekdays:{buildId}", $"freq:times:{buildId}", $"habitaction:freq:{buildId}:daily"]);
+            [$"freq:weekly:{buildId}:3", $"freq:every:{buildId}:2", $"freq:monthly:{buildId}", $"freq:weekdays:{buildId}", $"freq:times:{buildId}",
+                $"habitaction:freq:{buildId}:daily"]);
+        build.Sent.Single().Text.Should().Contain("Every 3 or 4 weeks").And.Contain("web app");
         letGo.Sent.Single().Text.Should().Be(HabitText.LetGoWebOnlyText(English));
         letGo.Sent.Single().Components.Should().BeNull();
     }

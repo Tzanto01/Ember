@@ -64,6 +64,45 @@ public class BotCopyTests
     }
 
     [Theory]
+    [InlineData(Languages.English, FrequencyType.Monthly, null, "once a month")]
+    [InlineData(Languages.German, FrequencyType.Monthly, null, "einmal im Monat")]
+    [InlineData(Languages.English, FrequencyType.Weekly, 2, "every 2 weeks")]
+    [InlineData(Languages.German, FrequencyType.Weekly, 4, "alle 4 Wochen")]
+    [InlineData(Languages.English, FrequencyType.Weekly, null, "3×/week")]
+    public void FrequencyLabel_NamesHowOftenAPeriodHabitIsDue(string language, FrequencyType frequency, int? periodWeeks, string expected)
+        => HabitText.FrequencyLabel(BotTexts.For(language), new Habit { FrequencyType = frequency, PeriodWeeks = periodWeeks, WeeklyTarget = 3 })
+            .Should().Be(expected);
+
+    [Theory]
+    [InlineData(Languages.English, FrequencyType.Weekly, null, 1, "every Monday until you've done it 3 times this week,")]
+    [InlineData(Languages.English, FrequencyType.Weekly, 2, null, "every Monday until it's done for these 2 weeks,")]
+    [InlineData(Languages.English, FrequencyType.Weekly, 3, 7, "every Sunday until it's done for these 3 weeks,")]
+    [InlineData(Languages.German, FrequencyType.Weekly, 2, 5, "jeden Freitag, bis es in diesen 2 Wochen erledigt ist,")]
+    [InlineData(Languages.English, FrequencyType.Monthly, null, null, "on the 1st of each month if it isn't done yet,")]
+    [InlineData(Languages.English, FrequencyType.Monthly, null, 12, "on the 12th of each month if it isn't done yet,")]
+    [InlineData(Languages.English, FrequencyType.Monthly, null, 22, "on the 22nd of each month if it isn't done yet,")]
+    [InlineData(Languages.English, FrequencyType.Monthly, null, 31, "on the 31st of each month (the last day in shorter months) if it isn't done yet,")]
+    [InlineData(Languages.German, FrequencyType.Monthly, null, 30, "am 30. jedes Monats (in kürzeren Monaten am letzten Tag), falls es noch offen ist,")]
+    public void ReminderConfirmation_NamesTheReminderDayOfAPeriodHabit(string language, FrequencyType frequency, int? periodWeeks, int? reminderDay,
+        string expected)
+    {
+        var habit = new Habit { FrequencyType = frequency, PeriodWeeks = periodWeeks, ReminderDay = reminderDay, WeeklyTarget = 3 };
+
+        ReminderSetupModule.ScheduleText(BotTexts.For(language), habit).Should().Be(expected);
+    }
+
+    [Fact]
+    public void ReminderConfirmation_PointsPeriodHabitsToTheWebAppForTheReminderDay()
+    {
+        var t = BotTexts.English;
+
+        ReminderSetupModule.ReminderDayHint(t, new Habit { FrequencyType = FrequencyType.Monthly })
+            .Should().Be("\nYou can pick a different reminder day in the Ember web app.");
+        ReminderSetupModule.ReminderDayHint(t, new Habit { FrequencyType = FrequencyType.Weekly }).Should().NotBeEmpty();
+        ReminderSetupModule.ReminderDayHint(t, new Habit()).Should().BeEmpty();
+    }
+
+    [Theory]
     [MemberData(nameof(BothLanguages))]
     public void Streak_OfOneDay_IsSingular(string language)
     {

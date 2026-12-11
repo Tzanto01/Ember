@@ -335,6 +335,48 @@ describe('BackupService', () => {
     expect(backup.parseBackup(fileText(doc))).toHaveProperty('error');
   });
 
+  it('carries period weeks, anchor and reminder day through a backup only on habits that have them, and refuses ones that break a rule', async () => {
+    const data = sample();
+    data.habits.push(
+      habit(4, { frequency: 'weekly', periodWeeks: 2, periodAnchor: '2026-09-14', reminderDay: 3 }),
+      habit(5, { frequency: 'monthly', reminderDay: 31 }),
+    );
+    await store.replace(data);
+    const doc = JSON.parse(await (await backup.exportBackup()).blob.text()) as Record<string, Record<string, unknown>[]>;
+    const habits = doc['habits']!;
+    const restored = () => parsed(backup.parseBackup(fileText(doc))).data.habits;
+    const period = ({ frequency, weeklyTarget, periodWeeks, periodAnchor, reminderDay }: LocalHabit) =>
+      ({ frequency, weeklyTarget, periodWeeks, periodAnchor, reminderDay });
+
+    expect(habits.map((h) => Object.keys(h).filter((k) => ['periodWeeks', 'periodAnchor', 'reminderDay'].includes(k)))).toEqual(
+      [[], [], [], ['periodWeeks', 'periodAnchor', 'reminderDay'], ['reminderDay']],
+    );
+    expect(restored().map(period).slice(2)).toEqual([
+      { frequency: 'weekly', weeklyTarget: 4, periodWeeks: undefined, periodAnchor: undefined, reminderDay: undefined },
+      { frequency: 'weekly', weeklyTarget: null, periodWeeks: 2, periodAnchor: '2026-09-14', reminderDay: 3 },
+      { frequency: 'monthly', weeklyTarget: null, periodWeeks: undefined, periodAnchor: undefined, reminderDay: 31 },
+    ]);
+
+    habits[3]!['periodAnchor'] = '2026-09-16';
+    expect(restored()[3]!.periodAnchor).toBe('2026-09-28');
+    delete habits[3]!['periodAnchor'];
+    expect(restored()[3]!.periodAnchor).toBe('2026-09-28');
+    habits[3]!['periodWeeks'] = 1;
+    expect(period(restored()[3]!)).toMatchObject({ weeklyTarget: 3, periodWeeks: undefined, periodAnchor: undefined });
+
+    for (const [index, change] of [
+      [3, { periodWeeks: 5 }],
+      [3, { periodWeeks: 2, weeklyTarget: 3 }],
+      [3, { reminderDay: 8 }],
+      [4, { periodWeeks: 2 }],
+      [4, { reminderDay: 32 }],
+      [0, { reminderDay: 1 }],
+    ] as const) {
+      const damaged = { ...doc, habits: habits.map((h, i) => (i === index ? { ...h, ...change } : h)) };
+      expect(backup.parseBackup(fileText(damaged))).toHaveProperty('error');
+    }
+  });
+
   it('reads a file from before timers as having none, and refuses a damaged length or one on a let-go habit', () => {
     const doc = v2File(sample());
     const habits = doc['habits'] as Record<string, unknown>[];

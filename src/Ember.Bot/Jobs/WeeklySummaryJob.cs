@@ -122,7 +122,7 @@ public class WeeklySummaryJob : IJob
             : 0;
 
         foreach (var h in habits.Take(overflow > 0 ? EmbedBuilder.MaxFieldCount - 1 : habits.Count))
-            embed.AddField(h.Habit.Name, FormatHabitLine(t, h, user.Settings.ShowStreaks), inline: false);
+            embed.AddField(h.Habit.Name, FormatHabitLine(t, h, user.Settings.ShowStreaks, weekEnd), inline: false);
 
         if (overflow > 0)
             embed.AddField(t.Get("weekly.overflow.title"), t.Format("weekly.overflow", overflow), inline: false);
@@ -131,10 +131,17 @@ public class WeeklySummaryJob : IJob
         await _discord.SendMessageAsync(discordId, embed: embed.Build());
     }
 
-    private static string FormatHabitLine(Texts t, WeeklySummary.HabitSummary h, bool showStreaks)
+    /// <summary>
+    /// The habit's field in the recap of the week ending <paramref name="weekEnd"/>: its dots with the week's count, then the weekly goal
+    /// for a weekly habit, the progress in the period holding <paramref name="weekEnd"/> for one due every few weeks or monthly, or the
+    /// streak when <paramref name="showStreaks"/>.
+    /// </summary>
+    private static string FormatHabitLine(Texts t, WeeklySummary.HabitSummary h, bool showStreaks, DateOnly weekEnd)
     {
-        if (h.Habit.FrequencyType == FrequencyType.Weekly)
+        if (HabitRules.IsEveryWeek(h.Habit))
             return t.Format("weekly.goal", h.DotString, h.Done, h.Possible, h.Habit.WeeklyTarget ?? HabitRules.DefaultWeeklyTarget);
+        if (HabitRules.IsPeriodic(h.Habit))
+            return $"{h.DotString} · {HabitText.PeriodProgressText(t, h.Habit, weekEnd)}";
         if (!showStreaks)
             return $"{h.DotString} **{h.Done}/{h.Possible}**";
 

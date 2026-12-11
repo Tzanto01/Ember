@@ -356,6 +356,7 @@ describe('wire version takeover', () => {
   it.each([
     ['no stored version (a worker from before it)', undefined],
     ['an older stored version', '1'],
+    ['the UUID wire version, from before monthly habits', '2'],
   ])('takes over at once and reloads every window when the old worker left %s', async (_, stored) => {
     const storage = wireStorage(stored);
     const worker = updatingWorker();

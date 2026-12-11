@@ -17,6 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { matchPicture } from '@/lib/habit-visuals/keywords';
 import { portionRanges } from '@/lib/local/picture-rules';
 import type { HabitPicture, PortionUnit, UnitSystem } from '@/lib/models';
+import { isPeriodic } from '@/lib/periods';
 import { cn } from '@/lib/utils';
 import { PillSlotsField } from './pill-slots-field';
 import {
@@ -166,7 +167,7 @@ export function PictureField<T extends PictureFieldState>({
         />
       )}
 
-      {value.picture === 'bottle' && value.frequency !== 'weekly' && (
+      {value.picture === 'bottle' && !isPeriodic(value.frequency) && (
         <FormField label={t('habitVisuals.form.goal')} error={goalError}>
           {(field) => (
             <>

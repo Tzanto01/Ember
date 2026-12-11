@@ -46,7 +46,9 @@ component fireside:msg:*
 component fireside:ok:*
 component fireside:to
 component freq:days:*
+component freq:every:*:*
 component freq:menu:*
+component freq:monthly:*
 component freq:times:*
 component freq:tpd:*
 component freq:weekdays:*

@@ -50,7 +50,7 @@ internal static partial class StatsEndpoints
             : ("", "");
         return new WeeklyDto(summary.TotalDone, summary.TotalPossible, PlainText(headline), PlainText(footer),
             summary.Habits.Select(h => new WeeklyHabitDto(h.Habit.Id, h.Habit.Name, h.Done, h.Possible,
-                h.Habit.FrequencyType != FrequencyType.Weekly ? (int?)h.CurrentStreak : null)).ToList());
+                !HabitRules.IsPeriodic(h.Habit) ? (int?)h.CurrentStreak : null)).ToList());
     }
 
     private static string PlainText(string discordMarkdown) => DiscordMarkdown().Replace(discordMarkdown, "");

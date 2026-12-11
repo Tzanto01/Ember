@@ -445,7 +445,17 @@ describe('Reminders', () => {
       );
 
       await rebuildOnline([
-        { ...reminded, frequency: 'weekly', weeklyTarget: 3, stats: { ...reminded.stats, week: { done: 3, target: 3 } } },
+        {
+          ...reminded,
+          frequency: 'weekly',
+          weeklyTarget: 3,
+          periodWeeks: 1,
+          stats: {
+            ...reminded.stats,
+            week: { done: 3, target: 3 },
+            period: { from: '2026-10-26', to: '2026-11-01', done: 3, target: 3 },
+          },
+        },
       ]);
 
       expect(removed()).toEqual([21]);

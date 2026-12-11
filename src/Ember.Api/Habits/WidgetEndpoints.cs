@@ -66,7 +66,7 @@ internal static class WidgetEndpoints
 
             var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
             var today = TimeZones.LocalToday(user.Settings.Timezone, time.GetUtcNow());
-            var list = await habits.GetHabitsWithLogsFromAsync(userId, HabitRules.WeekStart(today));
+            var list = await habits.GetHabitsWithLogsFromAsync(userId, HabitRules.PeriodLogsFrom(today));
             var routines = await habits.GetRoutinesAsync(userId);
             var lowDays = await habits.GetLowDaysAsync(userId);
             WidgetDay On(DateOnly date) => WidgetDays.On(list, routines, user.Settings.TodayOrder, date, today, tz, lowDays);

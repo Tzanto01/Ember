@@ -8,6 +8,7 @@ import type {
   DayRow,
   HabitReport,
   LetGoReport,
+  PeriodReport,
   WeeklyReport,
 } from '@/lib/pdf-export/build';
 import type { ExportDetail } from './form';
@@ -153,6 +154,59 @@ function Weekly({ report, detail }: { report: WeeklyReport; detail: ExportDetail
   );
 }
 
+function Period({ report, detail }: { report: PeriodReport; detail: ExportDetail }) {
+  const { t } = useTranslation();
+  const weeks = report.periodWeeks;
+  const cutOff = report.periods.some((row) => row.status === 'part' || row.status === 'paused');
+  return (
+    <>
+      <Summary
+        items={[
+          report.periodsCounted > 0
+            ? weeks
+              ? t('pdfExport.period.metWeeks', {
+                  met: report.periodsMet,
+                  counted: report.periodsCounted,
+                  weeks,
+                })
+              : t('pdfExport.period.metMonths', {
+                  met: report.periodsMet,
+                  counted: report.periodsCounted,
+                })
+            : weeks
+              ? t('pdfExport.period.noWeeks', { weeks })
+              : t('pdfExport.period.noMonths'),
+          t('pdfExport.weekly.checkIns', { count: report.checkIns }),
+          cutOff && t('pdfExport.period.part'),
+        ]}
+      />
+      {detail === 'table' && report.periods.length > 0 && (
+        <Table
+          caption={t('pdfExport.table.caption', { name: report.name })}
+          head={[t('pdfExport.table.date'), t('pdfExport.table.status')]}
+        >
+          {report.periods.map((row) => (
+            <tr key={row.from} className="break-inside-avoid">
+              <td className={`${cell} border-paper-line`}>
+                {weeks
+                  ? t('pdfExport.period.range', {
+                      from: formatDate(row.from, rowDate),
+                      to: formatDate(row.to, rowDate),
+                    })
+                  : formatDate(row.from, { month: 'long', year: 'numeric' })}
+              </td>
+              <td className={`${cell} border-paper-line`}>
+                {t('pdfExport.period.row', { count: row.checkIns })},{' '}
+                {t(`pdfExport.period.status.${row.status}`)}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </>
+  );
+}
+
 function LetGo({ report, detail }: { report: LetGoReport; detail: ExportDetail }) {
   const { t } = useTranslation();
   return (
@@ -193,6 +247,7 @@ function HabitSection({
       {!report.span && <p>{t('pdfExport.report.noDays')}</p>}
       {report.span && report.kind === 'daily' && <Daily report={report} detail={detail} />}
       {report.span && report.kind === 'weekly' && <Weekly report={report} detail={detail} />}
+      {report.span && report.kind === 'period' && <Period report={report} detail={detail} />}
       {report.span && report.kind === 'letGo' && <LetGo report={report} detail={detail} />}
       {notes.length > 0 && (
         <div className="flex flex-col gap-1">

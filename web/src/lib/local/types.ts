@@ -26,11 +26,17 @@ export interface LocalHabit {
   id: string;
   name: string;
   frequency: Frequency;
-  /** 1–6 for weekly habits, else null. */
+  /** 1–6 for weekly habits due every week, else null. */
   weeklyTarget: number | null;
+  /** v1.44; 2 to 4 for weekly habits due every that many weeks; missing or null means every week, always so for other frequencies. */
+  periodWeeks?: number | null;
+  /** v1.44; the Monday the periods of an every-few-weeks habit are counted from, set exactly while `periodWeeks` is. */
+  periodAnchor?: LocalDateString | null;
+  /** v1.44; the day reminders are for: weekly 1 (Monday) to 7, monthly 1 to 31; missing or null means none, always so for other frequencies. */
+  reminderDay?: number | null;
   /** Monday-first scheduled weekdays for `weekdays` habits, else null. */
   days: Weekday[] | null;
-  /** 1–10 for daily and weekdays habits, always 1 for weekly. */
+  /** 1–10 for daily and weekdays habits, always 1 for weekly and monthly. */
   timesPerDay: number;
   /** Length of its timer in whole minutes, 1–240; missing or null means none, always so for let-go habits. */
   timerMinutes?: number | null;

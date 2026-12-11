@@ -881,6 +881,36 @@ describe('TodayPage', () => {
 
     expect((await screen.findAllByText(/That's everything for today/)).length).toBeGreaterThan(0);
   });
+
+  const monthly: Habit = {
+    ...habit,
+    id: uid(2),
+    name: 'Water plants',
+    frequency: 'monthly',
+    stats: {
+      ...habit.stats,
+      streak: null,
+      graceUsed: null,
+      bestStreak: null,
+      period: { from: '2026-11-01', to: '2026-11-30', done: 0, target: 1 },
+    },
+  };
+
+  it('says everything is done while a monthly habit is still open this month', async () => {
+    renderToday();
+    await answerLoad(f, [doneHabit, monthly]);
+
+    expect((await screen.findAllByText(/That's everything for today/)).length).toBeGreaterThan(0);
+  });
+
+  it("doesn't ask about yesterday when only a monthly habit was on it", async () => {
+    renderToday();
+    await answerLoad(f, [{ ...monthly, id: habit.id, name: habit.name }]);
+
+    await screen.findByRole('button', { name: 'Check in Walk for today' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(f.all.some((c) => c.url.startsWith('/api/stats/days'))).toBe(false);
+  });
 });
 
 describe('TodayPage let-go habits', () => {
@@ -1373,6 +1403,26 @@ describe('TodayPage sections and order', () => {
     expect(await screen.findByRole('button', { name: 'Not for today · 2' })).toHaveAttribute(
       'aria-expanded',
       'true',
+    );
+  });
+
+  it('says when an every-few-weeks habit done earlier in its weeks is back', async () => {
+    const fridge = at(3, 'Clean the fridge', null, {
+      frequency: 'weekly',
+      periodWeeks: 2,
+      stats: {
+        ...habit.stats,
+        streak: null,
+        period: { from: '2026-10-26', to: '2026-11-08', done: 1, target: 1 },
+      },
+    });
+    renderToday();
+    await answerLoad(f, [habit, fridge]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Not for today · 1' }));
+    expect(rowNames(/Not for today/)).toEqual(['Clean the fridge']);
+    expect(section(/Not for today/).textContent).toMatch(
+      /Done, back on (9 November|November 9)/,
     );
   });
 

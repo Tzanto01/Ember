@@ -143,6 +143,8 @@ export const habit: Habit = {
   name: 'Walk',
   frequency: 'daily',
   weeklyTarget: null,
+  periodWeeks: null,
+  reminderDay: null,
   days: null,
   timesPerDay: 1,
   timerMinutes: null,
@@ -164,7 +166,7 @@ export const habit: Habit = {
   createdAt: '2026-01-01T00:00:00Z',
   startDate: '2026-01-01',
   today: { date: '2026-11-01', state: 'pending', completed: null, count: 0, skipped: false },
-  stats: { streak: 0, graceUsed: 0, bestStreak: 0, last7: 0, week: null },
+  stats: { streak: 0, graceUsed: 0, bestStreak: 0, last7: 0, week: null, period: null },
 };
 
 /** Synthetic let-go habit, free and unmarked today (2026-11-01) with 4 days free. */

@@ -89,10 +89,10 @@ public static class WidgetDays
         if (date < HabitRules.StartDate(habit, tz)) return date == today;
         if (HabitRules.IsPausedOn(habit, date)) return false;
         if (habit.Days is not null && !HabitRules.IsScheduledOn(habit, date)) return false;
-        if (habit.FrequencyType != FrequencyType.Weekly) return true;
-        var (done, target) = HabitRules.WeeklyProgress(habit, today);
+        if (!HabitRules.IsPeriodic(habit)) return true;
+        var (from, _, done, target) = HabitRules.PeriodProgress(habit, today);
         var doneBefore = date == today ? done - (TodayCount(habit, today) > 0 ? 1 : 0)
-            : HabitRules.WeekStart(date) == HabitRules.WeekStart(today) ? done
+            : HabitRules.PeriodOf(habit, date).Start == from ? done
             : 0;
         return doneBefore < target;
     }

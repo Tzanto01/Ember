@@ -98,7 +98,13 @@ const document = record({
         createdAt: string,
         nextReminderUtc: nullable(string),
       },
-      { offerNote: bool, pillSlotText: encrypted },
+      {
+        offerNote: bool,
+        pillSlotText: encrypted,
+        periodWeeks: nullable(int),
+        periodAnchor: nullable(string),
+        reminderDay: nullable(int),
+      },
     ),
   ),
   routines: list(
