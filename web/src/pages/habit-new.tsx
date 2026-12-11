@@ -287,6 +287,7 @@ export default function HabitNewPage() {
                 pictureOffered={pictureOffered}
                 showReminder={reminders}
                 silent={silent}
+                unreachable={reach === 'none'}
                 reminderNote={
                   reach === 'none' && (
                     <Trans

@@ -53,6 +53,7 @@ import {
   offersNote,
   type Routine,
 } from '@/lib/models';
+import { dismissedNotices as dismissedNoticeIds, dismissNotice } from '@/lib/notices';
 import { ApiError, asApiError, problemToMessage, unreachableKind } from '@/lib/problem';
 import { habitQueryKey, routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { loadFreshMe } from '@/components/today/fresh-me';
@@ -80,6 +81,8 @@ import { cn } from '@/lib/utils';
 import { weeklyFooterShown, weeklyHeadline } from '@/lib/weekly';
 
 /** Today's body: one column, from `lg` the door, notices and habits left and the day's cards right. */
+const unheardNoticeId = 'today-reminders-unheard';
+
 const columns =
   'flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start 2xl:grid-cols-[minmax(0,1.8fr)_minmax(24rem,1fr)] 2xl:gap-8';
 
@@ -146,6 +149,7 @@ export default function TodayPage() {
   const firstSynced = useRef(synced);
   const reduceMotion = useReducedMotion();
   const reach = useReminderReach();
+  const dismissedNotices = useStore(dismissedNoticeIds);
   const reminderHash = useReminderSettingsHash();
   const yesterday = today ? addDays(today, -1) : null;
   const tracksYesterday =
@@ -537,7 +541,10 @@ export default function TodayPage() {
     !!today &&
     !!oldestStart &&
     oldestStart <= addDays(today, -7);
-  const remindersUnheard = reach === 'none' && !!data?.habits.some((h) => h.reminderTime);
+  const remindersUnheard =
+    reach === 'none' &&
+    !dismissedNotices.includes(unheardNoticeId) &&
+    !!data?.habits.some((h) => h.reminderTime);
   const ember = { count: checkedInCount, lowDay, allDone, stepping: rewards.size > 0 };
   const headerFire = useEmberFire(ember);
   const hasHabits = !!data && data.habits.length > 0;
@@ -998,6 +1005,13 @@ export default function TodayPage() {
               <TapLink to={{ pathname: '/settings', hash: reminderHash }}>
                 {t('today.unheard.link')}
               </TapLink>
+              <Button
+                variant="ghost"
+                className="-ml-3 text-muted-foreground"
+                onClick={() => dismissNotice(unheardNoticeId)}
+              >
+                {t('today.unheard.none')}
+              </Button>
             </Notice>
           )}
           <TipSlot place="below" habits={data.habits} routines={data.routines} />

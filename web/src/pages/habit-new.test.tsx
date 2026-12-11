@@ -1211,6 +1211,9 @@ describe('HabitNewPage', () => {
       'href',
       '/settings#discord',
     );
+    expect(
+      screen.getByText('Once a reminder place is on: Ember sends a gentle nudge at this time.'),
+    ).toBeInTheDocument();
   });
 
   it('offers no reminder time without an account on the web', async () => {

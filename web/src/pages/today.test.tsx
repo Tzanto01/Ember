@@ -763,6 +763,25 @@ describe('TodayPage', () => {
     );
   });
 
+  it('lets the user dismiss the reminder warning with "No reminders, thanks" and keeps it hidden', async () => {
+    const user = userEvent.setup();
+    renderToday();
+    await answerLoad(f, [{ ...habit, reminderTime: '08:00', reminderTimes: ['08:00'] }]);
+    (await f.next('GET', '/api/me/reminder-destinations')).respond(200, [discordUnanswered]);
+
+    try {
+      await user.click(await screen.findByRole('button', { name: 'No reminders, thanks' }));
+
+      expect(screen.queryByText("Your reminders can't reach you yet")).toBeNull();
+      expect(JSON.parse(localStorage.getItem('ember.dismissedNotices') ?? '[]')).toContain(
+        'today-reminders-unheard',
+      );
+    } finally {
+      dismissedNotices.set([]);
+      localStorage.removeItem('ember.dismissedNotices');
+    }
+  });
+
   it('counts Discord with paused DM reminders as not reaching the user', async () => {
     renderToday();
     (await f.next('GET', '/api/me')).respond(200, {

@@ -202,10 +202,15 @@ function timeList(times: readonly string[]): string {
  * The line under the reminder times when more than one check-in a day is asked for: "Ember reminds you at 8:00 AM,
  * 1:00 PM and 8:00 PM until you've checked in 3 times." Null with no time or one check-in a day.
  */
-export function reminderSchedule(times: readonly TimeOfDay[], timesPerDay: number): string | null {
+export function reminderSchedule(
+  times: readonly TimeOfDay[],
+  timesPerDay: number,
+  frame: (line: string) => string = (line) => line,
+): string | null {
   if (!times.length || timesPerDay <= 1) return null;
-  if (times.length === 1) return t('habitFields.scheduleOnce', { time: formatTime(times[0]) });
-  return t('habitFields.schedule', { times: timeList(times), count: timesPerDay });
+  if (times.length === 1)
+    return frame(t('habitFields.scheduleOnce', { time: formatTime(times[0]) }));
+  return frame(t('habitFields.schedule', { times: timeList(times), count: timesPerDay }));
 }
 
 /**
@@ -343,6 +348,8 @@ export interface HabitFieldsProps {
   showReminder?: boolean;
   /** True when every reminder channel is off, so the times stay quiet and the form says so. */
   silent?: boolean;
+  /** True when no reminder place is on yet, so the schedule lines say they apply once one is. */
+  unreachable?: boolean;
   /** Edit: the kind is shown but can't change. */
   kindLocked?: boolean;
   /** Shown right under the name, for example the picture offer. */
@@ -371,6 +378,7 @@ export function HabitFields({
   reminderNote,
   showReminder = true,
   silent = false,
+  unreachable = false,
   kindLocked = false,
   afterName,
   pictureOffered = false,
@@ -394,15 +402,17 @@ export function HabitFields({
   const limit = letGo || value.frequency === 'weekly' ? 1 : value.timesPerDay;
   const times = pills ? pillSlotTimes(value) : sortedTimes(value.reminderTimes);
   const timesError = errors['reminderTimes'] ?? errors['reminderTime'] ?? null;
+  const ifReachable = (line: string): string =>
+    unreachable ? t('habitFields.whenReachable', { line }) : line;
   const schedule = silent
     ? times.length
       ? t('habitFields.silent')
       : null
-    : reminderSchedule(times, limit);
+    : reminderSchedule(times, limit, ifReachable);
   const slotsSchedule =
     schedule ??
     (value.frequency === 'weekly' && times[0] && !silent
-      ? weeklySchedule(times[0], value.weeklyTarget)
+      ? ifReachable(weeklySchedule(times[0], value.weeklyTarget))
       : null);
   const droppedNote = dropped.length
     ? t(dropped.length === 1 ? 'habitFields.droppedOne' : 'habitFields.droppedMany', {
@@ -764,8 +774,8 @@ export function HabitFields({
                 letGo
                   ? t('letgo.form.checkInHint')
                   : value.frequency === 'weekly' && times[0] && !silent
-                    ? weeklySchedule(times[0], value.weeklyTarget)
-                    : t('habitFields.reminderTimeHint')
+                    ? ifReachable(weeklySchedule(times[0], value.weeklyTarget))
+                    : ifReachable(t('habitFields.reminderTimeHint'))
               }
               error={timesError}
             >
@@ -799,7 +809,7 @@ export function HabitFields({
                 </span>
               </p>
               <p id={`${timesId}-hint`} className="-mt-1 text-[0.875rem] text-muted-foreground">
-                {t('habitFields.reminderTimesHint')}
+                {ifReachable(t('habitFields.reminderTimesHint'))}
               </p>
               <div
                 ref={timesRef}
