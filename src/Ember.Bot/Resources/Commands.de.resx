@@ -31,16 +31,16 @@
     <value>Verfolge deine Habits</value>
   </data>
   <data name="habit.add.description" xml:space="preserve">
-    <value>Leg einen neuen Habit an</value>
+    <value>Leg ein neues Habit an</value>
   </data>
   <data name="habit.template.description" xml:space="preserve">
-    <value>Starte einen Habit mit einer Vorlage</value>
+    <value>Starte ein Habit mit einer Vorlage</value>
   </data>
   <data name="habit.list.description" xml:space="preserve">
     <value>Sieh dir alle deine Habits und deinen Fortschritt an</value>
   </data>
   <data name="habit.checkin.description" xml:space="preserve">
-    <value>Trag den heutigen Check-in für einen Habit ein</value>
+    <value>Trag den heutigen Check-in für ein Habit ein</value>
   </data>
   <data name="habit.history.description" xml:space="preserve">
     <value>Sieh dir die letzten zwei Wochen eines Habits an, trag nach und markiere Tiefs</value>
@@ -52,7 +52,7 @@
     <value>Teile eine Habit-Karte öffentlich in diesem Kanal</value>
   </data>
   <data name="habit.delete.description" xml:space="preserve">
-    <value>Entferne einen Habit und hör auf, ihn zu verfolgen</value>
+    <value>Entferne ein Habit und hör auf, es zu verfolgen</value>
   </data>
   <data name="habit.edit.description" xml:space="preserve">
     <value>Ändere den Namen oder die Erinnerungszeit eines Habits</value>
@@ -61,10 +61,10 @@
     <value>Ändere, wie oft ein Habit dran ist</value>
   </data>
   <data name="habit.pause.description" xml:space="preserve">
-    <value>Pausiere einen Habit eine Weile, solange ruhen auch die Erinnerungen</value>
+    <value>Pausiere ein Habit eine Weile, solange ruhen auch die Erinnerungen</value>
   </data>
   <data name="habit.grace.description" xml:space="preserve">
-    <value>Leg fest, wie viele Gnadentage pro Woche deine Streak verkraftet</value>
+    <value>Leg fest, wie viele Gnadentage pro Woche dein Streak verkraftet</value>
   </data>
   <data name="habit.second-reminder.description" xml:space="preserve">
     <value>Noch ein Stupser nach einer Erinnerung, wenn du noch nicht eingecheckt hast</value>

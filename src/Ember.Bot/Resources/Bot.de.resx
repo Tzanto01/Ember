@@ -26,7 +26,7 @@ Du kannst das jederzeit in Embers Einstellungen ändern.</value>
     <value>Eine kurze Frage 💙</value>
   </data>
   <data name="consent.body" xml:space="preserve">
-    <value>Ember speichert die Namen deiner Habits, deine Check-ins, Tiefs, Tagesnotizen, Habit-Notizen, Stimmungen, Ausrutscher mit den Gründen, die du angibst, Namen und Notizen deiner Pillenbox-Fächer und deine Liste „Was mir hilft“. Sie können etwas über deine Gesundheit verraten (etwa „Tabletten nehmen“ oder „8 Stunden schlafen“). Ember nutzt sie nur, um Ember für dich zu betreiben, verkauft sie nie und nutzt sie nicht für Werbung. Sie gehen nur an die Dienste, mit denen Ember läuft: Discord bekommt deine Erinnerungen, Cloudflare leitet die Verbindung zur Web-App weiter. Der Betreiber hat technisch Zugriff auf den Server.
+    <value>Ember speichert die Namen deiner Habits, deine Check-ins, Tiefs, Tagesnotizen, Habit-Notizen, Stimmungen, Ausrutscher mit den Gründen, die du angibst, Namen und Notizen deiner Pillendosen-Fächer und deine Liste „Was mir hilft“. Sie können etwas über deine Gesundheit verraten (etwa „Tabletten nehmen“ oder „8 Stunden schlafen“). Ember nutzt sie nur, um Ember für dich zu betreiben, verkauft sie nie und nutzt sie nicht für Werbung. Sie gehen nur an die Dienste, mit denen Ember läuft: Discord bekommt deine Erinnerungen, Cloudflare leitet die Verbindung zur Web-App weiter. Der Betreiber hat technisch Zugriff auf den Server.
 
 Ist das okay für dich? Du kannst jederzeit mit `/privacy withdraw` widerrufen. Dann speichert Ember nichts Neues, die Erinnerungen hören auf, und nach 30 Tagen löscht Ember deine Daten.</value>
   </data>
@@ -59,7 +59,7 @@ Das passiert meistens, wenn DMs von Servermitgliedern ausgeschaltet sind (Server
     <value>Abbrechen</value>
   </data>
   <data name="common.not-found" xml:space="preserve">
-    <value>Ich konnte diesen Habit nicht finden.</value>
+    <value>Ich konnte dieses Habit nicht finden.</value>
   </data>
   <data name="common.retry.dash" xml:space="preserve">
     <value>Da ist etwas schiefgelaufen. Versuch es bitte noch einmal.</value>
@@ -198,10 +198,10 @@ Gesamt: **{1}**</value>
     <value>**{0}** für {1} eingetragen. Jeder einzelne zählt. 🔸</value>
   </data>
   <data name="habit.add.modal.title" xml:space="preserve">
-    <value>Neuer Habit</value>
+    <value>Neues Habit</value>
   </data>
   <data name="habit.add.modal.label" xml:space="preserve">
-    <value>Welchen Habit möchtest du verfolgen?</value>
+    <value>Welches Habit möchtest du verfolgen?</value>
   </data>
   <data name="habit.add.modal.placeholder" xml:space="preserve">
     <value>z. B. Morgenspaziergang, 10 Seiten lesen, Wasser trinken</value>
@@ -237,10 +237,10 @@ Gesamt: **{1}**</value>
     <value>An welchem Habit hast du gearbeitet?</value>
   </data>
   <data name="habit.checkin.prompt" xml:space="preserve">
-    <value>Für welchen Habit checkst du ein?</value>
+    <value>Für welches Habit checkst du ein?</value>
   </data>
   <data name="habit.history.placeholder" xml:space="preserve">
-    <value>Welchen Habit möchtest du dir ansehen?</value>
+    <value>Welches Habit möchtest du dir ansehen?</value>
   </data>
   <data name="habit.history.prompt" xml:space="preserve">
     <value>Von welchem Habit möchtest du den Verlauf sehen?</value>
@@ -256,7 +256,7 @@ Gesamt: **{1}**</value>
   </data>
   <data name="habit.streaks-tip.question" xml:space="preserve">
     <value>**Möchtest du Streaks sehen?**
-Ein Streak zählt, an wie vielen Tagen hintereinander du einen Habit geschafft hast. Manche finden das motivierend, andere eher stressig. Du kannst das jederzeit mit `/habit streak` oder in den Einstellungen ändern.</value>
+Ein Streak zählt, an wie vielen Tagen hintereinander du ein Habit geschafft hast. Manche finden das motivierend, andere eher stressig. Du kannst das jederzeit mit `/habit streak` oder in den Einstellungen ändern.</value>
   </data>
   <data name="habit.streaks-tip.show" xml:space="preserve">
     <value>Streaks anzeigen</value>
@@ -314,34 +314,34 @@ Bestwert: **{4}** · Gesamt: **{5}**</value>
     <value>_(+{0} Gnadentage)_</value>
   </data>
   <data name="habit.share.prompt" xml:space="preserve">
-    <value>Welchen Habit möchtest du teilen?</value>
+    <value>Welches Habit möchtest du teilen?</value>
   </data>
   <data name="habit.delete.none" xml:space="preserve">
     <value>Du hast keine Habits zum Löschen.</value>
   </data>
   <data name="habit.delete.placeholder" xml:space="preserve">
-    <value>Welchen Habit möchtest du entfernen?</value>
+    <value>Welches Habit möchtest du entfernen?</value>
   </data>
   <data name="habit.delete.prompt" xml:space="preserve">
-    <value>Welchen Habit möchtest du löschen?</value>
+    <value>Welches Habit möchtest du löschen?</value>
   </data>
   <data name="habit.edit.none" xml:space="preserve">
     <value>Du hast keine Habits zum Bearbeiten.</value>
   </data>
   <data name="habit.edit.prompt" xml:space="preserve">
-    <value>Welchen Habit möchtest du bearbeiten?</value>
+    <value>Welches Habit möchtest du bearbeiten?</value>
   </data>
   <data name="habit.frequency.placeholder" xml:space="preserve">
-    <value>Welchen Habit möchtest du ändern?</value>
+    <value>Welches Habit möchtest du ändern?</value>
   </data>
   <data name="habit.frequency.prompt" xml:space="preserve">
-    <value>Bei welchem Habit möchtest du ändern, wie oft er dran ist?</value>
+    <value>Bei welchem Habit möchtest du ändern, wie oft es dran ist?</value>
   </data>
   <data name="habit.pause.none" xml:space="preserve">
     <value>Du hast keine Habits zum Pausieren.</value>
   </data>
   <data name="habit.pause.prompt" xml:space="preserve">
-    <value>Welchen Habit möchtest du pausieren?</value>
+    <value>Welches Habit möchtest du pausieren?</value>
   </data>
   <data name="habit.grace.strict" xml:space="preserve">
     <value>0 (streng)</value>
@@ -354,11 +354,11 @@ Bestwert: **{4}** · Gesamt: **{5}**</value>
   </data>
   <data name="habit.grace.current.one" xml:space="preserve">
     <value>Deine aktuelle Einstellung: **{0} Gnadentag/Woche**
-Wie viele nicht eingetragene Tage pro Woche verkraftet eine Streak, bevor sie neu beginnt?</value>
+Wie viele nicht eingetragene Tage pro Woche verkraftet ein Streak, bevor er neu beginnt?</value>
   </data>
   <data name="habit.grace.current.other" xml:space="preserve">
     <value>Deine aktuelle Einstellung: **{0} Gnadentage/Woche**
-Wie viele nicht eingetragene Tage pro Woche verkraftet eine Streak, bevor sie neu beginnt?</value>
+Wie viele nicht eingetragene Tage pro Woche verkraftet ein Streak, bevor er neu beginnt?</value>
   </data>
   <data name="habit.second-reminder.off" xml:space="preserve">
     <value>Zweite Erinnerung aus. Dann bleibt es bei einer. 💙</value>
@@ -454,7 +454,7 @@ Wie viele nicht eingetragene Tage pro Woche verkraftet eine Streak, bevor sie ne
     <value>Der Habit-Name darf nicht leer sein.</value>
   </data>
   <data name="habit.limit" xml:space="preserve">
-    <value>Du verfolgst schon {0} Habits, mehr kann Ember auf einmal nicht halten. Wenn du diesen hinzufügen möchtest, mach zuerst mit `/habit delete` etwas Platz. 💙</value>
+    <value>Du verfolgst schon {0} Habits, mehr kann Ember auf einmal nicht halten. Wenn du dieses hinzufügen möchtest, mach zuerst mit `/habit delete` etwas Platz. 💙</value>
   </data>
   <data name="habit.add.started.title" xml:space="preserve">
     <value>Habit gestartet</value>
@@ -515,13 +515,13 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>Ungültiger Wert.</value>
   </data>
   <data name="habit.grace.desc.0" xml:space="preserve">
-    <value>Strenger Modus: Eine Streak braucht jeden Tag einen Check-in.</value>
+    <value>Strenger Modus: Ein Streak braucht jeden Tag einen Check-in.</value>
   </data>
   <data name="habit.grace.desc.1" xml:space="preserve">
-    <value>1 Gnadentag pro Woche: Ein nicht eingetragener Tag beendet deine Streak nicht.</value>
+    <value>1 Gnadentag pro Woche: Ein nicht eingetragener Tag beendet deinen Streak nicht.</value>
   </data>
   <data name="habit.grace.desc.2" xml:space="preserve">
-    <value>2 Gnadentage pro Woche: Zwei nicht eingetragene Tage beenden deine Streak nicht.</value>
+    <value>2 Gnadentage pro Woche: Zwei nicht eingetragene Tage beenden deinen Streak nicht.</value>
   </data>
   <data name="habit.grace.desc.3" xml:space="preserve">
     <value>3 Gnadentage pro Woche: so flexibel wie möglich.</value>
@@ -539,7 +539,7 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>Diese Erinnerung ist von vor dem Start des Habits, für den Tag gibt es also nichts einzutragen. 💙</value>
   </data>
   <data name="checkin.habit-gone" xml:space="preserve">
-    <value>Diesen Habit gibt es in Ember nicht mehr, also gibt es nichts einzutragen. 💙</value>
+    <value>Dieses Habit gibt es in Ember nicht mehr, also gibt es nichts einzutragen. 💙</value>
   </data>
   <data name="checkin.kept-done" xml:space="preserve">
     <value>An dem Tag hast du schon eingecheckt, deshalb habe ich es so gelassen. ✅</value>
@@ -557,10 +557,10 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>Alles klar, in 1 Stunde stupse ich dich noch einmal an. 💤</value>
   </data>
   <data name="consent.agreed" xml:space="preserve">
-    <value>Danke, alles bereit. 💙 Wenn du gerade einen Habit anlegen wolltest, führ den Befehl einfach noch einmal aus.</value>
+    <value>Danke, alles bereit. 💙 Wenn du gerade ein Habit anlegen wolltest, führ den Befehl einfach noch einmal aus.</value>
   </data>
   <data name="consent.declined" xml:space="preserve">
-    <value>Kein Problem. 💙 Ohne dein OK speichert Ember nichts Neues und schickt dir keine Erinnerungen mehr. Was du schon hast, kannst du mit `/export` herunterladen. Stimmst du nicht innerhalb von 30 Tagen zu, löscht Ember es, ein paar Tage vorher erinnere ich dich. Du kannst jederzeit Ja sagen, indem du einen Habit anlegst, oder unten alles löschen, was Ember über dich speichert.</value>
+    <value>Kein Problem. 💙 Ohne dein OK speichert Ember nichts Neues und schickt dir keine Erinnerungen mehr. Was du schon hast, kannst du mit `/export` herunterladen. Stimmst du nicht innerhalb von 30 Tagen zu, löscht Ember es, ein paar Tage vorher erinnere ich dich. Du kannst jederzeit Ja sagen, indem du ein Habit anlegst, oder unten alles löschen, was Ember über dich speichert.</value>
   </data>
   <data name="consent.delete-button" xml:space="preserve">
     <value>Meine Daten löschen</value>
@@ -626,7 +626,7 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>**{0}** ist jetzt **{1}× am Tag** dran. Jeder Check-in zählt dazu.</value>
   </data>
   <data name="freq.times.weekly" xml:space="preserve">
-    <value>Mal pro Tag gibt es für tägliche Habits und Habits an bestimmten Wochentagen. Stell diesen zuerst auf täglich oder bestimmte Wochentage um.</value>
+    <value>Mal pro Tag gibt es für tägliche Habits und Habits an bestimmten Wochentagen. Stell dieses zuerst auf täglich oder bestimmte Wochentage um.</value>
   </data>
   <data name="freq.button.every-2-weeks" xml:space="preserve">
     <value>Alle 2 Wochen</value>
@@ -654,7 +654,7 @@ Habits sind ein Teil davon: ohne schlechtes Gewissen, ohne Druck.</value>
     <value>Erste Schritte</value>
   </data>
   <data name="help.start.body" xml:space="preserve">
-    <value>`/habit add`: einen neuen Habit anlegen
+    <value>`/habit add`: ein neues Habit anlegen
 `/habit template`: aus fertigen Habits wählen
 `/timezone set`: deine Zeitzone einstellen (für Erinnerungen nötig)
 `/timezone show`: sehen, welche Zeitzone Ember für dich nutzt
@@ -674,7 +674,7 @@ Habits sind ein Teil davon: ohne schlechtes Gewissen, ohne Druck.</value>
   </data>
   <data name="help.manage.body" xml:space="preserve">
     <value>`/habit edit`: umbenennen oder die Erinnerungszeit ändern
-`/habit delete`: einen Habit entfernen
+`/habit delete`: ein Habit entfernen
 `/habit pause`: eine Weile pausieren, die Erinnerungen ruhen mit
 `/habit frequency`: täglich, wöchentlich oder feste Wochentage, und wie oft am Tag
 `/habit grace`: festlegen, wie viele Gnadentage du pro Woche hast
@@ -809,7 +809,7 @@ Soll ich dich jeden Tag zu einer festen Zeit anstupsen?</value>
     <value>z. B. 09:00, 21:30 oder 9pm</value>
   </data>
   <data name="reminder.not-found" xml:space="preserve">
-    <value>Ich konnte diesen Habit nicht finden. Vielleicht wurde er gelöscht.</value>
+    <value>Ich konnte dieses Habit nicht finden. Vielleicht wurde es gelöscht.</value>
   </data>
   <data name="reminder.set.title" xml:space="preserve">
     <value>⏰ Erinnerung eingestellt!</value>
@@ -917,7 +917,7 @@ _{2}_
 Vorschlag für die Erinnerung: **{3}**. Stell sie unten ein, wenn das für dich passt.</value>
   </data>
   <data name="template.started.footer" xml:space="preserve">
-    <value>Mit /habit edit oder /habit frequency kannst du ihn jederzeit umbenennen oder ändern, wie oft er dran ist.</value>
+    <value>Mit /habit edit oder /habit frequency kannst du es jederzeit umbenennen oder ändern, wie oft es dran ist.</value>
   </data>
   <data name="template.remind-at" xml:space="preserve">
     <value>Erinnere mich um {0}</value>
@@ -1529,7 +1529,7 @@ Gilt einmal, für 30 Minuten.</value>
     <value>Einwilligung widerrufen</value>
   </data>
   <data name="privacy.withdraw.done" xml:space="preserve">
-    <value>Erledigt, deine Einwilligung ist widerrufen. 💙 Am {0} löscht Ember deine Daten. Überlegst du es dir anders, leg einfach einen Habit an und stimm wieder zu, dann bleibt alles. Sofort löschen kannst du alles mit dem Knopf unten.</value>
+    <value>Erledigt, deine Einwilligung ist widerrufen. 💙 Am {0} löscht Ember deine Daten. Überlegst du es dir anders, leg einfach ein Habit an und stimm wieder zu, dann bleibt alles. Sofort löschen kannst du alles mit dem Knopf unten.</value>
   </data>
   <data name="privacy.withdraw.none" xml:space="preserve">
     <value>Gerade gibt es keine Einwilligung, die du widerrufen könntest.</value>
