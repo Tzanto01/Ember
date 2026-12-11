@@ -1927,6 +1927,56 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/habits/{id}/pill-slot-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SealPillSlotsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HabitDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/habits/{id}/pause": {
         parameters: {
             query?: never;
@@ -4519,6 +4569,7 @@ export interface components {
             /** Format: uuid */
             id?: null | string;
             offerNote?: null | boolean;
+            pillSlotText?: null | components["schemas"]["EncryptedDto"];
         };
         CreateRoutineRequest: {
             name: null | string;
@@ -4701,6 +4752,7 @@ export interface components {
             pictureOfferAnswered: boolean;
             pillSlots: components["schemas"]["PillSlotDto"][];
             offerNote: boolean;
+            pillSlotText: null | components["schemas"]["EncryptedBlobDto"];
         };
         /** @enum {unknown} */
         HabitKind: "build" | "letGo";
@@ -4742,7 +4794,7 @@ export interface components {
             /** Format: int32 */
             version: number;
             turningOff: boolean;
-            passphrase: components["schemas"]["PassphraseDto"];
+            passphrase: null | components["schemas"]["PassphraseDto"];
             recovery: components["schemas"]["RecoveryDto"];
         };
         JournalKeyRequest: {
@@ -4896,6 +4948,10 @@ export interface components {
             note?: null | string;
             time?: null | string;
         };
+        PillSlotWasDto: {
+            name?: null | string;
+            note?: null | string;
+        };
         /** @enum {unknown} */
         PortionUnit: "ml" | "min" | "pages" | "m" | null;
         /** @enum {string} */
@@ -4954,6 +5010,10 @@ export interface components {
         };
         RoutineOrderRequest: {
             ids: null | string[];
+        };
+        SealPillSlotsRequest: {
+            pillSlotText?: null | components["schemas"]["EncryptedDto"];
+            pillSlotsWas?: null | components["schemas"]["PillSlotWasDto"][];
         };
         SetDestinationRequest: {
             enabled: null | boolean;
@@ -5038,6 +5098,7 @@ export interface components {
             pictureOfferAnswered?: null | boolean;
             pillSlots?: null | components["schemas"]["PillSlotRequest"][];
             offerNote?: null | boolean;
+            pillSlotText?: null | components["schemas"]["EncryptedDto"];
         };
         UpdateRoutineRequest: {
             name?: null | string;
