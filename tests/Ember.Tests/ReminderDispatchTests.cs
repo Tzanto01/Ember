@@ -235,11 +235,19 @@ public class ReminderDispatchTests
         await using var host = await CreateHostAsync(time,
             Periodic(1, FrequencyType.Monthly, 15, null, new DateOnly(2027, 1, 3)),
             Periodic(2, FrequencyType.Monthly, 31, null),
-            Periodic(3, FrequencyType.Weekly, 5, 2, new DateOnly(2027, 1, 23)));
+            Periodic(3, FrequencyType.Weekly, 5, 2));
         var sent = Enumerable.Range(1, 3).ToDictionary(id => id, _ => new List<DateOnly>());
+        var checkIn = new DateOnly(2027, 1, 23);
 
         for (var day = Today; day <= new DateOnly(2027, 2, 28); day = day.AddDays(1))
         {
+            if (day == checkIn)
+                await host.WithScopeAsync(async sp =>
+                {
+                    var db = sp.GetRequiredService<EmberDbContext>();
+                    db.HabitLogs.Add(new HabitLog { HabitId = TestIds.Habit(3), Date = checkIn, Count = 1, Completed = true });
+                    await db.SaveChangesAsync();
+                });
             var before = host.Discord.Messages.Count;
             await RunJobAsync(host);
             foreach (var message in host.Discord.Messages.Skip(before))
@@ -249,7 +257,7 @@ public class ReminderDispatchTests
 
         sent[1].Should().Equal(new DateOnly(2027, 2, 15));
         sent[2].Should().Equal(new DateOnly(2027, 1, 31), new DateOnly(2027, 2, 28));
-        sent[3].Should().Equal(Today, new DateOnly(2027, 2, 5), new DateOnly(2027, 2, 12), new DateOnly(2027, 2, 19),
+        sent[3].Should().Equal(Today, new DateOnly(2027, 1, 22), new DateOnly(2027, 2, 5), new DateOnly(2027, 2, 12), new DateOnly(2027, 2, 19),
             new DateOnly(2027, 2, 26));
     }
 
