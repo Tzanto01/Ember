@@ -372,7 +372,7 @@ public partial class HabitService
 
     /// <summary>
     /// Sets the local day the build habit counts from (<see cref="Habit.StartedOn"/>; the habit's creation day is stored as null) to
-    /// <paramref name="date"/>, between <see cref="Limits.EarliestDate"/> and the user's local today. Moving it later is refused
+    /// <paramref name="date"/>, between <see cref="Limits.EarliestDate"/> and the user's local today. Moving it earlier always works; later is refused
     /// (<see cref="StartDateResult.AfterFirstEntry"/>, with that day) when an entry would then lie before the start: a check-in, slip, made-it
     /// day or note of the habit, or a low day or day note of the account that no other habit's start covers. The habit's row is locked
     /// meanwhile, so an entry being written is seen. A period anchor stays.
@@ -388,24 +388,28 @@ public partial class HabitService
         await using var transaction = await _db.Database.BeginTransactionAsync();
         await LockRowAsync(habit);
         if (_db.Entry(habit).State == EntityState.Detached) return (StartDateResult.NotFound, null);
-        var firstEntry = new[]
+        var tz = await _settings.GetTimeZoneAsync(userId);
+        if (date > HabitRules.StartDate(habit, tz))
         {
-            await _db.HabitLogs.Where(l => l.HabitId == habitId).MinAsync(l => (DateOnly?)l.Date),
-            await _db.HabitSlips.Where(s => s.HabitId == habitId).MinAsync(s => (DateOnly?)s.Date),
-            await _db.MadeItDays.Where(m => m.HabitId == habitId).MinAsync(m => (DateOnly?)m.Date),
-            await _db.HabitNotes.Where(n => n.HabitId == habitId).MinAsync(n => (DateOnly?)n.Date),
-        }.Min();
-        if (firstEntry < date) return (StartDateResult.AfterFirstEntry, firstEntry);
+            var firstEntry = new[]
+            {
+                await _db.HabitLogs.Where(l => l.HabitId == habitId).MinAsync(l => (DateOnly?)l.Date),
+                await _db.HabitSlips.Where(s => s.HabitId == habitId).MinAsync(s => (DateOnly?)s.Date),
+                await _db.MadeItDays.Where(m => m.HabitId == habitId).MinAsync(m => (DateOnly?)m.Date),
+                await _db.HabitNotes.Where(n => n.HabitId == habitId).MinAsync(n => (DateOnly?)n.Date),
+            }.Min();
+            if (firstEntry < date) return (StartDateResult.AfterFirstEntry, firstEntry);
 
-        var accountDay = new[]
-        {
-            await _db.DayMarks.Where(m => m.UserId == userId).MinAsync(m => (DateOnly?)m.Date),
-            await _db.DayNotes.Where(n => n.UserId == userId).MinAsync(n => (DateOnly?)n.Date),
-        }.Min();
-        var otherStart = await EarliestStartAsync(userId, habitId);
-        if (accountDay < date && accountDay < (otherStart ?? DateOnly.MaxValue)) return (StartDateResult.AfterFirstEntry, accountDay);
+            var accountDay = new[]
+            {
+                await _db.DayMarks.Where(m => m.UserId == userId).MinAsync(m => (DateOnly?)m.Date),
+                await _db.DayNotes.Where(n => n.UserId == userId).MinAsync(n => (DateOnly?)n.Date),
+            }.Min();
+            var otherStart = await EarliestStartAsync(userId, habitId);
+            if (accountDay < date && accountDay < (otherStart ?? DateOnly.MaxValue)) return (StartDateResult.AfterFirstEntry, accountDay);
+        }
 
-        habit.StartedOn = date == HabitRules.CreationDay(habit.CreatedAt, await _settings.GetTimeZoneAsync(userId)) ? null : date;
+        habit.StartedOn = date == HabitRules.CreationDay(habit.CreatedAt, tz) ? null : date;
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
         return (StartDateResult.Saved, null);

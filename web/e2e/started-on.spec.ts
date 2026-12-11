@@ -33,4 +33,7 @@ test('a habit started ten days ago takes a check-in before it was made, and keep
   await expect(
     page.getByText(/^There's already an entry on .*\. Pick that day or an earlier one\.$/),
   ).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel('Started on')).toHaveValue(started);
 });

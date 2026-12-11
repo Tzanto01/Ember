@@ -384,6 +384,14 @@ describe('LocalBackend through ApiClient', () => {
       });
     });
 
+    it('moves a start earlier even when an account day older than every habit start is left', async () => {
+      const data = seed([localHabit(1)]);
+      data.lowDays = ['2026-10-15'];
+      await store.replace(data);
+
+      expect((await api.updateHabit(uid(1), { startDate: '2026-10-18' })).startDate).toBe('2026-10-18');
+    });
+
     it('refuses a start day on a let-go habit', async () => {
       await store.replace(seed([localHabit(1, { kind: 'letGo' })]));
 

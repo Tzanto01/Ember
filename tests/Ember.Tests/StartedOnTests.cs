@@ -211,6 +211,22 @@ public class StartedOnTests
     }
 
     [DockerFact]
+    public async Task Moving_the_start_earlier_works_even_with_a_low_day_older_than_every_start_left()
+    {
+        await using var host = await HostAsync();
+        var first = await AddAsync(host, new HabitDefinition("Run", StartedOn: new DateOnly(2027, 2, 1)));
+        var second = await AddAsync(host, new HabitDefinition("Read"));
+        await WithHabits(host, (s, u) => s.SetLowDayAsync(u, new DateOnly(2027, 2, 15)));
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().DeleteHabitAsync(await TestUsers.UserIdAsync(sp, 123), first.Id));
+
+        var earlier = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, second.Id, new DateOnly(2027, 3, 10)));
+        var later = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, second.Id, new DateOnly(2027, 3, 12)));
+
+        earlier.Result.Should().Be(StartDateResult.Saved);
+        later.Should().Be((StartDateResult.AfterFirstEntry, new DateOnly(2027, 2, 15)));
+    }
+
+    [DockerFact]
     public async Task The_period_anchor_stays_when_the_start_moves_and_a_let_go_habit_a_future_day_or_a_foreign_habit_is_refused()
     {
         await using var host = await HostAsync();

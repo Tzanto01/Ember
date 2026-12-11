@@ -879,7 +879,7 @@ export class LocalBackend {
       const h = d.habits.find((x) => x.id === id);
       if (!h) throw notFound();
       if (startDate !== null && startDate !== habitStartDate(h, d.profile.timezone)) {
-        const entry = entryBeforeStart(d, h, startDate);
+        const entry = startDate > habitStartDate(h, d.profile.timezone) ? entryBeforeStart(d, h, startDate) : null;
         if (entry !== null) throw invalidField('startDate', `Can't be after the first entry on ${entry}.`);
         if (startDate === creationDay(h.createdAt, d.profile.timezone)) delete h.startedOn;
         else h.startedOn = startDate;

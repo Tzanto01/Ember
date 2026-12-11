@@ -1098,7 +1098,7 @@
   "weekly.some.half": "That's more than half of what you set out to do.",
   "weekly.some.small": "Small steps are still steps. No rush.",
   "history.title": "History",
-  "history.lede": "Any day since the habit started can be filled in later. Tap a day to change it. To go back further, pick an earlier “Started on” day in the habit's form.",
+  "history.lede": "Any day since the habit started can be filled in later. Tap a day to change it. For a habit you build up, an earlier “Started on” day in its form takes you back further.",
   "history.habitsError": "Your habits didn't load",
   "history.tryAgain": "Try again",
   "history.loading": "Loading your history…",

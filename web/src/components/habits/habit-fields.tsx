@@ -858,7 +858,9 @@ export function HabitFields({
               min={earliestStartDate}
               max={today}
               value={value.startDate || today || ''}
-              onChange={(event) => onChange({ ...value, startDate: event.target.value })}
+              onChange={(event) =>
+                event.target.value && onChange({ ...value, startDate: event.target.value })
+              }
             />
           )}
         </FormField>
