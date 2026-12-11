@@ -13,6 +13,17 @@ describe('pickRegion', () => {
     expect(pickRegion(['en'], 'Europe/Dublin')).toBe('IE');
   });
 
+  it('prefers the account time zone over the language region and the device zone', () => {
+    expect(pickRegion(['en-US'], 'America/Chicago', 'Europe/Berlin')).toBe('DE');
+    expect(pickRegion(['de-DE'], 'Europe/Berlin', 'America/New_York')).toBe('US');
+    expect(pickRegion(['fr-FR'], undefined, 'Europe/Vienna')).toBe('AT');
+  });
+
+  it('falls back to the language region when the account zone names no region', () => {
+    expect(pickRegion(['en-US'], 'America/Chicago', 'Asia/Tokyo')).toBe('US');
+    expect(pickRegion(['de-AT'], undefined, '')).toBe('AT');
+  });
+
   it('takes Ireland from an en-IE tag', () => {
     expect(pickRegion(['en-IE'], undefined)).toBe('IE');
   });

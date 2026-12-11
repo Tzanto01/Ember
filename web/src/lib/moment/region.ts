@@ -126,13 +126,16 @@ export function regionForCountry(country: string): CrisisRegion {
 }
 
 /**
- * Picks the crisis region: the first language tag with a region wins (tags that don't parse or carry no region
- * are skipped), else the time zone, else `INTL`.
+ * Picks the crisis region: the account's time zone when it names a region, else the first language tag with a
+ * region (tags that don't parse or carry no region are skipped), else the device's time zone, else `INTL`.
  */
 export function pickRegion(
   languages: readonly string[],
-  timeZone: string | undefined,
+  deviceZone: string | undefined,
+  accountZone?: string,
 ): CrisisRegion {
+  const accountRegion = accountZone && zoneRegions.get(accountZone);
+  if (accountRegion) return accountRegion;
   for (const tag of languages) {
     let region: string | undefined;
     try {
@@ -142,18 +145,22 @@ export function pickRegion(
     }
     if (region) return regionForCountry(region);
   }
-  return (timeZone && zoneRegions.get(timeZone)) || 'INTL';
+  return (deviceZone && zoneRegions.get(deviceZone)) || 'INTL';
 }
 
-/** `pickRegion` for this browser's `navigator.languages` and time zone. */
-export function detectRegion(): CrisisRegion {
+/** `pickRegion` for this browser's `navigator.languages` and time zone, and the signed-in account's time zone. */
+export function detectRegion(accountZone?: string): CrisisRegion {
   let timeZone: string | undefined;
   try {
     timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
     timeZone = undefined;
   }
-  return pickRegion(typeof navigator === 'undefined' ? [] : (navigator.languages ?? []), timeZone);
+  return pickRegion(
+    typeof navigator === 'undefined' ? [] : (navigator.languages ?? []),
+    timeZone,
+    accountZone,
+  );
 }
 
 /** The lines to show for a region: its own entries, plus the EU 112 entry for EU member regions (once). */

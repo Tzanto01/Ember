@@ -11,6 +11,8 @@ import {
   detectRegion,
   linesForRegion,
 } from '@/lib/moment/region';
+import { auth } from '@/lib/services';
+import { useStore } from '@/lib/store';
 
 let sessionRegion: CrisisRegion | null = null;
 
@@ -21,7 +23,10 @@ let sessionRegion: CrisisRegion | null = null;
 export function CrisisLines() {
   const { t } = useTranslation();
   const selectId = useId();
-  const [region, setRegion] = useState<CrisisRegion>(() => sessionRegion ?? detectRegion());
+  const accountZone = useStore(auth.me)?.timezone;
+  const [region, setRegion] = useState<CrisisRegion>(
+    () => sessionRegion ?? detectRegion(accountZone),
+  );
   const [announce, setAnnounce] = useState('');
   const lines = linesForRegion(region);
 
