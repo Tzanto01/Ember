@@ -150,12 +150,13 @@ export async function handleDoneAction(
 }
 
 /**
- * The API wire format this build speaks: 2 is UUID ids (contract v1.34); workers before it stored none, which counts as 1.
+ * The API wire format this build speaks: 2 is UUID ids (contract v1.34), 3 monthly and every-few-weeks habits (v1.44), which
+ * older bundles read as daily or plain weekly ones; workers before 2 stored none, which counts as 1.
  * A worker that finds a lower one stored takes over without the update prompt and reloads every window, so no page keeps
  * running a bundle the API no longer understands. Bump it only for a release that breaks old bundles against the new API;
  * every other release keeps the prompt.
  */
-export const WIRE_VERSION = 2;
+export const WIRE_VERSION = 3;
 
 const wireCache = 'ember-wire';
 const wireKey = '/wire-version';
