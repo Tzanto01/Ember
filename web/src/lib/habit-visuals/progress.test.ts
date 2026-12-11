@@ -43,6 +43,10 @@ describe('pill box', () => {
     ]);
   });
 
+  it('labels a lone slot without a name or time as single, not as 1st', () => {
+    expect(pillSlots({ timesPerDay: 1, pillSlots: [] }, []).map((slot) => slot.label)).toEqual([{ kind: 'single' }]);
+  });
+
   it('labels three slots with one time on the 2nd by ordinal, then that time, then ordinal', () => {
     expect(
       pillSlots(

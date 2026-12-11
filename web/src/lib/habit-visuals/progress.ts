@@ -20,11 +20,12 @@ export function holdChoices(count: number, timesPerDay: number): number[] {
 
 /**
  * The label source of one pill box slot: the name the user gave it (with the slot's reminder time, when it has one), a
- * reminder time, or its 1-based ordinal to translate.
+ * reminder time, "today's pill" when the habit has one slot, or its 1-based ordinal to translate.
  */
 export type PillSlotLabel =
   | { kind: 'name'; name: string; time: TimeOfDay | null }
   | { kind: 'time'; time: TimeOfDay }
+  | { kind: 'single' }
   | { kind: 'ordinal'; position: number };
 
 /** One pill box slot. */
@@ -40,7 +41,8 @@ export interface PillSlot {
 
 /**
  * The pill box slots of a habit with the slots in `ticked` taken: `timesPerDay` slots, each labelled with its name (and
- * time) when the habit's `pillSlots` give it a name, else with the slot's own reminder time, else with its ordinal.
+ * time) when the habit's `pillSlots` give it a name, else with the slot's own reminder time, else with its ordinal
+ * (a single slot has none).
  */
 export function pillSlots(
   habit: Pick<Habit, 'timesPerDay'> & { pillSlots?: readonly StoredPillSlot[] },
@@ -55,7 +57,9 @@ export function pillSlots(
         ? { kind: 'name', name: given.name, time: given.time ?? null }
         : given?.time
           ? { kind: 'time', time: given.time }
-          : { kind: 'ordinal', position: index + 1 },
+          : habit.timesPerDay === 1
+            ? { kind: 'single' }
+            : { kind: 'ordinal', position: index + 1 },
       note: given?.note || null,
     };
   });

@@ -505,6 +505,7 @@
   "habitVisuals.today.bottle.choices": "Mengen für {{name}}",
   "habitVisuals.today.bottle.choice": "+{{amount}}",
   "habitVisuals.today.bottle.close": "Schließen",
+  "habitVisuals.today.pills.single": "Pille für heute",
   "habitVisuals.today.pills.slot": "{{name}}, {{slot}}",
   "habitVisuals.today.pills.slotNote": "{{name}}, {{slot}}, {{note}}",
   "habitVisuals.today.pills.progressNext": "Als Nächstes: {{slot}}",

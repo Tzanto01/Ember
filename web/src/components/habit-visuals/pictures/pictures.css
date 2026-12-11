@@ -65,3 +65,8 @@
   transform-box: fill-box;
   transform-origin: 50% 100%;
 }
+
+.pill-capsule {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}

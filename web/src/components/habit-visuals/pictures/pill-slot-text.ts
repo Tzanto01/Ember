@@ -5,8 +5,8 @@ import type { Habit } from '@/lib/models';
 import type { PillChange } from './shared';
 
 /**
- * A pill box slot's label as shown: its name with its reminder time ("8:00 AM, Morning"), its reminder time alone, or its
- * ordinal ("2nd", "2." in German).
+ * A pill box slot's label as shown: its name with its reminder time ("8:00 AM, Morning"), its reminder time alone,
+ * "Today's pill" for a lone slot, or its ordinal ("2nd", "2." in German).
  */
 export function pillSlotText(label: PillSlotLabel): string {
   const locale = currentLanguage();
@@ -15,6 +15,8 @@ export function pillSlotText(label: PillSlotLabel): string {
       return label.time ? `${formatTime(label.time, locale)}, ${label.name}` : label.name;
     case 'time':
       return formatTime(label.time, locale);
+    case 'single':
+      return t('habitVisuals.today.pills.single');
     case 'ordinal': {
       const form = new Intl.PluralRules(locale, { type: 'ordinal' }).select(label.position);
       return t(
