@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace Ember.Api.Diagnostics;
 
-/// <summary>"Send diagnostics" from the Android app: an anonymous technical report queued for Lookout.</summary>
+/// <summary>"Send a tech report" from the Android or web app: an anonymous technical report queued for Lookout.</summary>
 internal static class DiagnosticsEndpoints
 {
     public const string Path = "/api/diagnostics";

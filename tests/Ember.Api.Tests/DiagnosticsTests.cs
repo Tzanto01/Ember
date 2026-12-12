@@ -53,6 +53,7 @@ public class DiagnosticsBodyTests
     [Theory]
     [InlineData("request.json", "body.json")]
     [InlineData("request-escapes.json", "body-escapes.json")]
+    [InlineData("request-web.json", "body-web.json")]
     public void The_body_of_a_golden_request_equals_the_golden_body_byte_for_byte(string requestFile, string bodyFile)
     {
         var request = JsonSerializer.Deserialize<DiagnosticsRequest>(DiagnosticsFixtures.Read(requestFile), JsonSerializerOptions.Web)!;
@@ -176,6 +177,58 @@ public class DiagnosticsVocabularyTests
     }
 }
 
+/// <summary>The web app's report (v1.47): coarse browser and OS names only, no launches or exits.</summary>
+public class DiagnosticsWebTests
+{
+    private static Dictionary<string, string[]> Errors(Func<DiagnosticsRequest, DiagnosticsRequest> change)
+    {
+        var request = JsonSerializer.Deserialize<DiagnosticsRequest>(DiagnosticsFixtures.Read("request-web.json"), JsonSerializerOptions.Web)!;
+        return DiagnosticsValidation.Errors(change(request), DiagnosticsFixtures.GoldenCreatedAt.UtcDateTime);
+    }
+
+    [Theory]
+    [InlineData("macOS", "Safari 18")]
+    [InlineData("Android", "Samsung Internet 27")]
+    [InlineData("Linux", "Chrome")]
+    [InlineData("Other", "Other")]
+    [InlineData("iOS", null)]
+    public void Known_os_and_browser_names_are_accepted(string os, string? device)
+        => Errors(r => r with { Os = os, Device = device }).Should().BeEmpty();
+
+    [Theory]
+    [InlineData("Windows 11")]
+    [InlineData("Android 14 (API 34)")]
+    [InlineData("windows")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void An_os_outside_the_fixed_names_is_refused(string? os) => Errors(r => r with { Os = os }).Should().ContainKey("os");
+
+    [Theory]
+    [InlineData("Firefox 133.0")]
+    [InlineData("Firefox 12345")]
+    [InlineData("Firefox ")]
+    [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")]
+    [InlineData("Brave 131")]
+    [InlineData("Google Pixel 7")]
+    public void A_device_that_is_not_a_known_browser_with_an_optional_major_version_is_refused(string device)
+        => Errors(r => r with { Device = device }).Should().ContainKey("device");
+
+    [Fact]
+    public void Launches_or_exits_from_the_web_are_refused()
+    {
+        var android = JsonSerializer.Deserialize<DiagnosticsRequest>(DiagnosticsFixtures.Read("request.json"), JsonSerializerOptions.Web)!;
+
+        Errors(r => r with { Launches = android.Launches }).Should().ContainKey("launches");
+        Errors(r => r with { Exits = android.Exits }).Should().ContainKey("exits");
+    }
+
+    [Theory]
+    [InlineData("ios")]
+    [InlineData("Web")]
+    [InlineData(null)]
+    public void Another_platform_is_refused(string? platform) => Errors(r => r with { Platform = platform }).Should().ContainKey("platform");
+}
+
 public class DiagnosticsApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
     private Task<List<LookoutDiagnostic>> Rows() => Host.Db(db => db.LookoutDiagnostics.AsNoTracking().OrderBy(d => d.Id).ToListAsync());
@@ -213,6 +266,20 @@ public class DiagnosticsApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         (row.Attempts, row.NextAttemptAt).Should().Be((0, (DateTime?)null));
         Encoding.UTF8.GetString(row.Body).Should().Be(DiagnosticsFixtures.Read("body.json").Replace(DiagnosticsFixtures.GoldenRef, reference));
         Encoding.UTF8.GetString(row.Body).Should().NotContain("Zk3vQ8xLm2Ty7pWa9cHn4g");
+    }
+
+    [DockerFact]
+    public async Task A_web_upload_stores_the_golden_web_body_without_its_page_id()
+    {
+        AtGoldenTime();
+        var request = JsonNode.Parse(DiagnosticsFixtures.Read("request-web.json"))!;
+
+        var created = await (await DiagnosticsFixtures.Upload(Anonymous(), request)).ExpectJson(HttpStatusCode.Created);
+
+        var reference = created.GetProperty("ref").GetString()!;
+        var body = Encoding.UTF8.GetString((await Rows()).Should().ContainSingle().Subject.Body);
+        body.Should().Be(DiagnosticsFixtures.Read("body-web.json").Replace(DiagnosticsFixtures.GoldenRef, reference));
+        body.Should().NotContain("Wq7tR2xNe5Kp9vLa3dHm8f");
     }
 
     [DockerFact]
@@ -307,7 +374,8 @@ public class DiagnosticsApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         AtGoldenTime();
         await ExpectRefused(r => r["installation"] = "short-id", "installation", "short-id");
         await ExpectRefused(r => r.Remove("installation"), "installation");
-        await ExpectRefused(r => r["platform"] = "web", "platform");
+        await ExpectRefused(r => r["platform"] = "ios", "platform");
+        await ExpectRefused(r => r["platform"] = "web", "os");
         await ExpectRefused(r => r["version"] = "1.0 beta", "version", "1.0 beta");
         await ExpectRefused(r => r["os"] = "Android 14", "os");
         await ExpectRefused(r => r["os"] = "Android 14 (API 34)\n", "os");

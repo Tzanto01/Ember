@@ -4,7 +4,7 @@ using Ember.Api.Feedback;
 
 namespace Ember.Api.Diagnostics;
 
-/// <summary>The body of <c>POST /api/diagnostics</c>: what the Android app collected, plus the platform.</summary>
+/// <summary>The body of <c>POST /api/diagnostics</c>: what the Android app collected, or the web app's versions with no launches or exits, plus the platform.</summary>
 public sealed record DiagnosticsRequest(string? Installation, string? Platform, string? Version, string? Os, string? Device,
     DiagnosticsLaunch?[]? Launches, DiagnosticsExit?[]? Exits);
 
@@ -34,6 +34,15 @@ internal static partial class DiagnosticsValidation
     public static readonly TimeSpan MaxAhead = TimeSpan.FromHours(1);
 
     private const string AtFormat = "yyyy-MM-dd'T'HH:mm':00Z'";
+
+    private const string Android = "android";
+    private const string Web = "web";
+
+    /// <summary>The operating systems a web report may name: coarse names only, never a version.</summary>
+    private static readonly string[] WebSystems = ["Windows", "macOS", "iOS", "Android", "ChromeOS", "Linux", "Other"];
+
+    /// <summary>The browsers a web report may name, each optionally followed by a space and its major version.</summary>
+    private static readonly string[] WebBrowsers = ["Chrome", "Edge", "Firefox", "Opera", "Safari", "Samsung Internet", "Other"];
 
     private static readonly HashSet<string> Reasons =
     [
@@ -108,12 +117,24 @@ internal static partial class DiagnosticsValidation
         var errors = new Dictionary<string, string[]>();
         if (request.Installation is not { } installation || !InstallationPattern().IsMatch(installation))
             errors["installation"] = ["16 to 64 letters, digits, _ or -."];
-        if (request.Platform is not "android") errors["platform"] = ["Must be android."];
         if (request.Version is { } version && !FeedbackEndpoints.IsVersion(version))
             errors["version"] = [$"1 to {FeedbackEndpoints.MaxVersionLength} letters, digits or . + _ -, or null."];
-        if (request.Os is not { } os || !OsPattern().IsMatch(os)) errors["os"] = ["Android {release} (API {level})."];
-        if (request.Device is { } device && !DevicePattern().IsMatch(device))
-            errors["device"] = ["1 to 64 letters, digits, spaces or . _ + ( ) -, or null."];
+        switch (request.Platform)
+        {
+            case Android:
+                if (request.Os is not { } os || !OsPattern().IsMatch(os)) errors["os"] = ["Android {release} (API {level})."];
+                if (request.Device is { } device && !DevicePattern().IsMatch(device))
+                    errors["device"] = ["1 to 64 letters, digits, spaces or . _ + ( ) -, or null."];
+                break;
+            case Web:
+                if (request.Os is not { } system || !WebSystems.Contains(system)) errors["os"] = [$"One of {string.Join(", ", WebSystems)}."];
+                if (request.Device is { } browser && !IsWebBrowser(browser))
+                    errors["device"] = [$"One of {string.Join(", ", WebBrowsers)}, optionally with a major version, or null."];
+                break;
+            default:
+                errors["platform"] = [$"{Android} or {Web}."];
+                break;
+        }
 
         if (request.Launches is not { } launches) errors["launches"] = ["Required."];
         else if (launches.Length > MaxLaunches) errors["launches"] = [$"At most {MaxLaunches}."];
@@ -155,6 +176,12 @@ internal static partial class DiagnosticsValidation
                     errors[$"exits[{i}].frames"] = [$"At most {MaxFrames} Java or native stack frames."];
             }
             if (!NewestFirst(exits.Select(e => e?.At))) errors["exits"] = ["Newest first."];
+        }
+
+        if (request.Platform is Web)
+        {
+            if (request.Launches is { Length: > 0 }) errors["launches"] = ["Empty for web."];
+            if (request.Exits is { Length: > 0 }) errors["exits"] = ["Empty for web."];
         }
 
         var times = (request.Launches ?? []).Select(l => l?.At).Concat((request.Exits ?? []).Select(e => e?.At));
@@ -224,4 +251,9 @@ internal static partial class DiagnosticsValidation
     }
 
     private static Func<string, bool> OneOf(params string[] values) => values.Contains;
+
+    /// <summary>One of <see cref="WebBrowsers"/>, alone or with a space and a major version of 1 to 4 digits.</summary>
+    private static bool IsWebBrowser(string value) => WebBrowsers.Any(name => value == name
+        || (value.StartsWith(name + ' ', StringComparison.Ordinal) && value[(name.Length + 1)..] is { Length: >= 1 and <= 4 } major
+            && major.All(char.IsAsciiDigit)));
 }

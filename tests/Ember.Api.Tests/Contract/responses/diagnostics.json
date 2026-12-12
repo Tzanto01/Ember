@@ -208,5 +208,24 @@
     "body": {
       "ref": "string"
     }
+  },
+  "post.web.ok": {
+    "method": "POST",
+    "route": "/api/diagnostics",
+    "request": {
+      "device": "string",
+      "exits": [],
+      "installation": "string",
+      "launches": [],
+      "os": "enum(Windows)",
+      "platform": "enum(web)",
+      "version": "string"
+    },
+    "status": 201,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "ref": "string"
+    }
   }
 }

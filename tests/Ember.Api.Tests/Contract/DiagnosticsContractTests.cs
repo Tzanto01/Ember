@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace Ember.Api.Tests.Contract;
 
-/// <summary>Anonymous diagnostics uploads from the Android app, also from signed-in callers, whose session the endpoint ignores.</summary>
+/// <summary>Anonymous diagnostics uploads from the Android and web apps, also from signed-in callers, whose session the endpoint ignores.</summary>
 [ContractArea("diagnostics")]
 public class DiagnosticsContractTests(PostgresFixture postgres) : ContractTestBase(postgres)
 {
@@ -25,6 +25,8 @@ public class DiagnosticsContractTests(PostgresFixture postgres) : ContractTestBa
 
         await Rec("post.ok", Diagnostics, anonymous.Http.PostAsync(Diagnostics, Upload("installation-contract-1")));
         await Rec("post.signed-in.ok", Diagnostics, user.Http.PostAsync(Diagnostics, Upload("installation-contract-2")));
+        await Rec("post.web.ok", Diagnostics, anonymous.Http.PostAsync(Diagnostics,
+            DiagnosticsFixtures.Json(JsonNode.Parse(DiagnosticsFixtures.Read("request-web.json"))!)));
         await Rec("post.invalid", Diagnostics, anonymous.Http.PostAsync(Diagnostics, Upload("short", r => r["exits"]![0]!["reason"] = "BROKEN")));
         await Rec("post.clock", Diagnostics, anonymous.Http.PostAsync(Diagnostics,
             Upload("installation-contract-1", r => r["launches"]![0]!["at"] = "2026-11-21T18:45:00Z")));
