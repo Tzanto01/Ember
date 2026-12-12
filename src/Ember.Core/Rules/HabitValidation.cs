@@ -174,14 +174,13 @@ public static class HabitValidation
     }
 
     /// <summary>
-    /// Adds an error on <paramref name="field"/> when the day a habit of <paramref name="kind"/> is said to start on breaks a rule: only
-    /// build habits have one, and it lies between <see cref="Limits.EarliestDate"/> and the user's local <paramref name="today"/>.
+    /// Adds an error on <paramref name="field"/> when the day a habit is said to start on breaks a rule: it lies between
+    /// <see cref="Limits.EarliestDate"/> and the user's local <paramref name="today"/>.
     /// </summary>
-    public static void ValidateStartDate(DateOnly? date, HabitKind kind, DateOnly today, Dictionary<string, string[]> errors, string field = "startDate")
+    public static void ValidateStartDate(DateOnly? date, DateOnly today, Dictionary<string, string[]> errors, string field = "startDate")
     {
         if (date is not { } day) return;
-        if (kind == HabitKind.LetGo) errors[field] = ["Only for build habits."];
-        else if (day > today) errors[field] = ["Can't be after today."];
+        if (day > today) errors[field] = ["Can't be after today."];
         else if (day < Limits.EarliestDate) errors[field] = [$"Can't be before {Limits.EarliestDate:yyyy-MM-dd}."];
     }
 

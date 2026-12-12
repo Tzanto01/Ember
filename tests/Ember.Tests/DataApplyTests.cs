@@ -183,7 +183,7 @@ public class DataApplyTests(PostgresFixture postgres)
     }
 
     [DockerFact]
-    public async Task An_imported_start_day_in_the_future_before_2020_or_on_a_let_go_habit_is_refused_and_a_check_in_before_it_is_too()
+    public async Task An_imported_start_day_in_the_future_or_before_2020_is_refused_and_a_check_in_or_slip_before_it_is_too()
     {
         await using var host = await HostAsync(FilledSource(), Target());
         var document = await TakeDocumentAsync(host);
@@ -193,15 +193,33 @@ public class DataApplyTests(PostgresFixture postgres)
 
         var future = await ImportAsync(host, document with { Habits = With(walk, Today.AddDays(1)) });
         var ancient = await ImportAsync(host, document with { Habits = With(walk, new DateOnly(2019, 12, 31)) });
-        var letGo = await ImportAsync(host, document with { Habits = With(smoking, Today.AddDays(-5)) });
+        var slipBefore = await ImportAsync(host, document with { Habits = With(smoking, Today.AddDays(-2)) });
         var logBefore = await ImportAsync(host, document with { Habits = With(walk, Today.AddDays(-1)) });
 
         future.Errors.Should().ContainKey($"habits[{walk}].startedOn").WhoseValue.Should().Equal("Can't be after today.");
         ancient.Errors.Should().ContainKey($"habits[{walk}].startedOn").WhoseValue.Should().Equal("Can't be before 2020-01-01.");
-        letGo.Errors.Should().ContainKey($"habits[{smoking}].startedOn").WhoseValue.Should().Equal("Only for build habits.");
+        slipBefore.Errors.Should().ContainKey("slips[0].date").WhoseValue.Should().Equal("Can't be before the habit's start.");
         logBefore.Errors.Keys.Should().Contain(k => k.StartsWith("logs[") && k.EndsWith(".date"));
-        new[] { future, ancient, letGo, logBefore }.Should().OnlyContain(r => r.Outcome == ApplyOutcome.Invalid);
+        new[] { future, ancient, slipBefore, logBefore }.Should().OnlyContain(r => r.Outcome == ApplyOutcome.Invalid);
         (await Db(host, db => db.Habits.CountAsync(h => h.UserId == TargetId))).Should().Be(0);
+    }
+
+    [DockerFact]
+    public async Task A_let_go_habit_quit_before_its_creation_round_trips_its_start_and_its_earlier_slips()
+    {
+        var source = FilledSource();
+        var smoking = source.Habits.Single(h => h.Name == "Smoking");
+        smoking.StartedOn = Today.AddDays(-90);
+        smoking.Slips.Add(new HabitSlip { Date = Today.AddDays(-60), Count = 1, Reasons = [], UpdatedAt = Created });
+        await using var host = await HostAsync(source, Target());
+        var document = await TakeDocumentAsync(host);
+        var written = JsonNode.Parse(document.ToJson())!["habits"]!.AsArray().Single(h => h!["name"]!.GetValue<string>() == "Smoking")!;
+
+        written["startedOn"]!.GetValue<string>().Should().Be("2026-10-17");
+        (await ImportAsync(host, document)).Outcome.Should().Be(ApplyOutcome.Applied);
+        (await Db(host, db => db.Habits.Where(h => h.UserId == TargetId && h.Name == "Smoking").Select(h => h.StartedOn).SingleAsync()))
+            .Should().Be(Today.AddDays(-90));
+        (await Db(host, db => db.HabitSlips.CountAsync(s => s.Habit.UserId == TargetId && s.Date == Today.AddDays(-60)))).Should().Be(1);
     }
 
     [DockerFact]

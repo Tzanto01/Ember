@@ -181,7 +181,7 @@ internal static class HabitEndpoints
             foreach (var (field, messages) in slotErrors) errors[field] = messages;
             var userId = principal.UserId();
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
-            var startedOn = await ParseStartDateAsync(request.StartDate, definition.Kind, settings, userId, errors);
+            var startedOn = await ParseStartDateAsync(request.StartDate, settings, userId, errors);
             var cipher = slots is null && request.PillSlotText is null
                 ? null
                 : JournalValidation.PillSlotTextForm(request.PillSlotText?.ToValue(), definition.PictureState.Picture, [], slots,
@@ -220,7 +220,7 @@ internal static class HabitEndpoints
                     slots, slotTimesSent, request.PeriodWeeks, request.ReminderDay, request.ClearReminderDay == true), habit);
             foreach (var (field, messages) in slotErrors) errors[field] = messages;
             var exclusions = await ReminderExclusions.ParseAsync(request.ReminderExclusions, reminders, userId, errors);
-            var startedOn = await ParseStartDateAsync(request.StartDate, habit.Kind, settings, userId, errors);
+            var startedOn = await ParseStartDateAsync(request.StartDate, settings, userId, errors);
             var cipher = request.PillSlotText is null && pillSlots is null
                 ? null
                 : JournalValidation.PillSlotTextForm(request.PillSlotText?.ToValue(), nextPicture, habit.PillSlots, pillSlots,
@@ -429,7 +429,7 @@ internal static class HabitEndpoints
     }
 
     /// <summary>The day a request's <c>startDate</c> names, or null when it sent none; a malformed or out of range one adds an error on <c>startDate</c>.</summary>
-    private static async Task<DateOnly?> ParseStartDateAsync(string? value, HabitKind kind, UserSettingsService settings, Guid userId,
+    private static async Task<DateOnly?> ParseStartDateAsync(string? value, UserSettingsService settings, Guid userId,
         Dictionary<string, string[]> errors)
     {
         if (value is null) return null;
@@ -438,7 +438,7 @@ internal static class HabitEndpoints
             errors["startDate"] = [Formats.DateMessage];
             return null;
         }
-        HabitValidation.ValidateStartDate(date, kind, await settings.GetLocalTodayAsync(userId), errors);
+        HabitValidation.ValidateStartDate(date, await settings.GetLocalTodayAsync(userId), errors);
         return date;
     }
 
@@ -446,7 +446,6 @@ internal static class HabitEndpoints
     {
         StartDateResult.Saved => null,
         StartDateResult.NotFound => Problems.NotFound(),
-        StartDateResult.LetGoHabit => Problems.Validation("startDate", "Only for build habits."),
         StartDateResult.InFuture => Problems.Validation("startDate", "Can't be after today."),
         StartDateResult.BeforeEarliestDate => Problems.Validation("startDate", $"Can't be before {Limits.EarliestDate:yyyy-MM-dd}."),
         StartDateResult.AfterFirstEntry => Problems.Validation("startDate", $"Can't be after the first entry on {firstEntry:yyyy-MM-dd}."),

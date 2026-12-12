@@ -9,7 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Ember.Tests;
 
-/// <summary>A build habit's "Started on" day (<see cref="Habit.StartedOn"/>): the rules, the validation and the service writes.</summary>
+/// <summary>A habit's "Started on" (or, for a let-go habit, "Letting go since") day (<see cref="Habit.StartedOn"/>): the rules, the validation and the service writes.</summary>
 [Collection("Integration")]
 public class StartedOnTests
 {
@@ -60,18 +60,42 @@ public class StartedOnTests
         State(Today).Should().Be(DayState.Pending);
     }
 
+    [Fact]
+    public void A_let_go_habit_quit_three_months_ago_is_about_ninety_days_free_from_the_chosen_day()
+    {
+        var habit = Habit(new DateOnly(2026, 12, 17));
+        habit.Kind = HabitKind.LetGo;
+
+        var stats = LetGoRules.StatsOn(habit, Today, TimeZoneInfo.Utc);
+
+        (stats.DaysFree, stats.LongestStretch).Should().Be((91, 91));
+        LetGoRules.DayOn(habit, new DateOnly(2026, 12, 16), TimeZoneInfo.Utc).State.Should().Be(LetGoDayState.BeforeStart);
+        LetGoRules.DayOn(habit, new DateOnly(2026, 12, 17), TimeZoneInfo.Utc).State.Should().Be(LetGoDayState.Free);
+    }
+
+    [Fact]
+    public void A_slip_after_the_chosen_day_restarts_the_count_and_the_run_before_it_stays_the_longest()
+    {
+        var habit = Habit(new DateOnly(2026, 12, 17));
+        habit.Kind = HabitKind.LetGo;
+        habit.Slips.Add(new HabitSlip { Date = new DateOnly(2027, 3, 7), Count = 1 });
+
+        var stats = LetGoRules.StatsOn(habit, Today, TimeZoneInfo.Utc);
+
+        (stats.DaysFree, stats.LongestStretch).Should().Be((10, 80));
+    }
+
     [Theory]
-    [InlineData("2027-03-17", HabitKind.Build, null)]
-    [InlineData("2027-03-01", HabitKind.Build, null)]
-    [InlineData("2020-01-01", HabitKind.Build, null)]
-    [InlineData("2027-03-18", HabitKind.Build, "Can't be after today.")]
-    [InlineData("2019-12-31", HabitKind.Build, "Can't be before 2020-01-01.")]
-    [InlineData("2027-03-01", HabitKind.LetGo, "Only for build habits.")]
-    public void A_start_day_must_be_a_build_habits_from_2020_to_today(string day, HabitKind kind, string? message)
+    [InlineData("2027-03-17", null)]
+    [InlineData("2027-03-01", null)]
+    [InlineData("2020-01-01", null)]
+    [InlineData("2027-03-18", "Can't be after today.")]
+    [InlineData("2019-12-31", "Can't be before 2020-01-01.")]
+    public void A_start_day_must_be_from_2020_to_today(string day, string? message)
     {
         var errors = new Dictionary<string, string[]>();
 
-        HabitValidation.ValidateStartDate(DateOnly.Parse(day), kind, Today, errors);
+        HabitValidation.ValidateStartDate(DateOnly.Parse(day), Today, errors);
 
         if (message is null) errors.Should().BeEmpty();
         else errors.Should().ContainKey("startDate").WhoseValue.Should().Equal(message);
@@ -82,7 +106,7 @@ public class StartedOnTests
     {
         var errors = new Dictionary<string, string[]>();
 
-        HabitValidation.ValidateStartDate(null, HabitKind.LetGo, Today, errors);
+        HabitValidation.ValidateStartDate(null, Today, errors);
 
         errors.Should().BeEmpty();
     }
@@ -119,17 +143,33 @@ public class StartedOnTests
     }
 
     [DockerFact]
-    public async Task A_start_in_the_future_or_before_2020_or_on_a_let_go_habit_is_refused_when_creating()
+    public async Task A_start_in_the_future_or_before_2020_is_refused_when_creating()
     {
         await using var host = await HostAsync();
 
         var future = () => AddAsync(host, new HabitDefinition("Run", StartedOn: Today.AddDays(1)));
-        var ancient = () => AddAsync(host, new HabitDefinition("Run", StartedOn: new DateOnly(2019, 12, 31)));
-        var letGo = () => AddAsync(host, new HabitDefinition("Coffee", HabitKind.LetGo, StartedOn: Today.AddDays(-3)));
+        var ancient = () => AddAsync(host, new HabitDefinition("Coffee", HabitKind.LetGo, StartedOn: new DateOnly(2019, 12, 31)));
 
         await future.Should().ThrowAsync<ArgumentException>().WithParameterName("startDate");
         await ancient.Should().ThrowAsync<ArgumentException>().WithParameterName("startDate");
-        await letGo.Should().ThrowAsync<ArgumentException>().WithParameterName("startDate");
+    }
+
+    [DockerFact]
+    public async Task A_let_go_habit_created_with_a_quit_day_takes_slips_from_then_and_its_slips_hold_a_later_start_back()
+    {
+        await using var host = await HostAsync();
+        var coffee = await AddAsync(host, new HabitDefinition("Coffee", HabitKind.LetGo, StartedOn: new DateOnly(2026, 12, 17)));
+
+        var slip = await WithHabits(host, (s, u) => s.AddSlipAsync(u, coffee.Id, new DateOnly(2027, 1, 10)));
+        var beforeStart = await WithHabits(host, (s, u) => s.AddSlipAsync(u, coffee.Id, new DateOnly(2026, 12, 16)));
+        var pastSlip = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, coffee.Id, new DateOnly(2027, 2, 1)));
+        var earlier = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, coffee.Id, new DateOnly(2026, 9, 1)));
+
+        coffee.StartedOn.Should().Be(new DateOnly(2026, 12, 17));
+        (slip, beforeStart).Should().Be((SlipResult.Saved, SlipResult.BeforeHabitStart));
+        pastSlip.Should().Be((StartDateResult.AfterFirstEntry, new DateOnly(2027, 1, 10)));
+        earlier.Result.Should().Be(StartDateResult.Saved);
+        (await WithHabits(host, async (s, u) => (await s.GetHabitAsync(u, coffee.Id))!.StartedOn)).Should().Be(new DateOnly(2026, 9, 1));
     }
 
     [DockerFact]
@@ -227,21 +267,19 @@ public class StartedOnTests
     }
 
     [DockerFact]
-    public async Task The_period_anchor_stays_when_the_start_moves_and_a_let_go_habit_a_future_day_or_a_foreign_habit_is_refused()
+    public async Task The_period_anchor_stays_when_the_start_moves_and_a_future_day_or_a_foreign_habit_is_refused()
     {
         await using var host = await HostAsync();
         var sheets = await AddAsync(host, new HabitDefinition("Sheets", Frequency: FrequencyType.Weekly, PeriodWeeks: 2, StartedOn: new DateOnly(2027, 3, 3)));
-        var coffee = await AddAsync(host, new HabitDefinition("Coffee", HabitKind.LetGo));
 
         var moved = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, sheets.Id, new DateOnly(2027, 2, 1)));
-        var letGo = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, coffee.Id, new DateOnly(2027, 3, 1)));
         var future = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, sheets.Id, Today.AddDays(1)));
         var ancient = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, sheets.Id, new DateOnly(2019, 12, 31)));
         var foreign = await WithHabits(host, (s, u) => s.SetStartDateAsync(u, Guid.NewGuid(), Today));
 
         moved.Result.Should().Be(StartDateResult.Saved);
         (await WithHabits(host, async (s, u) => (await s.GetHabitAsync(u, sheets.Id))!.PeriodAnchor)).Should().Be(new DateOnly(2027, 3, 1));
-        (letGo.Result, future.Result, ancient.Result, foreign.Result).Should().Be((StartDateResult.LetGoHabit, StartDateResult.InFuture,
-            StartDateResult.BeforeEarliestDate, StartDateResult.NotFound));
+        (future.Result, ancient.Result, foreign.Result).Should().Be((StartDateResult.InFuture, StartDateResult.BeforeEarliestDate,
+            StartDateResult.NotFound));
     }
 }
