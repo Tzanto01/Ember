@@ -110,7 +110,7 @@ internal static class HabitEndpoints
     /// <param name="PillSlotText">The pill slots' sealed names and notes (slots without plaintext text); only with Private mode on.</param>
     /// <param name="PeriodWeeks">Weekly only: 1 every week, 2 to 4 once every that many weeks.</param>
     /// <param name="ReminderDay">Weekly: the ISO weekday 1 (Monday) to 7; monthly: the day of the month 1 to 31.</param>
-    /// <param name="StartDate">Build habits only: the local day to count the habit from, <c>yyyy-MM-dd</c>, from 2020-01-01 to today; missing means today.</param>
+    /// <param name="StartDate">The local day to count the habit from, <c>yyyy-MM-dd</c>, from 2020-01-01 to today; missing means today.</param>
     public sealed record CreateHabitRequest(string? Name, string? Frequency, string? ReminderTime = null, int? WeeklyTarget = null,
         string?[]? Days = null, int? TimesPerDay = null, string?[]? ReminderTimes = null, string?[]? ReminderExclusions = null,
         string? Kind = null, int? TimerMinutes = null, string? Picture = null, int? PortionAmount = null, string? PortionUnit = null,
@@ -121,7 +121,7 @@ internal static class HabitEndpoints
     /// <param name="PeriodWeeks">Weekly only: 1 every week, 2 to 4 once every that many weeks; missing keeps it while the habit stays weekly.</param>
     /// <param name="ReminderDay">The weekday (weekly) or day of the month (monthly) reminders are for; missing keeps it while the frequency stays.</param>
     /// <param name="ClearReminderDay">Removes the reminder day.</param>
-    /// <param name="StartDate">Build habits only: the local day to count the habit from, <c>yyyy-MM-dd</c>, from 2020-01-01 to today and not after the habit's first entry.</param>
+    /// <param name="StartDate">The local day to count the habit from, <c>yyyy-MM-dd</c>, from 2020-01-01 to today and not after the habit's first entry.</param>
     public sealed record UpdateHabitRequest(string? Name = null, string? ReminderTime = null, bool? ClearReminder = null,
         string? Frequency = null, int? WeeklyTarget = null, string?[]? ReminderExclusions = null, string?[]? Days = null,
         int? TimesPerDay = null, string?[]? ReminderTimes = null, string? Kind = null, int? TimerMinutes = null, bool? ClearTimer = null,
