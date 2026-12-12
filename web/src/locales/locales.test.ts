@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { legalDir } from '@/lib/legal-stamp';
 import de from './de.json';
 import en from './en.json';
 
@@ -33,14 +36,18 @@ describe('en.json and de.json', () => {
     expect(Object.entries(german).filter(([, value]) => /[–—]| - /.test(value)).map(([key]) => key)).toEqual([]);
   });
 
-  it('keep one gender per brand word (das Habit, der Streak) and one German name per concept', () => {
+  it('keep one gender per brand word (das Habit, der Streak) and one German name per concept, in the app and the legal texts', () => {
     const drift = [
-      /\b(der|dieser|jeder|Neuer|einen|diesen|jeden|keinen|deinen|welchen|den)\s+(\p{L}+\s+)?Habit\b(?!s|-)/u,
+      /\b(der|dieser|jeder|neuer|einen|diesen|jeden|keinen|deinen|welchen|den)\s+(\p{L}+\s+)?Habit\b(?!s|-)/iu,
       /\bHabit\b(?!s|-),\s+(den|der)\b/,
-      /\b(eine|die|deine|keine|jede|diese|Aktuelle|Längste|einer)\s+(\p{L}+\s+)?Streak\b(?!s|-)/u,
-      /Pillenbox|Zwei-Faktor|Theme\b|Alle genommen/,
+      /\b(eine|die|deine|keine|jede|diese|aktuelle|längste|einer)\s+(\p{L}+\s+)?Streak\b(?!s|-)/iu,
+      /Pillenbox|Zwei-Faktor|Habit Tracker|\bTheme\b|Alle genommen/,
     ];
-    expect(Object.entries(german).filter(([, value]) => drift.some((pattern) => pattern.test(value))).map(([key]) => key)).toEqual([]);
+    const legal = ['datenschutzerklaerung.md', 'nutzungsbedingungen.md'].map(
+      (name) => [name, readFileSync(join(legalDir, name), 'utf8')] as const,
+    );
+    const texts = [...Object.entries(german), ...legal];
+    expect(texts.filter(([, value]) => drift.some((pattern) => pattern.test(value))).map(([key]) => key)).toEqual([]);
   });
 
   it.each([

@@ -72,7 +72,7 @@ test('a signed-in user switches to German in Settings and back to English', asyn
   await page.getByRole('banner').getByRole('link', { name: 'Heute' }).click();
   await expect(page.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ich brauche einen Moment' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Deinen ersten Habit erstellen' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Dein erstes Habit erstellen' })).toBeVisible();
 
   const habit = 'Wasser trinken';
   await page.goto('/habits/new');

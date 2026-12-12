@@ -4,7 +4,7 @@
 
 ---
 
-**Stand:** 20. November 2026
+**Stand:** 12. Dezember 2026
 
 Schön, dass du Ember nutzt. Diese Bedingungen regeln, wie das zwischen dir und uns läuft. Wir haben sie kurz gehalten.
 
@@ -14,7 +14,7 @@ Ember wird von Nico Pauly Wöllnitz betrieben (Kontaktdaten im Impressum). „Wi
 
 ## 2. Was ist Ember?
 
-Ember ist ein Habit Tracker. Du nutzt ihn über den Discord-Bot, die Web-App und die Android-App. Du kannst Habits anlegen, einchecken, Statistiken ansehen, Streaks ansehen (wenn du sie eingeschaltet hast), Tagesnotizen und Stimmungen festhalten und dich erinnern lassen. Ember ist bewusst sanft: Es gibt keine Strafen und keinen Druck. Dazu kommt der Ablauf „Ich brauche einen Moment“ für schwierige Momente. Dieser Ablauf ist ein Wellness-Angebot und kein Medizinprodukt (Abschnitt 6).
+Ember ist ein Habit-Tracker. Du nutzt ihn über den Discord-Bot, die Web-App und die Android-App. Du kannst Habits anlegen, einchecken, Statistiken ansehen, Streaks ansehen (wenn du sie eingeschaltet hast), Tagesnotizen und Stimmungen festhalten und dich erinnern lassen. Ember ist bewusst sanft: Es gibt keine Strafen und keinen Druck. Dazu kommt der Ablauf „Ich brauche einen Moment“ für schwierige Momente. Dieser Ablauf ist ein Wellness-Angebot und kein Medizinprodukt (Abschnitt 6).
 
 Mit der ersten Nutzung von Ember oder mit der Anlage eines Kontos akzeptierst du diese Bedingungen. Für die Nutzung von Discord selbst gelten zusätzlich die Bedingungen von Discord.
 
@@ -23,7 +23,7 @@ Mit der ersten Nutzung von Ember oder mit der Anlage eines Kontos akzeptierst du
 - Ember ist für Menschen ab 16 Jahren. Ember kann das Alter nicht prüfen.
 - Du kannst Ember mit einem Konto nutzen (E-Mail-Adresse und Passwort oder Anmeldung mit Discord) oder ohne Konto. Ohne Konto bleiben deine Daten auf deinem Gerät.
 - Dein Passwort und deine Zugangsdaten gibst du nicht weiter. Du bist für alles verantwortlich, was über dein Konto passiert. Bei Verdacht auf Missbrauch sag uns Bescheid.
-- Die Zwei-Faktor-Anmeldung ist freiwillig. Bewahre die Wiederherstellungscodes sicher auf.
+- Die Anmeldung in zwei Schritten ist freiwillig. Bewahre die Wiederherstellungscodes sicher auf.
 - Du kannst dein Konto jederzeit löschen (Abschnitt 9).
 
 ## 4. Privates Tagebuch
