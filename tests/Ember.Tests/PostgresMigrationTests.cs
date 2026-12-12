@@ -754,10 +754,10 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         (await db.UserHelps.AsNoTracking().SingleAsync(h => h.UserId == users[1])).Items.Should().Equal(item);
-        foreach (var forms in new[] { "'sealed', '[]'", "NULL, NULL" })
+        foreach (var (encrypted, items) in new (string?, string?)[] { ("sealed", "[]"), (null, null) })
         {
-            var insert = () => db.Database.ExecuteSqlRawAsync(
-                $"INSERT INTO \"UserHelps\" (\"UserId\", \"Encrypted\", \"Items\", \"Version\", \"UpdatedAt\") VALUES ({{0}}, {forms}, 1, now())", users[2]);
+            var insert = () => db.Database.ExecuteSqlAsync(
+                $"INSERT INTO \"UserHelps\" (\"UserId\", \"Encrypted\", \"Items\", \"Version\", \"UpdatedAt\") VALUES ({users[2]}, {encrypted}, {items}::jsonb, 1, now())");
             await insert.Should().ThrowAsync<Npgsql.PostgresException>().Where(e => e.ConstraintName == EmberDbContext.UserHelpsOneFormConstraint);
         }
 
