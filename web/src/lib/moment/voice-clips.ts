@@ -61,7 +61,7 @@ export function unlockAudio(): void {
 
 /** Unlocks audio output in the next tap or key press, for voice that was already on when the page loaded. */
 export function unlockAudioOnNextInput(): void {
-  for (const type of ['pointerdown', 'keydown']) {
+  for (const type of ['pointerup', 'keydown']) {
     document.addEventListener(type, unlockAudio, { once: true, capture: true });
   }
 }
