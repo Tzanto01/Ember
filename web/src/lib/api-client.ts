@@ -1,4 +1,5 @@
 import { type DayEdit, type NoteEdit, withDayEdit } from './device-store';
+import type { HelpsBody, StoredHelps } from './helps/types';
 import { type Http, longRequestTimeoutMs } from './http';
 import { currentLanguage } from './i18n';
 import { uuidv7 } from './ids';
@@ -589,18 +590,21 @@ export class ApiClient {
     return this.http.request('DELETE', '/api/me/journal-key', { body });
   }
 
-  /** `GET /api/me/helps` (v1.17): the encrypted "What helps me" list, or null when there is none (404). */
-  async getHelps(): Promise<{ encrypted: string; version: number } | null> {
+  /** `GET /api/me/helps` (v1.46): the "What helps me" list, sealed or plaintext, or null when there is none (404). */
+  async getHelps(): Promise<StoredHelps | null> {
     try {
-      return await this.http.request<{ encrypted: string; version: number }>('GET', '/api/me/helps');
+      return await this.http.request<StoredHelps>('GET', '/api/me/helps');
     } catch (error) {
       if (asApiError(error).status === 404) return null;
       throw error;
     }
   }
 
-  /** `PUT /api/me/helps` (v1.17): `version` as last read (0 for none); 409 `conflict` on a mismatch or with the private journal off. */
-  putHelps(body: { encrypted: string; version: number }): Promise<{ version: number }> {
+  /**
+   * `PUT /api/me/helps` (v1.46): `encrypted` while Private mode is on, `items` while it is off; `version` as last read
+   * (0 for none). 409 `conflict` on a mismatch or for `encrypted` with Private mode off or turning off.
+   */
+  putHelps(body: HelpsBody): Promise<{ version: number }> {
     return this.http.request('PUT', '/api/me/helps', { body });
   }
 

@@ -209,8 +209,14 @@ export const momentCopy = {
   get saved() {
     return t('moment.reflect.saved');
   },
+  get savedPlain() {
+    return t('moment.reflect.savedPlain');
+  },
   get savesPrivate() {
     return t('moment.reflect.savesPrivate');
+  },
+  get savesPlain() {
+    return t('moment.reflect.savesPlain');
   },
   get savesAfterUnlock() {
     return t('moment.reflect.savesAfterUnlock');
@@ -219,8 +225,8 @@ export const momentCopy = {
   get newPassphraseLater() {
     return t('moment.reflect.newPassphraseLater');
   },
-  get needsPrivate() {
-    return t('moment.reflect.needsPrivate');
+  get turningOff() {
+    return t('moment.reflect.turningOff');
   },
   get openPrivacy() {
     return t('moment.reflect.openPrivacy');

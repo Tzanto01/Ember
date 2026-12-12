@@ -212,16 +212,23 @@ test('unlocked private journal: the reflection is saved encrypted and shows in T
   await expect(journal).toHaveValue(/What helped: Slow breathing/);
 });
 
-test('a plain-journal account reaches Reflect with no Save and a way to Journal & reflections', async ({
+test('a plain-journal account is told the server can read it and saves the reflection as plaintext', async ({
   page,
 }) => {
   await createUserWithHabit(page);
   await openPage(page, 'Today');
   await momentDoor(page).click();
+  const puts = watchDayNotePuts(page);
   await reachReflect(page);
-  await expectNoSave(page);
-  await expect(page.getByText(/needs Private mode/)).toBeVisible();
+  await expect(page.getByText(/Private mode is off, so Ember's server can read it/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open Journal & reflections' })).toBeVisible();
+  await page.getByLabel('What set it off').fill('Synthetic trigger: a plain day');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText("Saved to today's note.")).toBeVisible();
+  expect(puts.bodies).toHaveLength(1);
+  expect(puts.bodies[0]).toMatchObject({
+    text: expect.stringContaining('What set it off: Synthetic trigger: a plain day'),
+  });
 });
 
 test('a no-account profile reaches Reflect with no Save', async ({ page }) => {

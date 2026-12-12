@@ -3,9 +3,9 @@ import { t } from '../i18n';
 import type { JournalService } from '../journal/journal';
 import type { Me } from '../models';
 import { ApiError, asApiError } from '../problem';
-import { JournalLockedError } from '../journal/types';
+import { JournalLockedError, type JournalState } from '../journal/types';
 import { Store } from '../store';
-import { type HelpItem, maxHelps, maxHelpText } from './types';
+import { type HelpItem, type HelpsBody, maxHelps, maxHelpText } from './types';
 
 /** The API calls the list uses. */
 export type HelpsSource = Pick<ApiClient, 'getHelps' | 'putHelps'>;
@@ -26,11 +26,29 @@ export class HelpsError extends Error {
   }
 }
 
+/**
+ * The server refused a plaintext list (400): Private mode was turned on elsewhere. The change reloads `me` and, now
+ * unlocked, saves the list sealed once; otherwise it surfaces `refusal`.
+ */
+class PrivateModeOnError extends Error {
+  constructor(readonly refusal: unknown) {
+    super('Private mode is on.');
+    this.name = 'PrivateModeOnError';
+  }
+}
+
 type Op =
   | { kind: 'add'; item: HelpItem }
   | { kind: 'edit'; id: string; text: string }
   | { kind: 'remove'; id: string }
   | { kind: 'move'; id: string; delta: number };
+
+/**
+ * True when the signed-in list can be read and saved: plaintext with Private mode off, sealed with it on and unlocked.
+ * Locked or turning off, it can't.
+ */
+export const helpsAvailable = (state: JournalState, turningOff: boolean): boolean =>
+  state !== 'locked' && !turningOff;
 
 const same = (a: string, b: string) =>
   a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
@@ -71,9 +89,10 @@ function apply(list: HelpItem[], op: Op): HelpItem[] | null {
 }
 
 /**
- * The end-to-end encrypted "What helps me" list (contract companion-v1 "What helps me"), held in memory only. It loads
- * when the signed-in app shell asks (`ensureLoaded`) and is cleared when the user changes or the private journal is
- * no longer unlocked. Every change is an id-based operation saved with the version last read; on 409 it re-reads,
+ * The "What helps me" list (contract companion-v1 "What helps me", v1.46 plaintext), held in memory only: plaintext
+ * while Private mode is off, end-to-end encrypted while it is on. It loads when the signed-in app shell asks
+ * (`ensureLoaded`) and is cleared when the user changes, the journal changes form, or it is no longer available
+ * ({@link helpsAvailable}). Every change is an id-based operation saved with the version last read; on 409 it re-reads,
  * applies the same operation to the fresh list and saves once more.
  */
 export class HelpsService {
@@ -83,6 +102,7 @@ export class HelpsService {
   readonly loadFailed = new Store(false);
 
   private version = 0;
+  /** The user and journal form (`<id>:off` or `<id>:unlocked`) the list in memory belongs to. */
   private owner: string | null = null;
   private epoch = 0;
   private loading: Promise<void> | null = null;
@@ -91,24 +111,27 @@ export class HelpsService {
   constructor(
     private readonly api: HelpsSource,
     private readonly journal: HelpsJournal,
-    private readonly session: { readonly me: Store<Me | null> },
+    private readonly session: {
+      readonly me: Store<Me | null>;
+      loadMe(force?: boolean): Promise<Me | null>;
+    },
   ) {
     journal.state.subscribe(() => this.follow());
     journal.turningOff.subscribe(() => this.follow());
     session.me.subscribe(() => this.follow());
   }
 
-  /** Loads the list unless it is in memory or loading. Call only from the signed-in shell with the journal unlocked. */
+  /** Loads the list unless it is in memory or loading. Call only from the signed-in shell while {@link helpsAvailable}. */
   ensureLoaded(): Promise<void> {
     if (this.items.get() !== null) return Promise.resolve();
     return this.load();
   }
 
-  /** Reads and decrypts the list (`GET /api/me/helps`). */
+  /** Reads the list (`GET /api/me/helps`), decrypting a sealed one. */
   load(): Promise<void> {
     if (this.loading) return this.loading;
     const epoch = this.epoch;
-    this.owner = this.session.me.get()?.id ?? null;
+    this.owner = this.ownerKey();
     const loading: Promise<void> = this.read()
       .then(
         () => {
@@ -158,10 +181,16 @@ export class HelpsService {
     return this.run({ kind: 'move', id, delta });
   }
 
-  private follow(): void {
+  /** `<user id>:<journal state>` while the list is available, else null. */
+  private ownerKey(): string | null {
     const me = this.session.me.get();
-    const ready = !!me && this.journal.state.get() === 'unlocked' && !this.journal.turningOff.get();
-    if (ready && me.id === this.owner) return;
+    const state = this.journal.state.get();
+    return me && helpsAvailable(state, this.journal.turningOff.get()) ? `${me.id}:${state}` : null;
+  }
+
+  private follow(): void {
+    const owner = this.ownerKey();
+    if (owner !== null && owner === this.owner) return;
     if (this.owner === null && this.items.get() === null && !this.loading) return;
     this.epoch++;
     this.owner = null;
@@ -174,7 +203,9 @@ export class HelpsService {
   private async read(): Promise<HelpItem[]> {
     const epoch = this.epoch;
     const stored = await this.api.getHelps();
-    const items = stored ? (await this.journal.openHelps(stored.encrypted)).items : [];
+    const items = stored?.encrypted
+      ? (await this.journal.openHelps(stored.encrypted)).items
+      : (stored?.items ?? []);
     if (epoch !== this.epoch) throw new Error('The list changed hands.');
     this.version = stored?.version ?? 0;
     this.items.set(items);
@@ -183,7 +214,16 @@ export class HelpsService {
 
   private run(op: Op, done?: (list: HelpItem[]) => void): Promise<void> {
     const epoch = this.epoch;
-    const next = this.queue.then(() => this.change(op, epoch, done));
+    const next = this.queue
+      .then(() => this.change(op, epoch, done))
+      .catch(async (error: unknown) => {
+        if (!(error instanceof PrivateModeOnError)) throw error;
+        await this.session.loadMe(true).catch(() => null);
+        const state = this.journal.state.get();
+        if (state === 'locked') throw new JournalLockedError();
+        if (state !== 'unlocked') throw error.refusal;
+        return this.change(op, this.epoch, done);
+      });
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -218,8 +258,17 @@ export class HelpsService {
 
   private async write(items: HelpItem[]): Promise<HelpItem[]> {
     const epoch = this.epoch;
-    const encrypted = await this.journal.sealHelps({ v: 1, items });
-    const { version } = await this.api.putHelps({ encrypted, version: this.version });
+    const body: HelpsBody =
+      this.journal.state.get() === 'off'
+        ? { items, version: this.version }
+        : { encrypted: await this.journal.sealHelps({ v: 1, items }), version: this.version };
+    let version: number;
+    try {
+      ({ version } = await this.api.putHelps(body));
+    } catch (error) {
+      if ('items' in body && asApiError(error).status === 400) throw new PrivateModeOnError(error);
+      throw error;
+    }
     if (epoch !== this.epoch) throw new Error('The list changed hands.');
     this.version = version;
     this.items.set(items);

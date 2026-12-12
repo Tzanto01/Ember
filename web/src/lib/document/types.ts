@@ -1,3 +1,5 @@
+import type { HelpItem } from '../helps/types';
+
 /**
  * The data document, format version 3 (contract "Data document v3 v1.35"): the account export, the device backup and
  * the body of `POST /api/me/import`. Mirrors `Ember.Core.Document.DataDocument`; the server goldens
@@ -158,8 +160,10 @@ export interface JournalKeyRecord {
   recovery: { salt: string; iv: string; wrapped: string };
 }
 
+/** The "What helps me" list: sealed in `encrypted`, or plaintext in `items` (written only when set) with `encrypted` null. */
 export interface HelpsRecord {
-  encrypted: string;
+  encrypted: string | null;
+  items?: HelpItem[];
 }
 
 export interface AccountRecord {

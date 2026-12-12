@@ -105,9 +105,10 @@ function EditForm({
 }
 
 /**
- * Settings body for "What helps me" (contract companion-v1): the end-to-end encrypted list with add, inline edit,
- * remove and reorder by up and down buttons, at most 20 items. Without an account or the private journal it explains
- * that the list needs the private journal; locked, it points to the unlock.
+ * Settings body for "What helps me" (contract companion-v1, v1.46): the list with add, inline edit, remove and reorder by
+ * up and down buttons, at most 20 items; end-to-end encrypted with Private mode on, plaintext with it off (saying so,
+ * with a way to Private mode). Without an account it explains that the list needs one; locked, it points to the
+ * unlock; while Private mode turns off, it waits for that.
  */
 export function HelpsSettings() {
   const { t } = useTranslation();
@@ -218,10 +219,10 @@ export function HelpsSettings() {
       </>
     );
   }
-  if (state === 'off' || turningOff) {
+  if (turningOff) {
     return (
       <>
-        <p>{t('helps.needsPrivate')}</p>
+        <p>{t('helps.turningOff')}</p>
         <div>
           <TapLink to="/settings/journal#journal">{t('helps.openJournal')}</TapLink>
         </div>
@@ -255,7 +256,14 @@ export function HelpsSettings() {
 
   return (
     <>
-      <p className="text-muted-foreground">{t('helps.intro')}</p>
+      <p className="text-muted-foreground">
+        {t('helps.intro')} {t(state === 'off' ? 'helps.plain' : 'helps.private')}
+      </p>
+      {state === 'off' && (
+        <div>
+          <TapLink to="/settings/journal#journal">{t('helps.openJournal')}</TapLink>
+        </div>
+      )}
       {items.length === 0 ? (
         <p>{t('helps.empty')}</p>
       ) : (

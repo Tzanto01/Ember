@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '@/lib/env';
 import { renderPage } from '@/test/test-utils';
-import { auth, localMode, push } from '@/lib/services';
+import { auth, helps, localMode, push } from '@/lib/services';
 import { me, mockFetch } from '@/test/test-support';
 import { openPatches, openSettings, resetSettings, setWide, settingsPath, settle, stubSettingsMedia } from '@/test/settings-page';
 import SettingsPage from './settings';
@@ -71,6 +71,28 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     expect(sent.body).toEqual({ email: 'a@example.test' });
     sent.respond(200);
     expect(await account.findByText(/We sent a link to a@example.test/)).toBeInTheDocument();
+  });
+
+  it('Journal & reflections keeps "What helps me" in plaintext with Private mode off, says so, and saves the items', async () => {
+    const user = userEvent.setup();
+    const { fetch } = await openSettings('/settings/journal');
+    const tea = { id: 'a', text: 'tea', addedAt: '2026-11-01T08:00:00.000Z' };
+    const loading = helps.ensureLoaded();
+    (await fetch.next('GET', '/api/me/helps')).respond(200, { encrypted: null, items: [tea], version: 3 });
+    await loading;
+
+    const card = within(document.getElementById('helps')!);
+    expect(await card.findByText('tea')).toBeInTheDocument();
+    expect(card.getByText(/Private mode is off, so Ember's server can read it\./)).toBeInTheDocument();
+    expect(card.queryByText(/only you can read it/)).toBeNull();
+    expect(card.getByRole('link', { name: 'Go to Private mode' })).toHaveAttribute('href', '/settings/journal#journal');
+
+    await user.type(card.getByRole('textbox', { name: /Add something that helps/ }), 'A walk');
+    await user.click(card.getByRole('button', { name: 'Add' }));
+    const put = await fetch.next('PUT', '/api/me/helps');
+    expect(put.body).toEqual({ items: [tea, expect.objectContaining({ text: 'A walk' })], version: 3 });
+    put.respond(200, { version: 4 });
+    expect(await card.findByText('A walk')).toBeInTheDocument();
   });
 
   it("in the beta Android app, Feedback & about holds the tech report and App updates, then What's new and About", async () => {

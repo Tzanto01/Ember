@@ -105,8 +105,8 @@ describe('MomentPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-    expect(journal.appendPrivate).toHaveBeenCalledTimes(1);
-    const [date, block] = journal.appendPrivate.mock.calls[0]!;
+    expect(journal.appendReflection).toHaveBeenCalledTimes(1);
+    const [date, block] = journal.appendReflection.mock.calls[0]!;
     expect(date).toBe(deviceToday(me.timezone));
     expect(block).toMatch(
       /^Moment \d\d:\d\d · Too much \/ overloaded · Strong → Noticeable\nWhat set it off: A long day\nWhat helped: Slow breathing$/,
@@ -131,7 +131,7 @@ describe('MomentPage', () => {
   it('keeps the draft and explains when saving fails offline', async () => {
     auth.me.set({ ...me, journal: { ...me.journal, encrypted: true } });
     const { journal } = open('unlocked');
-    journal.appendPrivate.mockRejectedValueOnce(new Error('Offline.'));
+    journal.appendReflection.mockRejectedValueOnce(new Error('Offline.'));
     const user = await quickToReflect();
     const box = screen.getByRole('textbox', { name: /What set it off/ });
     await user.type(box, 'The bus');
@@ -142,21 +142,28 @@ describe('MomentPage', () => {
     expect(box).toHaveValue('The bus');
   });
 
-  it('offers no Save with the plain journal and links to Journal & reflections', async () => {
+  it('with the plain journal says the server can read it, links to Journal & reflections and saves to the day note', async () => {
     auth.me.set(me);
     const { journal } = open('off');
-    await quickToReflect();
+    const user = await quickToReflect();
     expect(
       screen.getByText(
-        'Saving a reflection needs Private mode. Nothing from this moment was saved.',
+        "Saving adds this to today's note. Private mode is off, so Ember's server can read it.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Journal & reflections' })).toHaveAttribute(
       'href',
       '/settings/journal',
     );
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
-    expect(journal.appendPrivate).not.toHaveBeenCalled();
+    await user.type(screen.getByRole('textbox', { name: /What set it off/ }), 'The bus');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText("Saved to today's note.")).toBeInTheDocument();
+    expect(screen.queryByText("Saved to today's private note.")).toBeNull();
+    expect(journal.appendReflection).toHaveBeenCalledTimes(1);
+    const [date, block] = journal.appendReflection.mock.calls[0]!;
+    expect(date).toBe(deviceToday(me.timezone));
+    expect(block).toContain('What set it off: The bus');
   });
 
   it('offers no Save when signed out', async () => {
@@ -187,8 +194,8 @@ describe('MomentPage', () => {
 
     expect(journal.unlock).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-    expect(journal.appendPrivate).toHaveBeenCalledTimes(1);
-    expect(journal.appendPrivate.mock.calls[0]![1]).toContain('What set it off: Noise');
+    expect(journal.appendReflection).toHaveBeenCalledTimes(1);
+    expect(journal.appendReflection.mock.calls[0]![1]).toContain('What set it off: Noise');
   }, 15_000);
 
   it.each([
@@ -206,7 +213,7 @@ describe('MomentPage', () => {
     expect(screen.getByText(/needs your consent to the privacy policy/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Review consent' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
-    expect(journal.appendPrivate).not.toHaveBeenCalled();
+    expect(journal.appendReflection).not.toHaveBeenCalled();
   });
 
   it('offers no Save while the private journal is turning off', async () => {
@@ -214,9 +221,10 @@ describe('MomentPage', () => {
     const { journal } = open('unlocked');
     journal.turningOff.set(true);
     await quickToReflect();
+    expect(screen.getByText(/Private mode is turning off, so this can't be saved right now/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Journal & reflections' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
-    expect(journal.appendPrivate).not.toHaveBeenCalled();
+    expect(journal.appendReflection).not.toHaveBeenCalled();
   });
 
   it('offers no Save without an account', async () => {
@@ -226,7 +234,7 @@ describe('MomentPage', () => {
     await quickToReflect();
     expect(screen.getByText('Nothing from this moment was saved.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
-    expect(journal.appendPrivate).not.toHaveBeenCalled();
+    expect(journal.appendReflection).not.toHaveBeenCalled();
   });
 
   it('makes no network call and writes no storage across a full run until Save', async () => {
@@ -258,7 +266,7 @@ describe('MomentPage', () => {
     await user.type(screen.getByRole('textbox', { name: /What set it off/ }), 'Unsent words');
 
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
-    expect(journal.appendPrivate).not.toHaveBeenCalled();
+    expect(journal.appendReflection).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(setItem).not.toHaveBeenCalled();
     if (idb) expect(idb).not.toHaveBeenCalled();
@@ -287,7 +295,7 @@ describe('MomentPage', () => {
     await user.click(screen.getByRole('radio', { name: 'Nothing really' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-    expect(journal.appendPrivate).toHaveBeenCalledWith('2026-11-02', 'Moment 00:30');
+    expect(journal.appendReflection).toHaveBeenCalledWith('2026-11-02', 'Moment 00:30');
   });
 
   it('syncs queued edits before saving and keeps the draft when they stay queued', async () => {
@@ -302,13 +310,13 @@ describe('MomentPage', () => {
       await screen.findByText("You're offline, so nothing was saved. Your words are still here."),
     ).toBeInTheDocument();
     expect(deviceSync.sync).toHaveBeenCalled();
-    expect(journal.appendPrivate).not.toHaveBeenCalled();
+    expect(journal.appendReflection).not.toHaveBeenCalled();
     expect(box).toHaveValue('Late train');
 
     vi.mocked(deviceSync.sync).mockImplementationOnce(async () => offlineQueue.pending.set(0));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-    expect(journal.appendPrivate).toHaveBeenCalledTimes(1);
+    expect(journal.appendReflection).toHaveBeenCalledTimes(1);
   });
 
   it('announces the character limit only at its thresholds', async () => {
@@ -349,7 +357,7 @@ describe('MomentPage', () => {
     await heading('Reflect, if you like');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-    expect(journal.appendPrivate.mock.calls[0]![1]).not.toContain('→');
+    expect(journal.appendReflection.mock.calls[0]![1]).not.toContain('→');
   }, 15_000);
 
   it('pauses the breathing player silently while urgent help is open', async () => {
@@ -517,7 +525,7 @@ describe('MomentPage', () => {
       await user.type(screen.getByRole('textbox', { name: /What set it off/ }), 'A long day');
       await user.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-      expect(journal.appendPrivate.mock.calls[0]![1]).toMatch(
+      expect(journal.appendReflection.mock.calls[0]![1]).toMatch(
         /^Moment \d\d:\d\d\nWhat set it off: A long day\nWhat helped: Slow breathing$/,
       );
     });
@@ -530,7 +538,7 @@ describe('MomentPage', () => {
       await user.click(screen.getByRole('button', { name: 'Another question' }));
       await user.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-      expect(journal.appendPrivate.mock.calls[0]![1]).toMatch(
+      expect(journal.appendReflection.mock.calls[0]![1]).toMatch(
         /^Moment \d\d:\d\d\nWhat helped: Slow breathing$/,
       );
     });
@@ -542,7 +550,7 @@ describe('MomentPage', () => {
       await user.type(screen.getByRole('textbox', { name: /What set it off/ }), 'A long day');
       await user.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-      expect(journal.appendPrivate.mock.calls[0]![1]).toMatch(
+      expect(journal.appendReflection.mock.calls[0]![1]).toMatch(
         /^Moment \d\d:\d\d\nWhat set it off: A long day\nWhat helped: Slow breathing\nWhat do you need right now\? An early night$/,
       );
     });
@@ -560,7 +568,7 @@ describe('MomentPage', () => {
       await user.type(answerBox(questions[0]!), 'Quiet');
       await user.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
-      const block = journal.appendPrivate.mock.calls[0]![1];
+      const block = journal.appendReflection.mock.calls[0]![1];
       expect(block).toMatch(
         /^Moment \d\d:\d\d\nWhat helped: Slow breathing\nWhat do you need right now\? Quiet\nWhat feels even a little bit okay right now\? The tea$/,
       );
@@ -607,7 +615,7 @@ describe('MomentPage', () => {
       );
       await user.click(screen.getByRole('button', { name: 'Speichern' }));
       expect(await screen.findByText('In deiner privaten Notiz von heute gespeichert.')).toBeInTheDocument();
-      expect(journal.appendPrivate.mock.calls[0]![1]).toMatch(
+      expect(journal.appendReflection.mock.calls[0]![1]).toMatch(
         /\nWas brauchst du gerade\? Ruhe$/,
       );
     });

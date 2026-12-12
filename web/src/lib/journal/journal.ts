@@ -26,7 +26,7 @@ import type { EncryptedRecord, JournalRecords } from '../document/types';
 import type { DroppedNote, ResealResult } from '../offline-queue';
 import { ApiError, asApiError } from '../problem';
 import { Store } from '../store';
-import type { HelpsList } from '../helps/types';
+import type { HelpItem, HelpsList } from '../helps/types';
 import {
   decryptHabitNote,
   decryptHelps,
@@ -79,6 +79,7 @@ export type JournalSource = Pick<
   | 'updateHabit'
   | 'sealPillSlotText'
   | 'getHelps'
+  | 'putHelps'
 >;
 
 /** The signed-in user, as `AuthService` provides it. */
@@ -145,6 +146,12 @@ function withSlotText<T extends SlotLike>(slots: readonly T[], texts: readonly P
   })) as T[];
 }
 
+const sealedHelps = async (key: CryptoKey, items: HelpItem[]): Promise<string> =>
+  JSON.stringify(await encryptHelps(key, { v: 1, items }));
+
+const openSealedHelps = async (key: CryptoKey, encrypted: string): Promise<HelpsList> =>
+  decryptHelps(key, JSON.parse(encrypted) as EncryptedBlob);
+
 /**
  * The day journal (contract "Journal for the day" and "Private journal"): plain, or end-to-end encrypted with a
  * journal key that only this client sees unwrapped. The passphrase, recovery code and raw key never leave the
@@ -210,10 +217,10 @@ export class JournalService implements JournalApi {
     return { queued };
   }
 
-  async appendPrivate(date: LocalDateString, block: string): Promise<void> {
+  async appendReflection(date: LocalDateString, block: string): Promise<void> {
     const me = this.requireMe();
-    if (!me.journal.encrypted || me.journal.turningOff) throw new Error('The private journal is off.');
-    const key = this.requireKey();
+    if (me.journal.turningOff) throw new Error('The private journal is turning off.');
+    const key = me.journal.encrypted ? this.requireKey() : null;
     if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline.');
     const addition = block.trim();
     if (!addition) throw new RangeError('Nothing to add.');
@@ -221,17 +228,18 @@ export class JournalService implements JournalApi {
     const [stored] = (await this.api.listDayNotes(date, date)).filter((n) => n.date === date);
     let current: { text: string | null; mood: MoodKey | null } = { text: null, mood: null };
     if (stored) {
-      current = isEncrypted(stored)
-        ? await decryptNote(key, date, stored.encrypted)
-        : { text: stored.text, mood: stored.mood };
+      if (!isEncrypted(stored)) current = { text: stored.text, mood: stored.mood };
+      else if (key) current = await decryptNote(key, date, stored.encrypted);
+      else throw new JournalLockedError();
     }
     const before = current.text?.trim() ?? '';
     if (before.endsWith(addition)) return;
     const text = before ? `${before}\n\n${addition}` : addition;
     if (text.length > maxText) throw new RangeError(t('journal.error.tooLong'));
-    const encrypted = await encryptNote(key, date, { text, mood: current.mood ?? null });
+    const plain = { text, mood: current.mood ?? null };
+    const body: DayNoteBody = key ? { encrypted: await encryptNote(key, date, plain) } : plain;
     if (this.key !== key || this.session.me.get()?.id !== me.id) throw new JournalLockedError();
-    await this.api.sendNoteEdit({ kind: 'note', date, body: { encrypted } });
+    await this.api.sendNoteEdit({ kind: 'note', date, body });
     this.bump();
   }
 
@@ -361,13 +369,12 @@ export class JournalService implements JournalApi {
    * `JournalLockedError` unless the private journal is on, not turning off, and unlocked.
    */
   async sealHelps(list: HelpsList): Promise<string> {
-    return JSON.stringify(await encryptHelps(this.privateKey(), list));
+    return sealedHelps(this.privateKey(), list.items);
   }
 
   /** The "What helps me" list from the API's `encrypted` string. Same conditions as {@link sealHelps}. */
   openHelps(encrypted: string): Promise<HelpsList> {
-    const key = this.privateKey();
-    return decryptHelps(key, JSON.parse(encrypted) as EncryptedBlob);
+    return openSealedHelps(this.privateKey(), encrypted);
   }
 
   /**
@@ -613,8 +620,10 @@ export class JournalService implements JournalApi {
       return false;
     });
     habitNotes.sort((a, b) => a.date.localeCompare(b.date) || compareIds(a.habitId, b.habitId));
-    const sealedHelps = me.journal.encrypted && !me.journal.turningOff ? await this.api.getHelps() : null;
-    const helps = sealedHelps ? await this.openHelps(sealedHelps.encrypted).then((list) => list.items, () => []) : [];
+    const stored = await this.api.getHelps();
+    let helps: HelpItem[] = stored?.items ?? [];
+    if (stored?.encrypted && this.key)
+      helps = await openSealedHelps(this.key, stored.encrypted).then((list) => list.items, () => []);
     const pillSlots = (await this.api.listHabits())
       .filter((habit) => holdsSlotText(habit.pillSlots))
       .map((habit) => ({
@@ -732,10 +741,11 @@ export class JournalService implements JournalApi {
     return this.reuploading;
   }
 
-  /** Decrypts every encrypted mood and entry and writes it back as plaintext (switch-off under way). */
+  /** Decrypts the "What helps me" list, every mood and entry and writes them back as plaintext (switch-off under way). */
   private async reupload(): Promise<void> {
     const key = this.requireKey();
     const userId = this.keyUser;
+    await this.convertHelps(key, 'plain');
     for (const habit of await this.api.listHabits()) {
       if (!habit.pillSlotText || this.key !== key) continue;
       const texts = await decryptPillSlots(key, habit.pillSlotText);
@@ -766,6 +776,32 @@ export class JournalService implements JournalApi {
       return this.reuploadDone(key, userId);
     });
     this.bump();
+  }
+
+  /**
+   * Stores the "What helps me" list in the form `to`: sealed when Private mode turns on, plaintext when it turns off (one
+   * `PUT` with the version read). On 409 (another device saved meanwhile) it reads again and tries once more. Sealing
+   * skips a list the server keeps refusing, so the rest still migrates; unsealing rejects, so the key isn't deleted.
+   */
+  private async convertHelps(key: CryptoKey, to: 'sealed' | 'plain'): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const stored = await this.api.getHelps();
+      if (!stored || this.key !== key) return;
+      try {
+        if (to === 'sealed' && stored.items) {
+          await this.api.putHelps({ encrypted: await sealedHelps(key, stored.items), version: stored.version });
+        } else if (to === 'plain' && stored.encrypted) {
+          const { items } = await openSealedHelps(key, stored.encrypted);
+          await this.api.putHelps({ items, version: stored.version });
+        }
+        return;
+      } catch (error) {
+        const status = asApiError(error).status;
+        if (status === 409 && attempt === 0) continue;
+        if (to === 'sealed' && (status === 400 || status === 409)) return;
+        throw error;
+      }
+    }
   }
 
   private async reuploadDone(key: CryptoKey, userId: string | null): Promise<boolean> {
@@ -811,6 +847,7 @@ export class JournalService implements JournalApi {
     )
       return;
     const userId = me.id;
+    await this.convertHelps(key, 'sealed');
     for (const habit of await this.api.listHabits()) {
       if (this.key !== key) return;
       if (habit.picture === 'pills' && !habit.pillSlotText && holdsSlotText(habit.pillSlots)) {

@@ -16,6 +16,7 @@ import { TimerNotice } from '@/components/timer-notice';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { useArrival } from '@/hooks/use-arrival';
+import { helpsAvailable } from '@/lib/helps/helps';
 import { formatDate } from '@/lib/local-date';
 import { publishHeight } from '@/lib/publish-height';
 import { auth, deviceSync, helps, journal, localMode, offlineQueue } from '@/lib/services';
@@ -79,7 +80,7 @@ const publishNoticeHeight = publishHeight('--shell-notice');
  * and "Sign out" from `lg` (narrower, it is under Settings, Account & sign-in), or "Sign in" in no-account mode, then the screen's guide; the privacy policy
  * update, ended-timer, offline-queue and dropped-edit notices above the page. No footer: the legal pages are linked from Settings. The
  * page's bottom padding grows with the toast stack (`--toast-stack`), so the end of a page stays clear of it.
- * Loads "What helps me" into memory once the account's private journal is unlocked.
+ * Loads "What helps me" into memory while the account's list is available: Private mode off, or on and unlocked.
  */
 export function AppShell() {
   const { t } = useTranslation();
@@ -99,7 +100,7 @@ export function AppShell() {
   const navItems = useNavWithFireside(nav);
 
   useEffect(() => {
-    if (local || !userId || journalState !== 'unlocked' || turningOff) return;
+    if (local || !userId || !helpsAvailable(journalState, turningOff)) return;
     void helps.ensureLoaded().catch(() => undefined);
   }, [local, userId, journalState, turningOff]);
 

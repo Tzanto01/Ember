@@ -34,7 +34,7 @@ export function fakeJournal({
       hidden: 0,
     })),
     saveHabitNote: vi.fn(async (_habitId: string, _date: string, _text: string | null) => undefined),
-    appendPrivate: vi.fn(async (_date: string, _block: string) => undefined),
+    appendReflection: vi.fn(async (_date: string, _block: string) => undefined),
     moods: vi.fn(async () => moods),
     addMood: vi.fn(async (mood: { id?: string; label: string; emoji: string | null }): Promise<OwnMood> => ({
       id: uid(99),

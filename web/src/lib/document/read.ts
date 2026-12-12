@@ -160,7 +160,14 @@ const document = record({
       recovery: record({ salt: string, iv: string, wrapped: string }),
     }),
   ),
-  helps: nullable(record({ encrypted: string })),
+  helps: nullable(
+    record(
+      { encrypted: nullable(string) },
+      {
+        items: list(record({ id: string, text: string, addedAt: string }, { practiceId: string })),
+      },
+    ),
+  ),
   account: record({
     email: nullable(string),
     discordId: nullable(string),

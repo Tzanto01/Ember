@@ -1103,7 +1103,7 @@ A build habit counts from its `startDate`: every day from it up to the user's lo
 
 ## What helps me in plaintext v1.46
 
-The "What helps me" list follows the journal's form, like day notes: plaintext while Private mode is off or turning off, sealed while it is on. A Moments reflection with Private mode off is appended to that day's plaintext day note through `PUT /api/day-notes/{date}` (the same block as `appendPrivate`, contract companion-v1); there is no API change for it. Plan: Lookout ticket 37 (persona-37 r2).
+The "What helps me" list follows the journal's form, like day notes: plaintext while Private mode is off or turning off, sealed while it is on. A Moments reflection with Private mode off is appended to that day's plaintext day note through `PUT /api/day-notes/{date}` (`appendReflection`, contract companion-v1); there is no API change for it. Plan: Lookout ticket 37 (persona-37 r2).
 
 - **Storage.** Migration `AddUserHelpsItems` makes `UserHelps.Encrypted` nullable and adds `UserHelps.Items` (`jsonb`, nullable), with a check constraint that exactly one of the two is set. Existing rows keep their ciphertext; nothing is rewritten. `Items` is the list `[{ "id", "text", "practiceId"?, "addedAt" }]` in the client's order.
 - **Item rules** (both forms; the server checks the plaintext one): at most 20 items; `id` 1 to 64 characters, unique in the list; `text` trimmed 1 to 80 characters; `practiceId` missing or 1 to 64 characters; `addedAt` a UTC timestamp; no null character anywhere. 400 `validation`, keyed `items`, `items[i].id`, `items[i].text`, `items[i].practiceId` or `items[i].addedAt`.

@@ -19,7 +19,7 @@ export interface Reflection {
 }
 
 /**
- * The contract block for `appendPrivate` in the current language: `Moment HH:MM · {tile} · {before} → {after}`, then
+ * The contract block for `appendReflection` in the current language: `Moment HH:MM · {tile} · {before} → {after}`, then
  * `What set it off: …`, `What helped: …` and one `{question} …` line per answer. Empty segments and lines are left out;
  * without `after` there is no arrow.
  */

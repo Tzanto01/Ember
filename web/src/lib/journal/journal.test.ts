@@ -9,6 +9,7 @@ import { Http } from '../http';
 import type { EncryptedBlob, Habit, JournalKey, Me, StoredDayNote, StoredHabitNote, StoredMood } from '../models';
 import type { SecureStore } from '../native/token-store';
 import type { JournalRecords } from '../document/types';
+import type { HelpItem, StoredHelps } from '../helps/types';
 import { OfflineQueue } from '../offline-queue';
 import {
   type FakeCall,
@@ -67,7 +68,9 @@ class FakeServer {
   moods = new Map<string, StoredMood>();
   key: JournalKey | null = null;
   turningOff = false;
-  helps: { encrypted: string; version: number } | null = null;
+  helps: StoredHelps | null = null;
+  /** How many helps writes answer 409 before one may succeed. */
+  helpsConflicts = 0;
   dayEdits = 0;
   private nextMood = 100;
   private timer: ReturnType<typeof setInterval>;
@@ -90,7 +93,20 @@ class FakeServer {
     if (!this.key) return 0;
     const all = [...this.notes.values(), ...this.moods.values(), ...this.habitNotes.values()];
     const pills = this.habits.filter((h) => (encrypted ? !!h.pillSlotText : !h.pillSlotText && holdsText(h.pillSlots)));
-    return all.filter((v) => 'encrypted' in v === encrypted).length + pills.length;
+    const helps = this.helps && !!this.helps.encrypted === encrypted ? 1 : 0;
+    return all.filter((v) => 'encrypted' in v === encrypted).length + pills.length + helps;
+  }
+
+  /** `PUT /api/me/helps` with the v1.46 form rules. */
+  private putHelps(call: FakeCall, body: { encrypted?: string; items?: HelpItem[]; version: number }): void {
+    const keyOn = !!this.key && !this.turningOff;
+    if (body.encrypted && !keyOn) return call.respond(409, { type: 'conflict' });
+    if (body.items && keyOn) return call.respond(400, { type: 'validation' });
+    if (this.helpsConflicts-- > 0 || body.version !== (this.helps?.version ?? 0))
+      return call.respond(409, { type: 'conflict' });
+    const version = body.version + 1;
+    this.helps = { encrypted: body.encrypted ?? null, items: body.items ?? null, version };
+    call.respond(200, { version });
   }
 
   /** `POST .../pill-slot-text` and `PATCH /api/habits/{id}` with the server's pill slot text rules (contract "Private mode v1.43"). */
@@ -247,6 +263,8 @@ class FakeServer {
     if (route === 'GET /api/me/helps') {
       return this.helps ? call.respond(200, this.helps) : call.respond(404);
     }
+    if (route === 'PUT /api/me/helps')
+      return this.putHelps(call, call.body as { encrypted?: string; items?: HelpItem[]; version: number });
     if (route === 'GET /api/me/journal-key') {
       if (!this.key) return call.respond(404);
       return call.respond(200, this.turningOff ? { ...this.key, turningOff: true } : this.key);
@@ -278,7 +296,12 @@ class FakeServer {
         for (const [date, n] of this.notes) if (encrypted(n)) this.notes.delete(date);
         for (const [key, n] of this.habitNotes) if (encrypted(n)) this.habitNotes.delete(key);
         for (const [id, m] of this.moods) if (encrypted(m)) this.moods.delete(id);
-      } else if (sealedHabits || [...this.notes.values(), ...this.moods.values(), ...this.habitNotes.values()].some(encrypted)) {
+        if (this.helps?.encrypted) this.helps = null;
+      } else if (
+        sealedHabits ||
+        !!this.helps?.encrypted ||
+        [...this.notes.values(), ...this.moods.values(), ...this.habitNotes.values()].some(encrypted)
+      ) {
         return call.respond(409, { type: 'conflict' });
       }
       this.key = null;
@@ -756,7 +779,7 @@ describe('JournalService', () => {
       { id: 'a', text: 'Cold water', addedAt: '2026-11-01T10:00:00.000Z' },
       { id: 'b', text: 'Slow breathing', practiceId: 'paced-breathing', addedAt: '2026-11-01T10:01:00.000Z' },
     ];
-    server.helps = { encrypted: await journal.sealHelps({ v: 1, items }), version: 1 };
+    server.helps = { encrypted: await journal.sealHelps({ v: 1, items }), items: null, version: 1 };
 
     const file = JSON.parse(await (await journal.exportDecrypted()).blob.text());
     expect(file.helps).toEqual(items);
@@ -764,11 +787,81 @@ describe('JournalService', () => {
     expect(server.helps.encrypted).not.toContain('Cold water');
   });
 
-  it('exports no list, and asks for none, with the plain journal', async () => {
+  it('exports the plaintext list with the plain journal, and an empty one when there is none', async () => {
     const { journal } = await device();
-    const file = JSON.parse(await (await journal.exportDecrypted()).blob.text());
-    expect(file.helps).toEqual([]);
-    expect(mock.all.some((c) => c.url === '/api/me/helps')).toBe(false);
+    expect(JSON.parse(await (await journal.exportDecrypted()).blob.text()).helps).toEqual([]);
+
+    const items = [{ id: 'a', text: 'Cold water', addedAt: '2026-11-01T10:00:00.000Z' }];
+    server.helps = { encrypted: null, items, version: 1 };
+    expect(JSON.parse(await (await journal.exportDecrypted()).blob.text()).helps).toEqual(items);
+  });
+
+  describe('the "What helps me" list across Private mode', () => {
+    const items = [
+      { id: 'a', text: 'Cold water', addedAt: '2026-11-01T10:00:00.000Z' },
+      { id: 'b', text: 'Slow breathing', practiceId: 'paced-breathing', addedAt: '2026-11-01T10:01:00.000Z' },
+    ];
+    const helpsPuts = () => mock.all.filter((c) => c.method === 'PUT' && c.url === '/api/me/helps');
+
+    it('seals a plaintext list when Private mode turns on, with the version it read', async () => {
+      server.helps = { encrypted: null, items, version: 4 };
+      const { journal } = await device();
+
+      await journal.enable(passphrase, false, loginPassword);
+
+      expect(helpsPuts().map((c) => c.body)).toEqual([{ encrypted: expect.any(String), version: 4 }]);
+      expect(server.helps).toMatchObject({ items: null, version: 5 });
+      expect(server.helps!.encrypted).not.toContain('Cold water');
+      expect((await journal.openHelps(server.helps!.encrypted!)).items).toEqual(items);
+    });
+
+    it('seals it again after a 409 once, and lets the rest migrate when it keeps conflicting', async () => {
+      server.helps = { encrypted: null, items, version: 1 };
+      server.helpsConflicts = 1;
+      const first = await device();
+      await first.journal.enable(passphrase, false, loginPassword);
+      expect(helpsPuts()).toHaveLength(2);
+      expect(server.helps).toMatchObject({ items: null, version: 2 });
+
+      await first.journal.disable(loginPassword);
+      server.notes.set('2026-10-30', { date: '2026-10-30', text: 'Kept plain.', mood: null });
+      server.helpsConflicts = 2;
+      mock.all.length = 0;
+      await first.journal.enable(passphrase, false, loginPassword);
+      expect(helpsPuts()).toHaveLength(2);
+      expect(server.helps?.items).toEqual(items);
+      expect(server.notes.get('2026-10-30')).toHaveProperty('encrypted');
+    });
+
+    it('turning off sends the sealed list back as plaintext items before deleting the key', async () => {
+      const { journal } = await device();
+      await journal.enable(passphrase, false, loginPassword);
+      server.helps = { encrypted: await journal.sealHelps({ v: 1, items }), items: null, version: 2 };
+      mock.all.length = 0;
+
+      await journal.disable(loginPassword);
+
+      const put = mock.all.findIndex((c) => c.method === 'PUT' && c.url === '/api/me/helps');
+      const del = mock.all.findIndex((c) => c.method === 'DELETE' && c.url === '/api/me/journal-key');
+      expect(mock.all[put]!.body).toEqual({ items, version: 2 });
+      expect(put).toBeLessThan(del);
+      expect(server.helps).toEqual({ encrypted: null, items, version: 3 });
+      expect(server.key).toBeNull();
+    });
+
+    it('sends no plaintext list just because a device sees the journal turning off', async () => {
+      const first = await device();
+      await first.journal.enable(passphrase, false, loginPassword);
+      server.helps = { encrypted: await first.journal.sealHelps({ v: 1, items }), items: null, version: 2 };
+      server.turningOff = true;
+
+      const { journal } = await device();
+      await journal.unlock({ passphrase }, false);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(helpsPuts()).toHaveLength(0);
+      expect(server.helps?.encrypted).toBeTruthy();
+    });
   });
 
   it('reports from memory whether the keyring stored the key on this device', async () => {
@@ -1158,7 +1251,7 @@ describe('JournalService', () => {
     });
   });
 
-  describe('appendPrivate', () => {
+  describe('appendReflection', () => {
     const day = '2026-11-02';
     const block = 'Moment note: breathing in the hallway.';
     const dayPuts = () =>
@@ -1172,14 +1265,33 @@ describe('JournalService', () => {
       );
     };
 
-    it('throws without any request while the private journal is off', async () => {
+    it('appends to the plaintext note while Private mode is off, keeping the mood, in one PUT', async () => {
+      server.notes.set(day, { date: day, text: 'Rough start.', mood: 'meh' });
       const { journal } = await device();
-      const before = mock.all.length;
+      mock.all.length = 0;
 
-      await expect(journal.appendPrivate(day, block)).rejects.toThrow();
+      await journal.appendReflection(day, block);
 
-      expect(mock.all.length).toBe(before);
-      expect(server.notes.size).toBe(0);
+      const puts = dayPuts();
+      expect(puts).toHaveLength(1);
+      expect(puts[0].body).toEqual({ text: `Rough start.\n\n${block}`, mood: 'meh' });
+      expect(server.notes.get(day)).toEqual({ date: day, text: `Rough start.\n\n${block}`, mood: 'meh' });
+
+      await journal.appendReflection(day, block);
+      expect(dayPuts()).toHaveLength(1);
+    });
+
+    it('with Private mode off still throws without a PUT while offline, and never queues', async () => {
+      const { journal, queue } = await device();
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      try {
+        await expect(journal.appendReflection(day, block)).rejects.toThrow();
+      } finally {
+        online.mockRestore();
+      }
+      expect(dayPuts()).toHaveLength(0);
+      expect(queue.pending.get()).toBe(0);
+      expect(await new DeviceStore().edits(baseMe.id)).toEqual([]);
     });
 
     it('throws without a PUT while locked', async () => {
@@ -1187,7 +1299,7 @@ describe('JournalService', () => {
       await first.journal.enable(passphrase, false, loginPassword);
       const { journal } = await device();
 
-      await expect(journal.appendPrivate(day, block)).rejects.toBeInstanceOf(JournalLockedError);
+      await expect(journal.appendReflection(day, block)).rejects.toBeInstanceOf(JournalLockedError);
 
       expect(dayPuts()).toHaveLength(0);
     });
@@ -1199,7 +1311,7 @@ describe('JournalService', () => {
       await auth.loadMe(true);
       expect(journal.turningOff.get()).toBe(true);
 
-      await expect(journal.appendPrivate(day, block)).rejects.toThrow();
+      await expect(journal.appendReflection(day, block)).rejects.toThrow();
 
       expect(dayPuts()).toHaveLength(0);
       expect(server.notes.size).toBe(0);
@@ -1210,7 +1322,7 @@ describe('JournalService', () => {
       await journal.enable(passphrase, false, loginPassword);
       const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
       try {
-        await expect(journal.appendPrivate(day, block)).rejects.toThrow();
+        await expect(journal.appendReflection(day, block)).rejects.toThrow();
       } finally {
         online.mockRestore();
       }
@@ -1224,7 +1336,7 @@ describe('JournalService', () => {
       await journal.save(day, { text: 'a'.repeat(1990), mood: null });
       const before = dayPuts().length;
 
-      await expect(journal.appendPrivate(day, 'b'.repeat(9))).rejects.toBeInstanceOf(RangeError);
+      await expect(journal.appendReflection(day, 'b'.repeat(9))).rejects.toBeInstanceOf(RangeError);
 
       expect(dayPuts()).toHaveLength(before);
       expect((await sealed(day)).text).toBe('a'.repeat(1990));
@@ -1233,10 +1345,10 @@ describe('JournalService', () => {
     it('adds nothing when the entry already ends with the block (a retry after a save that landed)', async () => {
       const { journal } = await device();
       await journal.enable(passphrase, false, loginPassword);
-      await journal.appendPrivate(day, block);
+      await journal.appendReflection(day, block);
       const before = dayPuts().length;
 
-      await journal.appendPrivate(day, block);
+      await journal.appendReflection(day, block);
 
       expect(dayPuts()).toHaveLength(before);
       expect((await sealed(day)).text).toBe(block);
@@ -1248,7 +1360,7 @@ describe('JournalService', () => {
       await journal.save(day, { text: 'Rough start.', mood: 'meh' });
       mock.all.length = 0;
 
-      await journal.appendPrivate(day, block);
+      await journal.appendReflection(day, block);
 
       const puts = dayPuts();
       expect(puts).toHaveLength(1);
@@ -1268,7 +1380,7 @@ describe('JournalService', () => {
       await journal.enable(passphrase, false, loginPassword);
       mock.all.length = 0;
 
-      await journal.appendPrivate(day, block);
+      await journal.appendReflection(day, block);
 
       const puts = dayPuts();
       expect(puts).toHaveLength(1);
@@ -1281,7 +1393,7 @@ describe('JournalService', () => {
       const { journal, queue } = await device();
       await journal.enable(passphrase, false, loginPassword);
       server.stop();
-      const settled = journal.appendPrivate(day, block).then(
+      const settled = journal.appendReflection(day, block).then(
         () => null,
         (error: unknown) => error,
       );

@@ -4,11 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { useJournal } from '@/components/journal/journal-context';
 import { Button } from '@/components/ui/button';
 import { env } from '@/lib/env';
+import { helpsAvailable } from '@/lib/helps/helps';
 import { capacitorWidget } from '@/lib/native/widget';
 import { helps } from '@/lib/services';
 import { useStore } from '@/lib/store';
 
-/** The built-in suggestions, shown when the private journal is off or locked or "What helps me" is empty. */
+/**
+ * The built-in suggestions, shown without an account, while Private mode is locked or turning off, or when "What helps
+ * me" is empty.
+ */
 export const tryInsteadIdeas = ['reachOut', 'stepOutside', 'meetFriend', 'read', 'phoneAway'] as const;
 
 /** True once the Android app says it can open the phone's own screen-time overview; false on the web and on older builds. */
@@ -37,8 +41,8 @@ function openScreenTime(): void {
 }
 
 /**
- * A few gentle things to do instead: the user's own "What helps me" items while the private journal is unlocked,
- * otherwise a fixed built-in list. In the Android app it can also open the phone's screen-time overview.
+ * A few gentle things to do instead: the user's own "What helps me" items while the list is available (Private mode off,
+ * or on and unlocked), otherwise a fixed built-in list. In the Android app it can also open the phone's screen-time overview.
  */
 export function TryInstead({ heading = true }: { heading?: boolean }) {
   const { t } = useTranslation();
@@ -48,7 +52,7 @@ export function TryInstead({ heading = true }: { heading?: boolean }) {
   const turningOff = useStore(journal.turningOff);
   const items = useStore(helps.items);
   const screenTime = useScreenTime();
-  const own = state === 'unlocked' && !turningOff && items?.length ? items.map((item) => item.text) : null;
+  const own = helpsAvailable(state, turningOff) && items?.length ? items.map((item) => item.text) : null;
   const ideas = own ?? tryInsteadIdeas.map((id) => t(`letgo.tryInstead.${id}`));
 
   return (

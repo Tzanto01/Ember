@@ -4780,8 +4780,16 @@ export interface components {
         HabitPicture: "bottle" | "pills" | "kindling" | "shelf" | "trail" | null;
         HabitStatsDto: components["schemas"]["StatsDto"] | components["schemas"]["LetGoStatsDto"];
         HabitTodayDto: components["schemas"]["DayDto"] | components["schemas"]["LetGoDayDto"];
+        HelpItem: {
+            id: string;
+            text: string;
+            practiceId: null | string;
+            /** Format: date-time */
+            addedAt: string;
+        };
         HelpsRequest: {
             encrypted: null | string;
+            items: null | components["schemas"]["HelpItem"][];
             /** Format: int32 */
             version: null | number;
         };

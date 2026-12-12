@@ -146,8 +146,9 @@ function MomentItem({
 }
 
 /**
- * `/moments`: the moment reflections saved in the private journal over the last 12 months, newest first and grouped by
- * month, read from the day notes and decrypted on this device. Each can go to "What helps me". Nothing new is stored.
+ * `/moments`: the moment reflections saved in the day notes over the last 12 months, newest first and grouped by month,
+ * decrypted on this device while Private mode is on (locked, it offers the unlock). Each can go to "What helps me".
+ * Nothing new is stored.
  */
 export default function MomentsPage() {
   const { t } = useTranslation();
@@ -165,7 +166,7 @@ export default function MomentsPage() {
   const [added, setAdded] = useState<string | null>(null);
   const [upgradeFailed, setUpgradeFailed] = useState(false);
   const today = me?.localToday;
-  const ready = !local && !!today && state === 'unlocked' && !turningOff;
+  const ready = !local && !!today && state !== 'locked' && !turningOff;
 
   const query = useQuery({
     queryKey: [...journalKey, 'moments', today, changed],
@@ -224,10 +225,10 @@ export default function MomentsPage() {
         {upgradeFailed && <p>{t('local.upgrade.failed')}</p>}
       </Notice>
     );
-  } else if (state === 'off' || turningOff) {
+  } else if (turningOff) {
     body = (
       <Notice>
-        <p>{t('moments.needsPrivate')}</p>
+        <p>{t('moments.turningOff')}</p>
         <TapLink to="/settings/journal#journal">{t('moment.reflect.openPrivacy')}</TapLink>
       </Notice>
     );

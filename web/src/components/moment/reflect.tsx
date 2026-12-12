@@ -35,7 +35,7 @@ export type ReflectExit = 'done' | keyof typeof linkTargets;
 const plainPrimaryClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-type SaveCase = 'checking' | 'unlocked' | 'locked' | 'plain' | 'consent' | 'none';
+type SaveCase = 'checking' | 'unlocked' | 'locked' | 'plain' | 'turningOff' | 'consent' | 'none';
 
 function useSaveCase(): SaveCase {
   const me = useStore(auth.me);
@@ -66,9 +66,14 @@ function useSaveCase(): SaveCase {
   if (!me || mode !== 'account') return 'none';
   if (!me.consent.given || me.consent.policyVersion !== me.consent.currentPolicyVersion)
     return 'consent';
-  if (state === 'off' || turningOff) return 'plain';
+  if (turningOff) return 'turningOff';
+  if (state === 'off') return 'plain';
   return state;
 }
+
+/** The cases that save: the day note in the private journal, or the plain one while Private mode is off. */
+const saves = (saveCase: SaveCase): saveCase is 'unlocked' | 'plain' =>
+  saveCase === 'unlocked' || saveCase === 'plain';
 
 function problemText(error: unknown): string {
   if ((error instanceof Error && error.message === 'Offline.') || !navigator.onLine)
@@ -79,9 +84,10 @@ function problemText(error: unknown): string {
 
 /**
  * Optional reflection at the end of a moment. Whether it can be saved is decided before any field shows: from memory,
- * or on a cold start with `me` not loaded yet by loading it once (which restores a remembered journal key). Only an
- * unlocked private journal saves, through `appendPrivate`. The draft survives every error; `onDraft` reports whether
- * there is unsaved text. While there is, "Done for now" and the notice links first ask inline below the control used
+ * or on a cold start with `me` not loaded yet by loading it once (which restores a remembered journal key). It saves to
+ * the day note through `appendReflection`: encrypted with the private journal unlocked, plaintext with Private mode off
+ * (saying so first); locked it offers the unlock, turning off it doesn't save. The draft survives every error; `onDraft`
+ * reports whether there is unsaved text. While there is, "Done for now" and the notice links first ask inline below the control used
  * (`asking`, opened and closed through `onAsk`).
  */
 export function Reflect({
@@ -121,7 +127,8 @@ export function Reflect({
   const [newPassphrase, setNewPassphrase] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [savedIn, setSavedIn] = useState<'unlocked' | 'plain' | null>(null);
+  const saved = savedIn !== null;
   const [unlocked, setUnlocked] = useState(false);
   const savedRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLTextAreaElement>(null);
@@ -147,13 +154,14 @@ export function Reflect({
   async function save(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const me = auth.me.get();
-    if (busy || saveCase !== 'unlocked' || !me) return;
+    if (busy || !saves(saveCase) || !me) return;
+    const savingIn = saveCase;
     setBusy(true);
     setProblem(null);
     try {
       if (offlineQueue.pending.get() > 0) await deviceSync.sync();
       if (offlineQueue.pending.get() > 0) throw new Error('Offline.');
-      await journal.appendPrivate(
+      await journal.appendReflection(
         deviceToday(me.timezone) ?? me.localToday,
         reflectionBlock({
           time: momentTime(startedAt, me.timezone),
@@ -168,7 +176,7 @@ export function Reflect({
           })),
         }),
       );
-      setSaved(true);
+      setSavedIn(savingIn);
     } catch (error) {
       setProblem(problemText(error));
     } finally {
@@ -209,7 +217,7 @@ export function Reflect({
         <Button
           ref={doneRef}
           type="button"
-          variant={saveCase === 'unlocked' && !saved ? 'ghost' : 'default'}
+          variant={saves(saveCase) && !saved ? 'ghost' : 'default'}
           onClick={() => (draft ? onAsk('done') : onLeave())}
         >
           {momentCopy.done}
@@ -233,7 +241,7 @@ export function Reflect({
             className="flex items-start gap-3 rounded-md border border-transparent bg-success px-4 py-3 text-success-foreground focus:outline-none"
           >
             <Check aria-hidden className="mt-[3px] size-[18px] shrink-0" />
-            <p>{momentCopy.saved}</p>
+            <p>{savedIn === 'plain' ? momentCopy.savedPlain : momentCopy.saved}</p>
           </div>
           <div>
             <TapLink to="/moments">{momentCopy.yourMoments}</TapLink>
@@ -273,7 +281,13 @@ export function Reflect({
           )}
           {saveCase === 'plain' && (
             <Notice>
-              <p>{momentCopy.needsPrivate}</p>
+              <p>{momentCopy.savesPlain}</p>
+              {exitLink('journal', momentCopy.openPrivacy)}
+            </Notice>
+          )}
+          {saveCase === 'turningOff' && (
+            <Notice>
+              <p>{momentCopy.turningOff}</p>
               {exitLink('journal', momentCopy.openPrivacy)}
             </Notice>
           )}
@@ -360,7 +374,7 @@ export function Reflect({
                 <p>{problem}</p>
               </Notice>
             )}
-            {saveCase === 'unlocked' && (
+            {saves(saveCase) && (
               <div>
                 <BusyButton type="submit" busy={busy} busyLabel={momentCopy.saving}>
                   {momentCopy.save}

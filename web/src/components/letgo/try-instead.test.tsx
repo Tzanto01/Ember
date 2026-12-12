@@ -84,15 +84,18 @@ describe('TryInstead', () => {
     expect(ideas()).toEqual(builtIn);
   });
 
-  it("shows the user's own What helps me items while the journal is unlocked", () => {
-    helps.items.set(own);
-    renderTry('unlocked');
-    expect(ideas()).toEqual(['Cold water on my wrists', 'Text Sam']);
-  });
+  it.each(['unlocked', 'off'] as const)(
+    "shows the user's own What helps me items while the journal is %s",
+    (state) => {
+      helps.items.set(own);
+      renderTry(state);
+      expect(ideas()).toEqual(['Cold water on my wrists', 'Text Sam']);
+    },
+  );
 
-  it.each(['locked', 'off'] as const)('shows the built-in list while the journal is %s', (state) => {
+  it('shows the built-in list while the journal is locked', () => {
     helps.items.set(own);
-    renderTry(state);
+    renderTry('locked');
     expect(ideas()).toEqual(builtIn);
   });
 

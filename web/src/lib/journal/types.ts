@@ -48,11 +48,11 @@ export interface JournalApi {
   save(date: LocalDateString, entry: { text: string | null; mood: DayNote['mood'] }): Promise<{ queued: boolean }>;
 
   /**
-   * Appends `block` after a blank line to that day's entry, encrypted (contract companion-v1 `appendPrivate`). Throws
-   * unless the private journal is on, not turning off and unlocked; throws while offline and when the result would
-   * pass 2000 characters. Never sends plaintext and never queues.
+   * Appends `block` after a blank line to that day's entry (contract companion-v1 `appendReflection`):
+   * encrypted while the private journal is on, plaintext while it is off. Throws while it is turning off or locked,
+   * while offline, and when the result would pass 2000 characters. Never sends plaintext while it is on and never queues.
    */
-  appendPrivate(date: LocalDateString, block: string): Promise<void>;
+  appendReflection(date: LocalDateString, block: string): Promise<void>;
 
   /** Readable habit notes in the range (one habit with `habitId`); `hidden` counts encrypted ones this device can't read. */
   habitNotes(from?: LocalDateString, to?: LocalDateString, habitId?: string): Promise<{ notes: HabitNote[]; hidden: number }>;
@@ -89,14 +89,17 @@ export interface JournalApi {
   hasPassphrase(): Promise<boolean>;
   /** Drops the passphrase wrap, so only the recovery code unlocks. Same conditions as `setPassphrase`. */
   removePassphrase(password?: string): Promise<void>;
-  /** Encrypts plaintext entries, moods and pill slot text left over while `me.journal.plaintextLeft > 0`. */
+  /**
+   * Encrypts plaintext entries, moods, pill slot text and the "What helps me" list left over while
+   * `me.journal.plaintextLeft > 0`.
+   */
   finishMigration(): Promise<void>;
   /**
    * Back to a plain journal: `turn-off` (unless already turning off), decrypts and re-uploads everything, then deletes
    * the key. Also finishes an interrupted switch-off. Needs the key unlocked.
    */
   disable(password?: string): Promise<void>;
-  /** "Lost both": deletes every encrypted entry and mood with the key. */
+  /** "Lost both": deletes every encrypted entry, mood and a sealed "What helps me" list with the key. */
   discard(password?: string): Promise<void>;
   /** The readable journal as a file, built on the client. */
   exportDecrypted(): Promise<ExportFile>;

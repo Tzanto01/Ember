@@ -17,3 +17,16 @@ export interface HelpsList {
   v: 1;
   items: HelpItem[];
 }
+
+/**
+ * The stored list (`GET /api/me/helps`, contract v1.46): exactly one of `encrypted` (sealed while Private mode is on) and
+ * `items` (plaintext while it is off) is set.
+ */
+export interface StoredHelps {
+  encrypted: string | null;
+  items: HelpItem[] | null;
+  version: number;
+}
+
+/** A `PUT /api/me/helps` body: the list in the journal's current form and the version last read (0 for none). */
+export type HelpsBody = ({ encrypted: string } | { items: HelpItem[] }) & { version: number };
