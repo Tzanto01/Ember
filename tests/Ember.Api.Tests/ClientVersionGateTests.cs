@@ -120,6 +120,9 @@ public class AppVersionTests
     [InlineData("0.10.0-1", "0.10.0-alpha")]
     [InlineData("0.10.0-alpha", "0.10.0-beta")]
     [InlineData("0.9.9", "0.10.0")]
+    [InlineData("0.10.0", "0.11.0-beta.1")]
+    [InlineData("0.10.0-beta.6.1", "0.11.0-beta.1")]
+    [InlineData("0.10.0-beta.6", "0.10.0-beta.6.1")]
     [InlineData("1.9", "1.10")]
     [InlineData("1.4.2", "1.4.2.1")]
     public void Orders_versions_like_semver(string lower, string higher)
