@@ -8,11 +8,11 @@ import { EmptyState } from '@/components/empty-state';
 import {
   DeleteSection,
   DetailsSection,
-  DriftingSpark,
   HabitRemindersSection,
   PauseSection,
 } from '@/components/habits/habit-edit-sections';
 import { BackLink } from '@/components/back-link';
+import { StraySpark } from '@/components/stray-spark';
 import { useJournal } from '@/components/journal/journal-context';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -85,7 +85,7 @@ export default function HabitEditPage() {
   if (!valid || error?.status === 404) {
     content = (
       <EmptyState
-        illustration={<DriftingSpark />}
+        illustration={<StraySpark />}
         title={t('habitEdit.notFound')}
         action={
           <Button asChild>

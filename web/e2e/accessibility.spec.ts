@@ -235,7 +235,10 @@ for (const { code, locale, strings } of languages) {
             await expect(page.locator('#day-panel')).toHaveCSS('opacity', '1');
             await page.evaluate(() => window.scrollTo(0, 0));
             await scan(page, '/history (day panel)', found);
-            await visitPage(page, '/history/year', /./, found);
+            await page.locator('[data-guide="month-picker"]').click();
+            await expect(page.getByRole('dialog', { name: tr('monthPicker.title') })).toBeVisible();
+            await scan(page, '/history (month picker)', found);
+            await page.keyboard.press('Escape');
             await visitPage(page, '/history/export', tr('pdfExport.title'), found);
             await page.getByRole('button', { name: tr('pdfExport.preview') }).click();
             await expect(page.getByRole('article')).toBeVisible();
@@ -309,7 +312,7 @@ for (const { code, locale, strings } of languages) {
   }
 }
 
-test('History month and Year cells are named with date and state, and the year grid moves by arrow keys', async ({
+test('History day cells are named with date and state, and the month picker cards move by arrow keys', async ({
   page,
 }) => {
   await createWebUser(page);
@@ -325,17 +328,21 @@ test('History month and Year cells are named with date and state, and the year g
   await page.goto('/history');
   await expect(page.locator(`#day-${today}`)).toHaveAccessibleName(new RegExp(`^${date}, today, `));
   await expect(page.getByRole('table')).toHaveAccessibleName(/\d{4}$/);
+  await expect(page.locator('[data-guide="month-picker"]')).toHaveAccessibleName(/, pick a month$/);
 
-  await page.goto('/history/year');
-  const cell = page.locator(`[data-date="${today}"]`);
-  await expect(cell).toHaveAccessibleName(new RegExp(`^${date}, \\d{4}: `));
-  await cell.focus();
-  await page.keyboard.press('ArrowUp');
-  await expect(
-    page.locator(
-      `[data-date="${new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)}"]`,
-    ),
-  ).toBeFocused();
+  await page.locator('[data-guide="month-picker"]').click();
+  const dialog = page.getByRole('dialog');
+  const cards = dialog.getByRole('group').getByRole('button');
+  await expect(cards).toHaveCount(12);
+  const shown = new Date(`${today}T00:00:00Z`).getUTCMonth();
+  await expect(cards.nth(shown)).toBeFocused();
+  await expect(cards.nth(shown)).toHaveAccessibleName(/^\w+ \d{4}, /);
+  await page.keyboard.press('Home');
+  await expect(cards.first()).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(cards.nth(1)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-guide="month-picker"]')).toBeFocused();
 });
 
 for (const scheme of schemes) {

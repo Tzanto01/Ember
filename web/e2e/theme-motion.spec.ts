@@ -449,7 +449,7 @@ test.describe('idle motion', () => {
     const blocks = await arrivalEndTimes(page);
     const endTimes = blocks.flat();
     record('tab switch arrival end times', endTimes.map((t) => `${t}ms`).join(', '));
-    expect(blocks.length, 'the page arrives in several blocks').toBeGreaterThanOrEqual(4);
+    expect(blocks.length, 'the page arrives in several blocks').toBeGreaterThanOrEqual(3);
     for (const timings of blocks)
       expect(timings.length, 'every block animates in').toBeGreaterThan(0);
     expect(Math.max(...endTimes), 'the last arriving block has landed').toBeLessThanOrEqual(450);

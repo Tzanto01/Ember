@@ -5,63 +5,67 @@ import { cn } from '@/lib/utils';
 import { pillSlotText } from './pill-slot-text';
 import { type PictureProps, ProgressText } from './shared';
 
-/** One compartment of the box: lid closed over a pill while open, lid flipped back with a check once taken. */
+const wellFill = 'color-mix(in oklch, var(--foreground) 14%, var(--card))';
+const capsuleTail = 'color-mix(in oklch, var(--primary) 30%, var(--card))';
+
+/**
+ * One compartment of the box: a filled well with a coloured capsule while open and the lid standing up behind it; once
+ * taken the capsule is gone, a check sits in the well and the lid has tilted back behind it.
+ */
 function Compartment({ taken }: { taken: boolean }) {
   return (
     <svg
-      viewBox="0 0 40 30"
+      viewBox="0 0 40 34"
       aria-hidden="true"
-      className="h-[30px] w-[40px] shrink-0 overflow-visible"
+      className="h-[34px] w-[40px] shrink-0 overflow-visible"
       fill="none"
-      strokeWidth="2.5"
       strokeLinejoin="round"
     >
+      <path
+        d="M7 14L10 2H30L33 14Z"
+        strokeWidth="2"
+        stroke={taken ? 'var(--done)' : 'var(--input)'}
+        className="pill-lid picture-move"
+        style={{ fill: 'var(--muted)', transform: taken ? 'scaleY(0.3)' : 'scaleY(1)' }}
+      />
       <rect
         x="4"
-        y="12"
+        y="14"
         width="32"
-        height="16"
+        height="18"
         rx="5"
+        strokeWidth="2.5"
         stroke={taken ? 'var(--done)' : 'var(--input)'}
+        style={{ fill: wellFill }}
       />
-      <rect
-        x="14"
-        y="17"
-        width="12"
-        height="7"
-        rx="3.5"
-        stroke="var(--muted-foreground)"
-        strokeWidth="2"
-        className="picture-move"
-        opacity={taken ? 0 : 1}
-      />
+      <g
+        className="pill-capsule picture-move"
+        style={{
+          opacity: taken ? 0 : 1,
+          transform: taken ? 'translateY(3px) scale(0.5)' : 'rotate(-16deg)',
+        }}
+      >
+        <path d="M20 19.5h-5a4.5 4.5 0 0 0 0 9h5z" style={{ fill: 'var(--primary)' }} />
+        <path d="M20 19.5h5a4.5 4.5 0 0 1 0 9h-5z" style={{ fill: capsuleTail }} />
+        <rect
+          x="10.5"
+          y="19.5"
+          width="19"
+          height="9"
+          rx="4.5"
+          stroke="var(--primary)"
+          strokeWidth="1.5"
+        />
+      </g>
       <path
-        d="M14 20l4 4 8-8"
+        d="M14 23l4 4 8-8"
         stroke="var(--done)"
+        strokeWidth="2.5"
         strokeLinecap="round"
         pathLength={1}
         strokeDasharray={1}
         strokeDashoffset={taken ? 0 : 1}
         className="picture-move"
-      />
-      <path
-        d="M6 12 L10 2 L34 2 L36 12"
-        stroke="var(--done)"
-        className="pill-lid picture-move"
-        opacity={taken ? 1 : 0}
-        style={{ transform: taken ? undefined : 'scaleY(0)' }}
-      />
-      <rect
-        x="4"
-        y="6"
-        width="32"
-        height="8"
-        rx="3"
-        fill="var(--muted)"
-        stroke="var(--input)"
-        className="pill-lid picture-move"
-        opacity={taken ? 0 : 1}
-        style={{ transform: taken ? 'scaleY(0)' : undefined }}
       />
     </svg>
   );
@@ -74,10 +78,11 @@ function columns(slots: number): number {
 
 /**
  * The pill box: a full-width day box under the habit's name with one toggle compartment per check-in, labelled with
- * the slot names the user gave (with the slot's time), else the slot's own reminder time, else "1st", "2nd", …, with a
- * slot's note under its label. Each tap names the slot it ticks: only the next open slot can be taken and only the last
- * taken slot can be taken back; any other tap changes nothing and says why. The next open slot is outlined, and the
- * line under the box names it (the row already shows the count).
+ * the slot names the user gave (with the slot's time), else the slot's own reminder time, else "1st", "2nd", … (a lone
+ * slot shows no label, its button is named "Today's pill"), with a slot's note under its label. Each tap names the slot it
+ * ticks: only the next open slot can be taken and only the last taken slot can be taken back; any other tap changes
+ * nothing and says why. The next open slot is outlined, and the line under the box names it (the row already shows the
+ * count).
  */
 export function Pills({ habit, busy, slots: ticked, onSetSlots, animate }: PictureProps) {
   const { t } = useTranslation();
@@ -111,7 +116,10 @@ export function Pills({ habit, busy, slots: ticked, onSetSlots, animate }: Pictu
       data-picture-motion={animate ? '' : undefined}
     >
       <ul
-        className="grid rounded-xl border border-border bg-muted p-1"
+        className={cn(
+          'grid rounded-xl border border-border bg-muted p-1',
+          slots.length === 1 && 'w-[9rem]',
+        )}
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       >
         {slots.map((slot) => {
@@ -143,19 +151,22 @@ export function Pills({ habit, busy, slots: ticked, onSetSlots, animate }: Pictu
                 onClick={() => tapSlot(slot)}
                 className={cn(
                   'flex min-h-[76px] w-full min-w-0 touch-manipulation select-none flex-col items-center justify-start gap-1.5 rounded-lg px-1 pt-2 pb-1.5 text-center hover:bg-[color-mix(in_oklch,var(--foreground)_6%,transparent)] aria-disabled:cursor-progress',
+                  slot.label.kind === 'single' && 'justify-center',
                   isNext &&
                     'bg-[color-mix(in_oklch,var(--primary)_10%,transparent)] shadow-[inset_0_0_0_2px_var(--primary)]',
                 )}
               >
                 <Compartment taken={slot.taken} />
-                <span
-                  className={cn(
-                    'max-w-full text-[0.8125rem] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]',
-                    slot.taken ? 'text-foreground' : 'text-muted-foreground',
-                  )}
-                >
-                  {text}
-                </span>
+                {slot.label.kind !== 'single' && (
+                  <span
+                    className={cn(
+                      'max-w-full text-[0.8125rem] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]',
+                      slot.taken ? 'text-foreground' : 'text-muted-foreground',
+                    )}
+                  >
+                    {text}
+                  </span>
+                )}
                 {slot.note && (
                   <>
                     {' '}

@@ -799,21 +799,3 @@ export function DeleteSection({ habit }: { habit: AnyHabit }) {
     </section>
   );
 }
-
-/** The not-found illustration: one spark drifting off a dotted path (token colours only). */
-export function DriftingSpark() {
-  return (
-    <svg viewBox="0 0 96 64" focusable="false" data-calm-hide className="h-[64px] w-[96px]">
-      <path
-        d="M6 56C28 56 40 34 62 28"
-        fill="none"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeDasharray="1 7"
-        className="stroke-muted-foreground"
-      />
-      <circle cx="80" cy="18" r="8" className="fill-flame" />
-      <circle cx="80" cy="19" r="3.5" className="fill-flame-core" />
-    </svg>
-  );
-}

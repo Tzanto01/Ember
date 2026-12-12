@@ -329,6 +329,21 @@ describe('Pills', () => {
     expect(screen.getByText('Als Nächstes: 3.')).toBeInTheDocument();
   });
 
+  it('gives a lone slot no ordinal and no visible label, only a name for its button', () => {
+    const { onSetSlots } = show({
+      ...tablets,
+      timesPerDay: 1,
+      today: { ...tablets.today, count: 0 },
+    });
+
+    const slot = screen.getByRole('button', { name: "Take tablets, Today's pill" });
+    expect(slot).toHaveTextContent('');
+    expect(screen.getByText("Next: Today's pill")).toBeInTheDocument();
+
+    fireEvent.click(slot);
+    expect(onSetSlots).toHaveBeenCalledWith([0], { kind: 'take', slot: "Today's pill" });
+  });
+
   it('takes the next slot and takes back only the last one taken', async () => {
     const { onSetSlots } = show({ ...tablets, today: { ...tablets.today, slots: [0, 1] } });
 

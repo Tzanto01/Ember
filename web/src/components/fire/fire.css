@@ -170,6 +170,9 @@
 .fire-pool {
   opacity: 0.6;
 }
+.fire[data-fire-detail='small'] :is(.fire-char, .fire-crack, .fire-grain, .fire-rim) {
+  display: none;
+}
 .fire :is(.fire-spark, .fire-burst circle) {
   fill: var(--flame);
   opacity: 0;

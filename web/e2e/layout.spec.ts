@@ -22,7 +22,7 @@ const settingsGroups = ['account', 'language', 'privacy', 'reminders', 'habits',
  * - text fields, which scroll their own value;
  * - ellipsised text that keeps its full text in `title` or `aria-label`;
  * - boxes whose only overflowing children are absolutely positioned (out of flow: decoration, or a label such as the
- *   year view's month names); such a child is still measured on its own, and the page-scroll check sees it leave the page;
+ *   month picker card's month name); such a child is still measured on its own, and the page-scroll check sees it leave the page;
  * - `html` and `body`, which the page-scroll check already covers.
  */
 function measure(): { pageScrolls: boolean; offenders: string[] } {
@@ -299,7 +299,10 @@ for (const { code, locale, strings } of languages) {
       await page.locator(`#day-${today}`).click();
       await expect(page.locator('#day-panel')).toHaveCSS('opacity', '1');
       await check(page, '/history (day panel open)', code, found);
-      await visit(page, '/history/year', /./, found);
+      await page.locator('[data-guide="month-picker"]').click();
+      await expect(page.getByRole('dialog', { name: tr('monthPicker.title') })).toBeVisible();
+      await check(page, '/history (month picker)', code, found);
+      await page.keyboard.press('Escape');
 
       await visit(page, '/settings', null, found);
       for (const group of settingsGroups) await visit(page, `/settings/${group}`, /./, found);

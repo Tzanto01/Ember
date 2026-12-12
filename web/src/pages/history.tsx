@@ -13,7 +13,6 @@ import { Legend } from '@/components/history/legend';
 import { MonthCalendar } from '@/components/history/month-calendar';
 import { StatTiles } from '@/components/history/stat-tiles';
 import { habitsKey, loadHabits } from '@/components/history/habits-query';
-import { HistoryViewSwitch } from '@/components/history/view-switch';
 import { DayJournal } from '@/components/journal/day-journal';
 import { LetGoHistory } from '@/components/letgo/letgo-history';
 import { TipSlot } from '@/components/tips/tip-slot';
@@ -136,11 +135,16 @@ export default function HistoryPage() {
     window.history.replaceState(window.history.state, '', `/history/${id}`);
   }
 
-  function shiftMonth(step: 1 | -1) {
-    if (!selected || !month || !(step < 0 ? canPrevious : canNext)) return;
-    setShownMonth({ habitId: selected.id, month: addMonths(month, step) });
+  function showMonth(target: LocalDateString) {
+    if (!selected) return;
+    setShownMonth({ habitId: selected.id, month: target });
     setOpen(null);
     setDayProblem(null);
+  }
+
+  function shiftMonth(step: 1 | -1) {
+    if (!month || !(step < 0 ? canPrevious : canNext)) return;
+    showMonth(addMonths(month, step));
   }
 
   function closeDay() {
@@ -169,6 +173,7 @@ export default function HistoryPage() {
     try {
       const message = await action();
       void queryClient.invalidateQueries({ queryKey: [...historyKey, 'window'] });
+      void queryClient.invalidateQueries({ queryKey: [...historyKey, 'year'] });
       await daysQuery.refetch();
       setAnnouncement(message);
       if (done) setReward(done);
@@ -317,6 +322,7 @@ export default function HistoryPage() {
             canNext={canNext}
             onPrevious={() => shiftMonth(-1)}
             onNext={() => shiftMonth(1)}
+            picker={{ month, habit: selected, today: today!, onPick: showMonth }}
             openDate={openDate}
             onSelect={toggleDay}
             reward={reward}
@@ -389,7 +395,6 @@ export default function HistoryPage() {
           </Button>
         }
       />
-      <HistoryViewSwitch view="month" />
       <LiveRegion message={announcement} />
       {content}
     </div>

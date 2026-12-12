@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayCell, joinsRun } from '@/components/day-cell';
+import { MonthPicker, type MonthPickerProps } from '@/components/history/month-picker';
 import type { RewardKeyword } from '@/components/today/reward';
 import { Button } from '@/components/ui/button';
 import { cardVariants } from '@/components/ui/card';
@@ -29,11 +30,13 @@ export interface MonthCalendarProps {
   timesPerDay?: number;
   /** Draws each in-month day instead of the check-in {@link DayCell} (let-go habits). */
   renderDay?: (day: CalendarDay) => ReactNode;
+  /** Makes the title a button that opens the month picker sheet. */
+  picker: Omit<MonthPickerProps, 'title'>;
 }
 
 /**
- * The History month: pager with `h2#month-heading`, then a Monday-first table where only editable in-month days
- * are `button#day-{date}` cells; other in-month days are spans and other months' days stay empty.
+ * The History month: pager with an `h2` holding the month picker button, then a Monday-first table where
+ * only editable in-month days are `button#day-{date}` cells; other in-month days are spans and other months' days stay empty.
  */
 export function MonthCalendar({
   title,
@@ -50,6 +53,7 @@ export function MonthCalendar({
   problem,
   timesPerDay = 1,
   renderDay,
+  picker,
 }: MonthCalendarProps) {
   const { t, i18n } = useTranslation();
   const [shortDays, longDays] = useMemo(
@@ -57,7 +61,7 @@ export function MonthCalendar({
     [i18n.language],
   );
   return (
-    <section aria-labelledby="month-heading" data-guide="calendar" className={cn(cardVariants(), 'px-0 md:px-5')}>
+    <section aria-label={title} data-guide="calendar" className={cn(cardVariants(), 'px-0 md:px-5')}>
       <div className="flex items-center justify-between gap-2 px-2 md:px-0">
         <Button
           variant="ghost"
@@ -68,16 +72,19 @@ export function MonthCalendar({
         >
           <ChevronLeft aria-hidden />
         </Button>
-        <h2 id="month-heading" aria-live="polite" className="text-[1.375rem]">
-          {title}
+        <h2 className="text-[1.375rem]">
+          <MonthPicker title={title} {...picker} />
         </h2>
+        <span aria-live="polite" className="sr-only">
+          {title}
+        </span>
         <Button variant="ghost" size="icon" aria-label={t('calendar.nextMonth')} aria-disabled={!canNext || undefined} onClick={onNext}>
           <ChevronRight aria-hidden />
         </Button>
       </div>
       {problem ?? (
         <table
-          aria-labelledby="month-heading"
+          aria-label={title}
           aria-busy={loading || undefined}
           className="isolate w-full max-w-[424px] table-fixed sm:mx-auto [border-collapse:separate] [border-spacing:4px] [--day-gap:4px] aria-busy:opacity-60 min-[360px]:max-[379px]:[border-spacing:3px] min-[360px]:max-[379px]:[--day-gap:3px] max-[359px]:[border-spacing:2px] max-[359px]:[--day-gap:2px] md:mx-auto md:w-auto"
         >

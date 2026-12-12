@@ -10,8 +10,9 @@ import { cn } from '@/lib/utils';
 /**
  * `cell`: History grid cell, square, fills its column between 44 (40 under 360 px) and 56 px (the page sets the column width).
  * `slot`: 56 px, holds the CheckButton's place on Today. `swatch`: 24 px legend and sample-strip cell. `pip`: 6 px dot.
+ * `mini`: fills its column inside a month picker card, number only and always decorative.
  */
-export type DayCellSize = 'cell' | 'slot' | 'swatch' | 'pip';
+export type DayCellSize = 'cell' | 'slot' | 'swatch' | 'pip' | 'mini';
 
 export interface DayCellProps {
   /** The day's state; null for a day that hasn't happened yet ("not yet"). */
@@ -38,6 +39,7 @@ const sizeClass: Record<DayCellSize, string> = {
   slot: 'size-[56px]',
   swatch: 'size-[24px]',
   pip: 'size-[6px] rounded-full',
+  mini: 'aspect-square w-full text-[10px]',
 };
 
 const stateClass: Record<DayState | 'future', string> = {
@@ -98,13 +100,22 @@ export function DayCell({
     ? ({ '--fill': `${Math.round((Math.min(partial.count, partial.target) / partial.target) * 100)}%` } as CSSProperties)
     : undefined;
   const classes = cn(
-    'relative inline-flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-cell text-[14px] leading-none transition-colors',
+    'relative inline-flex shrink-0 flex-col items-center justify-center gap-0.5 text-[14px] leading-none transition-colors',
+    size === 'mini' ? 'rounded-[3px]' : 'rounded-cell',
     sizeClass[size],
     stateClass[dataState],
     runToNext &&
       'after:pointer-events-none after:absolute after:top-1/2 after:left-full after:h-[4px] after:w-[var(--day-gap,4px)] after:-translate-y-1/2 after:bg-done',
     className,
   );
+  if (size === 'mini') {
+    return (
+      <span aria-hidden="true" data-state={dataState} className={classes} style={style}>
+        {date && Number(date.slice(8))}
+      </span>
+    );
+  }
+
   const content = size !== 'pip' && (
     <>
       {date && (large || (size === 'swatch' && state === 'beforestart')) && (

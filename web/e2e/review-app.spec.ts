@@ -397,7 +397,7 @@ for (const { code, strings } of languages) {
       expect(reviewVerdict(found)).toEqual([]);
     });
 
-    test(`History, year and Your moments ${code}`, async ({ page }) => {
+    test(`History, month picker and Your moments ${code}`, async ({ page }) => {
       test.setTimeout(timeout);
       const found: string[] = [];
       const snap = (route: string, state: string, extras = {}) =>
@@ -445,11 +445,11 @@ for (const { code, strings } of languages) {
       await expect(page.getByRole('link', { name: tr('journal.yourMoments') })).toBeVisible();
       await snap('/history', 'day panel with note, mood and Your moments link', { big: true });
 
-      await go(page, '/history/year', tr('year.title'));
-      await snap('/history/year', 'all habits');
-      await page.locator('#year-habit').selectOption({ label: 'Stretch' });
-      await expect(page.getByText(tr('year.lede'))).toBeVisible();
-      await snap('/history/year', 'one habit');
+      await go(page, '/history', tr('history.title'));
+      await page.locator('[data-guide="month-picker"]').click();
+      await expect(page.getByRole('dialog', { name: tr('monthPicker.title') })).toBeVisible();
+      await snap('/history', 'month picker');
+      await page.keyboard.press('Escape');
 
       await page
         .getByRole('banner')
@@ -531,12 +531,9 @@ for (const { code, strings } of languages) {
       await go(page, '/history', tr('history.title'));
       if (seeded) await page.locator('#habit-picker').selectOption(seeded.value);
       await snap('/history', 'month, one habit, paused');
-      await go(page, '/history/year', tr('year.title'));
-      await snap('/history/year', 'all habits');
-      if (seeded) await page.locator('#year-habit').selectOption(seeded.value);
-      await snap('/history/year', 'one habit');
-      await page.locator('[data-date]').first().click();
-      await snap('/history/year', 'a day open');
+      await page.locator('[data-guide="month-picker"]').click();
+      await expect(page.getByRole('dialog', { name: tr('monthPicker.title') })).toBeVisible();
+      await snap('/history', 'month picker, one habit, paused');
       expect(reviewVerdict(found)).toEqual([]);
     });
 

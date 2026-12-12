@@ -58,14 +58,7 @@ You can also use the web app and the Android app without an account. Your data t
 
 **History** shows one habit by month. Tap a day to fill it in or change it. Beside the calendar you see the current streak, the last 7 and 30 days and the month's totals.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/year-dark.png">
-    <img src="docs/readme/year-light.png" width="820" alt="The Year screen: a heatmap of the last 12 months, each day shaded by how many habits were checked in, with a line saying how many of the last 30 days had a check-in.">
-  </picture>
-</p>
-
-**History** also has a year view: the last 12 months as one heatmap, for all habits or for one habit.
+Tap the month's name to jump to another month or year: a sheet shows a small calendar for each month of the year, with the days you showed up, and a tap opens that month.
 
 **Export as PDF**, on History, makes a summary of the habits you pick over the days you pick, for example to show your doctor: days done out of planned days, low days and pauses, weekly targets, and days without a slip for habits you let go. Habit notes can be added and are off by default. Ember builds it on your device and opens the system print window, where you choose "Save as PDF" (in the Android app too). Nothing is stored or sent, and it is separate from the data export in Settings.
 

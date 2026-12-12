@@ -14,14 +14,17 @@ const logs: readonly (readonly [x: number, y: number, width: number, turn: numbe
   [42, 100, 56, 0],
 ];
 
-/** The fire at `count` of `target`: the flame grows and a log joins it as check-ins add up. */
+/** The fire at `count` of `target`: cold logs and no flame at zero, then the flame grows and a log lights as check-ins add up. */
 function KindlingDrawing({ count, target }: { count: number; target: number }) {
   const lit = count === 0 ? 0 : Math.ceil((logs.length * count) / target);
   return (
     <svg viewBox="0 0 140 140" aria-hidden="true" className="h-16 w-auto">
       <g
         className="picture-move picture-grow"
-        style={{ transform: `scale(${0.35 + (0.65 * count) / target})` }}
+        style={{
+          transform: `scale(${0.35 + (0.65 * count) / target})`,
+          opacity: count === 0 ? 0 : 1,
+        }}
       >
         <g transform="translate(8.56 12.32) scale(1.92)">
           <path d={flame.outer} fill="var(--flame)" />
@@ -36,9 +39,9 @@ function KindlingDrawing({ count, target }: { count: number; target: number }) {
             width={width}
             height="14"
             rx="7"
-            fill="var(--card)"
             stroke="var(--empty)"
             strokeWidth="2.5"
+            style={{ fill: 'color-mix(in oklch, var(--muted-foreground) 30%, var(--card))' }}
           />
           <g className="picture-move" style={{ opacity: i < lit ? 1 : 0 }}>
             <rect x={x} y={y} width={width} height="14" rx="7" fill="var(--picture-wood)" />

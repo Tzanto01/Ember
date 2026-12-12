@@ -59,7 +59,7 @@ describe('createQueryClient', () => {
     expect(upgrading).toHaveBeenCalledTimes(1);
   });
 
-  it('refetches Today, History and Year when the window is focused again, but not other screens', async () => {
+  it('refetches Today and History when the window is focused again, but not other screens', async () => {
     const client = createQueryClient();
     client.mount();
     const calls = new Map<string, number>();
@@ -68,13 +68,13 @@ describe('createQueryClient', () => {
         queryKey: [key],
         queryFn: async () => calls.set(key, (calls.get(key) ?? 0) + 1).get(key),
       }).subscribe(() => undefined);
-    const stops = ['today', 'history', 'year', 'settings'].map(observe);
-    await vi.waitFor(() => expect(calls.size).toBe(4));
+    const stops = ['today', 'history', 'settings'].map(observe);
+    await vi.waitFor(() => expect(calls.size).toBe(3));
 
     focusManager.setFocused(false);
     focusManager.setFocused(true);
 
-    await vi.waitFor(() => expect(Object.fromEntries(calls)).toEqual({ today: 2, history: 2, year: 2, settings: 1 }));
+    await vi.waitFor(() => expect(Object.fromEntries(calls)).toEqual({ today: 2, history: 2, settings: 1 }));
     stops.forEach((stop) => stop());
     client.unmount();
   });

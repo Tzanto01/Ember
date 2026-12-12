@@ -18,9 +18,6 @@ export interface TodayData {
 /** Query key prefix of every History read (habits, month days, the stats window, slips). */
 export const historyKey = ['history'] as const;
 
-/** Query key prefix of every Year read. */
-export const yearKey = ['year'] as const;
-
 /** Query key of one habit as habit edit loads it. */
 export const habitQueryKey = (id: string) => ['habit', id] as const;
 
