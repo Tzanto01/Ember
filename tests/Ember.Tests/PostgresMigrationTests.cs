@@ -945,12 +945,13 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     private sealed record OldPillSlot(string Name, string Note);
 
     [Fact]
-    public void TheBeta7RunbookCarriesThePillSlotTimesSqlWordForWord()
+    public void TheReleaseRunbookCarriesTheRepairSqlWordForWord()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(dir!.FullName, "Ember.slnx"))) dir = dir.Parent;
-        File.ReadAllText(Path.Combine(dir.FullName, "docs", "release", "beta7-release.md")).ReplaceLineEndings("\n")
-            .Should().Contain(AssignPillSlotTimes.Sql.ReplaceLineEndings("\n"));
+        var runbook = File.ReadAllText(Path.Combine(dir.FullName, "docs", "release", "0.11.0-beta.1-release.md")).ReplaceLineEndings("\n");
+        runbook.Should().Contain(AssignPillSlotTimes.Sql.ReplaceLineEndings("\n"));
+        runbook.Should().Contain(AddHabitLogSlotMask.BackfillSql.ReplaceLineEndings("\n"));
     }
 
     [DockerFact]
