@@ -9,7 +9,8 @@
         "A habit you build up has a “Started on” day in its form. Pick an earlier day to fill in the days before you made the habit.",
         "A habit you let go of has “Letting go since” in its form. Stopped a while ago? Pick that day, and your days without count from then.",
         "“Guide me by voice” in a moment now reads the steps aloud with a calm, computer-generated voice that comes with Ember (English and German). If it can't load, your device's own voice reads instead, and the About page credits the voices.",
-        "You can now save a reflection after “I need a moment” and keep a “What helps me” list without Private mode. Ember stores them like your other notes: readable on its server while Private mode is off, encrypted while it's on. The privacy policy says so now."
+        "You can now save a reflection after “I need a moment” and keep a “What helps me” list without Private mode. Ember stores them like your other notes: readable on its server while Private mode is off, encrypted while it's on. The privacy policy says so now.",
+        "The web app can now send a tech report too, under Settings, Feedback & about. It holds only the Ember version, your browser and your operating system, and you see all of it before it goes. The privacy policy names the web app now."
       ],
       "de": [
         "Habits können jetzt alle 2, 3 oder 4 Wochen oder einmal im Monat dran sein. Ein Check-in irgendwann in dieser Zeit reicht, es gibt keine Streak zu halten, und ist er erledigt, sagt dir Heute, ab wann er wieder dran ist. Mit einer Erinnerungszeit wählst du den Tag: einen Wochentag oder einen Tag im Monat, wobei kürzere Monate ihren letzten Tag nehmen. Auf Discord bieten die Zeitplan-Buttons „Alle 2 Wochen“ und „Einmal im Monat“ an.",
@@ -17,7 +18,8 @@
         "Ein Habit, das du aufbaust, hat in seinem Formular jetzt „Begonnen am“. Wähl einen früheren Tag, um Tage vor dem Anlegen des Habits nachzutragen.",
         "Ein Habit, das du loslassen möchtest, hat in seinem Formular jetzt „Loslassen seit“. Schon länger aufgehört? Wähl diesen Tag, dann zählen deine Tage ohne ab da.",
         "„Mit Stimme anleiten“ liest die Schritte in einem Moment jetzt mit einer ruhigen, computergenerierten Stimme vor, die in Ember steckt (Englisch und Deutsch). Lädt sie nicht, liest stattdessen die Stimme deines Geräts, und die Seite „Über Ember“ nennt die Stimmen.",
-        "Nach „Ich brauche einen Moment“ kannst du jetzt auch ohne Privaten Modus eine Reflexion speichern und eine Liste „Was mir hilft“ führen. Ember speichert sie wie deine anderen Notizen: ohne Privaten Modus lesbar auf dem Server, mit ihm verschlüsselt. Das steht jetzt auch so in der Datenschutzerklärung."
+        "Nach „Ich brauche einen Moment“ kannst du jetzt auch ohne Privaten Modus eine Reflexion speichern und eine Liste „Was mir hilft“ führen. Ember speichert sie wie deine anderen Notizen: ohne Privaten Modus lesbar auf dem Server, mit ihm verschlüsselt. Das steht jetzt auch so in der Datenschutzerklärung.",
+        "Auch die Web-App kann jetzt einen technischen Bericht senden, unter Einstellungen, „Feedback & Infos“. Er enthält nur die Ember-Version, deinen Browser und dein Betriebssystem, und du siehst alles, bevor er rausgeht. Die Datenschutzerklärung nennt jetzt auch die Web-App."
       ]
     }
   },
