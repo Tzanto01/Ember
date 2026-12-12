@@ -5049,9 +5049,37 @@
           }
         ]
       },
+      "HelpItem": {
+        "required": [
+          "id",
+          "text",
+          "practiceId",
+          "addedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "practiceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "HelpsRequest": {
         "required": [
           "encrypted",
+          "items",
           "version"
         ],
         "type": "object",
@@ -5061,6 +5089,15 @@
               "null",
               "string"
             ]
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HelpItem"
+            }
           },
           "version": {
             "type": [

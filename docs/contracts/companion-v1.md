@@ -5,7 +5,7 @@ The "I need a moment" flow and the shared names between teams. Server side: "Com
 ## Ground rules
 
 - The moment flow works signed out, offline and without an account. It makes no API call, writes nothing to localStorage, IndexedDB or the query cache (except the device's voice guidance switch, see below), and shows no streaks.
-- One exception, only after the user opens Reflect: when the account isn't loaded yet and the device is in account mode (a cold start straight into `/moment`), the app may load `GET /api/me` once (a signed-out device then gets a 401) and restore a remembered journal key, so Save can be offered. Nothing about the moment is sent; Save itself writes only through `appendPrivate`.
+- One exception, only after the user opens Reflect: when the account isn't loaded yet and the device is in account mode (a cold start straight into `/moment`), the app may load `GET /api/me` once (a signed-out device then gets a 401) and restore a remembered journal key, so Save can be offered. Nothing about the moment is sent; Save itself writes only through `appendReflection`.
 - Wellness wording only, in-app and outside. Never: treat, cure, therapy/therapist, heal, clinical(ly), diagnose, prevent, relieve, reduce (a condition), proven. Safe: notice, name, ground, breathe, ride it out, settle, steady, reflect.
 - No automated reading of what the user writes. Crisis lines are always one tap away inside the flow.
 
@@ -15,7 +15,7 @@ The "I need a moment" flow and the shared names between teams. Server side: "Com
 - `/help`: the crisis lines page. Public, linked from the legal links and the login footer.
 - `export function CrisisLines()` in `web/src/components/moment/crisis-lines.tsx`: the lines for the picked region, a country select (session only, never stored), and the fixed line "Ember isn't a crisis service and doesn't read what you write."
 - `export function MomentDoor({ variant }: { variant: 'today' | 'quiet' })` in `web/src/components/moment/moment-door.tsx`: the "I need a moment" entry. `today` is a one-line pill at the top of Today (also in its empty state) and on the start screen `/`, `quiet` a link-sized door for login and `/local`.
-- `JournalService.appendPrivate(date: LocalDateString, block: string): Promise<void>` in `web/src/lib/journal/journal.ts`: reads that day's note, appends `block` after a blank line, encrypts and saves. Throws unless the private journal is on, not turning off, and unlocked; throws while offline; throws when the result would pass 2000 characters. Never sends plaintext.
+- `JournalService.appendReflection(date: LocalDateString, block: string): Promise<void>` in `web/src/lib/journal/journal.ts` (`appendPrivate` before API v1.46): reads that day's note, appends `block` after a blank line and saves, encrypted while the private journal is on (then it must be unlocked), plaintext while it is off. Throws while the journal is turning off; throws while offline and is never queued, so the reflection is never written to device storage; throws when the result would pass 2000 characters. Never sends plaintext while the journal is on.
 
 ## The flow
 
@@ -31,7 +31,7 @@ The "I need a moment" flow and the shared names between teams. Server side: "Com
    - signed out or no account: no Save; "Nothing from this moment was saved."
    - Block format: `Moment HH:MM · {tile} · {intensity before} → {after}` then `What set it off: …` and `What helped: {practice title}` (lines left out when empty).
 - The flow sits in a still night/dawn landscape with a campfire whose glow and halo swell and settle at the paced-breathing tempo (in 4 s, out 6 s, no hold) from Catch on. When the breathing player runs, this ambient rhythm fades out so the circle alone carries the rhythm, and it returns on pause or when done. Reduced motion shows it static; calm mode keeps the landscape static and softer, without the campfire.
-- Turning the private journal off re-uploads every entry, moment notes included, as plaintext after the user confirms; the turn-off confirmation says so.
+- Turning the private journal off re-uploads every entry, moment notes and the "What helps me" list included, as plaintext after the user confirms; the turn-off confirmation says so, and the discard text names the list among what it deletes.
 
 ## Practice content (`web/src/content/practices.json`, bundled by import)
 
