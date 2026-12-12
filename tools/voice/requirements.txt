@@ -1,0 +1,2 @@
+kokoro-onnx==0.4.7
+piper-tts==1.9.1

@@ -2,8 +2,19 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { env } from '@/lib/env';
 import { isLanguage, type Language } from '@/lib/i18n';
+import { momentCopy } from '@/lib/moment/copy';
 import { checkVoice, voiceAvailable, voiceOn } from '@/lib/moment/voice';
+import { prefetchClips, unlockAudioOnNextInput, warmClips } from '@/lib/moment/voice-clips';
 import { useStore } from '@/lib/store';
+
+/** The lines the breathing player and the timer speak on a beat, kept decoded so they start at once. */
+const cues = () => [
+  momentCopy.breatheIn,
+  momentCopy.hold,
+  momentCopy.breatheOut,
+  momentCopy.breathDone,
+  momentCopy.timerDone,
+];
 
 /**
  * Voice guidance for the moment flow in the app language: `available` once the device has an offline voice for it
@@ -23,5 +34,14 @@ export function useVoiceGuide(): { available: boolean; active: boolean; language
     return () => synth?.removeEventListener?.('voiceschanged', check);
   }, [language]);
 
-  return { available: known, active: known && on, language };
+  const active = known && on;
+
+  useEffect(() => {
+    if (!active) return;
+    unlockAudioOnNextInput();
+    if (!env.native) void prefetchClips(language);
+    void warmClips(cues(), language);
+  }, [active, language]);
+
+  return { available: known, active, language };
 }

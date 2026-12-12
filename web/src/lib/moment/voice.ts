@@ -1,6 +1,7 @@
 import { env } from '@/lib/env';
 import type { Language } from '@/lib/i18n';
 import { Store } from '@/lib/store';
+import { clipsAvailable, hasClip, playClip, stopClip, unlockAudio } from './voice-clips';
 
 const key = 'ember.momentVoice';
 const textToSpeech = () => import('@capacitor-community/text-to-speech');
@@ -18,7 +19,7 @@ function stored(): boolean {
 export const voiceOn = new Store(stored());
 
 let spoken = 0;
-let pending = false;
+let deviceSpoke = false;
 const nativeVoices = new Map<Language, { lang: string; index: number }>();
 /** Per app language, whether this device has an offline voice for it (unknown until {@link checkVoice} ran). */
 export const voiceAvailable = new Store<Partial<Record<Language, boolean>>>({});
@@ -30,7 +31,8 @@ export function setVoiceOn(on: boolean): void {
     if (on) localStorage.setItem(key, 'on');
     else localStorage.removeItem(key);
   } catch {}
-  if (!on) stopVoice();
+  if (on) unlockAudio();
+  else stopVoice();
 }
 
 const betterVoice = /\b(natural|premium|enhanced|neural|wavenet|studio)\b/i;
@@ -76,7 +78,7 @@ function webVoice(language: Language): SpeechSynthesisVoice | undefined {
   return voices[offlineVoice(voices, language)];
 }
 
-async function canSpeak(language: Language): Promise<boolean> {
+async function deviceCanSpeak(language: Language): Promise<boolean> {
   if (!env.native) return webVoice(language) !== undefined;
   try {
     const { TextToSpeech } = await textToSpeech();
@@ -90,10 +92,25 @@ async function canSpeak(language: Language): Promise<boolean> {
   }
 }
 
-/** Speaks `text` in `language` with the device's own voice, cutting off anything still being spoken. Never throws. */
+/**
+ * Speaks `text` in `language`, cutting off anything still being spoken: with its pre-rendered clip when it has one,
+ * otherwise (or when the clip can't play) with the device's own voice. Never throws.
+ */
 export function speak(text: string, language: Language): void {
   const turn = ++spoken;
-  pending = true;
+  stopClip();
+  if (!hasClip(text, language)) {
+    speakWithDevice(text, language, turn);
+    return;
+  }
+  stopDevice();
+  void playClip(text, language, () => turn === spoken).then((played) => {
+    if (!played && turn === spoken) speakWithDevice(text, language, turn);
+  });
+}
+
+function speakWithDevice(text: string, language: Language, turn: number): void {
+  deviceSpoke = true;
   if (!env.native) {
     const voice = webVoice(language);
     const synth = globalThis.speechSynthesis;
@@ -126,8 +143,13 @@ export function speak(text: string, language: Language): void {
 /** Stops speaking at once. Never throws. */
 export function stopVoice(): void {
   spoken++;
-  if (!pending) return;
-  pending = false;
+  stopClip();
+  stopDevice();
+}
+
+function stopDevice(): void {
+  if (!deviceSpoke) return;
+  deviceSpoke = false;
   if (!env.native) {
     globalThis.speechSynthesis?.cancel();
     return;
@@ -145,9 +167,13 @@ export function pulse(): void {
     .catch(() => undefined);
 }
 
-/** Finds out whether this device can speak `language` and records it in {@link voiceAvailable}. */
+/**
+ * Finds out whether `language` can be spoken, by its clips or by this device's own voice, and records it in
+ * {@link voiceAvailable}.
+ */
 export function checkVoice(language: Language): void {
-  void canSpeak(language).then((yes) =>
-    voiceAvailable.update((all) => (all[language] === yes ? all : { ...all, [language]: yes })),
-  );
+  void deviceCanSpeak(language).then((device) => {
+    const yes = clipsAvailable(language) || device;
+    voiceAvailable.update((all) => (all[language] === yes ? all : { ...all, [language]: yes }));
+  });
 }

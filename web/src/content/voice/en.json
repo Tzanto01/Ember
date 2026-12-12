@@ -1,0 +1,181 @@
+{
+  "engine": "kokoro-onnx",
+  "voice": "af_heart",
+  "settings": {
+    "speed": 0.9,
+    "lang": "en-us",
+    "trim": true
+  },
+  "settingsKey": "f62ce9fbae5c",
+  "model": {
+    "file": "kokoro-v1.0.onnx",
+    "sha256": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
+    "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
+  },
+  "tools": {
+    "kokoro-onnx": "0.4.7",
+    "onnxruntime": "1.32.0"
+  },
+  "clips": {
+    "Sit or stand in a way that feels okay. Your eyes can stay open.": {
+      "file": "08a278d0e5997d92-f62ce9fbae5c.webm",
+      "bytes": 14295
+    },
+    "We'll breathe in for 4 and out for 6, a little longer on the way out.": {
+      "file": "3ef4ba7ce5b5b702-f62ce9fbae5c.webm",
+      "bytes": 14283
+    },
+    "Notice how you feel now. Any change is fine, and so is none.": {
+      "file": "a93d082836cc21d5-f62ce9fbae5c.webm",
+      "bytes": 13319
+    },
+    "If you feel dizzy, breathe normally.": {
+      "file": "fe26752ec93fdca1-f62ce9fbae5c.webm",
+      "bytes": 7611
+    },
+    "If it feels okay, rest a hand on your chest or your arm.": {
+      "file": "86a344ad1957f743-f62ce9fbae5c.webm",
+      "bytes": 12030
+    },
+    "Say to yourself: this hurts right now. Feeling hurt is part of being human.": {
+      "file": "c63c04120132b44e-f62ce9fbae5c.webm",
+      "bytes": 15394
+    },
+    "Ask yourself: is there another way to read what happened? People are often busy, tired or caught up in their own day.": {
+      "file": "e8ef602dd4156cfb-f62ce9fbae5c.webm",
+      "bytes": 23879
+    },
+    "What would you say to a good friend who felt this way? Say it to yourself, in the same warm voice.": {
+      "file": "20071afec852b3b4-f62ce9fbae5c.webm",
+      "bytes": 18155
+    },
+    "Try these words: I'm allowed to feel this. I still matter.": {
+      "file": "ca94d300c1a13cbd-f62ce9fbae5c.webm",
+      "bytes": 11576
+    },
+    "Look around. Name 5 things you can see.": {
+      "file": "349726616dc3bb27-f62ce9fbae5c.webm",
+      "bytes": 9089
+    },
+    "Notice 4 things you can feel, like your feet on the floor or the fabric of your clothes.": {
+      "file": "e00c7d9be2b3d4fe-f62ce9fbae5c.webm",
+      "bytes": 17692
+    },
+    "Listen. Name 3 things you can hear.": {
+      "file": "8f28a68d155ef49c-f62ce9fbae5c.webm",
+      "bytes": 7758
+    },
+    "Find 2 things you can smell, or think of 2 smells you like.": {
+      "file": "fda55f73ed2423af-f62ce9fbae5c.webm",
+      "bytes": 11974
+    },
+    "Name 1 thing you can taste, or take a sip of water.": {
+      "file": "160e40f02cd7ad31-f62ce9fbae5c.webm",
+      "bytes": 11089
+    },
+    "Notice where you are sitting or standing. You're here, right now.": {
+      "file": "a653f41f92e49f12-f62ce9fbae5c.webm",
+      "bytes": 12086
+    },
+    "Skip this one if cold feels uncomfortable for you.": {
+      "file": "a27e6a449cf8d955-f62ce9fbae5c.webm",
+      "bytes": 10536
+    },
+    "If you can, run cool water over your hands, or hold something cool for a moment.": {
+      "file": "971931eba0a80769-f62ce9fbae5c.webm",
+      "bytes": 16492
+    },
+    "Notice the coolness on your skin. Stay with it for a little while.": {
+      "file": "a358f062aeebd2d8-f62ce9fbae5c.webm",
+      "bytes": 12655
+    },
+    "Say where you are, out loud or in your head.": {
+      "file": "328fef22c64901e2-f62ce9fbae5c.webm",
+      "bytes": 8984
+    },
+    "Say what day it is today.": {
+      "file": "64dc51d612148c7a-f62ce9fbae5c.webm",
+      "bytes": 5578
+    },
+    "Name three things you can see right now.": {
+      "file": "bdbdb2409dfb3792-f62ce9fbae5c.webm",
+      "bytes": 7620
+    },
+    "You're here, in this place, on this day.": {
+      "file": "1e3a030d8fb2e8ab-f62ce9fbae5c.webm",
+      "bytes": 7281
+    },
+    "Strong feelings and urges rise like a wave, peak, and fall again. You don't have to act on this one.": {
+      "file": "3942784f9bf6311a-f62ce9fbae5c.webm",
+      "bytes": 20958
+    },
+    "Notice where you feel it in your body. Just notice it. There's nothing to change.": {
+      "file": "876b6e1498096449-f62ce9fbae5c.webm",
+      "bytes": 15825
+    },
+    "Stay with the wave for 90 seconds. Notice it rise and shift.": {
+      "file": "8b20e1cf49659c32-f62ce9fbae5c.webm",
+      "bytes": 13509
+    },
+    "Notice how the wave is now. Whatever it's doing is okay.": {
+      "file": "fb03da90e7105127-f62ce9fbae5c.webm",
+      "bytes": 11992
+    },
+    "Give the thought a short name, like “the argument” or “that message”.": {
+      "file": "1ae9887f18ebf2f8-f62ce9fbae5c.webm",
+      "bytes": 13164
+    },
+    "Pick a time later today or tomorrow to think about it. Picture setting it on a shelf until then.": {
+      "file": "c25bcc48e10fb70f-f62ce9fbae5c.webm",
+      "bytes": 19350
+    },
+    "Take one slow breath in, and let a long breath out.": {
+      "file": "1f5eb261430ebbac-f62ce9fbae5c.webm",
+      "bytes": 10631
+    },
+    "It will keep until then. You can pick it up again at the time you chose.": {
+      "file": "3f0f97683ff125de-f62ce9fbae5c.webm",
+      "bytes": 13234
+    },
+    "A craving is like a wave. It builds, peaks and falls again, even if you do nothing about it.": {
+      "file": "14e0595e256e1410-f62ce9fbae5c.webm",
+      "bytes": 19216
+    },
+    "Notice where you feel the urge in your body. Your mouth, chest, hands, stomach? Just notice it.": {
+      "file": "ffe4a40e887a9a9e-f62ce9fbae5c.webm",
+      "bytes": 19637
+    },
+    "Watch the urge for 90 seconds. Notice it rise, change and fall. You don't have to act on it.": {
+      "file": "dce0d58dce9c26d1-f62ce9fbae5c.webm",
+      "bytes": 20232
+    },
+    "Notice how the urge is now. Whatever it's doing is okay. It passes, even if it comes back later.": {
+      "file": "d9a011893cf7870d-f62ce9fbae5c.webm",
+      "bytes": 21098
+    },
+    "If this feels like too much, you can stop at any time.": {
+      "file": "c9cc3c5d101ead59-f62ce9fbae5c.webm",
+      "bytes": 11096
+    },
+    "Breathe in": {
+      "file": "75b77795763129ec-f62ce9fbae5c.webm",
+      "bytes": 3485
+    },
+    "Hold": {
+      "file": "8e685d5409b3a543-f62ce9fbae5c.webm",
+      "bytes": 2727
+    },
+    "Breathe out": {
+      "file": "2be379864e7df303-f62ce9fbae5c.webm",
+      "bytes": 3665
+    },
+    "All rounds done.": {
+      "file": "faf5dac8af5ab8fb-f62ce9fbae5c.webm",
+      "bytes": 4466
+    },
+    "Time is up. Take your time.": {
+      "file": "3da2ea67ce9c24d7-f62ce9fbae5c.webm",
+      "bytes": 6294
+    }
+  }
+}

@@ -29,6 +29,25 @@ describe('AboutPage', () => {
     expect(screen.queryByText(/When a moment gets too big/)).toBeNull();
   });
 
+  it('says in both languages that the guide voices are computer-generated and credits the models', async () => {
+    renderPage('/about', AboutPage, '/about');
+    expect(
+      screen.getByText(
+        /Kokoro-82M by hexgrad.*thorsten-medium.*Both voices are computer-generated/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says it in German too', async () => {
+    await inGerman();
+    renderPage('/about', AboutPage, '/about');
+    expect(
+      screen.getByText(
+        /Kokoro-82M von hexgrad.*thorsten-medium.*Beide Stimmen sind computergeneriert/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('offers the moment door and a way back', async () => {
     const router = renderPage('/about', AboutPage, '/about');
 
