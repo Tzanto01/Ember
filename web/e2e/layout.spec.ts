@@ -322,11 +322,11 @@ for (const { code, locale, strings } of languages) {
       await createWebUser(page);
       await setAccountLanguage(page, code);
       await visit(page, '/moments', tr('title.moments'), found);
-      await expect(page.getByText(tr('moments.needsPrivate'))).toBeVisible();
-      await check(page, '/moments (no private journal)', code, found);
+      await expect(page.getByText(tr('moments.empty.title'))).toBeVisible();
+      await check(page, '/moments (journal off, none)', code, found);
       await visit(page, '/settings/journal', /./, found);
-      await expect(page.getByText(tr('helps.needsPrivate'))).toBeVisible();
-      await check(page, '/settings/journal (What helps me needs the journal)', code, found);
+      await expect(page.getByText(tr('helps.plain'))).toBeVisible();
+      await check(page, '/settings/journal (What helps me, journal off)', code, found);
 
       await setAccountLanguage(page, 'en');
       await enableRememberedJournal(page);

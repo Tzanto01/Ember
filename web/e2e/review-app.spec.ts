@@ -407,8 +407,8 @@ for (const { code, strings } of languages) {
       await makeHabit(page, longHabit);
 
       await go(page, '/moments', tr('title.moments'));
-      await expect(page.getByText(tr('moments.needsPrivate'))).toBeVisible();
-      await snap('/moments', 'no private journal');
+      await expect(page.getByText(tr('moments.empty.title'))).toBeVisible();
+      await snap('/moments', 'journal off, none');
 
       await setAccountLanguage(page, 'en');
       await enableRememberedJournal(page);
@@ -648,8 +648,8 @@ for (const { code, strings } of languages) {
         journal.getByRole('button', { name: tr('journalSettings.unlock.submit'), exact: true });
       const field = (label: string) => journal.getByLabel(tr(label), { exact: true });
 
-      await expect(page.getByText(tr('helps.needsPrivate'))).toBeVisible();
-      await snap('journal off, What helps me needs it');
+      await expect(page.getByText(tr('helps.plain'))).toBeVisible();
+      await snap('journal off, What helps me plain');
       await journal.getByLabel(tr('journalSettings.passphrase.optionalLabel')).check();
       await field('journalSettings.passphrase.label').fill('short');
       await field('journalSettings.passphrase.again').fill('other');

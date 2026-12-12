@@ -343,7 +343,10 @@ for (const { code, locale, strings } of languages) {
       await page.goto('/moment');
       await expect(heading(page, tr('moment.catch.heading'))).toBeVisible();
       await walkToReflect(page);
-      await expect(page.getByText(tr('moment.reflect.needsPrivate'))).toBeVisible();
+      await expect(page.getByText(tr('moment.reflect.savesPlain'))).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: tr('moment.reflect.save'), exact: true }),
+      ).toBeVisible();
       await capture(page, '/moment', 'reflect plain journal', code, found, big);
 
       await setAccountLanguage(page, 'en');
