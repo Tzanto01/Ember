@@ -586,6 +586,17 @@ describe('JournalService', () => {
     });
   });
 
+  it('reads no ciphertext with a key left in memory once the server says Private mode is off', async () => {
+    const { auth, journal } = await device();
+    await journal.enable(passphrase, false, loginPassword);
+    await journal.save('2026-10-30', { text: 'Sealed', mood: null });
+    server.key = null;
+    await auth.loadMe(true);
+
+    expect(journal.state.get()).toBe('off');
+    expect(await journal.notes('2026-10-30', '2026-10-30')).toEqual({ notes: [], hidden: 1 });
+  });
+
   it('rejects a wrong passphrase and stays locked', async () => {
     const first = await device();
     await first.journal.enable(passphrase, false, loginPassword);

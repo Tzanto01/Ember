@@ -218,7 +218,9 @@ export class HelpsService {
       .then(() => this.change(op, epoch, done))
       .catch(async (error: unknown) => {
         if (!(error instanceof PrivateModeOnError)) throw error;
+        const userId = this.session.me.get()?.id;
         await this.session.loadMe(true).catch(() => null);
+        if (this.session.me.get()?.id !== userId) throw new Error('The list changed hands.');
         const state = this.journal.state.get();
         if (state === 'locked') throw new JournalLockedError();
         if (state !== 'unlocked') throw error.refusal;

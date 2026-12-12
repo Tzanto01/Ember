@@ -745,7 +745,6 @@ export class JournalService implements JournalApi {
   private async reupload(): Promise<void> {
     const key = this.requireKey();
     const userId = this.keyUser;
-    await this.convertHelps(key, 'plain');
     for (const habit of await this.api.listHabits()) {
       if (!habit.pillSlotText || this.key !== key) continue;
       const texts = await decryptPillSlots(key, habit.pillSlotText);
@@ -775,6 +774,8 @@ export class JournalService implements JournalApi {
       }
       return this.reuploadDone(key, userId);
     });
+    // Last, so a list that can't be unsealed leaves every other entry readable already.
+    if (this.key === key) await this.convertHelps(key, 'plain');
     this.bump();
   }
 
@@ -948,8 +949,16 @@ export class JournalService implements JournalApi {
     }
   }
 
+  /**
+   * The key to read entries with: none while the server says Private mode is off, so a key left over from before can't
+   * show ciphertext as text that a plaintext write could then send back.
+   */
+  private readingKey(): CryptoKey | null {
+    return this.session.me.get()?.journal.encrypted ? this.key : null;
+  }
+
   private async readHabitNotes(stored: StoredHabitNote[]): Promise<{ notes: HabitNote[]; hidden: number }> {
-    const key = this.key;
+    const key = this.readingKey();
     const notes: HabitNote[] = [];
     let hidden = 0;
     for (const note of stored) {
@@ -968,7 +977,7 @@ export class JournalService implements JournalApi {
   }
 
   private async readNotes(stored: StoredDayNote[]): Promise<{ notes: DayNote[]; hidden: number }> {
-    const key = this.key;
+    const key = this.readingKey();
     const notes: DayNote[] = [];
     let hidden = 0;
     for (const note of stored) {
