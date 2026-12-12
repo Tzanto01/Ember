@@ -106,8 +106,13 @@ public sealed record RecoveryWrap(string Salt, string Iv, string Wrapped);
 /// <summary>The wrapped Private mode key as stored; the server never has the unwrapped key. <c>Passphrase</c> is null without one.</summary>
 public sealed record JournalKeyRecord(int Version, bool TurningOff, PassphraseWrap? Passphrase, RecoveryWrap Recovery);
 
-/// <summary>The "What helps me" list: the client's encrypted envelope as stored (JSON text of <c>{ v, iv, ct }</c>).</summary>
-public sealed record HelpsRecord(string Encrypted);
+/// <summary>
+/// The "What helps me" list as stored, in one form: <c>Encrypted</c>, the client's envelope (JSON text of <c>{ v, iv, ct }</c>), or
+/// plaintext <c>Items</c> with <c>Encrypted</c> null. <c>Items</c> is written only when set, so a file with a sealed list reads as
+/// before v1.46.
+/// </summary>
+public sealed record HelpsRecord(string? Encrypted,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<HelpItem>? Items = null);
 
 /// <summary>
 /// The account's state, for the user to read (GDPR Art. 15, decision D7); applying a document never reads it. <c>Email</c> is null for

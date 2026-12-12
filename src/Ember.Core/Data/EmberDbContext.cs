@@ -14,12 +14,16 @@ namespace Ember.Core.Data;
 public class EmberDbContext : IdentityUserContext<User, Guid>
 {
     private static readonly JsonSerializerOptions PillSlotJson = new(JsonSerializerDefaults.Web) { Converters = { new WireFormat.TimeConverter() } };
+    private static readonly JsonSerializerOptions HelpItemJson = new(JsonSerializerDefaults.Web);
 
     /// <summary>
     /// Shadow column of habits, routines and moods holding the int id a row had before UUID ids (null for rows made since), kept only so
     /// the <c>UseUuidIds</c> migration can go back down; step 5 drops it.
     /// </summary>
     public const string LegacyIdColumn = "LegacyId";
+
+    /// <summary>The check constraint that a "What helps me" row holds its list in exactly one form, sealed or plaintext.</summary>
+    public const string UserHelpsOneFormConstraint = "CK_UserHelps_OneForm";
 
     public EmberDbContext(DbContextOptions<EmberDbContext> options) : base(options) { }
 
@@ -188,7 +192,17 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
         modelBuilder.Entity<UserHelps>(entity =>
         {
             entity.HasKey(h => h.UserId);
-            entity.Property(h => h.Encrypted).HasMaxLength(Models.UserHelps.MaxEncryptedLength).IsRequired();
+            entity.ToTable(t => t.HasCheckConstraint(UserHelpsOneFormConstraint, "(\"Encrypted\" IS NULL) <> (\"Items\" IS NULL)"));
+            entity.Property(h => h.Encrypted).HasMaxLength(Models.UserHelps.MaxEncryptedLength);
+            entity.Property(h => h.Items)
+                  .HasColumnType("jsonb")
+                  .HasConversion(
+                      items => JsonSerializer.Serialize(items, HelpItemJson),
+                      json => JsonSerializer.Deserialize<List<HelpItem>>(json, HelpItemJson),
+                      new ValueComparer<List<HelpItem>?>(
+                          (a, b) => a == null ? b == null : b != null && a.SequenceEqual(b),
+                          items => items == null ? 0 : items.Aggregate(0, (hash, item) => HashCode.Combine(hash, item)),
+                          items => items == null ? null : items.ToList()));
             entity.HasOne(h => h.User)
                   .WithOne(u => u.Helps)
                   .HasForeignKey<UserHelps>(h => h.UserId)

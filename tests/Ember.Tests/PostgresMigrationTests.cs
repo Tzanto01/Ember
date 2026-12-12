@@ -728,6 +728,61 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task UserHelpsItemsMigration_KeepsSealedLists_HoldsOneFormPerRow_AndTheRunbookBackupRestoresPlaintextListsAfterDown()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        Guid[] users = [TestUsers.Id(1), TestUsers.Id(2), TestUsers.Id(3)];
+        const string previous = "20261211213000_AddHabitStartedOn";
+        var item = new HelpItem("h0", "A walk", "breathing", new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc));
+        Task<List<int>> RowsAsync() => db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM \"UserHelps\"").ToListAsync();
+
+        await migrator.MigrateAsync();
+        foreach (var id in users) db.Users.Add(new User { Id = id });
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync(previous);
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO \"UserHelps\" (\"UserId\", \"Encrypted\", \"Version\", \"UpdatedAt\") VALUES ({0}, 'sealed', 3, now())", users[0]);
+        await migrator.MigrateAsync();
+        db.ChangeTracker.Clear();
+
+        var sealedList = await db.UserHelps.AsNoTracking().SingleAsync();
+        (sealedList.Encrypted, sealedList.Items, sealedList.Version).Should().Be(("sealed", (List<HelpItem>?)null, 3));
+        db.UserHelps.Add(new UserHelps { UserId = users[1], Items = [item], Version = 2, UpdatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        (await db.UserHelps.AsNoTracking().SingleAsync(h => h.UserId == users[1])).Items.Should().Equal(item);
+        foreach (var forms in new[] { "'sealed', '[]'", "NULL, NULL" })
+        {
+            var insert = () => db.Database.ExecuteSqlRawAsync(
+                $"INSERT INTO \"UserHelps\" (\"UserId\", \"Encrypted\", \"Items\", \"Version\", \"UpdatedAt\") VALUES ({{0}}, {forms}, 1, now())", users[2]);
+            await insert.Should().ThrowAsync<Npgsql.PostgresException>().Where(e => e.ConstraintName == EmberDbContext.UserHelpsOneFormConstraint);
+        }
+
+        await db.Database.ExecuteSqlRawAsync(
+            "BEGIN; CREATE TABLE \"UserHelpsItemsBackup\" AS SELECT \"UserId\", \"Items\", \"Version\", \"UpdatedAt\" FROM \"UserHelps\" " +
+            "WHERE \"Items\" IS NOT NULL; DELETE FROM \"UserHelps\" WHERE \"Items\" IS NOT NULL; COMMIT;");
+        await migrator.MigrateAsync(previous);
+        (await RowsAsync()).Should().Equal(1);
+        await migrator.MigrateAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "BEGIN; INSERT INTO \"UserHelps\" (\"UserId\", \"Encrypted\", \"Items\", \"Version\", \"UpdatedAt\") SELECT b.\"UserId\", NULL, " +
+            "b.\"Items\", b.\"Version\", b.\"UpdatedAt\" FROM \"UserHelpsItemsBackup\" AS b JOIN \"AspNetUsers\" AS u ON u.\"Id\" = b.\"UserId\" " +
+            "WHERE NOT EXISTS (SELECT 1 FROM \"UserHelps\" AS h WHERE h.\"UserId\" = b.\"UserId\"); DROP TABLE \"UserHelpsItemsBackup\"; COMMIT;");
+        db.ChangeTracker.Clear();
+
+        var restored = await db.UserHelps.AsNoTracking().SingleAsync(h => h.UserId == users[1]);
+        (restored.Encrypted, restored.Version).Should().Be(((string?)null, 2));
+        restored.Items.Should().Equal(item);
+        db.UserHelps.Add(new UserHelps { UserId = users[2], Items = [item], Version = 1, UpdatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync(previous);
+        (await RowsAsync()).Should().Equal([1], "Down deletes the plaintext lists without a backup");
+    }
+
+    [DockerFact]
     public async Task HabitLogSlotMaskMigration_TicksTheFirstSlotsOfEveryExistingCount_AndTheRunbookSqlThenChangesNothing()
     {
         var connectionString = await postgres.CreateDatabaseAsync();

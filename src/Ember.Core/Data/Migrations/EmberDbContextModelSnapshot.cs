@@ -1208,9 +1208,11 @@ namespace Ember.Core.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Encrypted")
-                        .IsRequired()
                         .HasMaxLength(16384)
                         .HasColumnType("character varying(16384)");
+
+                    b.Property<string>("Items")
+                        .HasColumnType("jsonb");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1220,7 +1222,10 @@ namespace Ember.Core.Data.Migrations
 
                     b.HasKey("UserId");
 
-                    b.ToTable("UserHelps");
+                    b.ToTable("UserHelps", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserHelps_OneForm", "(\"Encrypted\" IS NULL) <> (\"Items\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Ember.Core.Models.Warmth", b =>

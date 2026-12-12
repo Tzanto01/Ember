@@ -8,7 +8,7 @@ namespace Ember.Core.Services;
 /// <summary>An opaque client-side AES-GCM blob of the private journal (base64 <paramref name="Iv"/> and <paramref name="Text"/>).</summary>
 public sealed record JournalCipher(int Version, string Iv, string Text);
 
-/// <summary>The Private mode state of an account: whether a key exists, and how many entries, own moods and habits' pill slot texts are stored in each form.</summary>
+/// <summary>The Private mode state of an account: whether a key exists, and how many entries, own moods, habits' pill slot texts and "What helps me" lists are stored in each form.</summary>
 public sealed record JournalState(bool Encrypted, bool TurningOff, int PlaintextLeft, int EncryptedLeft);
 
 /// <summary>Outcome of creating or editing an own mood.</summary>
@@ -297,9 +297,9 @@ public partial class JournalService
     }
 
     /// <summary>
-    /// Deletes the key and the "What helps me" list. With <paramref name="discardEncrypted"/>, first deletes every encrypted day note, habit note and own mood and
-    /// drops every habit's sealed pill slot text, in one transaction;
-    /// without it, returns false and deletes nothing while any encrypted entry, mood or pill slot text remains. The key row is locked
+    /// Deletes the key. With <paramref name="discardEncrypted"/>, first deletes every encrypted day note, habit note and own mood and a
+    /// sealed "What helps me" list and drops every habit's sealed pill slot text, in one transaction; a plaintext list stays.
+    /// Without it, returns false and deletes nothing while any encrypted entry, mood, pill slot text or list remains. The key row is locked
     /// first, so a pill slot text being sealed meanwhile (<see cref="HabitService.SealPillSlotsAsync"/>) is either seen or sealed
     /// before the key goes.
     /// </summary>
@@ -317,17 +317,18 @@ public partial class JournalService
                     .SetProperty(h => h.PillSlotsCipherVersion, (int?)null)
                     .SetProperty(h => h.PillSlotsCipherIv, (string?)null)
                     .SetProperty(h => h.PillSlotsCipherText, (string?)null));
+            await _db.UserHelps.Where(h => h.UserId == userId && h.Encrypted != null).ExecuteDeleteAsync();
         }
         else if (await _db.DayNotes.AnyAsync(n => n.UserId == userId && n.CipherVersion != null)
             || await _db.HabitNotes.AnyAsync(n => n.Habit.UserId == userId && n.CipherVersion != null)
             || await _db.Moods.AnyAsync(m => m.UserId == userId && m.CipherVersion != null)
-            || await _db.Habits.AnyAsync(h => h.UserId == userId && h.PillSlotsCipherVersion != null))
+            || await _db.Habits.AnyAsync(h => h.UserId == userId && h.PillSlotsCipherVersion != null)
+            || await _db.UserHelps.AnyAsync(h => h.UserId == userId && h.Encrypted != null))
         {
             return false;
         }
 
         await _db.JournalKeys.Where(k => k.UserId == userId).ExecuteDeleteAsync();
-        await _db.UserHelps.Where(h => h.UserId == userId).ExecuteDeleteAsync();
         await transaction.CommitAsync();
         return true;
     }
@@ -339,11 +340,13 @@ public partial class JournalService
         var plaintext = await _db.DayNotes.CountAsync(n => n.UserId == userId && n.CipherVersion == null)
             + await _db.HabitNotes.CountAsync(n => n.Habit.UserId == userId && n.CipherVersion == null)
             + await _db.Moods.CountAsync(m => m.UserId == userId && m.CipherVersion == null)
-            + (key is null ? 0 : await PlaintextPillSlotTextCountAsync(userId));
+            + (key is null ? 0 : await PlaintextPillSlotTextCountAsync(userId)
+                + await _db.UserHelps.CountAsync(h => h.UserId == userId && h.Items != null));
         var encrypted = await _db.DayNotes.CountAsync(n => n.UserId == userId && n.CipherVersion != null)
             + await _db.HabitNotes.CountAsync(n => n.Habit.UserId == userId && n.CipherVersion != null)
             + await _db.Moods.CountAsync(m => m.UserId == userId && m.CipherVersion != null)
-            + await _db.Habits.CountAsync(h => h.UserId == userId && h.PillSlotsCipherVersion != null);
+            + await _db.Habits.CountAsync(h => h.UserId == userId && h.PillSlotsCipherVersion != null)
+            + await _db.UserHelps.CountAsync(h => h.UserId == userId && h.Encrypted != null);
         return new JournalState(key is not null, key?.TurningOff == true, plaintext, encrypted);
     }
 

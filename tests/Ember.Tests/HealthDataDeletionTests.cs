@@ -30,7 +30,8 @@ public class HealthDataDeletionTests
         return (host, push);
     }
 
-    private static async Task SeedWithdrawnUserAsync(IntegrationTestHost host, long id, bool discord = true, bool push = false)
+    private static async Task SeedWithdrawnUserAsync(IntegrationTestHost host, long id, bool discord = true, bool push = false,
+        bool plaintextHelps = false)
     {
         await host.WithScopeAsync(async sp =>
         {
@@ -50,7 +51,9 @@ public class HealthDataDeletionTests
             user.DayMarks.Add(new DayMark { Date = new DateOnly(2027, 1, 12) });
             user.DayNotes.Add(new DayNote { Date = new DateOnly(2027, 1, 12), Text = "Rough day" });
             user.Moods.Add(new Mood { Label = "Tired" });
-            user.Helps = new UserHelps { Encrypted = "c3ludGhldGlj", Version = 1, UpdatedAt = Now.UtcDateTime };
+            user.Helps = plaintextHelps
+                ? new UserHelps { Items = [new HelpItem("h0", "A walk", null, Now.UtcDateTime)], Version = 1, UpdatedAt = Now.UtcDateTime }
+                : new UserHelps { Encrypted = "c3ludGhldGlj", Version = 1, UpdatedAt = Now.UtcDateTime };
             user.Routines.Add(new Routine { Name = "Morning" });
             if (push)
                 user.PushSubscriptions.Add(new Ember.Core.Models.PushSubscription
@@ -130,6 +133,22 @@ public class HealthDataDeletionTests
         time.Advance(TimeSpan.FromDays(3));
         await RunJobAsync(host);
         (await CountsAsync(host, 11)).Habits.Should().Be(0);
+    }
+
+    [DockerFact]
+    public async Task A_plaintext_helps_list_is_deleted_with_the_rest_of_the_health_data()
+    {
+        var time = new FakeTimeProvider(Now);
+        await using var host = await IntegrationTestHost.CreateAsync(start: false, time: time);
+        await SeedWithdrawnUserAsync(host, 12, plaintextHelps: true);
+
+        time.Advance(TimeSpan.FromDays(27));
+        await RunJobAsync(host);
+        (await CountsAsync(host, 12)).Helps.Should().Be(1);
+        time.Advance(TimeSpan.FromDays(3));
+        await RunJobAsync(host);
+
+        (await CountsAsync(host, 12)).Should().Be((0, 0, 0, 0, 0, 0, 0, 1, 2));
     }
 
     private static Task<DateTime?> ClaimAsync(IntegrationTestHost host, long id)

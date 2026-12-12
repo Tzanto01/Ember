@@ -76,6 +76,48 @@ public static class JournalValidation
         return WriteForm(encrypted, sentText, false, key, errors, JournalLimits.PillSlotsCipherTextLength, "pillSlotText");
     }
 
+    /// <summary>
+    /// The plaintext "What helps me" list as stored (texts trimmed, <c>addedAt</c> in UTC), or null when it breaks a rule: at most
+    /// <see cref="UserHelps.MaxItems"/> items, ids unique and 1 to <see cref="UserHelps.MaxItemIdLength"/> characters, texts 1 to
+    /// <see cref="UserHelps.MaxItemTextLength"/> after trimming, a practice id missing or 1 to <see cref="UserHelps.MaxItemIdLength"/>
+    /// characters, <c>addedAt</c> a timestamp with an offset, and no null character. Errors are keyed <c>items</c> and
+    /// <c>items[i].id</c>, <c>.text</c>, <c>.practiceId</c> or <c>.addedAt</c>.
+    /// </summary>
+    public static List<HelpItem>? HelpItems(IReadOnlyList<HelpItem?> items, Dictionary<string, string[]> errors)
+    {
+        if (items.Count > UserHelps.MaxItems)
+        {
+            errors["items"] = [$"At most {UserHelps.MaxItems} items."];
+            return null;
+        }
+
+        var count = errors.Count;
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var valid = new List<HelpItem>(items.Count);
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is not { } item)
+            {
+                errors["items"] = ["Can't hold null."];
+                continue;
+            }
+
+            var path = $"items[{i}]";
+            var text = item.Text?.Trim();
+            if (item.Id is not { Length: >= 1 and <= UserHelps.MaxItemIdLength } || item.Id.Contains('\0'))
+                errors[$"{path}.id"] = [$"Must be 1 to {UserHelps.MaxItemIdLength} characters, without null characters."];
+            else if (!ids.Add(item.Id)) errors[$"{path}.id"] = ["Each id can be used once in this list."];
+            if (text is not { Length: >= 1 and <= UserHelps.MaxItemTextLength } || text.Contains('\0'))
+                errors[$"{path}.text"] = [$"Must be 1 to {UserHelps.MaxItemTextLength} characters, without null characters."];
+            if (item.PracticeId is not null and not { Length: >= 1 and <= UserHelps.MaxItemIdLength } || item.PracticeId?.Contains('\0') == true)
+                errors[$"{path}.practiceId"] = [$"Must be missing or 1 to {UserHelps.MaxItemIdLength} characters, without null characters."];
+            if (item.AddedAt.Kind == DateTimeKind.Unspecified)
+                errors[$"{path}.addedAt"] = ["Must be a UTC timestamp."];
+            valid.Add(item with { Text = text!, AddedAt = item.AddedAt.ToUniversalTime() });
+        }
+        return errors.Count == count ? valid : null;
+    }
+
     /// <summary>The id of a <c>custom:&lt;id&gt;</c> mood key in its canonical form.</summary>
     public static bool TryParseCustomMood(string mood, out Guid id)
     {

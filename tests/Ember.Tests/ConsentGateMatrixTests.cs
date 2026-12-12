@@ -59,7 +59,9 @@ public class ConsentGateMatrixTests
         ["SetHabitNote"] = (j, b, _) => Outcome(async () => (await j.SetHabitNoteAsync(UserId, b, Today, "Changed", null)).Result),
         ["AddMood"] = (j, _, _) => Outcome(async () => (await j.AddMoodAsync(UserId, "Calm", null, null, false)).Result),
         ["EditMood"] = (j, _, m) => Outcome(async () => (await j.EditMoodAsync(UserId, m, "Changed", null, null, true)).Result),
-        ["PutHelps"] = (j, _, _) => Outcome(async () => (await j.PutHelpsAsync(UserId, "changed", 1)).Result),
+        ["PutHelps"] = (j, _, _) => Outcome(async () => (await j.PutHelpsAsync(UserId, "changed", null, 1)).Result),
+        ["PutPlaintextHelps"] = (j, _, _) => Outcome(async () =>
+            (await j.PutHelpsAsync(UserId, null, [new HelpItem("a", "A walk", null, Now.UtcDateTime)], 1)).Result),
         ["ClearDayNote"] = (j, _, _) => Outcome(async () => (await j.SetDayNoteAsync(UserId, Today, null, null, null)).Result),
         ["DeleteDayNote"] = (j, _, _) => Outcome(async () => { await j.DeleteDayNoteAsync(UserId, Today); return "done"; }),
         ["DeleteHabitNote"] = (j, b, _) => Outcome(() => j.DeleteHabitNoteAsync(UserId, b, Today)),
@@ -150,6 +152,7 @@ public class ConsentGateMatrixTests
     [InlineData("AddMood", "ConsentRequired")]
     [InlineData("EditMood", "ConsentRequired")]
     [InlineData("PutHelps", "ConsentRequired")]
+    [InlineData("PutPlaintextHelps", "ConsentRequired")]
     [InlineData("ClearDayNote", "Saved")]
     [InlineData("DeleteDayNote", "done")]
     [InlineData("DeleteHabitNote", "True")]

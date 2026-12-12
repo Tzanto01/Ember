@@ -427,6 +427,74 @@ public class DataApplyTests(PostgresFixture postgres)
         (imported.JournalKey!.Version, imported.JournalKey.TurningOff, imported.Helps).Should().Be((1, false, (HelpsRecord?)null));
     }
 
+    private static readonly DateTime Added = Now.UtcDateTime.AddDays(-2);
+
+    private static HelpsRecord PlainHelps(params string[] texts)
+        => new(null, texts.Select((text, i) => new HelpItem($"h{i}", text, i == 0 ? "breathing" : null, Added)).ToList());
+
+    private static Task<UserHelps?> StoredHelpsAsync(IntegrationTestHost host)
+        => Db(host, db => db.UserHelps.AsNoTracking().FirstOrDefaultAsync(h => h.UserId == TargetId));
+
+    [DockerFact]
+    public async Task A_plaintext_helps_list_imports_trimmed_into_an_account_without_a_key_once_and_a_list_the_account_holds_stays()
+    {
+        await using var host = await HostAsync(FilledSource(), Target());
+        var document = await TakeDocumentAsync(host) with { Helps = PlainHelps("  A walk outside  ", "Tea") };
+
+        (await ImportAsync(host, document)).Outcome.Should().Be(ApplyOutcome.Applied);
+        (await ImportAsync(host, document with { Helps = PlainHelps("Something else") })).Outcome.Should().Be(ApplyOutcome.Applied);
+
+        var stored = (await StoredHelpsAsync(host))!;
+        (stored.Encrypted, stored.Version).Should().Be(((string?)null, 1));
+        stored.Items.Should().Equal(new HelpItem("h0", "A walk outside", "breathing", Added), new HelpItem("h1", "Tea", null, Added));
+        (await DocumentAsync(host, TargetId)).Helps!.Items.Should().Equal(stored.Items);
+    }
+
+    [DockerFact]
+    public async Task An_import_refuses_a_plaintext_helps_list_next_to_an_active_key_takes_it_while_the_key_turns_off_and_never_takes_a_sealed_one()
+    {
+        var target = Target();
+        target.JournalKey = new JournalKey { Version = 1, RecoverySalt = "cnNhbHQ=", RecoveryIv = "cml2", RecoveryWrapped = "cndyYXA=" };
+        await using var host = await HostAsync(FilledSource(), target);
+        var document = await TakeDocumentAsync(host);
+        var plain = document with { Helps = PlainHelps("Tea") };
+        var sealedList = document with { Helps = new HelpsRecord(Ct) };
+
+        var plainWhileOn = await ImportAsync(host, plain);
+        await Db(host, db => db.JournalKeys.ExecuteUpdateAsync(s => s.SetProperty(k => k.TurningOff, true)));
+        var sealedWhileTurningOff = await ImportAsync(host, sealedList);
+        var sealedStored = await StoredHelpsAsync(host);
+        var plainWhileTurningOff = await ImportAsync(host, plain);
+
+        plainWhileOn.Errors.Should().ContainKey("helps.items").WhoseValue.Should().Equal("Private mode is on. Save this list after the upload.");
+        sealedWhileTurningOff.Outcome.Should().Be(ApplyOutcome.Applied);
+        sealedStored.Should().BeNull("a sealed list in a file is never taken");
+        plainWhileTurningOff.Outcome.Should().Be(ApplyOutcome.Applied);
+        (await StoredHelpsAsync(host))!.Items.Should().Equal(new HelpItem("h0", "Tea", "breathing", Added));
+    }
+
+    [DockerFact]
+    public async Task An_imported_helps_list_must_keep_the_item_rules_and_one_form()
+    {
+        await using var host = await HostAsync(FilledSource(), Target());
+        var document = await TakeDocumentAsync(host);
+        var tooMany = PlainHelps([.. Enumerable.Range(0, UserHelps.MaxItems + 1).Select(i => $"Item {i}")]);
+        var broken = new HelpsRecord(null, [
+            new HelpItem("same", new string('x', UserHelps.MaxItemTextLength + 1), "", Added),
+            new HelpItem("same", "Tea\0", null, DateTime.SpecifyKind(Added, DateTimeKind.Unspecified)),
+        ]);
+
+        var overLimit = await ImportAsync(host, document with { Helps = tooMany });
+        var invalid = await ImportAsync(host, document with { Helps = broken });
+        var both = await ImportAsync(host, document with { Helps = new HelpsRecord(Ct, PlainHelps("Tea").Items) });
+
+        overLimit.Errors.Keys.Should().Equal("helps.items");
+        invalid.Errors.Keys.Should().BeEquivalentTo(
+            "helps.items[0].text", "helps.items[0].practiceId", "helps.items[1].id", "helps.items[1].text", "helps.items[1].addedAt");
+        both.Errors.Keys.Should().Equal("helps.encrypted");
+        (await StoredHelpsAsync(host)).Should().BeNull();
+    }
+
     [DockerFact]
     public async Task An_import_stores_each_reminder_time_once_and_pill_slots_normalized_with_the_times_from_the_top_as_the_habit_endpoints_do()
     {
@@ -676,6 +744,37 @@ public class DataApplyTests(PostgresFixture postgres)
         var kept = await Db(plainHost, db => db.Habits.AsNoTracking().SingleAsync(h => h.UserId == TargetId && h.Name == "Vitamins"));
         kept.PillSlots.Should().Equal(new PillSlot("Morning", "Vitamin D"));
         kept.PillSlotsCipherVersion.Should().BeNull();
+    }
+
+    [DockerFact]
+    public async Task A_merge_moves_a_plaintext_helps_list_next_to_the_targets_key_for_the_client_to_seal_and_keeps_a_list_the_target_holds()
+    {
+        var source = FilledSource();
+        source.Helps = new UserHelps { Items = [new HelpItem("h0", "Tea", null, Added)], Version = 4, UpdatedAt = Added };
+        var target = Target();
+        target.JournalKey = new JournalKey { Version = 1, RecoverySalt = "cnNhbHQ=", RecoveryIv = "cml2", RecoveryWrapped = "cndyYXA=" };
+        await using var host = await HostAsync(source, target);
+        Task<JournalState> StateAsync() => host.WithScopeAsync(sp => sp.GetRequiredService<JournalService>().GetJournalStateAsync(TargetId));
+
+        (await host.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().MergeBotOnlyAccountAsync(TargetId, SourceId, 5)))
+            .Result.Should().Be(AccountMergeResult.Merged);
+
+        var moved = (await StoredHelpsAsync(host))!;
+        (moved.Encrypted, moved.Version).Should().Be(((string?)null, 1));
+        moved.Items.Should().Equal(new HelpItem("h0", "Tea", null, Added));
+        var withList = await StateAsync();
+        await Db(host, db => db.UserHelps.ExecuteDeleteAsync());
+        (withList.PlaintextLeft - (await StateAsync()).PlaintextLeft).Should().Be(1, "a plaintext list next to a key is left to seal");
+
+        var other = FilledSource();
+        other.Helps = new UserHelps { Items = [new HelpItem("h0", "Tea", null, Added)], Version = 1, UpdatedAt = Added };
+        var holding = Target();
+        holding.Helps = new UserHelps { Encrypted = Ct, Version = 2, UpdatedAt = Added };
+        await using var holdingHost = await HostAsync(other, holding);
+        (await holdingHost.WithScopeAsync(sp => sp.GetRequiredService<AccountService>().MergeBotOnlyAccountAsync(TargetId, SourceId, 5)))
+            .Result.Should().Be(AccountMergeResult.Merged);
+        var kept = (await StoredHelpsAsync(holdingHost))!;
+        (kept.Encrypted, kept.Items, kept.Version).Should().Be((Ct, (List<HelpItem>?)null, 2));
     }
 
     /// <summary>

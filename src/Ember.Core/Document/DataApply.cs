@@ -60,7 +60,9 @@ public sealed record ApplyResult(ApplyOutcome Outcome, IReadOnlyDictionary<strin
 /// written when anything fails. Records keep their ids. A habit, routine or mood the account already has stays as it is, and the document's
 /// record of it must match it (its day records are checked against the stored habit, its active moods count once); a day both
 /// hold is combined: the higher count wins and a done day stays done, slips take the higher count and all reasons, and plain notes
-/// are joined, the account's first (<see cref="JoinedText"/>). A journal key is never taken from an import.
+/// are joined, the account's first (<see cref="JoinedText"/>). A journal key is never taken from an import, nor a sealed "What helps
+/// me" list (the server can't tell which key sealed it); a plaintext list is, when the account holds none. A merge takes the list in
+/// either form when the account holds none.
 /// </summary>
 internal sealed class DataApply(EmberDbContext db, UserSettingsService settings, TimeProvider time)
 {
@@ -344,8 +346,14 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
                 PassphraseWrapped = k.Passphrase?.Wrapped,
                 RecoverySalt = k.Recovery.Salt, RecoveryIv = k.Recovery.Iv, RecoveryWrapped = k.Recovery.Wrapped,
             });
-        if (merge && document.Helps is { } helps && !await db.UserHelps.AnyAsync(h => h.UserId == userId, cancellationToken))
-            db.UserHelps.Add(new UserHelps { UserId = userId, Encrypted = helps.Encrypted, Version = 1, UpdatedAt = now });
+        if (document.Helps is { } helps && (merge || helps.Items is not null)
+            && !await db.UserHelps.AnyAsync(h => h.UserId == userId, cancellationToken))
+            db.UserHelps.Add(new UserHelps
+            {
+                UserId = userId, Encrypted = helps.Items is null ? helps.Encrypted : null,
+                Items = helps.Items is { } items ? JournalValidation.HelpItems(items, new Dictionary<string, string[]>()) : null,
+                Version = 1, UpdatedAt = now,
+            });
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -560,6 +568,19 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
                     local["mood"] = ["Must be low, meh, okay, good, great or custom:<id> of a mood in this document."];
             }
             Nest(errors, path, local);
+        }
+
+        if (document.Helps is { } helps)
+        {
+            if ((helps.Encrypted is null) == (helps.Items is null)) local["encrypted"] = ["Set either encrypted or items."];
+            else if (helps.Items is not null)
+            {
+                JournalValidation.HelpItems(helps.Items, local);
+                if (import && key is { TurningOff: false }) local["items"] = ["Private mode is on. Save this list after the upload."];
+            }
+            else if (!import && helps.Encrypted is not { Length: > 0 and <= UserHelps.MaxEncryptedLength })
+                local["encrypted"] = [$"Must be 1 to {UserHelps.MaxEncryptedLength} characters."];
+            Nest(errors, "helps", local);
         }
         return errors;
     }

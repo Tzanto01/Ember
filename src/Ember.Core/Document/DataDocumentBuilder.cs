@@ -75,7 +75,7 @@ public static class DataDocumentBuilder
                     k.HasPassphrase ? new PassphraseWrap(k.PassphraseSalt!, k.PassphraseIterations!.Value, k.PassphraseIv!, k.PassphraseWrapped!) : null,
                     new RecoveryWrap(k.RecoverySalt, k.RecoveryIv, k.RecoveryWrapped))
                 : null,
-            Exported<UserHelps>(forDiscord) && user.Helps is { } helps ? new HelpsRecord(helps.Encrypted) : null,
+            Exported<UserHelps>(forDiscord) && user.Helps is { } helps ? new HelpsRecord(helps.Encrypted, helps.Items) : null,
             Account(user, forDiscord, feedback, sessions));
     }
 

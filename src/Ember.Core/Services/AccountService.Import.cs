@@ -9,7 +9,8 @@ public partial class AccountService
     /// <summary>
     /// Applies <paramref name="document"/> to the user's account in <see cref="ApplyMode.Import"/>, in one transaction under the user's
     /// row lock, all or nothing (<see cref="DataApply"/>). The account may already hold records the document holds, so a retried upload
-    /// writes nothing new. The document's journal key and "What helps me" list are not taken. Needs the health-data consent
+    /// writes nothing new. The document's journal key and a sealed "What helps me" list are never taken; a plaintext list is, when the
+    /// account holds none, and only while the account has no journal key or it is turning off. Needs the health-data consent
     /// (<see cref="ApplyOutcome.ConsentRequired"/>). Doesn't reschedule reminders beyond the imported habits' and routines' next one.
     /// </summary>
     public async Task<ApplyResult> ImportAsync(Guid userId, DataDocument document, CancellationToken cancellationToken = default)

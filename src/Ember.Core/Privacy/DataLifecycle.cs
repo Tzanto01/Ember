@@ -89,7 +89,7 @@ public static class DataLifecycle
         new(typeof(Mood), "UserId", WithdrawalRule.Deleted, BlocksImport: true, KeepsUnconfirmedSignup: true,
             ExportRule.WebOnly, "", Section: new("moods", "mood"), MovesOnMerge: false),
         new(typeof(UserHelps), "UserId", WithdrawalRule.Deleted, BlocksImport: false, KeepsUnconfirmedSignup: false,
-            ExportRule.WebOnly, "The ciphertext as stored.", Section: new("helps", "helps"), MovesOnMerge: false),
+            ExportRule.WebOnly, "As stored: the ciphertext, or the plaintext items while Private mode is off.", Section: new("helps", "helps"), MovesOnMerge: false),
         new(typeof(Routine), "UserId", WithdrawalRule.Kept, BlocksImport: true, KeepsUnconfirmedSignup: true,
             ExportRule.WebAndDiscord, "", Section: new("routines", "routine"), MovesOnMerge: false),
         new(typeof(JournalKey), "UserId", WithdrawalRule.Kept, BlocksImport: false, KeepsUnconfirmedSignup: true,

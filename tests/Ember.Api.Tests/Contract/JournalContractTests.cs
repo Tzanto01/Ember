@@ -182,7 +182,22 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
     {
         await Rec("helps.get.none", Helps, user.Get(Helps));
         await Rec("helps.put.journal-off", Helps, user.Put(Helps, new { encrypted = "ciphertext", version = 0 }));
+        var items = new object[]
+        {
+            new { id = "a1", text = "  A walk outside  ", practiceId = "breathing", addedAt = "2026-12-01T10:00:00Z" },
+            new { id = "b2", text = "Tea", addedAt = "2026-12-02T08:30:00Z" },
+        };
+        await Rec("helps.put.items.ok", Helps, user.Put(Helps, new { items, version = 0 }));
+        await Rec("helps.get.items", Helps, user.Get(Helps));
+        await Rec("helps.put.items.invalid", Helps, user.Put(Helps, new
+        {
+            items = new object[] { new { id = "a1", text = "", addedAt = "2026-12-01T10:00:00" }, new { id = "a1", text = "Tea", practiceId = "" } },
+            version = 1,
+        }));
+        await Rec("helps.put.both-forms", Helps, user.Put(Helps, new { encrypted = "ciphertext", items, version = 1 }));
+        await (await user.Delete(Helps)).Expect(HttpStatusCode.NoContent);
         await (await user.Put(JournalKey, Key())).Expect(HttpStatusCode.OK);
+        await Rec("helps.put.items.journal-on", Helps, user.Put(Helps, new { items, version = 0 }));
         await Rec("helps.put.ok", Helps, user.Put(Helps, new { encrypted = "ciphertext", version = 0 }));
         await Rec("helps.put.stale", Helps, user.Put(Helps, new { encrypted = "newer", version = 0 }));
         await Rec("helps.put.invalid", Helps, user.Put(Helps, new { encrypted = "", version = -1 }));

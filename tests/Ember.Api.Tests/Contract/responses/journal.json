@@ -1097,6 +1097,25 @@
     "contentType": null,
     "headers": {}
   },
+  "helps.get.items": {
+    "method": "GET",
+    "route": "/api/me/helps",
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "encrypted": "null",
+      "items": [
+        {
+          "addedAt": "datetime",
+          "id": "string",
+          "practiceId?": "enum(breathing)",
+          "text": "string"
+        }
+      ],
+      "version": "integer"
+    }
+  },
   "helps.get.none": {
     "method": "GET",
     "route": "/api/me/helps",
@@ -1117,7 +1136,37 @@
     "headers": {},
     "body": {
       "encrypted": "string",
+      "items": "null",
       "version": "integer"
+    }
+  },
+  "helps.put.both-forms": {
+    "method": "PUT",
+    "route": "/api/me/helps",
+    "request": {
+      "encrypted": "string",
+      "items": [
+        {
+          "addedAt": "datetime",
+          "id": "string",
+          "practiceId?": "enum(breathing)",
+          "text": "string"
+        }
+      ],
+      "version": "integer"
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "encrypted": [
+          "Send either encrypted or items."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
     }
   },
   "helps.put.consent-required": {
@@ -1160,6 +1209,95 @@
       "type": "validation"
     }
   },
+  "helps.put.items.invalid": {
+    "method": "PUT",
+    "route": "/api/me/helps",
+    "request": {
+      "items": [
+        {
+          "addedAt?": "datetime-without-Z",
+          "id": "string",
+          "practiceId?": "string",
+          "text": "string"
+        }
+      ],
+      "version": "integer"
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "items[0].addedAt": [
+          "Must be a UTC timestamp."
+        ],
+        "items[0].text": [
+          "Must be 1 to 80 characters, without null characters."
+        ],
+        "items[1].addedAt": [
+          "Must be a UTC timestamp."
+        ],
+        "items[1].id": [
+          "Each id can be used once in this list."
+        ],
+        "items[1].practiceId": [
+          "Must be missing or 1 to 64 characters, without null characters."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "helps.put.items.journal-on": {
+    "method": "PUT",
+    "route": "/api/me/helps",
+    "request": {
+      "items": [
+        {
+          "addedAt": "datetime",
+          "id": "string",
+          "practiceId?": "enum(breathing)",
+          "text": "string"
+        }
+      ],
+      "version": "integer"
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "items": [
+          "Private mode is on. Reload and try again."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "helps.put.items.ok": {
+    "method": "PUT",
+    "route": "/api/me/helps",
+    "request": {
+      "items": [
+        {
+          "addedAt": "datetime",
+          "id": "string",
+          "practiceId?": "enum(breathing)",
+          "text": "string"
+        }
+      ],
+      "version": "integer"
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "version": "integer"
+    }
+  },
   "helps.put.journal-off": {
     "method": "PUT",
     "route": "/api/me/helps",
@@ -1187,7 +1325,7 @@
     "body": {
       "errors": {
         "encrypted": [
-          "Must be 1 to 16384 characters."
+          "Send either encrypted or items."
         ],
         "version": [
           "Must be the version you last read, 0 when there was none."
@@ -1405,7 +1543,7 @@
     "contentType": "application/problem+json",
     "headers": {},
     "body": {
-      "detail": "Some journal entries, moods or pill box texts are still encrypted. Finish turning the private journal off first.",
+      "detail": "Some journal entries, moods, pill box texts or your “What helps me” list are still encrypted. Finish turning the private journal off first.",
       "status": 409,
       "title": "Conflict",
       "type": "conflict"
