@@ -179,8 +179,8 @@ The version and the upload key come from Gradle properties, never from the repo.
 
 | Property | Required for | Default |
 |---|---|---|
-| `emberVersionCode` | Every Play upload and beta APK; raise it each time | `15` |
-| `emberVersionName` | The version users see | `0.10.0-beta.7` |
+| `emberVersionCode` | Every Play upload and beta APK; raise it each time | `16` |
+| `emberVersionName` | The version users see | `0.11.0-beta.1` |
 | `emberUploadStoreFile` | Release builds: path to the upload keystore (absolute, or relative to `mobile/android/app`) | none |
 | `emberUploadStorePassword` | Release builds, unless `emberUploadStorePasswordFile` is set | none |
 | `emberUploadStorePasswordFile` | Optional: a file (outside the repo, readable only by you) whose content is the store password, so it stays off the command line | none |
