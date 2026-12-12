@@ -357,7 +357,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     journal: ['journal', 'moods', 'helps', 'moments'],
     appearance: ['appearance', 'calm', 'this-device'],
     people: ['fireside'],
-    support: ['feedback', 'whats-new', 'about'],
+    support: ['feedback', 'diagnostics', 'whats-new', 'about'],
     help: ['help'],
   };
   const localCards = {
@@ -368,7 +368,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     habits: habitRows,
     journal: ['moods', 'helps'],
     appearance: ['appearance', 'calm', 'this-device'],
-    support: ['feedback', 'whats-new', 'about'],
+    support: ['feedback', 'diagnostics', 'whats-new', 'about'],
     help: ['help'],
   };
 
@@ -378,6 +378,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       ...localCards,
       reminders: ['phone-reminders', 'second-reminder', 'timer', 'weekly-cheer'],
       appearance: ['appearance', 'calm', 'this-device', 'gentle'],
+      support: ['feedback', 'whats-new', 'about'],
     }],
     ['signed in on the web', 'account', false, false, signedInCards],
     ['signed in in the beta Android app', 'account', true, true, {
@@ -461,11 +462,17 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     expect([...document.querySelectorAll('section')].map((section) => section.id)).toEqual(['help']);
   });
 
-  it('leaves Send a tech report out on the web', async () => {
-    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+  it('offers Send a tech report on the web and opens the web report, versions only', async () => {
+    const user = userEvent.setup();
     await openSettings('/settings/support');
 
-    expect([...document.querySelectorAll('section')].map((section) => section.id)).toEqual(['feedback']);
+    expect([...document.querySelectorAll('section')].map((section) => section.id)).toEqual(['feedback', 'diagnostics']);
+    await user.click(screen.getByRole('button', { name: 'Look at the report' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Send a tech report' });
+    const report = await within(dialog).findByRole('region', { name: 'The report' });
+    expect(JSON.parse(report.textContent ?? '')).toMatchObject({ platform: 'web', launches: [], exits: [] });
+    expect(dialog).toHaveTextContent("This page also sends a random number with it, only so Ember can limit uploads.");
   });
 
   it('waits for the grace PATCH before sending the theme one, across groups', async () => {

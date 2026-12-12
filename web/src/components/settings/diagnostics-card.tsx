@@ -4,7 +4,7 @@ import { DiagnosticsSheet } from '@/components/settings/diagnostics-sheet';
 import { SettingsCard } from '@/components/settings/settings-card';
 import { Button } from '@/components/ui/button';
 
-/** The "Send a tech report" Settings card (Android app only): one line and a button that opens {@link DiagnosticsSheet}. */
+/** The "Send a tech report" Settings card (web app and Android app): one line and a button that opens {@link DiagnosticsSheet}. */
 export function DiagnosticsCard({ title }: { title: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);

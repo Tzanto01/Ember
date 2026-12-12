@@ -56,7 +56,7 @@ import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMePatchField } from '@/hooks/use-me-patch';
 import { env } from '@/lib/env';
-import { diagnosticsAvailable } from '@/lib/native/diagnostics';
+import { techReportAvailable } from '@/lib/native/diagnostics';
 import { updaterAvailable } from '@/lib/native/updater';
 import { api, auth, localMode, push } from '@/lib/services';
 import type { Me, SecondReminderMinutes, UnitSystem } from '@/lib/models';
@@ -343,7 +343,7 @@ export default function SettingsPage() {
     { id: 'appearance', title: local ? t('settings.card.everywhereLocal') : t('settings.card.everywhere') },
     ...(local ? [] : [{ id: 'fireside', title: t('fireside.title') }]),
     { id: 'feedback', title: t('settings.card.feedback') },
-    ...(diagnosticsAvailable() ? [{ id: 'diagnostics', title: t('settings.card.diagnostics') }] : []),
+    ...(techReportAvailable() ? [{ id: 'diagnostics', title: t('settings.card.diagnostics') }] : []),
     ...(updaterAvailable() ? [{ id: 'app-updates', title: t('settings.card.appUpdates') }] : []),
     { id: 'whats-new', title: t('title.whatsNew') },
     { id: 'about', title: t('title.about') },

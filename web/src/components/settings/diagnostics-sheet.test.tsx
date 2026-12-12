@@ -1,10 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DeviceDiagnostics } from '@/lib/native/diagnostics';
+import { env } from '@/lib/env';
+import { type DeviceDiagnostics, webDiagnostics } from '@/lib/native/diagnostics';
 import { mockFetch } from '@/test/test-support';
 import { renderPage } from '@/test/test-utils';
 import { DiagnosticsSheet } from './diagnostics-sheet';
+
+vi.mock('@/lib/env', async (original) => ({ env: { ...(await original<typeof import('@/lib/env')>()).env } }));
 
 const collect = vi.hoisted(() => vi.fn<() => Promise<DeviceDiagnostics>>());
 vi.mock('@/lib/native/diagnostics', async (original) => ({
@@ -13,6 +16,7 @@ vi.mock('@/lib/native/diagnostics', async (original) => ({
 }));
 
 const device: DeviceDiagnostics = {
+  platform: 'android',
   installation: 'Zk3vQ8xLm2Ty7pWa9cHn4g',
   version: '0.10.0-beta.4',
   os: 'Android 14 (API 34)',
@@ -64,9 +68,13 @@ function open() {
   return fetch;
 }
 
-describe('DiagnosticsSheet', () => {
-  beforeEach(() => collect.mockResolvedValue(device));
+describe('DiagnosticsSheet in the Android app', () => {
+  beforeEach(() => {
+    env.native = true;
+    collect.mockResolvedValue(device);
+  });
   afterEach(() => {
+    env.native = false;
     collect.mockReset();
     vi.unstubAllGlobals();
   });
@@ -145,5 +153,48 @@ describe('DiagnosticsSheet', () => {
 
     expect(await screen.findByRole('region', { name: 'The report' })).toBeInTheDocument();
     expect(collect).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('DiagnosticsSheet in the web app', () => {
+  const firefox = 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0';
+
+  beforeEach(() => collect.mockImplementation(() => Promise.resolve(webDiagnostics(firefox))));
+  afterEach(() => {
+    collect.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it('says what a web report holds, previews it and sends it as a web report', async () => {
+    const user = userEvent.setup();
+    const fetch = open();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Send a tech report' });
+    expect(dialog).toHaveAccessibleDescription(
+      'This is everything the report holds: the Ember version, your browser with its main version number, and your operating system. Never your habits, check-ins, notes or account.',
+    );
+    const report = await within(dialog).findByRole('region', { name: 'The report' });
+    expect(JSON.parse(report.textContent ?? '')).toEqual({
+      ref: 'EMB-…',
+      platform: 'web',
+      version: __EMBER_VERSION__ || null,
+      os: 'Linux',
+      device: 'Firefox 133',
+      createdAt: '…',
+      userRef: null,
+      launches: [],
+      exits: [],
+    });
+    expect(dialog).toHaveTextContent(
+      "This page also sends a random number with it, only so Ember can limit uploads. It's new each time you open Ember, and Ember never stores it.",
+    );
+    expect(dialog).not.toHaveTextContent('Ember noticed no app starts or crashes lately.');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Send' }));
+    const call = await fetch.next('POST', '/api/diagnostics');
+    expect(call.body).toMatchObject({ platform: 'web', os: 'Linux', device: 'Firefox 133', launches: [], exits: [] });
+    call.respond(201, { ref: 'EMB-7K3M9QX2' });
+
+    expect(await within(dialog).findByText('EMB-7K3M9QX2')).toBeInTheDocument();
   });
 });

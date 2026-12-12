@@ -18,8 +18,15 @@ export interface DiagnosticsExit {
   frames: string[];
 }
 
-/** What `EmberDiagnostics.collect()` returns: this install's random id (rate limiting only) and the report. */
+/** Where a report comes from: the Android app, or the web app with versions only. */
+export type DiagnosticsPlatform = 'android' | 'web';
+
+/**
+ * A report as collected on this device: its platform, a random id used for rate limiting only (per install on
+ * Android, per page load on the web, never stored by the server) and the report. The web has no launches or exits.
+ */
 export interface DeviceDiagnostics {
+  platform: DiagnosticsPlatform;
   installation: string;
   version: string | null;
   os: string;
@@ -31,7 +38,7 @@ export interface DeviceDiagnostics {
 /** The report as Ember stores and forwards it, in its fixed property order. Never linked to an account. */
 export interface DiagnosticsBody {
   ref: string;
-  platform: 'android';
+  platform: DiagnosticsPlatform;
   version: string | null;
   os: string;
   device: string | null;
@@ -69,7 +76,7 @@ export interface ResumeMark {
 
 /** The custom native plugin (`EmberDiagnostics`, Android only). */
 export interface EmberDiagnosticsPlugin {
-  collect(): Promise<DeviceDiagnostics>;
+  collect(): Promise<Omit<DeviceDiagnostics, 'platform'>>;
   markResume(mark: ResumeMark): Promise<void>;
 }
 
@@ -87,9 +94,75 @@ const refPattern = /^EMB-[0-9A-HJKMNP-TV-Z]{8}$/;
 export const diagnosticsAvailable = (): boolean =>
   env.native && Capacitor.getPlatform() === 'android';
 
-/** Reads this device's report from the native plugin. Hold the result in memory only. */
-export function collectDiagnostics(): Promise<DeviceDiagnostics> {
-  return EmberDiagnostics.collect();
+/** True where "Send a tech report" is offered: in the web app and in the Android app. */
+export const techReportAvailable = (): boolean => !env.native || diagnosticsAvailable();
+
+/** Reads this device's report: from the native plugin in the Android app, else {@link webDiagnostics}. Hold it in memory only. */
+export async function collectDiagnostics(): Promise<DeviceDiagnostics> {
+  if (!env.native) return webDiagnostics();
+  return { platform: 'android', ...(await EmberDiagnostics.collect()) };
+}
+
+let pageInstallation: string | undefined;
+
+/** A random id for this page load (16 bytes, base64url), only for the server's rate limit. Never stored. */
+function pageInstallationId(): string {
+  if (!pageInstallation) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    pageInstallation = btoa(String.fromCharCode(...bytes))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+  }
+  return pageInstallation;
+}
+
+const webBrowsers: [name: string, pattern: RegExp][] = [
+  ['Edge', /\bEdg(?:e|A|iOS)?\/(\d+)/],
+  ['Opera', /\b(?:OPR|OPiOS)\/(\d+)/],
+  ['Samsung Internet', /\bSamsungBrowser\/(\d+)/],
+  ['Firefox', /\b(?:Firefox|FxiOS)\/(\d+)/],
+  ['Chrome', /\b(?:Chrome|CriOS)\/(\d+)/],
+  ['Safari', /\bVersion\/(\d+)(?:\.\d+)*(?: Mobile\/\S+)? Safari\//],
+];
+
+const webSystems: [name: string, pattern: RegExp][] = [
+  ['iOS', /\b(?:iPhone|iPad|iPod)\b/],
+  ['Android', /\bAndroid\b/],
+  ['ChromeOS', /\bCrOS\b/],
+  ['Windows', /\bWindows\b/],
+  ['macOS', /\bMac OS X\b|\bMacintosh\b/],
+  ['Linux', /\bLinux\b/],
+];
+
+/** The browser name and its major version (up to 4 digits), or `Other`, from a user agent. */
+export function webBrowser(userAgent: string): string {
+  for (const [name, pattern] of webBrowsers) {
+    const major = pattern.exec(userAgent)?.[1];
+    if (major) return /^\d{1,4}$/.test(major) ? `${name} ${major}` : name;
+  }
+  return 'Other';
+}
+
+/** The operating system's name without a version, or `Other`, from a user agent. */
+export function webSystem(userAgent: string): string {
+  return webSystems.find(([, pattern]) => pattern.test(userAgent))?.[0] ?? 'Other';
+}
+
+/**
+ * The web app's report: the Ember version, the browser with its major version and the operating system, from
+ * `userAgent`. No launches or exits: a browser keeps no such record for Ember.
+ */
+export function webDiagnostics(userAgent: string = navigator.userAgent): DeviceDiagnostics {
+  return {
+    platform: 'web',
+    installation: pageInstallationId(),
+    version: __EMBER_VERSION__ || null,
+    os: webSystem(userAgent),
+    device: webBrowser(userAgent),
+    launches: [],
+    exits: [],
+  };
 }
 
 /** Adds `mark` to this device's launch log; an app shell without the method rejects. */
@@ -107,7 +180,7 @@ export function diagnosticsBody(
 ): DiagnosticsBody {
   return {
     ref,
-    platform: 'android',
+    platform: device.platform,
     version: device.version,
     os: device.os,
     device: device.device,
@@ -141,7 +214,7 @@ function failureOf(status: number, body: unknown): DiagnosticsFailure {
  * report's code (`EMB-…`). Rejects with a {@link DiagnosticsError}.
  */
 export async function sendDiagnostics(device: DeviceDiagnostics): Promise<string> {
-  const { installation, version, os, launches, exits } = device;
+  const { installation, platform, version, os, launches, exits } = device;
   let response: Response;
   try {
     response = await fetch(`${env.apiBase}/api/diagnostics`, {
@@ -149,7 +222,7 @@ export async function sendDiagnostics(device: DeviceDiagnostics): Promise<string
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         installation,
-        platform: 'android',
+        platform,
         version,
         os,
         device: device.device,

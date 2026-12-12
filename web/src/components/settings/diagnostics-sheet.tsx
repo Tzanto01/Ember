@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SheetClose, SheetContent } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { env } from '@/lib/env';
 import {
   collectDiagnostics,
   type DeviceDiagnostics,
@@ -27,7 +28,7 @@ type Report =
 const placeholders = { ref: 'EMB-…', createdAt: '…' };
 
 /**
- * The "Send a tech report" sheet: reads this device's report, shows exactly the body that will be sent, sends it on
+ * The "Send a tech report" sheet: reads this device's report (Android: launches and exits too; web: versions only), shows exactly the body that will be sent, sends it on
  * Send and then shows its code to post in Ember's Discord. Open while `open`; `onClose` runs on Cancel, Done, Escape
  * or a tap outside. The report lives only while the sheet is open.
  */
@@ -49,6 +50,7 @@ function DiagnosticsReport() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<DiagnosticsFailure | null>(null);
   const sentRef = useRef<HTMLDivElement>(null);
+  const web = !env.native;
 
   useEffect(() => {
     let current = true;
@@ -116,7 +118,9 @@ function DiagnosticsReport() {
       ) : (
         <>
           <Dialog.Description className="text-muted-foreground">
-            {t('diagnostics.description', { days: diagnosticsWindowDays })}
+            {web
+              ? t('diagnostics.descriptionWeb')
+              : t('diagnostics.description', { days: diagnosticsWindowDays })}
           </Dialog.Description>
           {report.step === 'collecting' && (
             <>
@@ -136,7 +140,7 @@ function DiagnosticsReport() {
           )}
           {report.step === 'ready' && (
             <>
-              {report.device.launches.length === 0 && report.device.exits.length === 0 && (
+              {!web && report.device.launches.length === 0 && report.device.exits.length === 0 && (
                 <p>{t('diagnostics.empty')}</p>
               )}
               <div className="flex flex-col gap-2">
@@ -156,7 +160,9 @@ function DiagnosticsReport() {
                   </pre>
                 </div>
                 <p className="text-[0.875rem] text-muted-foreground">{t('diagnostics.added')}</p>
-                <p className="text-[0.875rem] text-muted-foreground">{t('diagnostics.installation')}</p>
+                <p className="text-[0.875rem] text-muted-foreground">
+                  {t(web ? 'diagnostics.installationWeb' : 'diagnostics.installation')}
+                </p>
               </div>
               <p className="text-[0.875rem] text-muted-foreground">
                 {t('diagnostics.keep', { days: diagnosticsKeepDays })}
