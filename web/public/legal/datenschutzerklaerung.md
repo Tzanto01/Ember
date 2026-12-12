@@ -275,7 +275,7 @@ Die fünf Nachrichten sind fest: „Ich denk an dich“, „Ich bin stolz auf di
 
 ### 3.14 Technischen Bericht senden (Android-App und Web-App)
 
-Wenn sich die Android-App oder die Web-App seltsam verhält, kannst du dem Ember-Team einen technischen Bericht schicken. Du findest die Funktion in beiden, unter Einstellungen, „Feedback & Infos“, „Technischen Bericht senden“. Ember zeigt dir zuerst den ganzen Bericht. Er geht erst an den Server, wenn du auf „Senden“ tippst. Neben der Schaltfläche steht: „Wenn du auf Senden tippst, teilst du genau diesen Bericht mit dem Ember-Team.“ Das geht auch ohne Konto.
+Wenn sich die Android-App oder die Web-App seltsam verhält, kannst du dem Ember-Team einen technischen Bericht schicken. Du findest die Funktion in beiden Apps unter Einstellungen, „Feedback & Infos“, „Technischen Bericht senden“. Ember zeigt dir zuerst den ganzen Bericht. Er geht erst an den Server, wenn du auf „Senden“ tippst. Neben der Schaltfläche steht: „Wenn du auf Senden tippst, teilst du genau diesen Bericht mit dem Ember-Team.“ Das geht auch ohne Konto.
 
 **Auf deinem Handy (Android-App).**
 
@@ -284,7 +284,7 @@ Wenn sich die Android-App oder die Web-App seltsam verhält, kannst du dem Ember
 - Außerdem liegt dort eine zufällige Installationsnummer (16 zufällige Bytes). Sie geht bei jedem Senden mit, nur damit Ember die Zahl der Berichte begrenzen kann. Sie ist nicht Teil des Berichts. Sie bleibt, bis du die App deinstallierst oder ihre Daten löschst.
 - Bevor du auf „Senden“ tippst, verlässt nichts davon dein Handy.
 
-**In der Web-App.** Die Web-App führt keine Aufzeichnungen. Erst wenn du den Bericht öffnest, liest sie aus der Kennung deines Browsers (User-Agent) den Namen des Browsers mit Hauptversion und den Namen des Betriebssystems. Statt der Installationsnummer schickt sie eine zufällige Nummer mit, die sie beim Laden der Seite neu erzeugt und nur im Arbeitsspeicher hält; sie dient ebenfalls nur der Begrenzung und ist nicht Teil des Berichts.
+**In der Web-App.** Die Web-App führt keine Aufzeichnungen. Erst wenn du den Bericht öffnest, liest sie aus der Kennung deines Browsers (User-Agent) den Namen des Browsers mit Hauptversion und den Namen des Betriebssystems. Statt der Installationsnummer schickt sie eine zufällige Nummer mit, die für jedes Laden der Seite neu ist und die sie nur im Arbeitsspeicher hält; sie dient ebenfalls nur der Begrenzung und ist nicht Teil des Berichts.
 
 **Was im Bericht steht.**
 
@@ -300,7 +300,7 @@ Wenn sich die Android-App oder die Web-App seltsam verhält, kannst du dem Ember
 - Habits, Check-ins, Notizen, Routinen, Erinnerungen, Bildschirme oder Seiten, die du geöffnet hast.
 - Fehlermeldungen, Android-Beschreibungen zum Beenden, andere Threads, Speicher- oder Registerinhalte.
 - Fingerabdruck, Build-Kennung, Seriennummer, ANDROID_ID, Sprache, Zeitzone, Mobilfunkanbieter, Bildschirmangaben und Dateipfade.
-- aus der Web-App: der vollständige User-Agent, Version des Betriebssystems und Geräteangaben.
+- aus der Web-App: der vollständige User-Agent, die Version des Betriebssystems und das Gerätemodell.
 
 **Auf dem Server.**
 
@@ -317,7 +317,7 @@ Wenn sich die Android-App oder die Web-App seltsam verhält, kannst du dem Ember
 
 **Nicht mit deinem Konto verknüpft.** Weil Berichte nie mit deinem Konto verknüpft sind, stehen sie nicht in deinem Export (Abschnitt 9) und werden nicht mit dem Konto gelöscht.
 
-**Rechtsgrundlage.** Deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du gibst, indem du nach der Vorschau auf „Senden“ tippst, und für das Auslesen der Geräteangaben § 25 Abs. 1 TDDDG. Du kannst sie für die Zukunft widerrufen, indem du die Löschung des Berichts verlangst (siehe oben). Was bis dahin geschehen ist, bleibt rechtmäßig. Die Ratenbegrenzung stützt sich auf Art. 6 Abs. 1 lit. f DSGVO (Abschnitt 5).
+**Rechtsgrundlage.** Deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du gibst, indem du nach der Vorschau auf „Senden“ tippst, und für das Auslesen der Geräte- und Browserangaben § 25 Abs. 1 TDDDG. Du kannst sie für die Zukunft widerrufen, indem du die Löschung des Berichts verlangst (siehe oben). Was bis dahin geschehen ist, bleibt rechtmäßig. Die Ratenbegrenzung stützt sich auf Art. 6 Abs. 1 lit. f DSGVO (Abschnitt 5).
 
 ## 4. Gesundheitsdaten (Art. 9 DSGVO)
 
@@ -435,7 +435,7 @@ Der Betreiber hat Zugriff auf den Server und die Datenbank (Abschnitt 8). Für s
 - **Feedback:** Titel, Text, Bilder, Weg, Version, Zeitpunkt, ob du angemeldet warst oder anonym gesendet hast, und den Status. Der Betreiber kann private Notizen schreiben und den Status setzen. Notizen und die Position des Feedbacks auf dem Board löscht Ember zusammen mit dem Feedback (Abschnitt 3.10). Dasselbe Feedback liegt außerdem in Lookout, dem Ticket-System des Betreibers in diesem Dashboard. Dort sieht er statt deines Kontos nur, ob das Feedback anonym kam (Abschnitt 3.10).
 - **Nutzungszahlen:** Wie viele Menschen an einem Tag, in einer Woche oder in einem Monat aktiv waren, wie viele wiederkommen und an wie vielen Tagen Menschen aktiv sind. Dafür liest das Dashboard nur, wann ein Konto angelegt wurde und wann eine Anmeldesitzung angelegt und zuletzt genutzt wurde, mit der Konto-Kennung, sowie Plattform und App-Version der Sitzungen. Daraus zeigt es nur Summen: wie viele Nutzer es gibt, wie viele pro Woche neu dazukommen, wie viele aktiv sind und wiederkommen, und wie sich die Nutzung auf Plattformen und Versionen verteilt. Check-ins, Tiefs, Tagesnotizen, Stimmungen, Ausrutscher, „Was mir hilft“ und Am Lagerfeuer nutzt es dafür nicht, auch nicht zum Zählen. Angezeigt werden nur Summen, keine einzelnen Personen.
 - **Resend-Konto:** die versendeten E-Mails mit Inhalt, 30 Tage lang (Abschnitt 6.3).
-- **Technische Berichte:** Bericht-Code, Zeitpunkt, die Geräteangaben, App-Starts, Rückkehr in die App und App-Beendigungen aus Abschnitt 3.14, im Ticket-System Lookout. Der Betreiber sieht kein Konto, weil der Bericht mit keinem verknüpft ist.
+- **Technische Berichte:** Bericht-Code, Zeitpunkt, die Geräte- oder Browserangaben, App-Starts, Rückkehr in die App und App-Beendigungen aus Abschnitt 3.14, im Ticket-System Lookout. Der Betreiber sieht kein Konto, weil der Bericht mit keinem verknüpft ist.
 
 Die Nutzungszahlen stützen sich auf Art. 6 Abs. 1 lit. f DSGVO. Eine Einwilligung brauchen sie nicht. Du kannst dem widersprechen (Art. 21 DSGVO, Abschnitt 9).
 
@@ -458,7 +458,7 @@ Die Nutzungszahlen stützen sich auf Art. 6 Abs. 1 lit. f DSGVO. Eine Einwilligu
 - **Ausrutscher und „Heute geschafft“-Tage:** mit dem Habit, zu dem sie gehören. Ausrutscher kannst du in der Historie auch einzeln entfernen.
 - **Feedback:** 12 Monate nach dem Eingang, mit deinem Konto auch früher (anonym gesendetes Feedback nicht, es hat keinen Bezug zum Konto). **Bilder im Feedback:** 30 Tage nachdem das gemeldete Problem erledigt ist, spätestens 12 Monate nach dem Eingang. Notizen des Betreibers und die Position auf dem Feedback-Board löscht Ember zusammen mit dem Feedback.
 - **Feedback in Lookout (Abschnitt 3.10):** 12 Monate nach dem Eingang, Bilder 30 Tage nachdem das gemeldete Problem erledigt oder abgelehnt ist, spätestens mit dem Feedback. Löschst du dein Konto, schickt Ember die Löschung an Lookout, nach allem Feedback, das vorher dorthin unterwegs war. Ist Lookout gerade nicht erreichbar, holt Ember die Löschung nach, sobald es wieder erreichbar ist. Anonym gesendetes Feedback hat keinen Bezug zum Konto und bleibt bis zum Ablauf der 12 Monate. Sicherungen von Lookout werden nach höchstens 30 Tagen gelöscht.
-- **Technische Berichte (Abschnitt 3.14):** Auf dem Handy 7 Tage. In Embers Warteschlange bis Lookout den Eingang bestätigt, höchstens 30 Tage. In Lookout 30 Tage nach dem Eingang, in Sicherungen von Lookout bis zu 30 Tage länger. Die IP-Adresse und die Installationsnummer stehen höchstens einen Tag im Arbeitsspeicher.
+- **Technische Berichte (Abschnitt 3.14):** Auf dem Handy 7 Tage. In Embers Warteschlange bis Lookout den Eingang bestätigt, höchstens 30 Tage. In Lookout 30 Tage nach dem Eingang, in Sicherungen von Lookout bis zu 30 Tage länger. Die IP-Adresse und die Installationsnummer (Web-App: die zufällige Nummer der Seite) stehen höchstens einen Tag im Arbeitsspeicher.
 - **Kopien der Feedback-E-Mails:** im Postfach des Betreibers und bei Resend. Neue Feedback-E-Mails enthalten keine Inhalte mehr (Abschnitt 3.10). Ältere enthielten Titel und Text. Der Betreiber löscht sie nach 12 Monaten automatisch. Weil die E-Mails keine Konto-ID enthalten, werden sie bei einer Kontolöschung nicht einzeln gelöscht. Resend löscht sie nach 30 Tagen.
 - **Resend-Protokolle und E-Mails:** 30 Tage nach dem Versand (Abschnitt 6.3).
 - **Technische Protokolle:** siehe Abschnitt 3.7.
