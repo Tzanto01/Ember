@@ -255,10 +255,9 @@ function given(value: unknown): boolean {
 }
 
 /** A sent `startDate` checked like Core `ValidateStartDate`, or null when none was sent or it broke a rule. */
-function startDateField(value: unknown, letGo: boolean, today: string, errors: Errors): LocalDateString | null {
+function startDateField(value: unknown, today: string, errors: Errors): LocalDateString | null {
   if (!given(value)) return null;
   if (!isDate(value)) errors['startDate'] = [dateMessage];
-  else if (letGo) errors['startDate'] = ['Only for build habits.'];
   else if (value > today) errors['startDate'] = ["Can't be after today."];
   else if (value < earliestStartDate) errors['startDate'] = [`Can't be before ${earliestStartDate}.`];
   else return value;
@@ -764,7 +763,7 @@ export class LocalBackend {
     pillSlotWriteError(write, errors);
     const { slots: pillSlots, reminderTimes } = write;
     if (letGo) letGoFields(b, errors);
-    const startedOn = startDateField(b['startDate'], letGo, this.today(await this.data()), errors);
+    const startedOn = startDateField(b['startDate'], this.today(await this.data()), errors);
     if (Object.keys(errors).length) throw invalid(errors);
 
     const created = createdId(b);
@@ -816,7 +815,7 @@ export class LocalBackend {
     const letGo = isLocalLetGo(habit);
     if (given(b['kind']) && b['kind'] !== (letGo ? 'letGo' : 'build')) errors['kind'] = ["A habit's kind can't change."];
     if (letGo) letGoFields(b, errors);
-    const startDate = startDateField(b['startDate'], letGo, this.today(current), errors);
+    const startDate = startDateField(b['startDate'], this.today(current), errors);
     const nameGiven = b['name'] !== null && b['name'] !== undefined;
     const name = nameGiven ? validName(b['name'], limits.habitName) : null;
     if (nameGiven && name === null) errors['name'] = [`Must be 1 to ${limits.habitName} characters.`];

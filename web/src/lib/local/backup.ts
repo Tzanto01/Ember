@@ -181,8 +181,7 @@ function parse(text: string): ParsedBackup {
     const createdAt: unknown = h.createdAt;
     if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt))) damaged();
     const startedOn = optionalDate(h.startedOn);
-    if (startedOn && (kind === 'letGo' || startedOn > today || startedOn < earliestStartDate))
-      damaged();
+    if (startedOn && (startedOn > today || startedOn < earliestStartDate)) damaged();
     const pausedFrom = optionalDate(h.pausedFrom);
     const pausedUntil = optionalDate(h.pausedUntil);
     if (pausedFrom && pausedUntil && pausedFrom > pausedUntil) damaged();

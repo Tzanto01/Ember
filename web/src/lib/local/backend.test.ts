@@ -331,7 +331,7 @@ describe('LocalBackend through ApiClient', () => {
       expect(await errors({ startDate: '2026-02-30' })).toEqual({ startDate: ['Must be a date as yyyy-MM-dd.'] });
       expect(await errors({ startDate: '2026-11-02' })).toEqual({ startDate: ["Can't be after today."] });
       expect(await errors({ startDate: '2019-12-31' })).toEqual({ startDate: ["Can't be before 2020-01-01."] });
-      expect(await errors({ kind: 'letGo', startDate: '2026-10-01' })).toEqual({ startDate: ['Only for build habits.'] });
+      expect(await errors({ kind: 'letGo', startDate: '2026-11-02' })).toEqual({ startDate: ["Can't be after today."] });
       expect((await store.load())!.habits).toEqual([]);
     });
 
@@ -392,12 +392,18 @@ describe('LocalBackend through ApiClient', () => {
       expect((await api.updateHabit(uid(1), { startDate: '2026-10-18' })).startDate).toBe('2026-10-18');
     });
 
-    it('refuses a start day on a let-go habit', async () => {
-      await store.replace(seed([localHabit(1, { kind: 'letGo' })]));
+    it('counts a let-go habit from its quit day and refuses moving that day past a slip', async () => {
+      await store.replace(seed());
 
-      expect(await startDateErrors(api.updateHabit(uid(1), { startDate: '2026-10-01' }))).toEqual({
-        startDate: ['Only for build habits.'],
+      const coffee = await api.createHabit({ name: 'Coffee', kind: 'letGo', frequency: 'daily', startDate: '2026-08-01' });
+      expect(coffee.startDate).toBe('2026-08-01');
+      expect(coffee.stats).toMatchObject({ daysFree: 93, longestStretch: 93 });
+
+      await api.addSlip(coffee.id, '2026-09-10');
+      expect(await startDateErrors(api.updateHabit(coffee.id, { startDate: '2026-09-11' }))).toEqual({
+        startDate: ["Can't be after the first entry on 2026-09-10."],
       });
+      expect((await api.updateHabit(coffee.id, { startDate: '2026-07-01' })).startDate).toBe('2026-07-01');
     });
   });
 
