@@ -71,7 +71,7 @@ Hard moments come first. Tap **I need a moment** on Today or on the sign-in page
 3. **Ride it out.** Follow a short practice one step at a time. You can skip any step, or skip to the end.
 4. **Reflect, if you want.** Write what set it off and what helped. Saving is optional.
 
-- 🕯️ **Works without an account.** The moment works offline and without an account. Your choices stay on your device. A reflection is saved only to your private, end-to-end encrypted journal, and only when that journal is turned on and unlocked.
+- 🕯️ **Works without an account.** The moment works offline and without an account. Your choices stay on your device. A reflection is saved only when you choose to, with an account, into that day's note: end-to-end encrypted while the private journal is on, readable on the server while it is off.
 - 🆘 **Crisis lines.** Every step has an Urgent help button with crisis lines for your region. Ember isn't a crisis service, and it doesn't read what you write.
 
 And on the other days: gentle habits.

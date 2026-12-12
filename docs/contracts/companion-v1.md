@@ -23,9 +23,10 @@ The "I need a moment" flow and the shared names between teams. Server side: "Com
 2. **Name**: tiles "Rejected / not enough", "Too much / overloaded", "Racing / on edge", "Can't stop replaying", "Not sure" (leads to breathing). Then an optional intensity: 5 worded options in a radiogroup ("a little" … "a lot") with Skip.
 3. **Ride it out**: the first practice whose `states` include the named state, in file order; "Try another" cycles. One step at a time, big text, Next/Back, every step skippable. At the end, optionally "How is it now?" on the same scale.
 4. **Reflect** (optional, never a gate): "what set it off" (up to 300 characters), "what helped" preselected to the practice, "how it is now". Save depends on the journal state, checked before the user types:
-   - private journal on and unlocked: Save offered; the block goes through `appendPrivate`;
+   - private journal on and unlocked: Save offered; the block is appended to the day note, encrypted;
    - private journal locked: the existing unlock form inline, then Save;
-   - plain journal or turning off: no Save; explain that reflections need the private journal, link to Settings → Privacy & data;
+   - plain journal (API v1.46): Save offered; the block is appended to the plaintext day note, and a short notice says it is readable on the server while Private mode is off, with a link to Settings;
+   - turning off: no Save; explain and link to Settings;
    - consent not given: no Save; explain and link (a write would redirect and lose the draft);
    - signed out or no account: no Save; "Nothing from this moment was saved."
    - Block format: `Moment HH:MM · {tile} · {intensity before} → {after}` then `What set it off: …` and `What helped: {practice title}` (lines left out when empty).
@@ -84,15 +85,15 @@ type PracticeStep =
 
 ### Your moments (`/moments`)
 
-- Signed in with the private journal on and unlocked: lists every saved moment reflection of the last 12 months, newest first, grouped by month, decrypted on the device from the day notes (`GET /api/day-notes` over the range). Each shows the date and time, the tile, the intensity change, what set it off and what helped, and "Add to What helps me". Nothing new is stored. Locked: the unlock form; no private journal or no account: a calm explanation and a link to Settings → Privacy & data.
+- Signed in with the private journal off, or on and unlocked: lists every saved moment reflection of the last 12 months, newest first, grouped by month, read on the device from the day notes (`GET /api/day-notes` over the range; decrypted while the journal is on). Each shows the date and time, the tile, the intensity change, what set it off and what helped, and "Add to What helps me". Nothing new is stored. Locked: the unlock form; turning off or no account: a calm explanation and a link to Settings → Privacy & data.
 - Parsing reads reflection blocks in both languages: a block starts with a line `Moment HH:MM · …` (the word "Moment" is the same in English and German) and its label lines are matched in English and German.
 - Linked from the moment end screen after a save, from Settings → Privacy & data, and from History's day panel when the day holds a moment note.
 
 ### What helps me
 
-- An end-to-end encrypted list (plaintext `{ "v": 1, "items": [{ "id", "text", "practiceId"?, "addedAt" }] }`, at most 20 items, text at most 80 characters) stored through `/api/me/helps`. Items come from "Add to What helps me" (from a reflection: the practice, or the user's own "what helped" words) or are added by hand in Settings → "What helps me" (add, edit, remove, reorder).
-- In the moment flow, Catch shows up to 3 items as quiet chips under the two buttons ("What helped before"); one with a `practiceId` opens that practice, one without shows its text as a gentle reminder step. **Loading rule:** the list is loaded and decrypted only when the app starts signed in with the journal unlocked (with the rest of the account data), kept in memory, never written to device storage in plaintext. The moment flow only reads memory and makes no request for it; after a cold start into `/moment` it simply shows no chips.
-- No account or no private journal: Settings explains that the list needs the private journal.
+- A list (`{ "v": 1, "items": [{ "id", "text", "practiceId"?, "addedAt" }] }`, at most 20 items, text at most 80 characters) stored through `/api/me/helps`: end-to-end encrypted while the private journal is on, plaintext `items` while it is off (API v1.46). Items come from "Add to What helps me" (from a reflection: the practice, or the user's own "what helped" words) or are added by hand in Settings → "What helps me" (add, edit, remove, reorder).
+- In the moment flow, Catch shows up to 3 items as quiet chips under the two buttons ("What helped before"); one with a `practiceId` opens that practice, one without shows its text as a gentle reminder step. **Loading rule:** the list is loaded (and decrypted while the journal is on) only when the app starts signed in with the journal off or unlocked (with the rest of the account data), kept in memory, never written to device storage. The moment flow only reads memory and makes no request for it; after a cold start into `/moment` it simply shows no chips.
+- No account: Settings explains that the list needs an account. Locked: the unlock prompt. Turning off: not available until the turn-off finishes.
 - Envelope: the API's `encrypted` string is the day-note envelope `{ "v": 1, "iv", "ct" }` as JSON text, AES-GCM with the journal key and its own AAD `ember:helps:v1`, so a helps blob can't pass for a day note or a mood. Web: `encryptHelps`/`decryptHelps` in `web/src/lib/journal/crypto.ts`, `HelpsService` in `web/src/lib/helps/helps.ts` (memory only).
 
 ### Calm mode
