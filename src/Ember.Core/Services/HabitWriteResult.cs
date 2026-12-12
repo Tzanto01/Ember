@@ -39,9 +39,6 @@ public enum StartDateResult
     /// <summary>The habit doesn't exist or belongs to someone else. Nothing was written.</summary>
     NotFound,
 
-    /// <summary>The habit is a let-go habit, which has no start day to set. Nothing was written.</summary>
-    LetGoHabit,
-
     /// <summary>The day lies after the user's local today. Nothing was written.</summary>
     InFuture,
 

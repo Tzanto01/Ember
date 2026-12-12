@@ -81,7 +81,7 @@ export interface HabitRecord {
   periodAnchor?: string | null;
   /** v1.44, written only when set: the reminder weekday 1 to 7 of a weekly habit, the day of the month 1 to 31 of a monthly one. */
   reminderDay?: number | null;
-  /** v1.45, last, written only when set: the day (`yyyy-MM-dd`) a build habit counts from when it isn't its creation day. */
+  /** v1.45, last, written only when set: the day (`yyyy-MM-dd`) a habit counts from when it isn't its creation day. */
   startedOn?: string | null;
 }
 

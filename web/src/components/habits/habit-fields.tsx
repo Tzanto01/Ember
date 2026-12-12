@@ -73,7 +73,7 @@ export interface HabitFormState extends PictureFormState {
   reminderTimes: string[];
   /** "Ask for a note after check-in" (build habits only). */
   offerNote: boolean;
-  /** "Started on" as `yyyy-MM-dd` (build habits only); empty on a new habit until one is picked, which means today. */
+  /** "Started on" (let-go: "Letting go since") as `yyyy-MM-dd`; empty on a new habit until one is picked, which means today. */
   startDate: string;
 }
 
@@ -296,7 +296,7 @@ export function habitFormValue(
       pillSlots: null,
       reminderTimes: sortedTimes(state.reminderTimes).slice(0, 1),
       offerNote: null,
-      startDate: null,
+      startDate: state.startDate || null,
     };
   }
   const allDays = state.frequency === 'weekdays' && state.days.length === weekdays.length;
@@ -844,27 +844,25 @@ export function HabitFields({
         </FormField>
       )}
 
-      {!letGo && (
-        <FormField
-          label={t('habitFields.startedOn')}
-          hint={t('habitFields.startedOnHint')}
-          error={startDateError}
-        >
-          {(field) => (
-            <Input
-              {...field}
-              type="date"
-              className="max-w-[14rem]"
-              min={earliestStartDate}
-              max={today}
-              value={value.startDate || today || ''}
-              onChange={(event) =>
-                event.target.value && onChange({ ...value, startDate: event.target.value })
-              }
-            />
-          )}
-        </FormField>
-      )}
+      <FormField
+        label={t(letGo ? 'habitFields.lettingGoSince' : 'habitFields.startedOn')}
+        hint={t(letGo ? 'habitFields.lettingGoSinceHint' : 'habitFields.startedOnHint')}
+        error={startDateError}
+      >
+        {(field) => (
+          <Input
+            {...field}
+            type="date"
+            className="max-w-[14rem]"
+            min={earliestStartDate}
+            max={today}
+            value={value.startDate || today || ''}
+            onChange={(event) =>
+              event.target.value && onChange({ ...value, startDate: event.target.value })
+            }
+          />
+        )}
+      </FormField>
 
       {showTimer && (
         <FormField

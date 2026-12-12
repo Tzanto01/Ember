@@ -54,7 +54,7 @@ public partial class HabitService
         if (definition.StartedOn is not null)
         {
             var errors = new Dictionary<string, string[]>();
-            HabitValidation.ValidateStartDate(definition.StartedOn, definition.Kind, await _settings.GetLocalTodayAsync(userId), errors);
+            HabitValidation.ValidateStartDate(definition.StartedOn, await _settings.GetLocalTodayAsync(userId), errors);
             ThrowIfInvalid(errors);
         }
         if (pillSlotText is not null)
@@ -371,7 +371,7 @@ public partial class HabitService
     }
 
     /// <summary>
-    /// Sets the local day the build habit counts from (<see cref="Habit.StartedOn"/>; the habit's creation day is stored as null) to
+    /// Sets the local day the habit counts from (<see cref="Habit.StartedOn"/>; the habit's creation day is stored as null) to
     /// <paramref name="date"/>, between <see cref="Limits.EarliestDate"/> and the user's local today. Moving it earlier always works; later is refused
     /// (<see cref="StartDateResult.AfterFirstEntry"/>, with that day) when an entry would then lie before the start: a check-in, slip, made-it
     /// day or note of the habit, or a low day or day note of the account that no other habit's start covers. The habit's row is locked
@@ -381,7 +381,6 @@ public partial class HabitService
     {
         var habit = await _db.Habits.FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
         if (habit is null) return (StartDateResult.NotFound, null);
-        if (habit.Kind == HabitKind.LetGo) return (StartDateResult.LetGoHabit, null);
         if (date > await _settings.GetLocalTodayAsync(userId)) return (StartDateResult.InFuture, null);
         if (date < Limits.EarliestDate) return (StartDateResult.BeforeEarliestDate, null);
 

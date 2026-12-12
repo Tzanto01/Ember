@@ -50,8 +50,8 @@ public sealed record DataDocument(
 /// <c>OfferNote</c> may be missing (files from before v1.41), which reads as true. <c>PillSlotText</c> is the sealed names and notes of
 /// the pill slots while Private mode holds them (their names and notes in <c>PillSlots</c> are then empty), null otherwise and in files
 /// from before v1.43. <c>PeriodWeeks</c> and <c>PeriodAnchor</c> (weekly habits due every few weeks) and <c>ReminderDay</c> (weekly and
-/// monthly habits) are written only when set, so files without such habits read as before v1.44. <c>StartedOn</c> (the day a build
-/// habit counts from, when the user chose one other than its creation day) is written only when set, so files without one read as before v1.45.
+/// monthly habits) are written only when set, so files without such habits read as before v1.44. <c>StartedOn</c> (the day a habit
+/// counts from, when the user chose one other than its creation day) is written only when set, so files without one read as before v1.45.
 /// </summary>
 public sealed record HabitRecord(
     Guid Id, string Name, HabitKind Kind, FrequencyType Frequency, int? WeeklyTarget, List<string>? Days, int TimesPerDay,

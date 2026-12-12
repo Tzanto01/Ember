@@ -227,12 +227,21 @@ describe('HabitEditPage', () => {
     expect(started).toHaveAccessibleDescription(/already an entry on October 22, 2026/);
   });
 
-  it('has no start day on a let-go habit', async () => {
+  it('shows a let-go habit’s start as Letting go since and sends a changed day', async () => {
+    const user = userEvent.setup();
     const fetch = mockFetch();
     renderPage();
-    await load(fetch, { ...stretch, kind: 'letGo' } as unknown as Habit);
+    await load(fetch, { ...stretch, kind: 'letGo', startDate: '2026-10-20' } as unknown as Habit);
 
     expect(screen.queryByLabelText('Started on')).toBeNull();
+    const since = screen.getByLabelText('Letting go since');
+    expect(since).toHaveValue('2026-10-20');
+    fireEvent.change(since, { target: { value: '2026-08-01' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect((await fetch.next('PATCH', `/api/habits/${uid(7)}`)).body).toMatchObject({
+      startDate: '2026-08-01',
+    });
   });
 
   it("shows the habit's note offer and sends it only when switched", async () => {

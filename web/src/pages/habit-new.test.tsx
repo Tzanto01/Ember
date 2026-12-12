@@ -977,7 +977,7 @@ describe('HabitNewPage', () => {
       ]);
     });
 
-    it('offers Started on from today for a build habit only, and sends a picked earlier day', async () => {
+    it('offers Started on from today for a build habit, and sends a picked earlier day', async () => {
       auth.me.set(me);
       const user = userEvent.setup();
       const fetch = mockFetch();
@@ -994,6 +994,7 @@ describe('HabitNewPage', () => {
       fireEvent.change(started, { target: { value: '2026-10-22' } });
       await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
       expect(screen.queryByLabelText('Started on')).toBeNull();
+      expect(screen.getByLabelText('Letting go since')).toHaveValue('2026-10-22');
       await user.click(screen.getByRole('radio', { name: 'Something to build up' }));
       await user.click(screen.getByRole('button', { name: 'Create habit' }));
 
@@ -1006,7 +1007,7 @@ describe('HabitNewPage', () => {
       });
     });
 
-    it('sends no start day for a let-go habit, even after one was picked', async () => {
+    it('offers Letting go since for a let-go habit and sends the day you stopped', async () => {
       auth.me.set(me);
       const user = userEvent.setup();
       const fetch = mockFetch();
@@ -1014,7 +1015,26 @@ describe('HabitNewPage', () => {
       (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
 
       await user.type(await screen.findByLabelText('Name', { exact: true }), 'Scrolling');
-      fireEvent.change(screen.getByLabelText('Started on'), { target: { value: '2026-10-22' } });
+      await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
+      const since = screen.getByLabelText('Letting go since');
+      expect(since).toHaveValue(me.localToday);
+      expect(since).toHaveAccessibleDescription(
+        'Stopped a while ago? Pick that day, and your days without count from then.',
+      );
+      fireEvent.change(since, { target: { value: '2026-08-01' } });
+      await user.click(screen.getByRole('button', { name: 'Create habit' }));
+
+      expect((await fetch.next('POST', '/api/habits')).body).toMatchObject({ kind: 'letGo', startDate: '2026-08-01' });
+    });
+
+    it('sends no start day for a let-go habit left on today', async () => {
+      auth.me.set(me);
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+
+      await user.type(await screen.findByLabelText('Name', { exact: true }), 'Scrolling');
       await user.click(screen.getByRole('radio', { name: 'Something to let go of' }));
       await user.click(screen.getByRole('button', { name: 'Create habit' }));
 

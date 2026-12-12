@@ -190,8 +190,7 @@ public class Habit
 
     /// <summary>
     /// The first local day the user counts the habit from, when they chose one other than the day they made it; null means the creation
-    /// day. Never after the habit's first entry or before <see cref="Rules.Limits.EarliestDate"/>, and null for let-go habits. Read it
-    /// only through <see cref="Rules.HabitRules.StartDate"/>.
+    /// day. Never after the habit's first entry or before <see cref="Rules.Limits.EarliestDate"/>. Read it only through <see cref="Rules.HabitRules.StartDate"/>.
     /// </summary>
     public DateOnly? StartedOn { get; set; }
 
