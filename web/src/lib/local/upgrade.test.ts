@@ -602,6 +602,23 @@ describe('UpgradeService', () => {
     expect(finishUpgrade).toHaveBeenCalledOnce();
   });
 
+  it('keeps no slips or made-it days on the device while the recovery code waits', async () => {
+    await store.update((d) => ({
+      ...d,
+      slips: [{ habitId: uid(1), date: '2026-10-02', count: 1, reasons: ['stressed'] }],
+      madeIt: [{ habitId: uid(1), date: '2026-10-03' }],
+    }));
+
+    const result = await upgrade.run({ privateJournal: secret });
+
+    const code = result.ok ? result.recoveryCode : null;
+    const left = (await store.load())!;
+    expect(code).toMatch(recoveryCode);
+    expect(left.slips ?? []).toEqual([]);
+    expect(left.madeIt ?? []).toEqual([]);
+    expect(left.upgrade).toMatchObject({ finished: true, recoveryCode: code });
+  });
+
   it('shows nothing waiting and no recovery code to another account after the move finished', async () => {
     await upgrade.run({ privateJournal: secret });
     auth.setMe({ ...server.me, id: 'account-2' });

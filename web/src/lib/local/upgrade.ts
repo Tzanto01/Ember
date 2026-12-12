@@ -213,6 +213,8 @@ export class UpgradeService implements UpgradeApi {
           ...d,
           habits: [],
           logs: [],
+          slips: [],
+          madeIt: [],
           lowDays: [],
           routines: [],
           moods: [],
