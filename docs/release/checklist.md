@@ -12,8 +12,8 @@ Rules for every step: merge commits only (no squash, no rebase), no force pushes
 4. [ ] Check that every issue in the milestone is closed or moved to the next milestone, and every pull request for this version is merged or moved.
 5. [ ] Confirm that `staging` CI is green on the release SHA and that the homeserver has deployed that SHA to staging **(Hosting)**.
 6. [ ] Check that the newest entry of `web/public/release-notes.json` is this version with the intended date, and that its text matches the milestone's changes.
-7. [ ] Check the Android version in `mobile/android/app/build.gradle`: versionName matches `VERSION`, versionCode is above the one in the production `latest.json`.
-8. [ ] Decide the Android minimum: raised or kept (`Ember:Android:MinVersion`, `Ember:Web:MinVersion`). A raise follows the release-order rule in [release-gate.md](release-gate.md#release-order-rule) and is applied in Post-release step 7.
+7. [ ] Check the Android version defaults in `mobile/android/app/build.gradle` (`emberVersionName`, `emberVersionCode`): versionName matches `VERSION`, versionCode is above the one in the production `latest.json`.
+8. [ ] Decide the Android minimum: raised or kept (`Ember:Android:MinVersion`, `Ember:Web:MinVersion`). A raise follows the release-order rule in [release-gate.md](release-gate.md#release-order-rule) and is applied in Post-release step 6.
 9. [ ] Guide re-read: a reviewer reads every in-app guide answer against the diff since the last release tag or deployed SHA and lists what is now wrong (`AGENTS.md`, "Release QA"); fix the list before the release.
 10. [ ] New or changed German wording is written as carefully as possible; before the public release **(Nico)** reads all German once (`AGENTS.md`, "German wording").
 11. [ ] For a public release (not a beta), run [public-release-checklist.md](public-release-checklist.md) too.
@@ -22,7 +22,7 @@ Rules for every step: merge commits only (no squash, no rebase), no force pushes
 14. [ ] Device check of the update from the old to the candidate staging APK, plus the offline and server-down screens (release-gate step 4) **(Nico)**.
 15. [ ] Staging smoke: sign in with a synthetic account, check the release's new features and a check-in on the staging origin.
 16. [ ] Check the pending database migrations against the production schema; for anything destructive or slow, rehearse it on staging first.
-17. [ ] Check that the production auto-deploy flag is on, or ask **(Hosting)** to turn it on for this release.
+17. [ ] Check that the production auto-deploy flag is on **(Hosting)**; if it is off, only **(Nico)** turns it on.
 18. [ ] Take a database dump of production before the deploy and check that it lists (`pg_restore --list`); keep it outside the 35-day backup folder **(Hosting)**.
 19. [ ] Open the pull request `staging` -> `main` titled `Release <version>`, linking the release issue and listing the milestone's changes.
 20. [ ] Merge the pull request into `main` (a merge commit) **(Nico)**.
@@ -54,7 +54,7 @@ Rules for every step: merge commits only (no squash, no rebase), no force pushes
 4. [ ] If the fix touches an in-app guide answer or release notes, update them (a release-notes entry and a patch version if an APK ships).
 5. [ ] If an APK ships, set versionCode and versionName above the production ones and run the staging Part 1 checks of [release-gate.md](release-gate.md) that apply.
 6. [ ] Take a database dump of production before the deploy and check that it lists **(Hosting)**.
-7. [ ] Open the pull request `hotfix/<slug>` -> `main` and merge it (a merge commit) **(Nico)**.
+7. [ ] Open the pull request `hotfix/<slug>` -> `main`; **(Nico)** merges it (a merge commit).
 8. [ ] Check that the homeserver deployed the merged `main` SHA and the API and the bot are healthy **(Hosting)**.
 9. [ ] Production check: the fix works on the production origin; if an APK shipped, publish it **(Hosting)** and run release-gate Part 2.
 10. [ ] Merge `main` back into `staging` through a pull request whose head is `main` (a merge commit), and merge it once checks are green.
