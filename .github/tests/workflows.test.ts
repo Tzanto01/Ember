@@ -77,9 +77,9 @@ describe("version-gate", () => {
   const gate = (s: object) => run(step, s, { PR_NUMBER: "5" });
 
   test("runs on the triggers the contract names, with read-only permissions and its own if", () => {
-    expect(doc.on.pull_request).toBeUndefined();
-    expect(doc.on.pull_request_target.branches).toEqual(["staging"]);
-    expect(doc.on.pull_request_target.types).toEqual(
+    expect(doc.on.pull_request_target).toBeUndefined();
+    expect(doc.on.pull_request.branches).toEqual(["staging"]);
+    expect(doc.on.pull_request.types).toEqual(
       expect.arrayContaining(["opened", "synchronize", "milestoned", "demilestoned", "labeled", "unlabeled"]),
     );
     expect(doc.permissions).toEqual({});
