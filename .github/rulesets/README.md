@@ -1,4 +1,4 @@
-# Branch rulesets
+# Branch rulesets and Actions policy
 
 Definitions for the repository rulesets, applied by the owner with `gh api`. GitHub does not read these files; they are the record of what is applied.
 
@@ -10,7 +10,7 @@ Definitions for the repository rulesets, applied by the owner with `gh api`. Git
 
 ## Apply
 
-Order matters: `staging.json` requires `version-gate` and `repo-tools`, which only report once their workflow files are on `staging`. Apply it after the pull request that adds them has merged into `staging`, or every pull request into `staging` waits for a check that never comes.
+`staging.json` requires `version-gate` and `repo-tools`; both run on every pull request into `staging` from the files on `staging`.
 
 ```sh
 gh api -X POST repos/Tzanto01/Ember/rulesets --input .github/rulesets/main.json
@@ -19,3 +19,13 @@ gh api -X POST repos/Tzanto01/Ember/rulesets --input .github/rulesets/released.j
 ```
 
 To change an applied ruleset, look up its id with `gh api repos/Tzanto01/Ember/rulesets` and send the file with `gh api -X PUT repos/Tzanto01/Ember/rulesets/<id> --input <file>`.
+
+## Actions event policy for main-pr-guard
+
+Public repositories block `pull_request_target` unless an Actions event policy allows it, and GitHub takes a `pull_request_target` workflow from the default branch only. `main-pr-guard` therefore runs once it is on `main` and this policy is applied (Settings, Actions, Policies, or):
+
+```sh
+gh api -X POST -H 'X-GitHub-Api-Version: 2026-03-10' repos/Tzanto01/Ember/actions/policies --input .github/rulesets/actions-policy-main-pr-guard.json
+```
+
+The policy allows the event only for `.github/workflows/main-pr-guard.yml`, which never checks out or runs pull request code.
