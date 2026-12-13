@@ -12,7 +12,7 @@ Rules for every step: merge commits only (no squash, no rebase), no force pushes
 4. [ ] Check that every issue in the milestone is closed or moved to the next milestone, and every pull request for this version is merged or moved.
 5. [ ] Confirm that `staging` CI is green on the release SHA and that the homeserver has deployed that SHA to staging **(Hosting)**.
 6. [ ] Check that the newest entry of `web/public/release-notes.json` is this version with the intended date, and that its text matches the milestone's changes.
-7. [ ] Check the Android version defaults in `mobile/android/app/build.gradle` (`emberVersionName`, `emberVersionCode`): versionName matches `VERSION`, versionCode is above the one in the production `latest.json`.
+7. [ ] Check the Android version defaults in `mobile/android/app/build.gradle` (`emberVersionName`, `emberVersionCode`): versionName matches `VERSION` (named `beta-<major>.<minor>.<patch>` since beta-0.11.1, for example `beta-0.11.1`), versionCode is above the one in the production `latest.json`.
 8. [ ] Decide the Android minimum: raised or kept (`Ember:Android:MinVersion`, `Ember:Web:MinVersion`). A raise follows the release-order rule in [release-gate.md](release-gate.md#release-order-rule) and is applied in Post-release step 6.
 9. [ ] Guide re-read: a reviewer reads every in-app guide answer against the diff since the last release tag or deployed SHA and lists what is now wrong (`AGENTS.md`, "Release QA"); fix the list before the release.
 10. [ ] New or changed German wording is written as carefully as possible; before the public release **(Nico)** reads all German once (`AGENTS.md`, "German wording").
@@ -34,7 +34,7 @@ Rules for every step: merge commits only (no squash, no rebase), no force pushes
 3. [ ] Production API check: unauthenticated probes with `X-Ember-Client` of the outgoing and the new version return the expected 401 or 426 (release-gate Part 1 step 1, against the production origin).
 4. [ ] Publish the production APK and `latest.json` through the production lane **(Hosting)**; only after the server check passed (release order: server, APK, minimum).
 5. [ ] Release-gate Part 2, step 5: production `latest.json` shows `Cache-Control: no-cache` and the new versionCode and versionName; the APK's `sha256sum` and size match.
-6. [ ] If the release raises the minimum: raise `Ember:Android:MinVersion` and `Ember:Web:MinVersion` in the production `.env` and recreate the API, only after step 4 **(Hosting)**.
+6. [ ] If the release raises the minimum: raise `Ember:Android:MinVersion` and `Ember:Web:MinVersion` in the production `.env` and recreate the API, only after step 4 **(Hosting)**. Write each minimum exactly as the published name (`beta-0.11.1`, not `0.11.1-beta.1` or `0.11.1`): `beta-0.11.1` sorts below both, so either would send the new app a 426.
 7. [ ] Release-gate Part 2, steps 6 and 7: the real outgoing APK gets the in-app offer and installs the release; the "Ember is updating" screen on a deploy where it applies **(Nico)**.
 8. [ ] Production smoke: sign in, "What's new" shows the release, a check-in works, `/download` shows the version and the SHA-256, the bot answers **(Nico)**.
 9. [ ] Create the branch `released/<version>` from `main` and push it.

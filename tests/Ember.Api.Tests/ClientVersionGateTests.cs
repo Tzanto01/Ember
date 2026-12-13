@@ -73,6 +73,53 @@ public class ClientVersionGateTests(PostgresFixture postgres) : ApiTestBase(post
         => (await Send("/health", "android/0.1.0")).StatusCode.Should().Be(HttpStatusCode.OK);
 }
 
+public class ClientVersionGateOldMinimumTests(PostgresFixture postgres) : ApiTestBase(postgres)
+{
+    protected override Dictionary<string, string?>? Settings => new() { ["Ember:Android:MinVersion"] = "0.11.0-beta.1" };
+
+    [DockerFact]
+    public async Task An_android_app_named_in_the_beta_shape_is_served_above_an_old_shape_minimum()
+    {
+        foreach (var client in new[] { "android/beta-0.11.1", "android/beta-0.11.1.stg.29412000" })
+            await (await GateTests.Send(Host, client)).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
+        await (await GateTests.Send(Host, "android/0.10.0-beta.6")).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+    }
+}
+
+public class ClientVersionGateBetaMinimumTests(PostgresFixture postgres) : ApiTestBase(postgres)
+{
+    protected override Dictionary<string, string?>? Settings => new()
+    {
+        ["Ember:Android:MinVersion"] = "beta-0.11.2",
+        ["Ember:Web:MinVersion"] = " beta-0.11.1 ",
+    };
+
+    [DockerFact]
+    public async Task A_beta_shape_minimum_gates_older_apps_named_in_either_shape()
+    {
+        foreach (var client in new[] { "android/beta-0.11.1", "android/beta-0.11.1.stg.29412000", "android/0.11.1", "android/0.11.0-beta.1", "web/0.11.0" })
+            await (await GateTests.Send(Host, client)).ExpectProblem(HttpStatusCode.UpgradeRequired, "update_required");
+    }
+
+    [DockerFact]
+    public async Task Apps_at_or_above_a_beta_shape_minimum_pass_in_either_shape()
+    {
+        foreach (var client in new[] { "android/beta-0.11.2", "android/beta-0.11.2.stg.29412000", "android/0.11.2-beta.1", "android/0.11.2", "web/beta-0.11.1", "web/0.11.1-beta.1" })
+            await (await GateTests.Send(Host, client)).ExpectProblem(HttpStatusCode.Unauthorized, "unauthenticated");
+    }
+}
+
+internal static class GateTests
+{
+    /// <summary>An unauthenticated GET of a route the gate covers for both platforms.</summary>
+    public static Task<HttpResponseMessage> Send(ApiHost host, string client)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/habits");
+        request.Headers.Add("X-Ember-Client", client);
+        return host.NewClient().Http.SendAsync(request);
+    }
+}
+
 public class ClientVersionGateUnsetTests(PostgresFixture postgres) : ApiTestBase(postgres)
 {
     [DockerFact]
@@ -95,6 +142,7 @@ public class ClientVersionGateConfigTests
     [InlineData("Ember:Android:MinVersion", "1.2.3.4.5")]
     [InlineData("Ember:Android:MinVersion", "1.2-")]
     [InlineData("Ember:Web:MinVersion", "latest")]
+    [InlineData("Ember:Web:MinVersion", "beta-")]
     public async Task Starting_the_api_fails_for_a_minimum_that_is_not_a_version(string key, string value)
     {
         await using var app = ApiApp.Build(ApiApp.CreateBuilder([
@@ -106,7 +154,8 @@ public class ClientVersionGateConfigTests
 
         var start = () => app.StartAsync();
 
-        (await start.Should().ThrowAsync<OptionsValidationException>()).Which.Message.Should().Contain(key);
+        (await start.Should().ThrowAsync<OptionsValidationException>()).Which.Message.Should().Contain(key)
+            .And.Contain("beta-1.4.2").And.Contain("1.4.2-beta.1");
     }
 }
 
@@ -155,5 +204,53 @@ public class AppVersionTests
     [InlineData("1.0-beta_1")]
     [InlineData("99999999999.0")]
     public void Rejects_what_is_not_a_version(string value)
+        => AppVersion.TryParse(value, out _).Should().BeFalse();
+
+    [Theory]
+    [InlineData("0.11.0-beta.1", "beta-0.11.1")]
+    [InlineData("beta-0.11.1", "0.11.1")]
+    [InlineData("0.11.1", "beta-0.11.2")]
+    [InlineData("beta-0.11.1", "0.11.1-beta.1")]
+    [InlineData("beta-0.9.9", "beta-0.10")]
+    [InlineData("0.11.0-beta.1.stg.29412000", "beta-0.11.1.stg.1")]
+    [InlineData("beta-0.11.1", "beta-0.11.1.stg.29412000")]
+    [InlineData("beta-0.11.1.stg.29412000", "beta-0.11.1.stg.29412060")]
+    [InlineData("beta-0.11.1.stg.29412060", "0.11.1")]
+    public void Orders_beta_named_versions_as_the_beta_of_their_numbers(string lower, string higher)
+    {
+        AppVersion.TryParse(lower, out var low).Should().BeTrue();
+        AppVersion.TryParse(higher, out var high).Should().BeTrue();
+
+        low!.CompareTo(high).Should().BeNegative();
+        high!.CompareTo(low).Should().BePositive();
+    }
+
+    [Theory]
+    [InlineData("beta-0.11.1", "beta-0.11.1")]
+    [InlineData("beta-0.11.1+7", "beta-0.11.1")]
+    [InlineData("beta-0.11", "beta-0.11.0")]
+    [InlineData("beta-0.11.1", "0.11.1-beta")]
+    public void Treats_beta_named_versions_as_equal_where_their_meaning_is(string a, string b)
+    {
+        AppVersion.TryParse(a, out var left).Should().BeTrue();
+        AppVersion.TryParse(b, out var right).Should().BeTrue();
+
+        left!.CompareTo(right).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("beta-")]
+    [InlineData("beta-.1")]
+    [InlineData("beta-0..1")]
+    [InlineData("beta-0.11.1.")]
+    [InlineData("beta-x")]
+    [InlineData("beta-0.11.1-rc")]
+    [InlineData("beta-0.11.1.1rc")]
+    [InlineData("beta-1.2.3.4.5")]
+    [InlineData("beta-0.11.1.stg_1")]
+    [InlineData("Beta-0.11.1")]
+    [InlineData("alpha-0.11.1")]
+    [InlineData("beta-99999999999.0")]
+    public void Rejects_a_beta_name_that_is_not_a_version(string value)
         => AppVersion.TryParse(value, out _).Should().BeFalse();
 }
