@@ -26,6 +26,9 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The longest `Retry-After` the seed waits out; a longer one (the hourly mail limit) fails the step instead. */
 const MAX_RETRY_AFTER_SECONDS = 90;
 
+/** How long one request may take, body included, before it fails. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
 /**
  * One JSON request to `origin`. A 429 with a short `Retry-After` is waited out and retried up to three times; every other
  * status comes back to the caller.
@@ -39,13 +42,21 @@ export async function send<T = unknown>(
   for (let attempt = 0; ; attempt++) {
     const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'en', ...options.headers };
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-    const response = await fetch(`${origin}${path}`, {
-      method,
-      headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      redirect: 'manual',
-    });
-    const text = await response.text();
+    let response: globalThis.Response;
+    let text: string;
+    try {
+      response = await fetch(`${origin}${path}`, {
+        method,
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      text = await response.text();
+    } catch (error) {
+      if ((error as Error).name === 'TimeoutError') throw new Error(`${method} ${path} got no answer within ${REQUEST_TIMEOUT_MS / 1000} s`);
+      throw error;
+    }
     if (response.status === 429 && attempt < 3) {
       const wait = Number(response.headers.get('Retry-After') ?? '');
       if (Number.isFinite(wait) && wait >= 0 && wait <= MAX_RETRY_AFTER_SECONDS) {

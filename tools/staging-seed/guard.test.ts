@@ -1,61 +1,52 @@
 import { describe, expect, test } from 'bun:test';
-import { checkTarget, normalizeAllowHost } from './guard';
+import { checkTarget, normalizeAllowOrigin } from './guard';
 
-const none = new Set<string>();
+const allowed = new Set([normalizeAllowOrigin('http://127.0.0.1:5081'), normalizeAllowOrigin('https://staging-box.example/')]);
 
 describe('checkTarget', () => {
-  test.each([
-    ['http://127.0.0.1:5000', 'http://127.0.0.1:5000'],
-    ['http://localhost:8025/', 'http://localhost:8025'],
-    ['http://LOCALHOST:8025', 'http://localhost:8025'],
-    ['https://[::1]:5001', 'https://[::1]:5001'],
-  ])('accepts loopback %s', (raw, origin) => {
-    expect(checkTarget('--base-url', raw, none)).toBe(origin);
-  });
-
-  test('accepts a host named with --allow-host, and only that exact host', () => {
-    const allowed = new Set([normalizeAllowHost('staging-box.example')]);
+  test('accepts exactly the listed origins', () => {
+    expect(checkTarget('--base-url', 'http://127.0.0.1:5081', allowed)).toBe('http://127.0.0.1:5081');
+    expect(checkTarget('--base-url', 'http://127.0.0.1:5081/', allowed)).toBe('http://127.0.0.1:5081');
     expect(checkTarget('--base-url', 'https://staging-box.example', allowed)).toBe('https://staging-box.example');
-    expect(() => checkTarget('--base-url', 'https://api.staging-box.example', allowed)).toThrow(/not loopback/);
-    expect(() => checkTarget('--base-url', 'https://staging-box.example.evil.com', allowed)).toThrow(/not loopback/);
-    expect(() => checkTarget('--base-url', 'https://xstaging-box.example', allowed)).toThrow(/not loopback/);
   });
 
   test.each([
-    'https://beta.example.com',
-    'http://127.0.0.1.nip.io:5000',
-    'http://evil.com.127.0.0.1.nip.io',
-    'http://localhost.evil.com',
-    'http://localhost.:5000',
-    'http://127.0.0.2:5000',
-    'http://evil.com\\@127.0.0.1',
-  ])('refuses %s', (raw) => {
-    expect(() => checkTarget('--base-url', raw, none)).toThrow();
+    ['loopback on another port, such as a production API on the same host', 'http://127.0.0.1:5080'],
+    ['loopback that is not listed', 'http://localhost:5081'],
+    ['the listed host over the other scheme', 'http://staging-box.example'],
+    ['the listed host on another port', 'https://staging-box.example:8443'],
+    ['a longer name that contains the listed host', 'https://staging-box.example.evil.com'],
+    ['a subdomain of the listed host', 'https://api.staging-box.example'],
+    ['a name that resolves to loopback', 'http://127.0.0.1.nip.io:5081'],
+  ])('refuses %s', (_, raw) => {
+    expect(() => checkTarget('--base-url', raw, allowed)).toThrow(/not listed|refusing/);
   });
 
-  test('refuses userinfo, also when the host part is loopback', () => {
-    expect(() => checkTarget('--base-url', 'http://someone@127.0.0.1:5000', none)).toThrow(/user name or password/);
-    expect(() => checkTarget('--base-url', 'http://127.0.0.1@evil.com', none)).toThrow();
+  test('refuses userinfo, also in front of a listed origin', () => {
+    expect(() => checkTarget('--base-url', 'http://someone@127.0.0.1:5081', allowed)).toThrow(/user name or password/);
+    expect(() => checkTarget('--base-url', 'http://127.0.0.1@evil.com', allowed)).toThrow();
   });
 
   test('refuses other schemes, paths and things that are not URLs', () => {
-    expect(() => checkTarget('--base-url', 'ftp://127.0.0.1', none)).toThrow(/http or https/);
-    expect(() => checkTarget('--base-url', 'file:///etc/hosts', none)).toThrow(/http or https/);
-    expect(() => checkTarget('--base-url', 'http://127.0.0.1/api', none)).toThrow(/origin/);
-    expect(() => checkTarget('--base-url', '127.0.0.1:5000', none)).toThrow();
+    expect(() => checkTarget('--base-url', 'ftp://127.0.0.1:5081', allowed)).toThrow(/http or https/);
+    expect(() => checkTarget('--base-url', 'http://127.0.0.1:5081/api', allowed)).toThrow(/origin/);
+    expect(() => checkTarget('--base-url', 'http://127.0.0.1:5081/?x=1', allowed)).toThrow(/origin/);
+    expect(() => checkTarget('--base-url', 'http://evil.com\\@127.0.0.1:5081', allowed)).toThrow(/origin/);
+    expect(() => checkTarget('--base-url', '127.0.0.1:5081', allowed)).toThrow();
   });
 });
 
-describe('normalizeAllowHost', () => {
-  test('lower-cases and brackets IPv6 so it compares with URL.hostname', () => {
-    expect(normalizeAllowHost('Staging-Box.Example')).toBe('staging-box.example');
-    expect(normalizeAllowHost('fd7a:115c::1')).toBe('[fd7a:115c::1]');
+describe('normalizeAllowOrigin', () => {
+  test.each([
+    ['a bare host', 'staging-box.example'],
+    ['a path', 'http://127.0.0.1:5081/api'],
+    ['userinfo', 'http://someone@127.0.0.1:5081'],
+    ['upper case, which the parsed origin lowers', 'http://LOCALHOST:5081'],
+    ['a default port written out', 'http://127.0.0.1:80'],
+    ['another scheme', 'ftp://127.0.0.1:21'],
+    ['two trailing slashes', 'http://127.0.0.1:5081//'],
+    ['an empty value', ''],
+  ])('refuses %s', (_, value) => {
+    expect(() => normalizeAllowOrigin(value)).toThrow();
   });
-
-  test.each(['', 'https://staging-box.example', 'staging-box.example:8080', 'someone@staging-box.example', 'staging-box.example/x', 'a b'])(
-    'refuses %p, which is not a bare host',
-    (value) => {
-      expect(() => normalizeAllowHost(value)).toThrow();
-    },
-  );
 });

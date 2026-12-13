@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { type Account, type CredentialsFile, defaultCredentialsPath, loadCredentials, newEmail, newPassword, ROLES, type Role, saveCredentials } from './credentials';
-import { checkTarget, normalizeAllowHost } from './guard';
+import { checkTarget, normalizeAllowOrigin } from './guard';
 import { Session, signUp } from './http';
 import { DEFAULT_HISTORY_DAYS, giveConsent, seedPower } from './power';
 
@@ -11,27 +11,28 @@ export interface Options {
   historyDays: number;
 }
 
-const USAGE = 'Usage: bun tools/staging-seed/seed.ts --base-url <api origin> --mailpit-url <mailpit origin> [--allow-host <host>]...';
+const USAGE =
+  'Usage: bun tools/staging-seed/seed.ts --base-url <api origin> --mailpit-url <mailpit origin> --allow-origin <origin> [--allow-origin <origin>]...';
 
-/** The options from `argv`, after the host guard: throws before any request when a URL is not loopback or allowlisted. */
+/** The options from `argv`, after the origin guard: throws before any request when a URL's origin isn't listed with `--allow-origin`. */
 export function parseArgs(argv: string[]): Options {
   let baseUrl: string | undefined;
   let mailpitUrl: string | undefined;
-  const allowHosts = new Set<string>();
+  const allowOrigins = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     const value = argv[i + 1];
-    if (flag !== '--base-url' && flag !== '--mailpit-url' && flag !== '--allow-host') throw new Error(`Unknown argument ${flag}.\n${USAGE}`);
+    if (flag !== '--base-url' && flag !== '--mailpit-url' && flag !== '--allow-origin') throw new Error(`Unknown argument ${flag}.\n${USAGE}`);
     if (value === undefined) throw new Error(`${flag} needs a value.\n${USAGE}`);
     i++;
     if (flag === '--base-url') baseUrl = value;
     else if (flag === '--mailpit-url') mailpitUrl = value;
-    else allowHosts.add(normalizeAllowHost(value));
+    else allowOrigins.add(normalizeAllowOrigin(value));
   }
   if (baseUrl === undefined || mailpitUrl === undefined) throw new Error(USAGE);
   return {
-    baseUrl: checkTarget('--base-url', baseUrl, allowHosts),
-    mailpitUrl: checkTarget('--mailpit-url', mailpitUrl, allowHosts),
+    baseUrl: checkTarget('--base-url', baseUrl, allowOrigins),
+    mailpitUrl: checkTarget('--mailpit-url', mailpitUrl, allowOrigins),
     credentialsPath: defaultCredentialsPath(),
     historyDays: DEFAULT_HISTORY_DAYS,
   };
@@ -55,10 +56,21 @@ async function ensureAccount(options: Options, file: CredentialsFile, role: Role
   return { session, created: true, account };
 }
 
+interface FiresideFriend {
+  id: number;
+  name: string;
+  canSendWarmth: boolean;
+}
+
 interface Fireside {
   consentVersion: string;
-  friends: { id: number }[];
+  friends: FiresideFriend[];
+  /** Warmth to this account that it hasn't dismissed, with the sender's Fireside name. */
+  warmth: { name: string }[];
 }
+
+const NAME_A = 'Fireside A';
+const NAME_B = 'Fireside B';
 
 /** One build habit checked in today, so the friend sees a flame. */
 async function seedFiresideHabit(session: Session): Promise<void> {
@@ -76,20 +88,36 @@ async function enableFireside(session: Session, name: string): Promise<Fireside>
 
 /**
  * Links the two Fireside accounts the way the app does: A turns Fireside on and makes a single-use code (`POST /api/fireside/code`),
- * B turns it on and joins with it (`POST /api/fireside/join`), then B sends A warmth. Skipped when both already have a friend.
+ * B turns it on and joins with it (`POST /api/fireside/join`). The link is skipped when each lists the other by Fireside name. Then
+ * B sends A warmth, unless A still shows warmth from B or the API says B can't send more today.
  */
 async function linkFireside(a: Session, b: Session): Promise<string> {
-  const stateA = await enableFireside(a, 'Fireside A');
-  const stateB = await enableFireside(b, 'Fireside B');
-  if (stateA.friends.length > 0 && stateB.friends.length > 0) return 'already linked';
-  const { code } = (await a.call<{ code: string }>('POST', '/api/fireside/code')).body;
-  const friend = (await b.call<{ id: number }>('POST', '/api/fireside/join', { code })).body;
-  await b.call('POST', `/api/fireside/friends/${friend.id}/warmth`, { message: 'proud' });
-  return 'linked, warmth sent';
+  let stateA = await enableFireside(a, NAME_A);
+  const stateB = await enableFireside(b, NAME_B);
+  let friendOfB = stateB.friends.find((f) => f.name === NAME_A);
+  const linked = friendOfB !== undefined && stateA.friends.some((f) => f.name === NAME_B);
+  if (!linked) {
+    const { code } = (await a.call<{ code: string }>('POST', '/api/fireside/code')).body;
+    friendOfB = (await b.call<FiresideFriend>('POST', '/api/fireside/join', { code })).body;
+    stateA = (await a.call<Fireside>('GET', '/api/fireside')).body;
+  }
+  const link = linked ? 'already linked' : 'linked';
+  if (stateA.warmth.some((w) => w.name === NAME_B)) return `${link}, warmth already there`;
+  if (!friendOfB!.canSendWarmth) return `${link}, warmth already sent today`;
+  await b.call('POST', `/api/fireside/friends/${friendOfB!.id}/warmth`, { message: 'proud' });
+  return `${link}, warmth sent`;
 }
 
+/** Thrown before any request when the credentials file can't be used safely; the CLI exits 2 like for refused arguments. */
+export class CredentialsFileError extends Error {}
+
 export async function run(options: Options, log: (line: string) => void): Promise<number> {
-  const file = loadCredentials(options.credentialsPath);
+  let file: CredentialsFile;
+  try {
+    file = loadCredentials(options.credentialsPath, log);
+  } catch (error) {
+    throw new CredentialsFileError((error as Error).message);
+  }
   const failures: string[] = [];
   const sessions = new Map<Role, Session>();
 
@@ -135,5 +163,11 @@ if (import.meta.main) {
     process.stderr.write(`${(error as Error).message}\n`);
     process.exit(2);
   }
-  process.exit(await run(options, (line) => process.stdout.write(`${line}\n`)));
+  try {
+    process.exit(await run(options, (line) => process.stdout.write(`${line}\n`)));
+  } catch (error) {
+    if (!(error instanceof CredentialsFileError)) throw error;
+    process.stderr.write(`${error.message}\n`);
+    process.exit(2);
+  }
 }

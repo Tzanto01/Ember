@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -24,16 +24,47 @@ export function defaultCredentialsPath(): string {
   return join(homedir(), '.config', 'ember-staging', 'test-accounts.json');
 }
 
-export function loadCredentials(path: string): CredentialsFile {
-  let text: string;
+/** `lstat` of `path`, or null when it doesn't exist. */
+function lstatOrNull(path: string): Stats | null {
   try {
-    text = readFileSync(path, 'utf8');
+    return lstatSync(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { version: 1, servers: {} };
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
   }
-  const parsed = JSON.parse(text) as Partial<CredentialsFile>;
-  if (parsed.version !== 1 || typeof parsed.servers !== 'object' || parsed.servers === null) {
+}
+
+/**
+ * Checks one entry on the way to the credentials: a symlink is refused (it could point the passwords anywhere), anything but
+ * the expected kind too, and group or other permission bits are taken away (`notice` says so).
+ */
+function secureEntry(path: string, kind: 'file' | 'directory', mode: number, notice: (line: string) => void): boolean {
+  const stat = lstatOrNull(path);
+  if (!stat) return false;
+  if (stat.isSymbolicLink()) throw new Error(`${path} is a symbolic link; refusing to use it. Move it away to start over.`);
+  if (kind === 'file' ? !stat.isFile() : !stat.isDirectory()) throw new Error(`${path} is not a ${kind}. Move it away to start over.`);
+  if ((stat.mode & 0o077) !== 0) {
+    chmodSync(path, mode);
+    notice(`${path} was readable by others; set it to mode ${mode.toString(8)}.`);
+  }
+  return true;
+}
+
+/**
+ * The stored accounts, or an empty store when there is no file. Throws, without any of the file's content, for a symlinked or
+ * unreadable file or folder, for content that isn't JSON and for JSON of another shape, so nothing overwrites it.
+ */
+export function loadCredentials(path: string, notice: (line: string) => void): CredentialsFile {
+  if (!secureEntry(dirname(path), 'directory', 0o700, notice) || !secureEntry(path, 'file', 0o600, notice)) {
+    return { version: 1, servers: {} };
+  }
+  let parsed: Partial<CredentialsFile>;
+  try {
+    parsed = JSON.parse(readFileSync(path, 'utf8')) as Partial<CredentialsFile>;
+  } catch {
+    throw new Error(`${path} is not valid JSON; move it away to start over.`);
+  }
+  if (parsed?.version !== 1 || typeof parsed.servers !== 'object' || parsed.servers === null) {
     throw new Error(`${path} is not a version 1 credentials file; move it away to start over.`);
   }
   return parsed as CredentialsFile;

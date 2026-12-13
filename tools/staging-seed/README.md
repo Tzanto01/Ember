@@ -11,22 +11,25 @@
 ## Run
 
 ```bash
-bun tools/staging-seed/seed.ts --base-url http://<tailnet-host>:<api-port> --mailpit-url http://<tailnet-host>:<mailpit-port> --allow-host <tailnet-host>
+bun tools/staging-seed/seed.ts --base-url http://127.0.0.1:<api-port> --mailpit-url http://127.0.0.1:<mailpit-port> \
+  --allow-origin http://127.0.0.1:<api-port> --allow-origin http://127.0.0.1:<mailpit-port>
 ```
 
-- The script refuses, before sending any request, a URL whose host is not `127.0.0.1`, `::1` or `localhost` and not given with `--allow-host`. Hosts are compared exactly, so a longer name that only contains an allowed host is refused. A URL with a user name, a password, a path or a scheme other than http or https is refused too. No host is stored in this repository; name it on the command line each time.
+- Every origin the script talks to must be listed with `--allow-origin`, loopback included: a production API can listen on loopback on the same host, one port away. Write each origin exactly as `scheme://host:port` (lower case, no path, no user name, a trailing slash at most). The script compares the origins of `--base-url` and `--mailpit-url` with that list and refuses, before sending any request, anything not on it. A URL with a user name, a password, a path or a scheme other than http or https is refused too. No host or port is stored in this repository; name them on the command line each time.
 - The server must send its mail to that Mailpit, and Mailpit's API must be reachable without a login.
-- Running it again is safe. A stored account that can still sign in is reused, and a part that already exists is skipped (habits by name, moods, routines, notes, low days). Only an account that can no longer sign in is created again, with a new address.
-- The output says what was created or skipped. It never prints addresses, passwords, tokens or codes. Exit code 0 means every step worked; 1 lists the failed steps (method, path and status only); 2 means the arguments were refused.
+- Each request fails after 30 seconds without an answer.
+- Running it again is safe. A stored account that can still sign in is reused, and a part that already exists is skipped (habits by name, moods, routines, notes, low days). A habit whose history or pause fails is deleted again, so the next run creates it in full. A and B are linked only when they don't list each other yet, and B sends warmth only when A shows none from B and the API still allows it today. Only an account that can no longer sign in is created again, with a new address.
+- The output says what was created or skipped. It never prints addresses, passwords, tokens or codes.
+- Exit codes: 0 means every step worked. 1 lists the failed steps (method, path and status only). 2 means nothing was sent, because an argument was refused or the credentials file can't be used.
 
 ## Credentials
 
-`~/.config/ember-staging/test-accounts.json` holds the address and password of each account, grouped by API origin. The folder has mode 700 and the file mode 600. The file is replaced in one step on every write. The addresses look like `ember-seed-power+<random>@example.test`; Mailpit catches them, and no real mailbox receives anything.
+`~/.config/ember-staging/test-accounts.json` holds the address and password of each account, grouped by API origin. The folder has mode 700 and the file mode 600. When either is readable by others, the script takes those bits away and says so. The file is replaced in one step on every write. The script refuses to use a file or folder that is a symbolic link, and a file that isn't JSON of the expected shape; the message names the path, and the fix is to move the file away. The addresses look like `ember-seed-power+<random>@example.test`; Mailpit catches them, and no real mailbox receives anything.
 
 ## Tests
 
 ```bash
-bun test tools/staging-seed
+bun test ./tools/staging-seed
 ```
 
 The tests run the script against a stand-in API and Mailpit on 127.0.0.1. They never reach a real server.

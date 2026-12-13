@@ -180,10 +180,11 @@ function createBody(plan: HabitPlan, startDate: string): Record<string, unknown>
   return { name: plan.name, startDate, pictureOfferAnswered: true, ...schedule, ...plan.extra };
 }
 
-/** Runs `writes` with a few requests in flight; returns how many succeeded and the distinct failures. */
-async function runAll(session: Session, writes: Write[], failures: string[]): Promise<number> {
+/** Runs `writes` with a few requests in flight; counts the ones that worked and failed, and adds each distinct failure to `failures`. */
+async function runAll(session: Session, writes: Write[], failures: string[]): Promise<{ ok: number; failed: number }> {
   let nextIndex = 0;
   let ok = 0;
+  let failed = 0;
   const worker = async () => {
     while (nextIndex < writes.length) {
       const write = writes[nextIndex++]!;
@@ -191,13 +192,14 @@ async function runAll(session: Session, writes: Write[], failures: string[]): Pr
         await session.call(write.method, write.path, write.body);
         ok++;
       } catch (error) {
+        failed++;
         const message = (error as Error).message.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '{id}').replace(/\d{4}-\d{2}-\d{2}/g, '{date}');
         if (!failures.includes(message)) failures.push(message);
       }
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));
-  return ok;
+  return { ok, failed };
 }
 
 interface Me {
@@ -215,7 +217,7 @@ export async function giveConsent(session: Session): Promise<Me> {
 
 /**
  * Fills the power account. Each part checks what the account already has, so a rerun adds nothing twice: habits by name (only a
- * new habit gets its history and notes), moods by label, routines by name, day notes and low days only when the history window
+ * new habit gets its history and notes, and one whose history or pause failed is deleted again), moods by label, routines by name, day notes and low days only when the history window
  * holds none, the "What helps me" list only while empty. Returns one summary line per part; failures go to `failures`.
  */
 export async function seedPower(session: Session, installId: string, historyDays: number, failures: string[]): Promise<string[]> {
@@ -264,14 +266,24 @@ export async function seedPower(session: Session, installId: string, historyDays
     let added = 0;
     for (const [index, plan] of HABITS.entries()) {
       if (habitIds.has(plan.name)) continue;
+      let id: string;
       try {
-        const created = await session.call<{ id: string }>('POST', '/api/habits', createBody(plan, start));
-        habitIds.set(plan.name, created.body.id);
-        added++;
-        checkIns += await runAll(session, historyWrites(plan, index, created.body.id, start, today), failures);
-        if (plan.pause) await session.call('POST', `/api/habits/${created.body.id}/pause`, { until: addDays(today, 7) });
+        id = (await session.call<{ id: string }>('POST', '/api/habits', createBody(plan, start))).body.id;
       } catch (error) {
         failures.push(`habit ${plan.name}: ${(error as Error).message}`);
+        continue;
+      }
+      try {
+        const history = await runAll(session, historyWrites(plan, index, id, start, today), failures);
+        if (history.failed > 0) throw new Error(`${history.failed} history writes failed`);
+        if (plan.pause) await session.call('POST', `/api/habits/${id}/pause`, { until: addDays(today, 7) });
+        habitIds.set(plan.name, id);
+        added++;
+        checkIns += history.ok;
+      } catch (error) {
+        // A half-seeded habit would be skipped by name on every rerun, so it goes and the next run starts it over.
+        const removed = await session.call('DELETE', `/api/habits/${id}`).then(() => true, () => false);
+        failures.push(`habit ${plan.name}: ${(error as Error).message}; ${removed ? 'deleted it, the next run creates it again' : 'could not delete it, delete it in the app'}`);
       }
     }
     return `${HABITS.filter((h) => habitIds.has(h.name)).length} (${added} new, ${checkIns} new history entries)`;
@@ -309,7 +321,7 @@ export async function seedPower(session: Session, installId: string, historyDays
     for (let i = 0, date = addDays(start, 2); date <= today; i++, date = addDays(date, 4)) {
       writes.push({ method: 'PUT', path: `/api/day-notes/${date}`, body: { text: DAY_NOTES[i % DAY_NOTES.length], mood: moods[i % moods.length] } });
     }
-    return `${await runAll(session, writes, failures)} new`;
+    return `${(await runAll(session, writes, failures)).ok} new`;
   });
 
   await step('low days', async () => {
@@ -317,7 +329,7 @@ export async function seedPower(session: Session, installId: string, historyDays
     if (existing.length > 0) return 'already present';
     const writes = [9, 23, 41, 58, 77, 96].map((offset) => addDays(today, -offset)).filter((date) => date > start)
       .map((date) => ({ method: 'PUT', path: `/api/low-days/${date}` }));
-    return `${await runAll(session, writes, failures)} new`;
+    return `${(await runAll(session, writes, failures)).ok} new`;
   });
 
   await step('what helps me', async () => {
