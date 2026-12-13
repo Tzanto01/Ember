@@ -6,20 +6,18 @@
 - Priority one: Ember can grow without new technical debt, and its code stays readable, coherent and easy for humans to maintain. Weigh every change against this, small fixes and urgent ones included.
 - Cleanup in passing is welcome here, overriding the global lazy senior dev rule's "no drive-by cleanup": when you touch code and see debt nearby, fix it, behavior-preserving, in its own commit, and only in files your slice owns. The rest of that rule still holds: no abstraction for its own sake, no rename or reformat without a real gain.
 
-## Team map
+## Work flow
 
-The root session is the department lead ([department-lead skill](../../config/.agents/skills/department-lead/SKILL.md#ember)). Phase branches are `v2/phase-N`.
+One thread does one issue. Work is tracked in GitHub issues on this repository; the milestone is the version, labels carry everything else.
 
-| Team | Paths | From |
-| --- | --- | --- |
-| `backend` | `src/Ember.Core`, `src/Ember.Bot`, migrations, tests | Phases 0 to 4 (subagents, sequential) |
-| `api` | `src/Ember.Api` and its tests | Phase 5 |
-| `web` | `web/` | Phase 6, against the Phase 5 API contract |
-| `mobile` | `mobile/` Capacitor shell | Phase 7, after the web Today and History screens are stable |
-
-- The department lead may merge team branches into the current phase branch locally; teams may sync from it.
-- Merging a phase branch into `main` waits for Nico.
-- **Autonomous head.** The Ember Lead thread (`386d920a-3cfb-4a54-a880-cc1163a59be9`) is for Nico; agents message its runner from the [heads registry](../../config/.agents/skills/department-lead/heads.md) instead. It works from [.briefs/HEAD.md](.briefs/HEAD.md) under the department-lead skill, "Autonomous heads".
+- **Branches.** `main` is the live version and only Nico merges into it. `staging` collects the next version, is deployed to the staging server on every new commit, and takes changes only through pull requests. The version it collects is the one line in `VERSION` on `staging`.
+- **Issue first.** Every feature or bug fix has an issue with the sections `## Summary`, `## Plan`, `## How to test`, `## Expected behaviour` and the milestone named like `VERSION`. This repository is public: no thread ids, private host names, credentials or user feedback text in issues, commits or files. Until the agent account exists, every issue or comment an agent files ends with `Filed by an agent.`. Bugs may start after triage; features wait for Nico's OK.
+- **Thread.** The thread is named `#<number>: <issue title>` and linked to its issue.
+- **Work branch** per issue from `staging`: `{type}/{issue}-{slug}` with type `feature`, `bug`, `chore` or `docs` (for example `bug/42-streak-resets-at-midnight`). No version in branch names.
+- **Pull request into `staging`** with the issue's milestone, a speaking title, a description, `Closes #<issue>` and a "How to test" section. The `version-gate` check fails unless the milestone equals `VERSION` on `staging`.
+- **Merging into `staging`.** A pull request by Nico or the agent account is merged by the agent itself with `gh pr merge --merge --match-head-commit <sha>` once GitHub reports it mergeable and every check on the head SHA has completed successfully (skipped jobs of the pull request run count as passed; the push run of the same SHA carries the real result); re-run every `version-gate` run on the head SHA right before merging, since a freeze or an older red run is only refreshed that way. Never `--admin`, never squash or rebase, never force push; bring a waiting branch up to date with `gh pr update-branch`. Pull requests by anyone else, Dependabot included, are reviewed, commented on or closed by judgement and merged only on Nico's explicit OK; give a Dependabot pull request the current milestone so `version-gate` can judge it.
+- **Freeze.** The label `frozen` on the release issue `Release <version>` means feature freeze: only pull requests labelled `bug` pass `version-gate`.
+- **Release.** Only Nico starts a release, with the `release` skill; it follows [docs/release/checklist.md](docs/release/checklist.md) and opens the pull request from `staging` into `main`, which Nico merges. Hotfixes use the `release-hotfix` skill: a `hotfix/{slug}` branch from `main`, a pull request into `main`, then `main` merged back into `staging` through a pull request. A pull request into `main` from anyone else, or from any other branch, is closed automatically.
 
 ## CPU on the homeserver
 

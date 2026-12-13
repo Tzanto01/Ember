@@ -1,0 +1,86 @@
+name: Version gate
+
+# Pull requests into staging must carry the milestone named like VERSION on staging,
+# and only bug fixes pass while the release issue of that version is labelled frozen.
+# Milestone, labels and the release issue are read live from the API so a re-run sees
+# the current state; a freeze set on the release issue fires no pull request event.
+# pull_request_target runs staging's copy of this file, so a pull request cannot rewrite
+# its own gate. It never checks out or runs pull request code and has a read-only token.
+
+on:
+  pull_request_target:
+    branches: [staging]
+    types: [opened, reopened, synchronize, edited, milestoned, demilestoned, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  version-gate:
+    if: github.event.pull_request.base.ref == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+
+    steps:
+      - name: Milestone, freeze and VERSION
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TRUSTED_AUTHORS: Tzanto01 nw-agents
+          RELEASE_NOTES: web/public/release-notes.json
+        run: |
+          set -euo pipefail
+
+          pass() { echo "::notice title=version-gate::$1"; echo "version-gate passed: $1" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; exit 0; }
+          fail() { echo "::error title=version-gate::$1"; echo "version-gate failed: $1" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; exit 1; }
+          trusted() { local a; for a in $TRUSTED_AUTHORS; do [ "$a" = "$1" ] && return 0; done; return 1; }
+
+          pr=$(gh api "repos/$REPO/pulls/$PR_NUMBER")
+          base_ref=$(jq -r '.base.ref' <<<"$pr")
+          head_ref=$(jq -r '.head.ref' <<<"$pr")
+          head_repo=$(jq -r '.head.repo.full_name // ""' <<<"$pr")
+          author=$(jq -r '.user.login' <<<"$pr")
+
+          [ "$base_ref" = staging ] || pass "base is $base_ref, not staging"
+
+          if ! version_raw=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/VERSION?ref=$base_ref" 2>version.err); then
+            grep -q 'HTTP 404' version.err && pass "staging has no VERSION file yet"
+            cat version.err >&2
+            fail "could not read VERSION on $base_ref"
+          fi
+          version=$(printf '%s' "$version_raw" | head -n1 | tr -d '[:space:]')
+          [ -n "$version" ] || fail "VERSION on $base_ref is empty"
+
+          [ "$head_repo" = "$REPO" ] && [ "$head_ref" = main ] && pass "head is main (a hotfix merged back)"
+
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+          touches_version=false
+          only_release_files=true
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            [ "$f" = VERSION ] && touches_version=true
+            [ "$f" = VERSION ] || [ "$f" = "$RELEASE_NOTES" ] || only_release_files=false
+          done <<<"$files"
+
+          if [ "$head_repo" = "$REPO" ] && [[ "$head_ref" == chore/release-* ]] && trusted "$author" && $only_release_files; then
+            pass "release bump $head_ref by $author touches only VERSION and release notes"
+          fi
+          $touches_version && fail "only a chore/release-* pull request by a trusted author that touches nothing but VERSION and $RELEASE_NOTES may change VERSION"
+
+          issue=$(gh api "repos/$REPO/issues/$PR_NUMBER")
+          milestone=$(jq -r '.milestone.title // ""' <<<"$issue")
+          [ -n "$milestone" ] || fail "no milestone; set the milestone $version (VERSION on staging)"
+          [ "$milestone" = "$version" ] || fail "milestone is $milestone, but staging collects $version; set the milestone $version"
+
+          frozen=$(gh api --paginate "repos/$REPO/issues?labels=release&state=all&per_page=100" \
+            | jq -r --arg title "Release $version" '.[] | select(.pull_request == null and .title == $title) | select(any(.labels[]; .name == "frozen")) | .number')
+          if [ -n "$frozen" ]; then
+            jq -e 'any(.labels[]; .name == "bug")' <<<"$issue" >/dev/null \
+              || fail "$version is frozen (release issue #$(head -n1 <<<"$frozen") is labelled frozen); only pull requests labelled bug may enter staging"
+            pass "milestone $version, frozen, labelled bug"
+          fi
+          pass "milestone $version"
