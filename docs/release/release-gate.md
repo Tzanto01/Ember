@@ -23,7 +23,7 @@ A release that keeps the minimum skips step 3: old apps get the update banner, w
    - Flavor `beta`, build type `release`, through `assembleBetaRelease` (as shipped).
    - Signed with the homeserver's Android debug key (`~/.android/debug.keystore`, alias `androiddebugkey`, the well-known debug password read from a temporary file), passed through the same `ORG_GRADLE_PROJECT_emberUpload*` properties. Never the beta release key, so these APKs can never install over a real Ember.
    - **Old:** the outgoing release SHA with its published versionCode and versionName (both must match the production `latest.json`; re-read it before building).
-   - **Candidate:** the release SHA with its versionCode and versionName, always above the old one. Pass both properties for both builds: `build.gradle` defaults to the newest release, which is wrong for the old one.
+   - **Candidate:** the release SHA with its versionCode and versionName (the `VERSION` name, `beta-<major>.<minor>.<patch>` since beta-0.11.1), always above the old one. Pass both properties for both builds: `build.gradle` defaults to the newest release, which is wrong for the old one.
    - `nice -n 15`, Gradle `--max-workers=2`.
    - Check each APK's signer with `apksigner verify --print-certs`: expect the debug certificate (compare its SHA-256 with `keytool -list -v` on the debug keystore), never the beta release certificate. Remove the build folders after.
 

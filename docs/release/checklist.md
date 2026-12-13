@@ -12,7 +12,7 @@ Rules for every step: merge commits only (no squash, no rebase), no force pushes
 4. [ ] Check that every issue in the milestone is closed or moved to the next milestone, and every pull request for this version is merged or moved.
 5. [ ] Confirm that `staging` CI is green on the release SHA and that the homeserver has deployed that SHA to staging **(Hosting)**.
 6. [ ] Check that the newest entry of `web/public/release-notes.json` is this version with the intended date, and that its text matches the milestone's changes.
-7. [ ] Check the Android version defaults in `mobile/android/app/build.gradle` (`emberVersionName`, `emberVersionCode`): versionName matches `VERSION`, versionCode is above the one in the production `latest.json`.
+7. [ ] Check the Android version defaults in `mobile/android/app/build.gradle` (`emberVersionName`, `emberVersionCode`): versionName matches `VERSION` (named `beta-<major>.<minor>.<patch>` since beta-0.11.1, for example `beta-0.11.1`), versionCode is above the one in the production `latest.json`.
 8. [ ] Decide the Android minimum: raised or kept (`Ember:Android:MinVersion`, `Ember:Web:MinVersion`). A raise follows the release-order rule in [release-gate.md](release-gate.md#release-order-rule) and is applied in Post-release step 6.
 9. [ ] Guide re-read: a reviewer reads every in-app guide answer against the diff since the last release tag or deployed SHA and lists what is now wrong (`AGENTS.md`, "Release QA"); fix the list before the release.
 10. [ ] New or changed German wording is written as carefully as possible; before the public release **(Nico)** reads all German once (`AGENTS.md`, "German wording").
