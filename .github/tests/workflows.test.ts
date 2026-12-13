@@ -1,0 +1,257 @@
+// Runs the shell of the version-gate and main-pr-guard workflows, exactly as committed,
+// against a fake gh CLI. Run: bun test .github/tests
+import { describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const root = join(import.meta.dir, "..", "..");
+const REPO = "Tzanto01/Ember";
+
+type Step = { run: string; env: Record<string, string> };
+
+function loadStep(workflow: string, job: string): { step: Step; doc: any } {
+  const doc = Bun.YAML.parse(readFileSync(join(root, ".github/workflows", workflow), "utf8")) as any;
+  const steps = doc.jobs[job].steps.filter((s: any) => s.run);
+  expect(steps).toHaveLength(1);
+  return { step: steps[0], doc };
+}
+
+function fakeBin(): string {
+  const bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
+  const gh = join(bin, "gh");
+  writeFileSync(gh, readFileSync(join(import.meta.dir, "fake-gh.sh")));
+  chmodSync(gh, 0o755);
+  return bin;
+}
+const bin = fakeBin();
+
+function run(step: Step, state: object, event: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), "wf-"));
+  writeFileSync(join(dir, "state.json"), JSON.stringify(state));
+  const env: Record<string, string> = {
+    PATH: `${bin}:${process.env.PATH}`,
+    HOME: dir,
+    FAKE_GH_STATE: join(dir, "state.json"),
+    FAKE_GH_LOG: join(dir, "gh.log"),
+    GITHUB_STEP_SUMMARY: join(dir, "summary.md"),
+    GH_TOKEN: "fake",
+    REPO,
+  };
+  for (const [k, v] of Object.entries(step.env)) {
+    if (!String(v).includes("${{")) env[k] = String(v);
+  }
+  Object.assign(env, event);
+  const p = Bun.spawnSync(["bash", "-e", "-c", step.run], { cwd: dir, env });
+  const out = p.stdout.toString() + p.stderr.toString();
+  const log = existsSync(env.FAKE_GH_LOG) ? readFileSync(env.FAKE_GH_LOG, "utf8") : "";
+  return { code: p.exitCode, out, log, dir };
+}
+
+describe("version-gate", () => {
+  const { step, doc } = loadStep("version-gate.yml", "version-gate");
+
+  const pr = (over: object = {}) => ({
+    base: { ref: "staging" },
+    head: { ref: "feature/12-streak-badge", repo: { full_name: REPO } },
+    user: { login: "Tzanto01" },
+    ...over,
+  });
+  const issue = (milestone: string | null, labels: string[] = []) => ({
+    milestone: milestone ? { title: milestone } : null,
+    labels: labels.map((name) => ({ name })),
+  });
+  const releaseIssue = (version: string, labels: string[]) => ({
+    number: 7,
+    title: `Release ${version}`,
+    labels: ["release", ...labels].map((name) => ({ name })),
+  });
+  const state = (over: object = {}) => ({
+    version: "0.12.0-beta.1\n",
+    pr: pr(),
+    files: ["web/src/app.tsx"],
+    issue: issue("0.12.0-beta.1"),
+    issues: [releaseIssue("0.12.0-beta.1", [])],
+    ...over,
+  });
+  const gate = (s: object) => run(step, s, { PR_NUMBER: "5" });
+
+  test("runs on the triggers the contract names, with read-only permissions and its own if", () => {
+    expect(doc.on.pull_request.branches).toEqual(["staging"]);
+    expect(doc.on.pull_request.types).toEqual(
+      expect.arrayContaining(["opened", "synchronize", "milestoned", "demilestoned", "labeled", "unlabeled"]),
+    );
+    expect(doc.permissions).toEqual({});
+    expect(doc.jobs["version-gate"].permissions).toEqual({ contents: "read", issues: "read", "pull-requests": "read" });
+    expect(doc.jobs["version-gate"].if).toContain("staging");
+    expect(doc.jobs["version-gate"].steps.some((s: any) => String(s.uses ?? "").includes("checkout"))).toBe(false);
+    expect(step.run).not.toContain("${{");
+  });
+
+  test("passes when the milestone equals VERSION on staging", () => {
+    const r = gate(state());
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("milestone 0.12.0-beta.1");
+    expect(r.log).toContain("contents/VERSION?ref=staging");
+  });
+
+  test("fails on a wrong milestone and names both versions", () => {
+    const r = gate(state({ issue: issue("0.11.0-beta.1") }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("milestone is 0.11.0-beta.1, but staging collects 0.12.0-beta.1");
+  });
+
+  test("fails without a milestone", () => {
+    const r = gate(state({ issue: issue(null) }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("no milestone; set the milestone 0.12.0-beta.1");
+  });
+
+  test("fails while frozen when the pull request is not labelled bug", () => {
+    const r = gate(state({ issues: [releaseIssue("0.12.0-beta.1", ["frozen"])], issue: issue("0.12.0-beta.1", ["feature"]) }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("0.12.0-beta.1 is frozen (release issue #7");
+  });
+
+  test("passes while frozen when the pull request is labelled bug", () => {
+    const r = gate(state({ issues: [releaseIssue("0.12.0-beta.1", ["frozen"])], issue: issue("0.12.0-beta.1", ["bug"]) }));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("frozen, labelled bug");
+  });
+
+  test("a frozen release issue of another version does not freeze this one", () => {
+    const r = gate(state({ issues: [releaseIssue("0.11.0-beta.1", ["frozen"]), releaseIssue("0.12.0-beta.1", [])] }));
+    expect(r.code).toBe(0);
+  });
+
+  test("still checks the milestone while frozen", () => {
+    const r = gate(state({ issues: [releaseIssue("0.12.0-beta.1", ["frozen"])], issue: issue("0.11.0-beta.1", ["bug"]) }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("milestone is 0.11.0-beta.1");
+  });
+
+  test("passes with a notice when staging has no VERSION yet", () => {
+    const s: any = state({ issue: issue(null) });
+    delete s.version;
+    const r = gate(s);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("::notice title=version-gate::staging has no VERSION file yet");
+  });
+
+  test("passes when the head is main of this repository (a hotfix merged back)", () => {
+    const r = gate(state({ pr: pr({ head: { ref: "main", repo: { full_name: REPO } } }), issue: issue(null) }));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("head is main");
+  });
+
+  test("a fork branch called main gets no exemption", () => {
+    const r = gate(state({ pr: pr({ head: { ref: "main", repo: { full_name: "stranger/Ember" } } }), issue: issue(null) }));
+    expect(r.code).toBe(1);
+  });
+
+  test("passes a chore/release-* bump by a trusted author that touches only VERSION and release notes", () => {
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "chore/release-0.13.0-beta.1", repo: { full_name: REPO } } }),
+        files: ["VERSION", "web/public/release-notes.json"],
+        issue: issue(null),
+      }),
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("release bump chore/release-0.13.0-beta.1 by Tzanto01");
+  });
+
+  test("a release bump by an untrusted author is not exempt", () => {
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "chore/release-9.9.9", repo: { full_name: REPO } }, user: { login: "stranger" } }),
+        files: ["VERSION"],
+      }),
+    );
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("may change VERSION");
+  });
+
+  test("a release bump that also touches code is not exempt", () => {
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "chore/release-0.13.0-beta.1", repo: { full_name: REPO } } }),
+        files: ["VERSION", "src/Ember.Api/Program.cs"],
+      }),
+    );
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("may change VERSION");
+  });
+
+  test("an ordinary pull request that edits VERSION fails even with the right milestone", () => {
+    const r = gate(state({ files: ["web/src/app.tsx", "VERSION"] }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("may change VERSION");
+  });
+
+  test("passes without checks when the live base is no longer staging", () => {
+    const r = gate(state({ pr: pr({ base: { ref: "main" } }), issue: issue(null) }));
+    expect(r.code).toBe(0);
+    expect(r.log).not.toContain("contents/VERSION");
+  });
+});
+
+describe("main-pr-guard", () => {
+  const { step, doc } = loadStep("main-pr-guard.yml", "main-pr-guard");
+
+  const guard = (event: Partial<Record<string, string>>) =>
+    run(step, {}, {
+      PR_NUMBER: "9",
+      PR_STATE: "open",
+      AUTHOR: "Tzanto01",
+      HEAD_REF: "staging",
+      HEAD_REPO: REPO,
+      ...event,
+    } as Record<string, string>);
+  const closed = (r: { log: string }) => r.log.includes("pr close 9 --repo Tzanto01/Ember");
+
+  test("uses pull_request_target on main, never checks out code, and has the narrowest token", () => {
+    expect(doc.on.pull_request_target.branches).toEqual(["main"]);
+    expect(doc.on.pull_request_target.types).toEqual(["opened", "reopened", "edited", "synchronize"]);
+    expect(doc.permissions).toEqual({});
+    expect(doc.jobs["main-pr-guard"].permissions).toEqual({ "pull-requests": "write" });
+    expect(doc.jobs["main-pr-guard"].steps.every((s: any) => !s.uses)).toBe(true);
+    expect(step.run).not.toContain("${{");
+  });
+
+  test.each([
+    ["Tzanto01", "staging"],
+    ["nw-agents", "staging"],
+    ["Tzanto01", "hotfix/login-loop"],
+  ])("keeps a pull request by %s from %s open", (AUTHOR, HEAD_REF) => {
+    const r = guard({ AUTHOR, HEAD_REF });
+    expect(r.code).toBe(0);
+    expect(closed(r)).toBe(false);
+  });
+
+  test.each([
+    ["an untrusted author from staging", { AUTHOR: "stranger" }, "its author is not a trusted author"],
+    ["a trusted author from a work branch", { HEAD_REF: "feature/12-streak-badge" }, "its head is not staging or a hotfix/* branch"],
+    ["dependabot", { AUTHOR: "dependabot[bot]", HEAD_REF: "dependabot/bun/web/jsdom" }, "its author is not a trusted author"],
+    ["a fork branch named staging", { HEAD_REPO: "stranger/Ember" }, "its head is not a branch of this repository"],
+    ["a branch that only starts like hotfix", { HEAD_REF: "hotfixes/x" }, "its head is not staging or a hotfix/* branch"],
+  ])("closes %s with a comment", (_name, event, reason) => {
+    const r = guard(event);
+    expect(r.code).toBe(0);
+    expect(closed(r)).toBe(true);
+    expect(r.log).toContain(`--comment Closed automatically: ${reason}.`);
+  });
+
+  test("does not try to close a pull request that is already closed", () => {
+    const r = guard({ AUTHOR: "stranger", PR_STATE: "closed" });
+    expect(r.code).toBe(0);
+    expect(closed(r)).toBe(false);
+  });
+
+  test("never executes text from the head branch name", () => {
+    const r = guard({ AUTHOR: "stranger", HEAD_REF: "x$(touch pwned)`touch pwned2`" });
+    expect(closed(r)).toBe(true);
+    expect(existsSync(join(r.dir, "pwned"))).toBe(false);
+    expect(existsSync(join(r.dir, "pwned2"))).toBe(false);
+  });
+});

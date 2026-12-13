@@ -1,0 +1,58 @@
+name: Main PR guard
+
+# Only a trusted author may open a pull request into main, and only from staging or a
+# hotfix/* branch of this repository; every other one is closed with a comment.
+# pull_request_target runs this file from main with a write token: it never checks out
+# or runs pull request code and reads the pull request only through environment variables.
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, edited, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: main-pr-guard-${{ github.event.pull_request.number }}
+
+jobs:
+  main-pr-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Close untrusted pull requests into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_STATE: ${{ github.event.pull_request.state }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          TRUSTED_AUTHORS: Tzanto01 nw-agents
+        run: |
+          set -euo pipefail
+
+          trusted=false
+          for a in $TRUSTED_AUTHORS; do [ "$a" = "$AUTHOR" ] && trusted=true; done
+
+          reason=""
+          if ! $trusted; then
+            reason="its author is not a trusted author"
+          elif [ "$HEAD_REPO" != "$REPO" ]; then
+            reason="its head is not a branch of this repository"
+          elif [ "$HEAD_REF" != staging ] && [[ "$HEAD_REF" != hotfix/* ]]; then
+            reason="its head is not staging or a hotfix/* branch"
+          fi
+
+          if [ -z "$reason" ]; then
+            echo "::notice title=main-pr-guard::allowed: trusted author, head $HEAD_REF"
+            exit 0
+          fi
+
+          echo "::warning title=main-pr-guard::closing #$PR_NUMBER: $reason"
+          [ "$PR_STATE" = open ] || exit 0
+          gh pr close "$PR_NUMBER" --repo "$REPO" --comment "Closed automatically: $reason. Changes reach \`main\` only through a release pull request from \`staging\` or a \`hotfix/*\` branch opened by the maintainers. Please open your pull request against \`staging\` instead."
