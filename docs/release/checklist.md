@@ -34,7 +34,7 @@ Rules for every step: merge commits only (no squash, no rebase), no force pushes
 3. [ ] Production API check: unauthenticated probes with `X-Ember-Client` of the outgoing and the new version return the expected 401 or 426 (release-gate Part 1 step 1, against the production origin).
 4. [ ] Publish the production APK and `latest.json` through the production lane **(Hosting)**; only after the server check passed (release order: server, APK, minimum).
 5. [ ] Release-gate Part 2, step 5: production `latest.json` shows `Cache-Control: no-cache` and the new versionCode and versionName; the APK's `sha256sum` and size match.
-6. [ ] If the release raises the minimum: raise `Ember:Android:MinVersion` and `Ember:Web:MinVersion` in the production `.env` and recreate the API, only after step 4 **(Hosting)**.
+6. [ ] If the release raises the minimum: raise `Ember:Android:MinVersion` and `Ember:Web:MinVersion` in the production `.env` and recreate the API, only after step 4 **(Hosting)**. Write each minimum exactly as the published name (`beta-0.11.1`, not `0.11.1-beta.1` or `0.11.1`): `beta-0.11.1` sorts below both, so either would send the new app a 426.
 7. [ ] Release-gate Part 2, steps 6 and 7: the real outgoing APK gets the in-app offer and installs the release; the "Ember is updating" screen on a deploy where it applies **(Nico)**.
 8. [ ] Production smoke: sign in, "What's new" shows the release, a check-in works, `/download` shows the version and the SHA-256, the bot answers **(Nico)**.
 9. [ ] Create the branch `released/<version>` from `main` and push it.
