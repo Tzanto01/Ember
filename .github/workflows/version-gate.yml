@@ -4,9 +4,11 @@ name: Version gate
 # and only bug fixes pass while the release issue of that version is labelled frozen.
 # Milestone, labels and the release issue are read live from the API so a re-run sees
 # the current state; a freeze set on the release issue fires no pull request event.
+# pull_request_target runs staging's copy of this file, so a pull request cannot rewrite
+# its own gate. It never checks out or runs pull request code and has a read-only token.
 
 on:
-  pull_request:
+  pull_request_target:
     branches: [staging]
     types: [opened, reopened, synchronize, edited, milestoned, demilestoned, labeled, unlabeled]
 
