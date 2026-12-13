@@ -5,7 +5,7 @@ updates:
       - /
       - /ops/src/*
       - /ops/tests/*
-    target-branch: "v2/next"
+    target-branch: staging
     schedule:
       interval: monthly
     ignore:
@@ -20,7 +20,7 @@ updates:
           - "Npgsql.EntityFrameworkCore*"
   - package-ecosystem: github-actions
     directory: /
-    target-branch: "v2/next"
+    target-branch: staging
     schedule:
       interval: monthly
     groups:
@@ -29,7 +29,7 @@ updates:
           - "*"
   - package-ecosystem: bun
     directory: /web
-    target-branch: "v2/next"
+    target-branch: staging
     schedule:
       interval: monthly
     groups:
@@ -39,14 +39,14 @@ updates:
           - patch
   - package-ecosystem: gradle
     directory: /mobile/android
-    target-branch: "v2/next"
+    target-branch: staging
     schedule:
       interval: monthly
   - package-ecosystem: docker
     directories:
       - /docker
       - /ops
-    target-branch: "v2/next"
+    target-branch: staging
     schedule:
       interval: monthly
     ignore:
