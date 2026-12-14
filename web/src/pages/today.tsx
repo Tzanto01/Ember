@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ChevronDown, ListOrdered, Moon, Plus } from 'lucide-react';
+import { CalendarDays, ListOrdered, Moon, Plus } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +27,7 @@ import { checkButtonId } from '@/components/today/check-button';
 import { HabitRow, habitRowId } from '@/components/today/habit-row';
 import { NoteSheet, useNotedHabits } from '@/components/today/note-sheet';
 import { RoutineRow, routineHeadingId } from '@/components/today/routine-row';
+import { SectionToggle } from '@/components/today/section-toggle';
 import { GraceNote } from '@/components/grace-note';
 import { ListMenu, RowMenu, rowMenuButton } from '@/components/today/row-menu';
 import { useReorder } from '@/components/today/use-reorder';
@@ -925,26 +926,18 @@ export default function TodayPage() {
           {plan && plan.notToday.length > 0 && (
             <section aria-labelledby="not-today-heading" className="flex flex-col gap-3">
               <h2 id="not-today-heading" className="text-[1.25rem]">
-                <button
-                  type="button"
-                  aria-expanded={laterOpen}
-                  aria-controls="not-today-list"
-                  onClick={() => {
+                <SectionToggle
+                  open={laterOpen}
+                  controls="not-today-list"
+                  onToggle={() => {
                     if (laterOpen) endRewards(plan.notToday.map((item) => item.habit));
                     rememberNotTodayOpen(!laterOpen);
                     setLaterOpen(!laterOpen);
                   }}
-                  className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-md text-left text-muted-foreground hover:bg-accent hover:text-accent-foreground hover:shadow-[-0.5rem_0_var(--color-accent),0.5rem_0_var(--color-accent)]"
+                  className="text-muted-foreground"
                 >
                   {t('today.notToday', { count: plan.notToday.length })}
-                  <ChevronDown
-                    aria-hidden
-                    className={cn(
-                      'size-[20px] shrink-0 motion-safe:transition-transform',
-                      laterOpen && 'rotate-180',
-                    )}
-                  />
-                </button>
+                </SectionToggle>
               </h2>
               <ul
                 id="not-today-list"
