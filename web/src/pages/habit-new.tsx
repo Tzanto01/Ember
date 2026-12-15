@@ -44,6 +44,7 @@ import { habitReturnPath, type RoutineFormReturn } from '@/lib/routine-draft';
 import { Skeleton } from '@/components/ui/skeleton';
 import { env } from '@/lib/env';
 import { formatTime } from '@/lib/local-date';
+import { limits } from '@/lib/local/limits';
 import { splitTemplateName, templateDescription, templateName } from '@/lib/local/templates';
 import type { HabitKind, HabitTemplate, NewHabit } from '@/lib/models';
 import { isPeriodic } from '@/lib/periods';
@@ -71,7 +72,10 @@ function TemplateTitle({ template }: { template: HabitTemplate }) {
   );
 }
 
-/** `/habits/new`: pick a template (skipped when none load), then the habit form; "Create habit" lands on `/today`, or back on the routine form it was opened from. */
+/**
+ * `/habits/new`: pick a template (skipped when none load), then the habit form; "Create habit" lands on `/today`, or back on the routine
+ * form it was opened from. With the most habits Ember keeps already there, it says so instead of offering either.
+ */
 export default function HabitNewPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -84,6 +88,12 @@ export default function HabitNewPage() {
     queryFn: () => api.listTemplates(),
     retry: false,
   });
+  const habitCount = useQuery({
+    queryKey: ['habit-count'],
+    queryFn: async () => (await api.listHabits()).length,
+    retry: false,
+  });
+  const full = (habitCount.data ?? 0) >= limits.habits;
   const [chosen, setChosen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [form, setForm] = useState(emptyHabitForm);
@@ -227,11 +237,13 @@ export default function HabitNewPage() {
   }
 
   const preview = habitFormValue(form);
-  const lede = showForm
-    ? picked
-      ? t('habitNew.basedOn', { name: picked })
-      : t('habitNew.keepSmall')
-    : t('habitNew.pick');
+  const lede = full
+    ? t('habitNew.full', { max: limits.habits })
+    : showForm
+      ? picked
+        ? t('habitNew.basedOn', { name: picked })
+        : t('habitNew.keepSmall')
+      : t('habitNew.pick');
 
   return (
     <div ref={root} className="flex flex-col gap-6 2xl:mx-auto 2xl:w-full 2xl:max-w-[56rem]">
@@ -248,7 +260,19 @@ export default function HabitNewPage() {
       )}
       <PageHeader title={t('habitNew.title')} lede={lede} />
 
-      {!showForm && !templates.data && (
+      {full && (
+        <Button block asChild className="max-w-[36rem]">
+          {routineForm ? (
+            <Link to={routineForm} replace state={backToRoutine()}>
+              {t('habitNew.backToRoutine')}
+            </Link>
+          ) : (
+            <Link to="/today">{t('habitNew.goToday')}</Link>
+          )}
+        </Button>
+      )}
+
+      {!full && !showForm && !templates.data && (
         <div className="grid gap-3 md:grid-cols-2">
           <p role="status" className="sr-only">
             {t('habitNew.loading')}
@@ -259,7 +283,7 @@ export default function HabitNewPage() {
         </div>
       )}
 
-      {!showForm && templates.data && (
+      {!full && !showForm && templates.data && (
         <>
           <Button type="button" variant="secondary" block onClick={() => startForm(null)}>
             <Plus aria-hidden />
@@ -313,7 +337,7 @@ export default function HabitNewPage() {
         </Card>
       )}
 
-      {showForm && !createdOff && (
+      {!full && showForm && !createdOff && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,36rem)_18rem] lg:items-start">
           <Card className="w-full max-w-[36rem]">
             <form noValidate onSubmit={submit} className="flex flex-col gap-6">

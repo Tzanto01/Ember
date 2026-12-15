@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '@/lib/env';
 import type { HabitTemplate } from '@/lib/models';
 import { auth, localMode, push, reminders } from '@/lib/services';
-import { type FetchMock, habit, me, mockFetch, newId } from '@/test/test-support';
+import { type FetchMock, habit, me, mockFetch, newId, uid } from '@/test/test-support';
 import HabitNewPage from './habit-new';
 
 vi.mock('@/lib/env', async (original) => ({
@@ -1053,6 +1053,51 @@ describe('HabitNewPage', () => {
       await user.click(screen.getByRole('button', { name: 'Create habit' }));
 
       expect((await fetch.next('POST', '/api/habits')).body).not.toHaveProperty('kind');
+    });
+  });
+
+  describe('habit cap', () => {
+    const habits = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ ...habit, id: uid(i + 1) }));
+
+    it('says so before any suggestion or form once the most habits Ember keeps are there', async () => {
+      const fetch = mockFetch();
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, [template]);
+      (await fetch.next('GET', '/api/habits')).respond(200, habits(100));
+
+      expect(
+        await screen.findByText(
+          'You have 100 habits, the most Ember keeps. To start a new one, first remove one you no longer need.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Start from scratch' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Walk/ })).toBeNull();
+      expect(screen.queryByLabelText('Name', { exact: true })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Go to Today' })).toHaveAttribute('href', '/today');
+    });
+
+    it('takes the form away when the count arrives after it opened', async () => {
+      const user = userEvent.setup();
+      const fetch = mockFetch();
+      renderPage();
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, []);
+      await user.type(await screen.findByLabelText('Name', { exact: true }), 'Water');
+
+      (await fetch.next('GET', '/api/habits')).respond(200, habits(100));
+
+      await waitFor(() => expect(screen.queryByLabelText('Name', { exact: true })).toBeNull());
+      expect(screen.queryByRole('button', { name: 'Create habit' })).toBeNull();
+    });
+
+    it('offers the suggestions with one habit to go', async () => {
+      const fetch = mockFetch();
+      renderPage();
+      (await fetch.next('GET', '/api/habits')).respond(200, habits(99));
+      (await fetch.next('GET', '/api/habit-templates')).respond(200, [template]);
+
+      expect(await screen.findByRole('button', { name: 'Start from scratch' })).toBeInTheDocument();
+      expect(screen.queryByText(/the most Ember keeps/)).toBeNull();
     });
   });
 

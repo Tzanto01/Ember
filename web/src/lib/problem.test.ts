@@ -117,7 +117,7 @@ describe('problemToMessage', () => {
     const limit = problemToMessage(err(409, { type: 'habit_limit', detail: 'ignored detail' }));
     expect(conflict.message).toContain('Set a password first.');
     expect(limit.message).not.toContain('ignored detail');
-    expect(limit.message).toContain('25');
+    expect(limit.message).toContain('100');
   });
 
   it('gives 422 in_future, before_habit_start and other reasons different messages', () => {
