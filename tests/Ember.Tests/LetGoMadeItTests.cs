@@ -157,7 +157,7 @@ public class LetGoMadeItTests
         var build = new Habit { Id = TestIds.Habit(1), Name = "Walk", CreatedAt = LetGoHabit(0).CreatedAt };
         var habits = new[] { build, LetGoHabit(2), Marked(3), Slipped(4), Paused(5) };
 
-        var buttons = BotHandlers.ButtonIds(LetGoButtons.List(English, habits, Today, TimeZoneInfo.Utc));
+        var buttons = BotHandlers.ButtonIds(LetGoButtons.List(English, habits, Today, TimeZoneInfo.Utc).Build());
 
         buttons.Should().Equal(LetGoIds.Slip(TestIds.Habit(2)), LetGoIds.Slip(TestIds.Habit(3)), LetGoIds.Slip(TestIds.Habit(4)), LetGoIds.Slip(TestIds.Habit(5)), LetGoIds.MadeIt(TestIds.Habit(2)));
     }

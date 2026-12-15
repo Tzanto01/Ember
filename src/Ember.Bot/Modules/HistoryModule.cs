@@ -35,6 +35,10 @@ public class HistoryModule : InteractionModuleBase<SocketInteractionContext>
         _config = config;
     }
 
+    /// <summary>The picker's menus past its first 25 habits (<see cref="HabitIds.SelectMore"/>) pick the same way.</summary>
+    [ComponentInteraction(HabitIds.SelectHistory + HabitIds.More)]
+    public Task OnSelectHistoryMoreAsync(string part, string[] values) => OnSelectHistoryAsync(values);
+
     [ComponentInteraction(HabitIds.SelectHistory)]
     public async Task OnSelectHistoryAsync(string[] values)
     {

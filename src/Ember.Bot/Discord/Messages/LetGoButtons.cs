@@ -33,13 +33,14 @@ internal static class LetGoButtons
 
     /// <summary>
     /// Under one page of <c>/habit list</c> (at most eight habits): an "I slipped: {name}" button per let-go habit, then a "Made it
-    /// today: {name}" button per let-go habit whose local <paramref name="today"/> is free and not marked yet. Null without let-go habits.
+    /// today: {name}" button per let-go habit whose local <paramref name="today"/> is free and not marked yet, on at most four rows.
+    /// Empty without let-go habits.
     /// </summary>
-    internal static MessageComponent? List(Texts t, IReadOnlyList<Habit> habits, DateOnly today, TimeZoneInfo tz)
+    internal static ComponentBuilder List(Texts t, IReadOnlyList<Habit> habits, DateOnly today, TimeZoneInfo tz)
     {
-        var letGo = habits.Where(h => h.Kind == HabitKind.LetGo).Take(MaxListed).ToList();
-        if (letGo.Count == 0) return null;
         var builder = new ComponentBuilder();
+        var letGo = habits.Where(h => h.Kind == HabitKind.LetGo).Take(MaxListed).ToList();
+        if (letGo.Count == 0) return builder;
         for (var i = 0; i < letGo.Count; i++)
             builder.WithButton(Label(t.Format("habit.letgo.slip-button.named", letGo[i].Name)), LetGoIds.Slip(letGo[i].Id), ButtonStyle.Secondary, row: i / 5);
 
@@ -48,7 +49,7 @@ internal static class LetGoButtons
         for (var i = 0; i < markable.Count; i++)
             builder.WithButton(Label(t.Format("habit.letgo.made-it-button.named", markable[i].Name)), LetGoIds.MadeIt(markable[i].Id),
                 ButtonStyle.Secondary, row: firstRow + i / 5);
-        return builder.Build();
+        return builder;
     }
 
     /// <summary>The undo under the made-it answer: takes back the mark of <paramref name="date"/>, the day it was set on.</summary>

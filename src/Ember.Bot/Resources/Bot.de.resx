@@ -88,6 +88,12 @@ Das passiert meistens, wenn DMs von Servermitgliedern ausgeschaltet sind (Server
   <data name="common.logged-today" xml:space="preserve">
     <value>Eingetragen! Super gemacht heute. ✅</value>
   </data>
+  <data name="common.page.back" xml:space="preserve">
+    <value>◀ Zurück</value>
+  </data>
+  <data name="common.page.next" xml:space="preserve">
+    <value>Weiter ▶</value>
+  </data>
   <data name="common.skipped-today" xml:space="preserve">
     <value>Kein Problem, ist notiert. Morgen ist ein neuer Anfang. 💙</value>
   </data>
@@ -454,7 +460,7 @@ Wie viele nicht eingetragene Tage pro Woche verkraftet ein Streak, bevor er neu 
     <value>Der Habit-Name darf nicht leer sein.</value>
   </data>
   <data name="habit.limit" xml:space="preserve">
-    <value>Du verfolgst schon {0} Habits, mehr kann Ember auf einmal nicht halten. Wenn du dieses hinzufügen möchtest, mach zuerst mit `/habit delete` etwas Platz. 💙</value>
+    <value>Du verfolgst schon {0} Habits, mehr kann Ember auf einmal nicht halten. Für ein neues mach zuerst mit `/habit delete` etwas Platz. 💙</value>
   </data>
   <data name="habit.add.started.title" xml:space="preserve">
     <value>Habit gestartet</value>
@@ -891,6 +897,9 @@ Soll ich dich jeden Tag zu einer festen Zeit anstupsen?</value>
   </data>
   <data name="reflect.pick.question" xml:space="preserve">
     <value>Welche Habits hast du am {0} gemacht?</value>
+  </data>
+  <data name="reflect.pick.more" xml:space="preserve">
+    <value>Hast du am {0} noch etwas anderes gemacht?</value>
   </data>
   <data name="reflect.logged.one" xml:space="preserve">
     <value>{0} Habit für {1} eingetragen. Schön. ✅</value>
