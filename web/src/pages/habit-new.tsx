@@ -92,6 +92,7 @@ export default function HabitNewPage() {
     queryKey: ['habit-count'],
     queryFn: async () => (await api.listHabits()).length,
     retry: false,
+    gcTime: 0,
   });
   const full = (habitCount.data ?? 0) >= limits.habits;
   const [chosen, setChosen] = useState(false);
@@ -259,18 +260,6 @@ export default function HabitNewPage() {
         <BackLink to="/today" label={t('title.today')} name={t('habitEdit.backToToday')} />
       )}
       <PageHeader title={t('habitNew.title')} lede={lede} />
-
-      {full && (
-        <Button block asChild className="max-w-[36rem]">
-          {routineForm ? (
-            <Link to={routineForm} replace state={backToRoutine()}>
-              {t('habitNew.backToRoutine')}
-            </Link>
-          ) : (
-            <Link to="/today">{t('habitNew.goToday')}</Link>
-          )}
-        </Button>
-      )}
 
       {!full && !showForm && !templates.data && (
         <div className="grid gap-3 md:grid-cols-2">

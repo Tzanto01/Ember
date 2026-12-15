@@ -1074,7 +1074,6 @@ describe('HabitNewPage', () => {
       expect(screen.queryByRole('button', { name: 'Start from scratch' })).toBeNull();
       expect(screen.queryByRole('button', { name: /Walk/ })).toBeNull();
       expect(screen.queryByLabelText('Name', { exact: true })).toBeNull();
-      expect(screen.getByRole('link', { name: 'Go to Today' })).toHaveAttribute('href', '/today');
     });
 
     it('takes the form away when the count arrives after it opened', async () => {

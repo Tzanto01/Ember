@@ -83,6 +83,21 @@ public class HabitLimitBotTests
     }
 
     [Fact]
+    public void A_list_page_of_eight_free_let_go_habits_keeps_its_buttons_and_the_page_buttons_inside_five_rows()
+    {
+        var letGo = Habits(ListReply.PageSize, kind: HabitKind.LetGo);
+
+        var components = PageButtons.Add(LetGoButtons.List(English, letGo, new DateOnly(2027, 1, 15), TimeZoneInfo.Utc), English, page: 0, pages: 13,
+            HabitIds.ListPage).Build();
+
+        components.Components.Should().HaveCountLessThanOrEqualTo(ComponentBuilder.MaxActionRowCount);
+        var ids = Buttons(components).Select(b => b.CustomId).ToList();
+        ids.Should().OnlyHaveUniqueItems();
+        ids.Should().HaveCount(2 * ListReply.PageSize + 2, "a slip and a made-it button per habit, then back and next");
+        ids.TakeLast(2).Should().Equal(HabitIds.ListPage(0), HabitIds.ListPage(1));
+    }
+
+    [Fact]
     public void The_weekly_summary_with_100_long_habits_and_100_let_go_habits_stays_inside_Discords_embed_limits_and_counts_the_rest()
     {
         var longName = new string('x', 90);
