@@ -113,6 +113,30 @@ public class HabitLimitBotTests
         embed.Fields.Select(f => f.Name).Should().Equal(build.Select(h => h.Habit.Name));
     }
 
+    [DockerFact]
+    public async Task The_missed_day_check_in_for_100_open_long_named_habits_is_still_sent_and_counts_the_ones_it_leaves_out()
+    {
+        // 01:00 UTC on Jan 14 is 10:00 in Tokyo, the reflection hour.
+        await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(new DateTimeOffset(2026, 1, 14, 1, 0, 0, TimeSpan.Zero)));
+        var longName = new string('x', 90);
+        await host.WithScopeAsync(async sp =>
+        {
+            var user = new User { Id = TestUsers.Id(4747), Logins = TestUsers.Discord(4747), Settings = new() { Timezone = "Asia/Tokyo" } };
+            foreach (var habit in Habits(Limits.HabitsPerUser, longName))
+                user.Habits.Add(new Habit { Name = habit.Name, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
+            sp.GetRequiredService<Ember.Core.Data.EmberDbContext>().Users.Add(user);
+            await sp.GetRequiredService<Ember.Core.Data.EmberDbContext>().SaveChangesAsync();
+        });
+
+        await host.RunJobAsync(MissedDayReflectionJob.Key);
+
+        var description = host.Discord.Messages.Should().ContainSingle().Which.Embed!.Description;
+        description.Length.Should().BeLessThanOrEqualTo(EmbedBuilder.MaxDescriptionLength);
+        var listed = description.Split('\n').Count(l => l.Contains(longName));
+        listed.Should().BeGreaterThan(0);
+        description.Should().Contain($"• and {Limits.HabitsPerUser - listed} more");
+    }
+
     private static async Task<Guid> SeedAsync(IntegrationTestHost host, int count) => await host.WithScopeAsync(async sp =>
     {
         var service = sp.GetRequiredService<HabitService>();

@@ -1,5 +1,6 @@
 using Discord;
 using Ember.Bot.Discord.CustomIds;
+using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Services;
 using Ember.Core.Models;
 using Ember.Core.Rules;
@@ -34,6 +35,13 @@ public class MissedDayReflectionJob : IJob
 
     /// <summary>How many <c>missedday.closing.N</c> lines the reflection rotates through, one per day.</summary>
     private const int ClosingLineCount = 5;
+
+    /// <summary>
+    /// Most characters of the open and of the periodic habit lists, so both with their lead-ins and the closing line stay inside an embed
+    /// description (<see cref="EmbedBuilder.MaxDescriptionLength"/>); the rest of a list is counted in an "and N more" line.
+    /// </summary>
+    private const int OpenListLength = 2400;
+    private const int PeriodicListLength = 1200;
 
     private readonly IServiceProvider _services;
     private readonly IDiscordDmSender _discord;
@@ -115,12 +123,13 @@ public class MissedDayReflectionJob : IJob
         if (open.Count == 1)
             parts.Add(t.Format("missedday.open.one", open[0]));
         else if (open.Count > 1)
-            parts.Add(t.Format("missedday.open.many", string.Join("\n", open.Select(m => $"• **{m}**"))));
+            parts.Add(t.Format("missedday.open.many", LineBudget.Join(t, open.Select(m => $"• **{m}**").ToList(), OpenListLength, prefix: "• ")));
         if (periodic.Count == 1)
             parts.Add(t.Format($"missedday.{PeriodKey(periodic[0].Habit)}.one", periodic[0].Progress, periodic[0].Habit.Name, periodic[0].Habit.PeriodWeeks));
         else if (periodic.Count > 1)
             parts.Add(t.Format(periodic.All(p => HabitRules.IsEveryWeek(p.Habit)) ? "missedday.weekly.many" : "missedday.period.many",
-                string.Join("\n", periodic.Select(p => t.Format($"missedday.{PeriodKey(p.Habit)}.line", p.Habit.Name, p.Progress, p.Habit.PeriodWeeks)))));
+                LineBudget.Join(t, periodic.Select(p => t.Format($"missedday.{PeriodKey(p.Habit)}.line", p.Habit.Name, p.Progress, p.Habit.PeriodWeeks)).ToList(),
+                    PeriodicListLength)));
         var opening = string.Join("\n\n", parts);
 
         var closing = t.Get($"missedday.closing.{yesterday.DayNumber % ClosingLineCount}");

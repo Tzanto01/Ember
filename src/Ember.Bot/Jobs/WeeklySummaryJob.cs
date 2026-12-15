@@ -121,18 +121,8 @@ public class WeeklySummaryJob : IJob
             headline += "\n\n" + t.Format("weekly.link", $"{origin}/today");
 
         if (summary.LetGo.Count > 0)
-        {
-            var lines = new List<string>();
-            var length = headline.Length + 2;
-            foreach (var line in summary.LetGo.Select(l => "🌿 " + WeeklySummary.LetGoLine(l.Habit.Name, l.DaysFree, t)))
-            {
-                if (length + line.Length + 1 > EmbedBuilder.MaxDescriptionLength - OverflowReserve) break;
-                lines.Add(line);
-                length += line.Length + 1;
-            }
-            if (lines.Count < summary.LetGo.Count) lines.Add("🌿 " + t.Format("weekly.letgo.more", summary.LetGo.Count - lines.Count));
-            headline += "\n\n" + string.Join("\n", lines);
-        }
+            headline += "\n\n" + LineBudget.Join(t, summary.LetGo.Select(l => "🌿 " + WeeklySummary.LetGoLine(l.Habit.Name, l.DaysFree, t)).ToList(),
+                EmbedBuilder.MaxDescriptionLength - headline.Length - 2, prefix: "🌿 ");
 
         var embed = new EmbedBuilder()
             .WithColor(0xE8873A)
