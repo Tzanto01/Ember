@@ -253,14 +253,14 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
     public async Task The_habit_limit_does_not_block_a_merge()
     {
         var user = await Host.SignedInAsync();
-        for (var i = 0; i < 24; i++)
+        for (var i = 0; i < 99; i++)
             await user.CreateHabitAsync();
         var bot = await BotOnlyAsync(["Water", "Read"]);
         await StartMergeAsync(user, bot.DiscordId);
 
         await (await user.Post(MergeUrl)).Expect(HttpStatusCode.NoContent);
 
-        (await (await user.Get("/api/habits")).ExpectJson()).GetArrayLength().Should().Be(26);
+        (await (await user.Get("/api/habits")).ExpectJson()).GetArrayLength().Should().Be(101);
     }
 
     [DockerFact]

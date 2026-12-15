@@ -1,0 +1,189 @@
+using Discord;
+using Ember.Bot;
+using Ember.Bot.Discord.CustomIds;
+using Ember.Bot.Discord.Messages;
+using Ember.Bot.Jobs;
+using Ember.Bot.Modules;
+using Ember.Core.Localization;
+using Ember.Core.Models;
+using Ember.Core.Rules;
+using Ember.Core.Services;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Ember.Tests;
+
+/// <summary>
+/// Every Discord surface that lists a user's habits works up to <see cref="Limits.HabitsPerUser"/> although Discord caps a select menu at
+/// 25 options, a message at five rows and an embed at 25 fields and 6000 characters, and the bot says the cap before a new habit's form.
+/// </summary>
+[Collection("Integration")]
+public class HabitLimitBotTests
+{
+    private const ulong Owner = 4646;
+    private static readonly Texts English = BotTexts.English;
+
+    private static List<Habit> Habits(int count, string name = "Habit", HabitKind kind = HabitKind.Build)
+        => Enumerable.Range(1, count).Select(i => new Habit
+        {
+            Id = TestIds.Habit(i), Name = $"{name} {i:000}", Kind = kind, CreatedAt = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(i),
+        }).ToList();
+
+    private static List<SelectMenuComponent> Menus(MessageComponent components)
+        => components.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<SelectMenuComponent>().ToList();
+
+    private static List<ButtonComponent> Buttons(MessageComponent components)
+        => components.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().ToList();
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(25, 1)]
+    [InlineData(26, 2)]
+    [InlineData(100, 4)]
+    public void The_habit_picker_offers_every_habit_once_in_order_across_menus_of_25(int count, int menuCount)
+    {
+        var habits = Habits(count);
+
+        var menus = Menus(HabitModule.BuildHabitPicker(English, habits, HabitIds.SelectDelete, "Pick one").Build());
+
+        menus.Should().HaveCount(menuCount);
+        menus[0].CustomId.Should().Be(HabitIds.SelectDelete, "the first menu keeps the id older messages carry");
+        menus.Select(m => m.CustomId).Should().OnlyHaveUniqueItems();
+        menus.SelectMany(m => m.Options).Select(o => o.Value).Should().Equal(habits.Select(h => h.Id.ToString()));
+        menus.Should().OnlyContain(m => m.MaxValues == 1);
+    }
+
+    [Fact]
+    public void The_habit_picker_numbers_its_menus_only_when_there_are_several()
+    {
+        Menus(HabitModule.BuildHabitPicker(English, Habits(25), HabitIds.SelectEdit, "Pick one").Build()).Single().Placeholder.Should().Be("Pick one");
+
+        Menus(HabitModule.BuildHabitPicker(English, Habits(60), HabitIds.SelectEdit, "Pick one").Build()).Select(m => m.Placeholder)
+            .Should().Equal("Pick one (1–25)", "Pick one (26–50)", "Pick one (51–60)");
+    }
+
+    [Theory]
+    [InlineData(25, 1)]
+    [InlineData(26, 2)]
+    [InlineData(100, 4)]
+    public void The_missed_day_chooser_offers_every_open_habit_and_keeps_its_buttons_below(int count, int menuCount)
+    {
+        var open = Habits(count);
+
+        var picker = ReflectDismissModule.Picker(English, Owner, "20270115", open);
+
+        var menus = Menus(picker);
+        menus.Should().HaveCount(menuCount);
+        menus[0].CustomId.Should().Be(ReflectIds.Pick(Owner, "20270115"));
+        menus.SelectMany(m => m.Options).Select(o => o.Value).Should().Equal(open.Select(h => h.Id.ToString()));
+        menus.Should().OnlyContain(m => m.MaxValues == m.Options.Count, "several habits of one menu can be logged at once");
+        var lastRow = picker.Components.OfType<ActionRowComponent>().Last().Components.OfType<ButtonComponent>().Select(b => b.CustomId);
+        lastRow.Should().Equal(ReflectIds.Low(Owner, "20270115"), ReflectIds.Dismiss(Owner));
+    }
+
+    [Fact]
+    public void The_weekly_summary_with_100_long_habits_and_100_let_go_habits_stays_inside_Discords_embed_limits_and_counts_the_rest()
+    {
+        var longName = new string('x', 90);
+        var build = Habits(100, longName).Select(h => new WeeklySummary.HabitSummary(h, 7, 7, 7, 0, "✅✅✅✅✅✅✅")).ToList();
+        var letGo = Habits(100, longName, HabitKind.LetGo).Select(h => new WeeklySummary.LetGoSummary(h, 12)).ToList();
+
+        var embed = WeeklySummaryJob.SummaryEmbed(English, new WeeklySummary.UserSummary(build, 700, 700, letGo), showStreaks: true,
+            new DateOnly(2027, 1, 16), "https://ember.example");
+
+        embed.Length.Should().BeLessThanOrEqualTo(EmbedBuilder.MaxEmbedLength);
+        embed.Description.Length.Should().BeLessThanOrEqualTo(EmbedBuilder.MaxDescriptionLength);
+        embed.Fields.Length.Should().BeLessThanOrEqualTo(EmbedBuilder.MaxFieldCount);
+
+        var shownLetGo = embed.Description.Split('\n').Count(l => l.StartsWith("🌿") && l.Contains(longName));
+        embed.Description.Should().EndWith($"🌿 and {100 - shownLetGo} more");
+        var shownHabits = embed.Fields.Length - 1;
+        embed.Fields[^1].Value.Should().Contain($"**{100 - shownHabits}** more habits");
+    }
+
+    [Fact]
+    public void The_weekly_summary_shows_all_25_habits_of_a_full_old_account_without_an_overflow_line()
+    {
+        var build = Habits(25).Select(h => new WeeklySummary.HabitSummary(h, 1, 7, 0, 0, "✅⬜⬜⬜⬜⬜⬜")).ToList();
+
+        var embed = WeeklySummaryJob.SummaryEmbed(English, new WeeklySummary.UserSummary(build, 25, 175, []), showStreaks: false,
+            new DateOnly(2027, 1, 16), origin: null);
+
+        embed.Fields.Select(f => f.Name).Should().Equal(build.Select(h => h.Habit.Name));
+    }
+
+    private static async Task<Guid> SeedAsync(IntegrationTestHost host, int count) => await host.WithScopeAsync(async sp =>
+    {
+        var service = sp.GetRequiredService<HabitService>();
+        await sp.GetRequiredService<ConsentService>().GiveHealthDataConsentAsync(await TestUsers.ResolveOrCreateAsync(sp, Owner));
+        var userId = await service.FindDiscordUserAsync(Owner);
+        for (var i = 1; i <= count; i++)
+            await service.AddHabitAsync(userId, $"Habit {i:000}", null);
+        return userId;
+    });
+
+    private static Task<BotReplies> HabitCommandAsync(IntegrationTestHost host, Func<RecordingHabitModule, Task> call)
+        => host.WithScopeAsync(async sp =>
+        {
+            var replies = new BotReplies();
+            var module = BotHandlers.Attach(new RecordingHabitModule(sp, replies), Owner, slash: true);
+            await BotHandlers.RunAsync(() => call(module));
+            return replies;
+        });
+
+    [DockerFact]
+    public async Task At_the_cap_habit_add_and_habit_template_say_so_before_any_form_and_one_below_the_template_picker_opens()
+    {
+        await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(new DateTimeOffset(2027, 1, 15, 12, 0, 0, TimeSpan.Zero)));
+        var userId = await SeedAsync(host, Limits.HabitsPerUser - 1);
+
+        var below = await HabitCommandAsync(host, m => m.TemplateAsync());
+        BotHandlers.ComponentIds(below.Sent.Single().Components).Should().Equal(HabitIds.TemplateSelect);
+
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().AddHabitAsync(userId, "The last one", null));
+        var limit = English.Format("habit.limit", Limits.HabitsPerUser);
+
+        foreach (var command in new Func<RecordingHabitModule, Task>[] { m => m.AddAsync(), m => m.TemplateAsync() })
+        {
+            var reply = (await HabitCommandAsync(host, command)).Sent.Single();
+            reply.Text.Should().Be(limit);
+            reply.Components.Should().BeNull();
+            reply.Ephemeral.Should().BeTrue();
+        }
+    }
+
+    [DockerFact]
+    public async Task At_the_cap_habit_list_and_habit_streak_answer_with_one_page_and_page_through_every_habit()
+    {
+        await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(new DateTimeOffset(2027, 1, 15, 12, 0, 0, TimeSpan.Zero)));
+        var userId = await SeedAsync(host, Limits.HabitsPerUser);
+
+        var list = (await HabitCommandAsync(host, m => m.ListAsync())).Sent.Should().ContainSingle().Subject;
+        list.Embed!.Title.Should().Be("Your Habits (page 1/13)");
+        Buttons(list.Components!).Select(b => (b.CustomId, b.IsDisabled)).Should().Equal((HabitIds.ListPage(0), true), (HabitIds.ListPage(1), false));
+
+        var stats = (await HabitCommandAsync(host, m => m.StreakAsync())).Sent.Should().ContainSingle().Subject;
+        stats.Embed!.Title.Should().Be("Your Habit Stats (page 1/17)");
+        Buttons(stats.Components!).Select(b => b.CustomId).Should().Equal(HabitIds.Streaks(show: true), HabitIds.StatsPage(0), HabitIds.StatsPage(1));
+
+        await host.WithScopeAsync(async sp =>
+        {
+            var service = sp.GetRequiredService<HabitService>();
+            var settings = sp.GetRequiredService<UserSettingsService>();
+            var listed = new List<string>();
+            for (var page = 0; page < 13; page++)
+                listed.AddRange((await ListReply.RenderAsync(English, service, settings, userId, page))!.Value.Page.Fields.Select(f => f.Name));
+            listed.Should().HaveCount(Limits.HabitsPerUser);
+            for (var i = 1; i <= Limits.HabitsPerUser; i++)
+                listed.Should().ContainSingle(name => name.Contains($"Habit {i:000}"));
+
+            var last = (await ListReply.RenderAsync(English, service, settings, userId, page: 40))!.Value;
+            last.Page.Title.Should().Be("Your Habits (page 13/13)");
+            Buttons(last.Components).Select(b => (b.CustomId, b.IsDisabled)).Should().Equal((HabitIds.ListPage(11), false), (HabitIds.ListPage(12), true));
+
+            var lastStats = (await StatsReply.RenderAsync(English, service, settings, userId, page: 16))!.Value.Page;
+            lastStats.Fields.Should().HaveCount(Limits.HabitsPerUser - 16 * StatsReply.PageSize);
+        });
+    }
+}
