@@ -48,6 +48,17 @@ test('a let-go habit has its own section below build habits and leaves their cou
   await expect(page.getByRole('button', { name: 'Check in Stretch for today' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Done today', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: /Check in Late snacks/ })).toHaveCount(0);
+
+  const fold = section.getByRole('button', { name: 'Letting go' });
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(row).toBeHidden();
+  await expect(section.getByRole('button', { name: 'Try instead' })).toBeHidden();
+  await page.reload();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(row).toBeHidden();
+  await fold.click();
+  await expect(row.getByRole('button', { name: 'I slipped: Late snacks' })).toBeVisible();
 });
 
 test('a slip is noted with a reason, can be undone, and the sheet reopens clean', async ({ page }) => {

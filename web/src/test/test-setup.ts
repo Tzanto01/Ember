@@ -9,6 +9,7 @@ afterEach(async () => {
   localStorage.removeItem('ember.language');
   localStorage.removeItem('ember.openRoutines');
   localStorage.removeItem('ember.foldedLetGo');
+  localStorage.removeItem('ember.letGoFolded');
   document.documentElement.lang = '';
 });
 
