@@ -1986,7 +1986,10 @@
     "headers": {},
     "body": {
       "expiresAt": "datetime",
-      "key": "null",
+      "key": {
+        "ct": "string",
+        "iv": "string"
+      },
       "offer": {
         "publicKey": "string"
       },
@@ -2128,7 +2131,10 @@
     "headers": {},
     "body": {
       "expiresAt": "datetime",
-      "key": "null",
+      "key": {
+        "ct": "string",
+        "iv": "string"
+      },
       "offer": {
         "publicKey": "string"
       },

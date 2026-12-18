@@ -14,7 +14,7 @@ internal sealed class JournalLinks(TimeProvider time)
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
 
     /// <param name="Id">16 random bytes, base64url without padding.</param>
-    /// <param name="CreatorSession">The sign-in session that created the link; only it reveals and reads the key.</param>
+    /// <param name="CreatorSession">The sign-in session that created the link; only it reveals, and only it and the offering session read the key.</param>
     public sealed record Link(string Id, Guid CreatorSession, DateTimeOffset ExpiresAt, string? OfferKey = null,
         Guid? OfferSession = null, string? RevealKey = null, string? Iv = null, string? Ct = null);
 

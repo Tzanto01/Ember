@@ -16,7 +16,10 @@ internal static class JournalLinkEndpoints
     public sealed record JournalLinkKeyDto(string Iv, string Ct);
     /// <param name="Offer">The scanning device's public key; null until one is offered.</param>
     /// <param name="Reveal">The new device's public key, whose hash its QR code carries; null until the new device reveals it.</param>
-    /// <param name="Key">The encrypted journal key, only for the session that created the link; null until it is posted.</param>
+    /// <param name="Key">
+    /// The encrypted journal key, only for the session that created the link and the one that sent it (so a sender whose answer got
+    /// lost can tell its key arrived); null until it is posted.
+    /// </param>
     public sealed record JournalLinkDto(DateTime ExpiresAt, JournalLinkPublicKeyDto? Offer, JournalLinkPublicKeyDto? Reveal,
         JournalLinkKeyDto? Key);
     public sealed record JournalLinkPublicKeyRequest(string? PublicKey);
@@ -119,5 +122,6 @@ internal static class JournalLinkEndpoints
         link.ExpiresAt.UtcDateTime,
         link.OfferKey is { } offer ? new JournalLinkPublicKeyDto(offer) : null,
         link.RevealKey is { } reveal ? new JournalLinkPublicKeyDto(reveal) : null,
-        link is { Iv: { } iv, Ct: { } ct } && link.CreatorSession == session ? new JournalLinkKeyDto(iv, ct) : null);
+        link is { Iv: { } iv, Ct: { } ct } && session is { } own && (link.CreatorSession == own || link.OfferSession == own)
+            ? new JournalLinkKeyDto(iv, ct) : null);
 }

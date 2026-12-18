@@ -70,10 +70,11 @@ public class JournalLinkApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     }
 
     [DockerFact]
-    public async Task The_keys_travel_offer_then_reveal_then_key_which_only_the_creator_reads_and_delete_ends_the_link()
+    public async Task The_keys_travel_offer_then_reveal_then_key_which_only_the_two_devices_read_and_delete_ends_the_link()
     {
         var newDevice = await WithJournalKeyAsync();
         var phone = await OtherSessionAsync(newDevice);
+        var bystander = await OtherSessionAsync(newDevice);
 
         var created = await (await newDevice.Post("/api/me/journal-link", new { })).ExpectJson();
         var id = created.GetProperty("id").GetString()!;
@@ -96,8 +97,9 @@ public class JournalLinkApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         (await LinkAsync(phone, id)).GetProperty("reveal").GetProperty("publicKey").GetString().Should().Be(RevealKey);
 
         var sent = await (await PostKey(phone, id)).ExpectJson();
-        sent.GetProperty("key").ValueKind.Should().Be(JsonValueKind.Null);
-        (await LinkAsync(phone, id)).GetProperty("key").ValueKind.Should().Be(JsonValueKind.Null);
+        sent.GetProperty("key").GetProperty("ct").GetString().Should().Be(B64(48));
+        (await LinkAsync(phone, id)).GetProperty("key").GetProperty("ct").GetString().Should().Be(B64(48));
+        (await LinkAsync(bystander, id)).GetProperty("key").ValueKind.Should().Be(JsonValueKind.Null);
         var key = (await LinkAsync(newDevice, id)).GetProperty("key");
         key.GetProperty("iv").GetString().Should().Be(B64(12));
         key.GetProperty("ct").GetString().Should().Be(B64(48));
