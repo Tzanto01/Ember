@@ -68,7 +68,7 @@ export class LinkUnavailableError extends Error {
   }
 }
 
-/** What the new device sees while waiting: no answer yet, a check code to compare, or the link gone (404). */
+/** What either device sees while waiting: no check code yet, a check code to compare, or the link gone (404). */
 export type LinkStatus = { state: 'waiting' } | { state: 'code'; code: string } | { state: 'gone' };
 
 /** The new device's side of a device link (it shows the QR code and receives the key). */
@@ -78,8 +78,9 @@ export interface LinkReceiver {
   /** When the server drops the link (ISO instant). */
   readonly expiresAt: string;
   /**
-   * Reads the link once. `code` once a device answered (the same code stays for this link); `gone` after a 404 or
-   * once the link ended here. `LinkCodeError` when the answer holds an invalid key or changes (the link is ended).
+   * Reads the link once. Once a device answered, reveals this device's public key (`POST .../reveal`) and resolves
+   * `code` (the same code stays for this link); `gone` after a 404 or once the link ended here. `LinkCodeError` when
+   * the answer holds an invalid key, the link holds another revealed key, or either changes (the link is ended).
    * Network and server errors reject and may be retried.
    */
   status(): Promise<LinkStatus>;
@@ -96,15 +97,19 @@ export interface LinkReceiver {
 
 /** The unlocked device's side of a device link (it scanned the QR code and sends the key). */
 export interface LinkSender {
-  /** The check code to compare with the new device's. */
-  readonly code: string;
   /** When the server drops the link (ISO instant). */
   readonly expiresAt: string;
-  /** `gone` once the link expired, was cancelled or ended after the new device took the key (404); else `waiting`. */
-  status(): Promise<'waiting' | 'gone'>;
   /**
-   * Call only after the user confirmed that both devices show the same code: sends the journal key sealed for the new
-   * device. `LinkGoneError` on a 404, `LinkTakenError` on a 409, `LinkUnavailableError` when this device locked meanwhile.
+   * Reads the link once. `waiting` until the new device revealed its key, then `code` (the same code stays for this
+   * link); `gone` once the link expired, was cancelled or ended after the new device took the key (404).
+   * `LinkCodeError` when the revealed key doesn't match the QR code or changes (the link is ended, nothing sent).
+   * Network and server errors reject and may be retried.
+   */
+  status(): Promise<LinkStatus>;
+  /**
+   * Call only after `status` showed a code and the user confirmed that both devices show it (before that it throws):
+   * sends the journal key sealed for the new device. `LinkGoneError` on a 404, `LinkTakenError` on a 409,
+   * `LinkUnavailableError` when this device locked meanwhile.
    */
   confirm(): Promise<void>;
   /** Ends the link without sending anything (codes differ, or the user left). Never throws. */
@@ -130,7 +135,7 @@ export interface JournalApi {
   /**
    * True while this device can send its key to a new device: unlocked in this session from the passphrase, recovery
    * code, Private mode switch-on or a device link, or (native) from the key it remembers. False for a key the browser
-   * remembered; `unlock` again makes it true.
+   * remembered (`unlock` again makes it true), and from the moment Private mode is off or turning off.
    */
   readonly canLink: Store<boolean>;
 
@@ -201,9 +206,9 @@ export interface JournalApi {
    */
   receiveLink(): Promise<LinkReceiver>;
   /**
-   * Answers a scanned device link (`POST .../offer`) and resolves the check code; nothing is sent before `confirm`.
-   * `LinkUnavailableError` unless `canLink`, `LinkCodeError` for a text that isn't a link code, `LinkGoneError` on a
-   * 404, `LinkTakenError` on a 409.
+   * Answers a scanned device link (`POST .../offer`); the check code follows from `status` once the new device revealed
+   * its key, and nothing is sent before `confirm`. `LinkUnavailableError` unless `canLink`, `LinkCodeError` for a text
+   * that isn't a link code, `LinkGoneError` on a 404, `LinkTakenError` on a 409.
    */
   sendLink(qrText: string): Promise<LinkSender>;
   /** Forgets the key on this device (sign-out, session end, account delete). Never throws. */

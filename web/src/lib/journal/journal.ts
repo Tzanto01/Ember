@@ -54,9 +54,11 @@ import {
 import type { Keyring } from './keyring';
 import {
   deriveLinkSecrets,
+  linkCommitment,
   linkIdBytes,
   linkPublicKey,
   linkQrText,
+  linkRevealedKey,
   type LinkSecrets,
   newLinkKeyPair,
   openLinkKey,
@@ -103,6 +105,7 @@ export type JournalSource = Pick<
   | 'createJournalLink'
   | 'getJournalLink'
   | 'offerJournalLink'
+  | 'revealJournalLink'
   | 'sendJournalLinkKey'
   | 'deleteJournalLink'
 >;
@@ -692,7 +695,8 @@ export class JournalService implements JournalApi {
     const pair = await newLinkKeyPair();
     const { id, expiresAt } = await this.api.createJournalLink();
     const idBytes = linkIdBytes(id);
-    const qrText = linkQrText(id, pair.publicKey);
+    const qrText = linkQrText(id, await linkCommitment(pair.publicKey));
+    const ownKey = toBase64(pair.publicKey);
     let answer: (LinkSecrets & { offer: string }) | null = null;
     let ended = false;
     let accepting: Promise<'unlocked' | 'waiting'> | null = null;
@@ -712,17 +716,45 @@ export class JournalService implements JournalApi {
         return null;
       }
     };
-    /** The secrets for the device that answered, fixed by its first answer; a changed or invalid answer ends the link. */
+    /**
+     * Reveals this device's public key once a device answered (`POST .../reveal`). True when it is revealed, false once
+     * the link is gone; `LinkCodeError` when the link holds another key.
+     */
+    const reveal = async (link: JournalLink): Promise<boolean> => {
+      if (link.reveal) {
+        if (link.reveal.publicKey === ownKey) return true;
+        throw new LinkCodeError();
+      }
+      try {
+        await this.api.revealJournalLink(id, { publicKey: ownKey });
+        return true;
+      } catch (error) {
+        if (isGone(error)) {
+          ended = true;
+          return false;
+        }
+        if (asApiError(error).status !== 409) throw error;
+      }
+      const again = await read();
+      if (!again) return false;
+      if (again.reveal?.publicKey !== ownKey) throw new LinkCodeError();
+      return true;
+    };
+    /**
+     * The secrets for the device that answered, fixed by its first answer, once this device revealed its key; a changed
+     * or invalid answer or reveal ends the link.
+     */
     const answered = async (link: JournalLink): Promise<LinkSecrets | null> => {
       const offer = link.offer?.publicKey ?? null;
       if (answer) {
-        if (offer === answer.offer) return answer;
+        if (offer === answer.offer && link.reveal?.publicKey === ownKey) return answer;
         await end();
         throw new LinkCodeError();
       }
       if (offer === null) return null;
       try {
         const senderKey = await linkPublicKey(offer);
+        if (!(await reveal(link))) return null;
         const secrets = await deriveLinkSecrets(pair.privateKey, senderKey, {
           idBytes,
           newDeviceKey: pair.publicKey,
@@ -731,7 +763,7 @@ export class JournalService implements JournalApi {
         answer = { ...secrets, offer };
         return answer;
       } catch (error) {
-        await end();
+        if (error instanceof LinkCodeError) await end();
         throw error;
       }
     };
@@ -780,7 +812,8 @@ export class JournalService implements JournalApi {
         const link = ended ? null : await read();
         if (!link) return { state: 'gone' };
         const secrets = await answered(link);
-        return secrets ? { state: 'code', code: secrets.code } : { state: 'waiting' };
+        if (secrets) return { state: 'code', code: secrets.code };
+        return ended ? { state: 'gone' } : { state: 'waiting' };
       },
       accept: (remember) => {
         accepting ??= accept(remember).finally(() => (accepting = null));
@@ -793,37 +826,65 @@ export class JournalService implements JournalApi {
   async sendLink(qrText: string): Promise<LinkSender> {
     const me = this.requireMe();
     this.linkableKey(me);
-    const qr = await parseLinkQr(qrText);
+    const qr = parseLinkQr(qrText);
     const pair = await newLinkKeyPair();
-    const { code, key: linkKey } = await deriveLinkSecrets(pair.privateKey, qr.publicKey, {
-      idBytes: qr.idBytes,
-      newDeviceKey: qr.publicKey,
-      senderKey: pair.publicKey,
-    });
     const { expiresAt } = await this.api
       .offerJournalLink(qr.id, { publicKey: toBase64(pair.publicKey) })
       .catch((error: unknown) => Promise.reject(linkError(error)));
+    let answer: (LinkSecrets & { reveal: string }) | null = null;
     let ended = false;
     let sent = false;
+
+    const cancel = async (): Promise<void> => {
+      if (ended) return;
+      ended = true;
+      await this.api.deleteJournalLink(qr.id).catch(() => undefined);
+    };
+    /** The secrets once the new device revealed the key its QR code committed to; a mismatch or change ends the link. */
+    const revealed = async (link: JournalLink): Promise<LinkSecrets | null> => {
+      const reveal = link.reveal?.publicKey ?? null;
+      if (answer) {
+        if (reveal === answer.reveal) return answer;
+        await cancel();
+        throw new LinkCodeError();
+      }
+      if (reveal === null) return null;
+      try {
+        const newDeviceKey = await linkRevealedKey(reveal, qr.commitment);
+        const secrets = await deriveLinkSecrets(pair.privateKey, newDeviceKey, {
+          idBytes: qr.idBytes,
+          newDeviceKey,
+          senderKey: pair.publicKey,
+        });
+        answer = { ...secrets, reveal };
+        return answer;
+      } catch (error) {
+        await cancel();
+        throw error;
+      }
+    };
+
     return {
-      code,
       expiresAt,
-      status: async () => {
-        if (ended) return 'gone';
+      status: async (): Promise<LinkStatus> => {
+        if (ended) return { state: 'gone' };
+        let link: JournalLink;
         try {
-          await this.api.getJournalLink(qr.id);
-          return 'waiting';
+          link = await this.api.getJournalLink(qr.id);
         } catch (error) {
           if (!isGone(error)) throw error;
           ended = true;
-          return 'gone';
+          return { state: 'gone' };
         }
+        const secrets = await revealed(link);
+        return secrets ? { state: 'code', code: secrets.code } : { state: 'waiting' };
       },
       confirm: async () => {
         if (ended) throw new LinkGoneError();
+        if (!answer) throw new Error('No check code to confirm yet.');
         if (sent) return;
         const held = this.linkableKey(me);
-        const sealed = await sealLinkKey(linkKey, held.bytes, held.keyId);
+        const sealed = await sealLinkKey(answer.key, held.bytes, held.keyId);
         try {
           await this.api.sendJournalLinkKey(qr.id, sealed);
         } catch (error) {
@@ -832,11 +893,7 @@ export class JournalService implements JournalApi {
         }
         sent = true;
       },
-      cancel: async () => {
-        if (ended) return;
-        ended = true;
-        await this.api.deleteJournalLink(qr.id).catch(() => undefined);
-      },
+      cancel,
     };
   }
 
@@ -855,7 +912,8 @@ export class JournalService implements JournalApi {
       this.keyUser = null;
     }
     if (this.rewrap && this.rewrap.userId !== me?.id) this.dropRewrap();
-    if (this.raw && (!this.key || this.raw.userId !== me?.id)) this.dropRaw();
+    const linkable = !!me?.journal.encrypted && !me.journal.turningOff && this.raw?.userId === me.id;
+    if (this.raw && (!this.key || !linkable)) this.dropRaw();
     if (!this.key) this.remembered.set(false);
     this.turningOff.set(!!me?.journal.encrypted && me.journal.turningOff);
     this.state.set(!me?.journal.encrypted ? 'off' : this.key ? 'unlocked' : 'locked');

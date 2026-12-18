@@ -25,7 +25,7 @@ import {
   type JournalLink,
   type JournalLinkCreated,
   type JournalLinkKey,
-  type JournalLinkOffer,
+  type JournalLinkPublicKey,
   type LetGoHabit,
   type LocalDateString,
   type MadeItDay,
@@ -605,11 +605,22 @@ export class ApiClient {
   }
 
   /** `POST /api/me/journal-link/{id}/offer` (v1.49): 404 when gone, 409 `conflict` when already answered. */
-  offerJournalLink(id: string, body: JournalLinkOffer): Promise<JournalLink> {
+  offerJournalLink(id: string, body: JournalLinkPublicKey): Promise<JournalLink> {
     return this.http.request('POST', `/api/me/journal-link/${seg(id)}/offer`, { body });
   }
 
-  /** `POST /api/me/journal-link/{id}/key` (v1.49): 404 when gone, 409 `conflict` when sent already or not the answering session. */
+  /**
+   * `POST /api/me/journal-link/{id}/reveal` (v1.49): the creating session's public key, after an offer; 404 when gone,
+   * 409 `conflict` before an offer, when revealed already or from another session.
+   */
+  revealJournalLink(id: string, body: JournalLinkPublicKey): Promise<JournalLink> {
+    return this.http.request('POST', `/api/me/journal-link/${seg(id)}/reveal`, { body });
+  }
+
+  /**
+   * `POST /api/me/journal-link/{id}/key` (v1.49): 404 when gone, 409 `conflict` before the reveal, when sent already or
+   * not from the answering session.
+   */
   sendJournalLinkKey(id: string, body: JournalLinkKey): Promise<JournalLink> {
     return this.http.request('POST', `/api/me/journal-link/${seg(id)}/key`, { body });
   }

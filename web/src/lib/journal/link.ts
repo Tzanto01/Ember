@@ -2,10 +2,12 @@ import { fromBase64, toBase64 } from './crypto';
 import { LinkCodeError, LinkKeyError } from './types';
 
 /**
- * Device link v1 (contract "Device link v1.49"): a new device shows `ember-link:1:<id>:<public key>` as a QR code, an
- * unlocked device scans it, both show the same 6-digit check code, and only after both users confirm it does the
- * journal key travel. The code and the sealing key both come from the ECDH P-256 secret of the two devices (HKDF-SHA256
- * salted with the transcript id || new device's key || sending device's key), which the server never learns.
+ * Device link v1 (contract "Device link v1.49"): a new device shows `ember-link:1:<id>:<SHA-256 of its public key>` as
+ * a QR code, an unlocked device scans it and answers with its own public key, and only then does the new device reveal
+ * its key, which the answering device checks against the QR code. Both show the same 6-digit check code, and only after
+ * both users confirm it does the journal key travel. The code and the sealing key both come from the ECDH P-256 secret
+ * of the two devices (HKDF-SHA256 salted with the transcript id || new device's key || sending device's key), which the
+ * server never learns; the commitment keeps a server that read the QR code from choosing a key to match a code.
  */
 
 const qrPrefix = 'ember-link:1:';
@@ -14,6 +16,7 @@ const keyInfo = 'ember-journal-link-key-v1';
 const keyAad = 'ember-journal-link:v1:';
 const idLength = 16;
 const publicKeyLength = 65;
+const commitmentLength = 32;
 const curve = { name: 'ECDH', namedCurve: 'P-256' } as const;
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -26,11 +29,11 @@ export interface LinkKeyPair {
   publicKey: Bytes;
 }
 
-/** A parsed link QR code: the link id as the API takes it, its 16 bytes, and the new device's public key. */
+/** A parsed link QR code: the link id as the API takes it, its 16 bytes, and the commitment to the new device's key. */
 export interface LinkQr {
   id: string;
   idBytes: Bytes;
-  publicKey: Bytes;
+  commitment: Bytes;
 }
 
 /** What both devices derive for one link: the check code to compare and the key that seals the journal key. */
@@ -75,37 +78,58 @@ export function linkIdBytes(id: string): Bytes {
   return bytes;
 }
 
-/** The QR text the new device shows: `ember-link:1:<id>:<public key as base64url>`. */
-export function linkQrText(id: string, publicKey: Bytes): string {
+/** The commitment to the new device's public key that the QR code carries: its SHA-256. */
+export async function linkCommitment(publicKey: Bytes): Promise<Bytes> {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', publicKey));
+}
+
+/** The QR text the new device shows: `ember-link:1:<id>:<commitment as base64url>`. */
+export function linkQrText(id: string, commitment: Bytes): string {
   linkIdBytes(id);
-  return `${qrPrefix}${id}:${toBase64Url(publicKey)}`;
+  return `${qrPrefix}${id}:${toBase64Url(commitment)}`;
 }
 
 /**
- * The link in a scanned QR text. Rejects with `LinkCodeError` unless it is exactly `ember-link:1:<id>:<key>` with a
- * 16-byte id and a 65-byte public key that is a valid P-256 point.
+ * The link in a scanned QR text. Throws `LinkCodeError` unless it is exactly `ember-link:1:<id>:<commitment>` with a
+ * 16-byte id and a 32-byte commitment.
  */
-export async function parseLinkQr(text: string): Promise<LinkQr> {
+export function parseLinkQr(text: string): LinkQr {
   if (!text.startsWith(qrPrefix)) throw new LinkCodeError();
   const parts = text.slice(qrPrefix.length).split(':');
   if (parts.length !== 2) throw new LinkCodeError();
-  const [id, key] = parts as [string, string];
+  const [id, hash] = parts as [string, string];
   const idBytes = fromBase64Url(id, idLength);
-  const publicKey = fromBase64Url(key, publicKeyLength);
-  if (!idBytes || !publicKey) throw new LinkCodeError();
-  await importPublicKey(publicKey);
-  return { id, idBytes, publicKey };
+  const commitment = fromBase64Url(hash, commitmentLength);
+  if (!idBytes || !commitment) throw new LinkCodeError();
+  return { id, idBytes, commitment };
+}
+
+function decodePublicKey(text: unknown): Bytes {
+  if (typeof text !== 'string') throw new LinkCodeError();
+  try {
+    return fromBase64(text);
+  } catch {
+    throw new LinkCodeError();
+  }
 }
 
 /** A 65-byte public key from the API's standard base64; `LinkCodeError` unless it is a valid P-256 point. */
 export async function linkPublicKey(text: unknown): Promise<Bytes> {
-  if (typeof text !== 'string') throw new LinkCodeError();
-  let bytes: Bytes;
-  try {
-    bytes = fromBase64(text);
-  } catch {
-    throw new LinkCodeError();
-  }
+  const bytes = decodePublicKey(text);
+  await importPublicKey(bytes);
+  return bytes;
+}
+
+/**
+ * The new device's public key as revealed through the API, once it matches the QR code's `commitment` (all 32 bytes
+ * compared, no early exit) and is a valid P-256 point; `LinkCodeError` otherwise.
+ */
+export async function linkRevealedKey(text: unknown, commitment: Bytes): Promise<Bytes> {
+  const bytes = decodePublicKey(text);
+  const hash = await linkCommitment(bytes);
+  let difference = hash.length ^ commitment.length;
+  for (let i = 0; i < hash.length; i++) difference |= hash[i]! ^ (commitment[i] ?? 0);
+  if (difference !== 0) throw new LinkCodeError();
   await importPublicKey(bytes);
   return bytes;
 }

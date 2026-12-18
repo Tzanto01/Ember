@@ -413,11 +413,14 @@ export type JournalKeyPut = Narrowed<
 /** `POST /api/me/journal-link` (v1.49): a new device link; `id` is 16 bytes as unpadded base64url. */
 export type JournalLinkCreated = Schemas['JournalLinkCreatedDto'];
 
-/** `GET /api/me/journal-link/{id}` (v1.49): `key` only for the session that created the link. */
+/**
+ * `GET /api/me/journal-link/{id}` (v1.49): `offer` is the answering device's key, `reveal` the new device's (after an
+ * offer), `key` the sealed journal key, only for the session that created the link.
+ */
 export type JournalLink = Schemas['JournalLinkDto'];
 
-/** `POST /api/me/journal-link/{id}/offer` body (v1.49): the answering device's 65-byte public key, base64. */
-export type JournalLinkOffer = Schemas['JournalLinkOfferDto'];
+/** `POST /api/me/journal-link/{id}/offer` and `.../reveal` body (v1.49): a device's 65-byte public key, base64. */
+export type JournalLinkPublicKey = Schemas['JournalLinkPublicKeyDto'];
 
 /** `POST /api/me/journal-link/{id}/key` body (v1.49): the sealed journal key, `iv` 12 and `ct` 48 bytes, base64. */
 export type JournalLinkKey = Schemas['JournalLinkKeyDto'];

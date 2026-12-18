@@ -1,11 +1,13 @@
-import { hkdfSync } from 'node:crypto';
+import { createHash, hkdfSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { fromBase64, toBase64 } from './crypto';
 import {
   deriveLinkSecrets,
+  linkCommitment,
   linkIdBytes,
   linkPublicKey,
   linkQrText,
+  linkRevealedKey,
   type LinkKeyPair,
   newLinkKeyPair,
   openLinkKey,
@@ -90,34 +92,48 @@ describe('device link crypto', () => {
     await expect(openLinkKey(newDevice.key, { ...sealed, iv: 'not base64!' }, keyId)).rejects.toBeInstanceOf(LinkKeyError);
   });
 
-  it('reads back the id and public key of the QR text it builds', async () => {
+  it('puts the SHA-256 of the public key in the QR text, never the key, and reads back id and commitment', async () => {
     const pair = await newLinkKeyPair();
-    const text = linkQrText(id, pair.publicKey);
+    const commitment = new Uint8Array(createHash('sha256').update(pair.publicKey).digest());
 
-    expect(text).toBe(`ember-link:1:${id}:${base64Url(pair.publicKey)}`);
-    expect(await parseLinkQr(text)).toEqual({ id, idBytes, publicKey: pair.publicKey });
+    const text = linkQrText(id, await linkCommitment(pair.publicKey));
+
+    expect(text).toBe(`ember-link:1:${id}:${base64Url(commitment)}`);
+    expect(text).not.toContain(base64Url(pair.publicKey).slice(0, 20));
+    expect(parseLinkQr(text)).toEqual({ id, idBytes, commitment });
     expect(linkIdBytes(id)).toEqual(idBytes);
   });
 
-  it('rejects any scanned text that is not exactly a v1 link with a 16-byte id and a valid P-256 point', async () => {
-    const key = base64Url((await newLinkKeyPair()).publicKey);
-    const offCurve = base64Url(Uint8Array.from({ length: 65 }, (_, i) => (i === 0 ? 4 : 1)));
+  it('rejects any scanned text that is not exactly a v1 link with a 16-byte id and a 32-byte commitment', () => {
+    const hash = base64Url(new Uint8Array(32).fill(5));
     const texts = [
-      `ember-link:2:${id}:${key}`,
-      `https://ember.test/link:1:${id}:${key}`,
-      `ember-link:1:${id}:${key}:extra`,
+      `ember-link:2:${id}:${hash}`,
+      `https://ember.test/link:1:${id}:${hash}`,
+      `ember-link:1:${id}:${hash}:extra`,
       `ember-link:1:${id}`,
-      `ember-link:1:${base64Url(new Uint8Array(15))}:${key}`,
-      `ember-link:1:${id}==:${key}`,
-      `ember-link:1:AAECAwQFBgcICQoLDA0ODx:${key}`,
-      `ember-link:1:${id}:${key.slice(0, -2)}`,
-      `ember-link:1:${id}:${toBase64(fromBase64(key.replace(/-/g, '+').replace(/_/g, '/') + '='))}`,
-      `ember-link:1:${id}:${offCurve}`,
-      ` ember-link:1:${id}:${key}`,
+      `ember-link:1:${base64Url(new Uint8Array(15))}:${hash}`,
+      `ember-link:1:${id}==:${hash}`,
+      `ember-link:1:AAECAwQFBgcICQoLDA0ODx:${hash}`,
+      `ember-link:1:${id}:${base64Url(new Uint8Array(31).fill(5))}`,
+      `ember-link:1:${id}:${base64Url(new Uint8Array(65).fill(4))}`,
+      `ember-link:1:${id}:${toBase64(new Uint8Array(32).fill(5))}`,
+      ` ember-link:1:${id}:${hash}`,
     ];
 
-    for (const text of texts) await expect(parseLinkQr(text), text).rejects.toBeInstanceOf(LinkCodeError);
+    for (const text of texts) expect(() => parseLinkQr(text), text).toThrow(LinkCodeError);
     expect(() => linkIdBytes('short')).toThrow(LinkCodeError);
+  });
+
+  it("accepts the new device's revealed key only when it matches the QR code's commitment and is a valid point", async () => {
+    const pair = await newLinkKeyPair();
+    const other = await newLinkKeyPair();
+    const commitment = await linkCommitment(pair.publicKey);
+    const offCurve = Uint8Array.from({ length: 65 }, (_, i) => (i === 0 ? 4 : 1));
+
+    expect(await linkRevealedKey(toBase64(pair.publicKey), commitment)).toEqual(pair.publicKey);
+    await expect(linkRevealedKey(toBase64(other.publicKey), commitment)).rejects.toBeInstanceOf(LinkCodeError);
+    await expect(linkRevealedKey(toBase64(offCurve), await linkCommitment(offCurve))).rejects.toBeInstanceOf(LinkCodeError);
+    await expect(linkRevealedKey(null, commitment)).rejects.toBeInstanceOf(LinkCodeError);
   });
 
   it("rejects an answering device's key that is not a valid point", async () => {

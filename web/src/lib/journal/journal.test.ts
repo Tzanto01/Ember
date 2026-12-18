@@ -33,8 +33,10 @@ import {
 import { type JournalOptions, JournalService } from './journal';
 import { Keyring } from './keyring';
 import { suggestPassphrase, WeakPassphraseError } from './passphrase';
+import { newLinkKeyPair } from './link';
 import {
   JournalLockedError,
+  LinkCodeError,
   LinkGoneError,
   LinkKeyError,
   LinkTakenError,
@@ -79,7 +81,15 @@ class FakeServer {
   /** How many helps writes answer 409 before one may succeed. */
   helpsConflicts = 0;
   dayEdits = 0;
-  links = new Map<string, { expiresAt: string; offer: { publicKey: string } | null; key: { iv: string; ct: string } | null }>();
+  links = new Map<
+    string,
+    {
+      expiresAt: string;
+      offer: { publicKey: string } | null;
+      reveal: { publicKey: string } | null;
+      key: { iv: string; ct: string } | null;
+    }
+  >();
   /** How many device link reads fail the way a lost network does. */
   failLinkReads = 0;
   private nextLink = 0;
@@ -328,10 +338,10 @@ class FakeServer {
     if (call.method === 'POST' && path === '/api/me/journal-link') {
       if (!this.key) return call.respond(404);
       const id = toBase64(new Uint8Array(16).fill(++this.nextLink)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      this.links.set(id, { expiresAt: '2026-11-01T12:05:00Z', offer: null, key: null });
+      this.links.set(id, { expiresAt: '2026-11-01T12:05:00Z', offer: null, reveal: null, key: null });
       return call.respond(201, { id, expiresAt: '2026-11-01T12:05:00Z' });
     }
-    const [, id, action] = /^\/api\/me\/journal-link\/([^/]+)(?:\/(offer|key))?$/.exec(path) ?? [];
+    const [, id, action] = /^\/api\/me\/journal-link\/([^/]+)(?:\/(offer|reveal|key))?$/.exec(path) ?? [];
     const link = id ? this.links.get(decodeURIComponent(id)) : undefined;
     if (call.method === 'GET' && this.failLinkReads > 0) {
       this.failLinkReads--;
@@ -348,8 +358,13 @@ class FakeServer {
       link.offer = { publicKey: (call.body as { publicKey: string }).publicKey };
       return call.respond(200, link);
     }
+    if (call.method === 'POST' && action === 'reveal') {
+      if (!link.offer || link.reveal) return call.respond(409, { type: 'conflict' });
+      link.reveal = { publicKey: (call.body as { publicKey: string }).publicKey };
+      return call.respond(200, link);
+    }
     if (call.method === 'POST' && action === 'key') {
-      if (!link.offer || link.key) return call.respond(409, { type: 'conflict' });
+      if (!link.reveal || link.key) return call.respond(409, { type: 'conflict' });
       link.key = call.body as { iv: string; ct: string };
       return call.respond(200, link);
     }
@@ -1281,8 +1296,13 @@ describe('JournalService', () => {
       expect(await incoming.status()).toEqual({ state: 'waiting' });
       const outgoing = await sender.sendLink(incoming.qrText);
       expect(outgoing.expiresAt).toBe('2026-11-01T12:05:00Z');
+      expect(await outgoing.status()).toEqual({ state: 'waiting' });
+      await expect(outgoing.confirm()).rejects.toThrow('No check code');
+      expect(onlyLink().reveal).toBeNull();
+      const shown = await incoming.status();
+      expect(shown).toMatchObject({ state: 'code' });
+      expect(await outgoing.status()).toEqual(shown);
       expect(onlyLink().key).toBeNull();
-      expect(await incoming.status()).toEqual({ state: 'code', code: outgoing.code });
       expect(await incoming.accept(true)).toBe('waiting');
 
       await outgoing.confirm();
@@ -1298,14 +1318,69 @@ describe('JournalService', () => {
       });
       expect(await new Keyring(null).get(baseMe.id)).not.toBeNull();
       expect(server.links.size).toBe(0);
-      expect(await outgoing.status()).toBe('gone');
+      expect(await outgoing.status()).toEqual({ state: 'gone' });
+    });
+
+    /** A link where both devices see the check code, ready for `confirm`. */
+    async function connected(sender: JournalService, receiver: JournalService) {
+      const incoming = await receiver.receiveLink();
+      const outgoing = await sender.sendLink(incoming.qrText);
+      await incoming.status();
+      await outgoing.status();
+      return { incoming, outgoing };
+    }
+
+    it('refuses a revealed key that does not match the QR code and sends nothing', async () => {
+      const { sender, receiver } = await pair();
+      const incoming = await receiver.receiveLink();
+      const outgoing = await sender.sendLink(incoming.qrText);
+      onlyLink().reveal = { publicKey: toBase64((await newLinkKeyPair()).publicKey) };
+
+      await expect(outgoing.status()).rejects.toBeInstanceOf(LinkCodeError);
+      await expect(outgoing.confirm()).rejects.toBeInstanceOf(LinkGoneError);
+      expect(server.links.size).toBe(0);
+      expect(await incoming.status()).toEqual({ state: 'gone' });
+      expect(receiver.state.get()).toBe('locked');
+    });
+
+    it('ends the link on the new device when the server holds a key it did not reveal', async () => {
+      const { sender, receiver } = await pair();
+      const incoming = await receiver.receiveLink();
+      await sender.sendLink(incoming.qrText);
+      onlyLink().reveal = { publicKey: toBase64((await newLinkKeyPair()).publicKey) };
+
+      await expect(incoming.status()).rejects.toBeInstanceOf(LinkCodeError);
+      expect(server.links.size).toBe(0);
+    });
+
+    it('shows the code when two reads raced to reveal the same key', async () => {
+      const { sender, receiver } = await pair();
+      const incoming = await receiver.receiveLink();
+      const outgoing = await sender.sendLink(incoming.qrText);
+
+      const [one, two] = await Promise.all([incoming.status(), incoming.status()]);
+
+      expect(one).toMatchObject({ state: 'code' });
+      expect(two).toEqual(one);
+      expect(await outgoing.status()).toEqual(one);
+    });
+
+    it('stops offering the raw key once Private mode turns off elsewhere', async () => {
+      const { auth, journal } = await device();
+      await journal.enable(passphrase, false, loginPassword);
+      const held = (journal as unknown as { raw: { bytes: Uint8Array } }).raw.bytes;
+      expect(journal.canLink.get()).toBe(true);
+
+      server.turningOff = true;
+      await auth.loadMe(true);
+
+      expect(journal.canLink.get()).toBe(false);
+      expect(held.every((byte) => byte === 0)).toBe(true);
     });
 
     it('stays locked when the link expires or the other device cancels', async () => {
       const { sender, receiver } = await pair();
-      const incoming = await receiver.receiveLink();
-      const outgoing = await sender.sendLink(incoming.qrText);
-      await incoming.status();
+      const { incoming, outgoing } = await connected(sender, receiver);
       await outgoing.confirm();
       server.links.clear();
 
@@ -1324,9 +1399,7 @@ describe('JournalService', () => {
 
     it('reports a lost connection as an error to retry, not as a gone link, and unlocks on the next try', async () => {
       const { sender, receiver } = await pair();
-      const incoming = await receiver.receiveLink();
-      const outgoing = await sender.sendLink(incoming.qrText);
-      await incoming.status();
+      const { incoming, outgoing } = await connected(sender, receiver);
       await outgoing.confirm();
 
       server.failLinkReads = 2;
@@ -1340,9 +1413,7 @@ describe('JournalService', () => {
 
     it('keeps nothing and ends the link when the sent key was changed on the way', async () => {
       const { sender, receiver } = await pair();
-      const incoming = await receiver.receiveLink();
-      const outgoing = await sender.sendLink(incoming.qrText);
-      await incoming.status();
+      const { incoming, outgoing } = await connected(sender, receiver);
       await outgoing.confirm();
       const ct = fromBase64(onlyLink().key!.ct);
       ct[0]! ^= 1;
@@ -1357,9 +1428,7 @@ describe('JournalService', () => {
     it('refuses a key the sending device holds for a journal key the server replaced since', async () => {
       const { sender, receiver } = await pair();
       server.key = { ...server.key!, recovery: { ...server.key!.recovery, salt: toBase64(new Uint8Array(16).fill(9)) } };
-      const incoming = await receiver.receiveLink();
-      const outgoing = await sender.sendLink(incoming.qrText);
-      await incoming.status();
+      const { incoming, outgoing } = await connected(sender, receiver);
       await outgoing.confirm();
 
       await expect(incoming.accept(false)).rejects.toBeInstanceOf(LinkKeyError);
@@ -1372,7 +1441,7 @@ describe('JournalService', () => {
       const first = await sender.sendLink(incoming.qrText);
 
       await expect(sender.sendLink(incoming.qrText)).rejects.toBeInstanceOf(LinkTakenError);
-      expect(await incoming.status()).toEqual({ state: 'code', code: first.code });
+      expect(await incoming.status()).toEqual(await first.status());
     });
 
     it('can link from a key unlocked in this session or remembered natively, not from one the browser remembered', async () => {
