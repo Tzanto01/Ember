@@ -1,9 +1,11 @@
 name: CI
 
+# A work branch is tested by its pull request run; workflow_dispatch checks a branch without one.
 on:
   push:
-    branches: ['**']
+    branches: [staging, main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,8 +16,6 @@ concurrency:
 
 jobs:
   build-and-test:
-    # Same-repo pull requests are already covered by the push run of their branch.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
 
     steps:
@@ -51,7 +51,6 @@ jobs:
 
   migration-order:
     # EF Core skips a migration whose id sorts before one already applied, so new ids must sort after every id on main.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
 
     steps:
@@ -77,7 +76,6 @@ jobs:
           exit $fail
 
   repo-tools:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
 
     steps:
@@ -91,7 +89,6 @@ jobs:
         run: bun test ./.github/tests ./tools/staging-seed
 
   web:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -117,7 +114,6 @@ jobs:
         run: bun --bun run test
 
   web-build:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -145,7 +141,6 @@ jobs:
           retention-days: 7
 
   android:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -247,3 +242,23 @@ jobs:
             web/test-results
             testhost.log
           retention-days: 7
+
+  ci-passed:
+    # The one check the staging rule set requires from this workflow: every job above, successful.
+    if: always()
+    needs: [build-and-test, migration-order, repo-tools, web, web-build, android, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Every CI job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$failed" ]; then
+            while IFS= read -r line; do echo "::error title=ci-passed::$line"; done <<<"$failed"
+            exit 1
+          fi
+          echo "every CI job succeeded"

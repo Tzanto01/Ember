@@ -50,7 +50,7 @@ Rules for every step: merge commits only (no squash, no rebase), no force pushes
 
 1. [ ] Take the branch Nico names or the fix he describes; create `hotfix/<slug>` from `main`.
 2. [ ] Keep the change to the fix; add a regression test where there is a reachable path.
-3. [ ] Check CI green on the hotfix branch.
+3. [ ] Check CI green on the hotfix branch; if its push started no `CI` run, start one with `gh workflow run ci.yml --ref hotfix/<slug>`. Its pull request into `main` runs CI again.
 4. [ ] If the fix touches an in-app guide answer or release notes, update them (a release-notes entry and a patch version if an APK ships).
 5. [ ] If an APK ships, set versionCode and versionName above the production ones and run the staging Part 1 checks of [release-gate.md](release-gate.md) that apply.
 6. [ ] Take a database dump of production before the deploy and check that it lists **(Hosting)**.
