@@ -4,10 +4,13 @@ import { fakeJournal, renderWithJournal } from '@/test/fake-journal';
 import {
   type JournalApi,
   LinkCodeError,
+  LinkGoneError,
+  LinkKeyError,
   type LinkReceiver,
   type LinkSender,
   LinkTakenError,
 } from '@/lib/journal/types';
+import { ApiError } from '@/lib/problem';
 import { Store } from '@/lib/store';
 import { me } from '@/test/test-support';
 import { JournalSettings } from './journal-settings';
@@ -57,12 +60,61 @@ describe('Unlock with another device', () => {
       receiveLink: vi.fn<JournalApi['receiveLink']>().mockResolvedValue(first),
     };
     const onUnlocked = vi.fn();
-    renderWithJournal(<UnlockForm onUnlocked={onUnlocked} />, journal);
+    const view = renderWithJournal(<UnlockForm onUnlocked={onUnlocked} />, journal);
     await flush();
     click('Unlock with another device');
     await flush();
-    return { journal, onUnlocked, link: first };
+    return { journal, onUnlocked, link: first, view };
   }
+
+  async function atCode(link = receiver()) {
+    link.status.mockResolvedValue({ state: 'code', code: '123456' });
+    const opened = await open(link);
+    await flush(2000);
+    return opened;
+  }
+
+  it('locks the controls on "Same code" at once and never runs a second accept alongside the first', async () => {
+    const link = receiver();
+    link.accept.mockReturnValue(new Promise(() => undefined));
+    await atCode(link);
+
+    click('Same code');
+    expect(screen.queryByRole('button', { name: 'Different code' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Remember on this device' })).toBeNull();
+    await flush(6000);
+    expect(link.accept).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['LinkGoneError', new LinkGoneError(), 'This code expired or was cancelled. Nothing was unlocked.'],
+    ['LinkKeyError', new LinkKeyError(), /didn't open Private mode here, so nothing was kept/],
+  ])('says what happened and unlocks nothing when accept rejects with %s', async (_name, error, text) => {
+    const link = receiver();
+    link.accept.mockRejectedValue(error);
+    const { onUnlocked } = await atCode(link);
+
+    click('Same code');
+    await flush();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show a new code' })).toBeInTheDocument();
+    await flush(4000);
+    expect(onUnlocked).not.toHaveBeenCalled();
+  });
+
+  it('ends the link on "Unlock another way" and when the panel goes away', async () => {
+    const first = await open();
+    click('Unlock another way');
+    await flush();
+    expect(first.link.cancel).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Unlock' })).toBeInTheDocument();
+    first.view.unmount();
+
+    const second = await open();
+    second.view.unmount();
+    await flush();
+    expect(second.link.cancel).toHaveBeenCalled();
+  });
 
   it('shows the QR code, then the check code, and accepts only after "Same code" until the key arrives', async () => {
     const { link, onUnlocked } = await open();
@@ -197,12 +249,75 @@ describe('Link a new device', () => {
       unlock: vi.fn<JournalApi['unlock']>(),
       sendLink: vi.fn<JournalApi['sendLink']>(),
     };
-    renderWithJournal(<JournalSettings me={{ ...me, journal: { ...me.journal, encrypted: true } }} />, journal);
+    view = renderWithJournal(<JournalSettings me={{ ...me, journal: { ...me.journal, encrypted: true } }} />, journal);
     await flush();
     click('Link a new device');
     await flush();
     return journal;
   }
+  let view: ReturnType<typeof renderWithJournal>;
+
+  it('stops every camera track on "Cancel" and on unmount', async () => {
+    const first = stream();
+    camera(() => Promise.resolve(first.stream));
+    scans();
+    await open();
+    expect(screen.getByLabelText('Camera view')).toBeInTheDocument();
+    click('Cancel');
+    await flush();
+    expect(first.track.stop).toHaveBeenCalled();
+
+    const second = stream();
+    camera(() => Promise.resolve(second.stream));
+    click('Link a new device');
+    await flush();
+    expect(second.track.stop).not.toHaveBeenCalled();
+    view.unmount();
+    expect(second.track.stop).toHaveBeenCalled();
+  });
+
+  it('ends an offer that resolves after the panel was closed', async () => {
+    camera(() => Promise.resolve(stream().stream));
+    scans(linkText);
+    const link = sender();
+    let resolve: (value: LinkSender) => void = () => undefined;
+    const journal = await open();
+    journal.sendLink.mockReturnValue(new Promise((done) => (resolve = done)));
+    await flush(250);
+    expect(journal.sendLink).toHaveBeenCalledWith(linkText);
+
+    click('Cancel');
+    await flush();
+    resolve(link);
+    await flush();
+    expect(link.cancel).toHaveBeenCalled();
+  });
+
+  it('moves focus to the camera status on "Try again"', async () => {
+    const getUserMedia = camera(() => Promise.reject(new DOMException('denied', 'NotAllowedError')));
+    await open();
+    getUserMedia.mockReturnValue(new Promise(() => undefined));
+    click('Try again');
+    expect(document.activeElement).toHaveTextContent('Starting the camera…');
+  });
+
+  it('keeps the code step after a network error on "Same code" so it can be retried, and ends on a gone link', async () => {
+    const link = sender();
+    link.confirm.mockRejectedValueOnce(new ApiError(0, null)).mockRejectedValueOnce(new LinkGoneError());
+    await scanned(link);
+
+    click('Same code');
+    await flush();
+    expect(screen.getByText('654 321')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    click('Same code');
+    await flush();
+    expect(link.confirm).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/This code expired or was cancelled\. Nothing was sent\./)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Scan again' })).toBeInTheDocument();
+  });
 
   it('says when this device has no camera, and points to the passphrase or recovery code', async () => {
     await open();

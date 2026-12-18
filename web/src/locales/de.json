@@ -1749,7 +1749,7 @@
   "journalSettings.link.back": "Anders entsperren",
   "journalSettings.link.starting": "Ein Code für dieses Gerät wird erstellt…",
   "journalSettings.link.waiting": "Scanne diesen Code mit einem Gerät, auf dem der Private Modus entsperrt ist.",
-  "journalSettings.link.steps": "Öffne dort die Einstellungen, dann „Privater Modus“, tippe auf „Neues Gerät verbinden“ und richte die Kamera auf diesen Code.",
+  "journalSettings.link.steps": "Öffne dort die Einstellungen, dann „Tagebuch & Reflexion“. Tippe unter „Privater Modus“ auf „Neues Gerät verbinden“ und richte die Kamera auf diesen Code.",
   "journalSettings.link.qrLabel": "QR-Code, um dieses Gerät zu verbinden",
   "journalSettings.link.codeLabel": "Prüfcode",
   "journalSettings.link.compare": "Zeigt das andere Gerät denselben Code?",

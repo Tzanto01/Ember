@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { BusyButton } from '@/components/auth/busy-button';
 import { useJournal } from '@/components/journal/journal-context';
@@ -88,6 +89,7 @@ export function ReceiveLinkPanel({
   const [phase, setPhase] = useState<Receive>({ step: 'starting' });
   const [remember, setRemember] = useState(initialRemember);
   const status = useRef<HTMLParagraphElement>(null);
+  const taking = useRef(false);
 
   useEffect(() => {
     let current = true;
@@ -127,25 +129,29 @@ export function ReceiveLinkPanel({
     }
   }
 
-  async function take(link: LinkReceiver, code: string, keep: boolean): Promise<void> {
+  async function take(link: LinkReceiver, keep: boolean): Promise<void> {
+    if (taking.current) return;
+    taking.current = true;
     try {
-      if ((await link.accept(keep)) === 'unlocked') {
-        onUnlocked();
-        return;
-      }
-      setPhase((now) => (now.step === 'ended' ? now : { step: 'accepting', code, remember: keep }));
+      if ((await link.accept(keep)) === 'unlocked') onUnlocked();
     } catch (error) {
       if (error instanceof LinkGoneError) end(t('journalSettings.link.gone'));
       else if (error instanceof LinkKeyError) end(t('journalSettings.link.keyFailed'));
       else if (error instanceof LinkCodeError) end(t('journalSettings.link.answerFailed'));
-      else if (error instanceof ApiError) setPhase((now) => (now.step === 'ended' ? now : { step: 'accepting', code, remember: keep }));
-      else end(journalProblem(error) ?? t('journalSettings.problem.device'));
+      else if (!(error instanceof ApiError)) end(journalProblem(error) ?? t('journalSettings.problem.device'));
+    } finally {
+      taking.current = false;
     }
+  }
+
+  function same(link: LinkReceiver, code: string): void {
+    setPhase({ step: 'accepting', code, remember });
+    void take(link, remember);
   }
 
   usePoll(phase.step === 'waiting' || phase.step === 'code' || phase.step === 'accepting', async () => {
     if (!receiver) return;
-    if (phase.step === 'accepting') await take(receiver, phase.code, phase.remember);
+    if (phase.step === 'accepting') await take(receiver, phase.remember);
     else await check(receiver);
   });
 
@@ -192,7 +198,7 @@ export function ReceiveLinkPanel({
               busy={phase.step === 'accepting'}
               busyLabel={t('journalSettings.link.receivingShort')}
               onClick={() => {
-                if (phase.step === 'code' && receiver) void take(receiver, phase.code, remember);
+                if (phase.step === 'code' && receiver) same(receiver, phase.code);
               }}
             >
               {t('journalSettings.link.same')}
@@ -239,6 +245,7 @@ function cameraProblem(error: unknown): Camera {
 function QrScanner({ onScan }: { onScan: (text: string) => Promise<boolean> }) {
   const { t } = useTranslation();
   const video = useRef<HTMLVideoElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
   const [camera, setCamera] = useState<Camera>(() => (cameraDevices()?.getUserMedia ? 'starting' : 'none'));
   const [attempt, setAttempt] = useState(0);
   const scan = useRef(onScan);
@@ -301,8 +308,11 @@ function QrScanner({ onScan }: { onScan: (text: string) => Promise<boolean> }) {
   }, [attempt]);
 
   function retry(): void {
-    setCamera('starting');
-    setAttempt((n) => n + 1);
+    flushSync(() => {
+      setCamera('starting');
+      setAttempt((n) => n + 1);
+    });
+    status.current?.focus();
   }
 
   if (camera === 'none' || camera === 'refused' || camera === 'failed') {
@@ -335,7 +345,7 @@ function QrScanner({ onScan }: { onScan: (text: string) => Promise<boolean> }) {
         aria-label={t('journalSettings.linkSend.cameraLabel')}
         className="aspect-square w-full max-w-[240px] rounded-md border border-border bg-muted object-cover"
       />
-      <p role="status" className="text-[0.875rem] text-muted-foreground">
+      <p ref={status} role="status" tabIndex={-1} className="text-[0.875rem] text-muted-foreground focus:outline-none">
         {camera === 'starting' ? t('journalSettings.linkSend.starting') : ''}
       </p>
     </div>
@@ -371,7 +381,14 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
   const status = useRef<HTMLParagraphElement>(null);
   const sender = phase.step === 'scan' || phase.step === 'ended' ? null : phase.sender;
   const sent = useRef(false);
+  const mounted = useRef(true);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (!sender) return;
     sent.current = false;
@@ -381,9 +398,23 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
   }, [sender]);
   useEffect(() => status.current?.focus(), [phase.step, canLink]);
 
+  function end(message: string): void {
+    setProblem(null);
+    setPhase({ step: 'ended', message });
+  }
+
+  function scanAgain(): void {
+    setProblem(null);
+    setPhase({ step: 'scan', hint: false });
+  }
+
   async function scanned(text: string): Promise<boolean> {
     try {
       const next = await journal.sendLink(text);
+      if (!mounted.current) {
+        void next.cancel();
+        return false;
+      }
       setPhase({ step: 'waiting', sender: next });
       return false;
     } catch (error) {
@@ -391,7 +422,7 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
         setPhase({ step: 'scan', hint: true });
         return true;
       }
-      setPhase({ step: 'ended', message: sendProblem(error) });
+      end(sendProblem(error));
       return false;
     }
   }
@@ -406,18 +437,20 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
       setPhase({ step: 'sent', sender: link, code });
     } catch (error) {
       if (error instanceof ApiError) setProblem(journalProblem(error));
-      else setPhase({ step: 'ended', message: sendProblem(error) });
+      else end(sendProblem(error));
     }
     setBusy(false);
   }
 
   function different(link: LinkSender): void {
     void link.cancel();
-    setPhase({ step: 'ended', message: t('journalSettings.linkSend.nothingSent') });
+    end(t('journalSettings.linkSend.nothingSent'));
   }
 
-  const endOpen = (message: string) =>
+  const endOpen = (message: string) => {
+    if (phase.step === 'waiting' || phase.step === 'code') setProblem(null);
     setPhase((now) => (now.step === 'waiting' || now.step === 'code' ? { step: 'ended', message } : now));
+  };
 
   usePoll(sender !== null, async () => {
     if (!sender) return;
@@ -452,7 +485,7 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
           {t('journalSettings.linkSend.unlockFirst')}
         </p>
         {phase.step === 'ended' && <p role="status">{phase.message}</p>}
-        <UnlockForm keepRemembered submitLabel={t('journalSettings.linkSend.continue')} onUnlocked={() => undefined} />
+        <UnlockForm keepRemembered submitLabel={t('journalSettings.linkSend.continue')} onUnlocked={scanAgain} />
         {cancel}
       </div>
     );
@@ -464,10 +497,10 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
       : phase.step === 'waiting'
         ? t('journalSettings.linkSend.waiting')
         : phase.step === 'code'
-        ? t('journalSettings.linkSend.compare')
-        : phase.step === 'sent'
-          ? t('journalSettings.linkSend.sent')
-          : phase.message;
+          ? t('journalSettings.linkSend.compare')
+          : phase.step === 'sent'
+            ? t('journalSettings.linkSend.sent')
+            : phase.message;
 
   return (
     <div className="flex flex-col gap-4">
@@ -511,7 +544,7 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
       )}
       {phase.step === 'ended' && (
         <div>
-          <Button type="button" variant="secondary" onClick={() => setPhase({ step: 'scan', hint: false })}>
+          <Button type="button" variant="secondary" onClick={scanAgain}>
             {t('journalSettings.linkSend.scanAgain')}
           </Button>
         </div>

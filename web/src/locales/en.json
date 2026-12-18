@@ -1749,7 +1749,7 @@
   "journalSettings.link.back": "Unlock another way",
   "journalSettings.link.starting": "Making a code for this device…",
   "journalSettings.link.waiting": "Scan this code with a device where Private mode is unlocked.",
-  "journalSettings.link.steps": "On that device, open Settings, then Private mode, tap “Link a new device”, and point its camera at this code.",
+  "journalSettings.link.steps": "On that device, open Settings, then “Journal & reflections”. Under Private mode, tap “Link a new device” and point its camera at this code.",
   "journalSettings.link.qrLabel": "QR code to link this device",
   "journalSettings.link.codeLabel": "Check code",
   "journalSettings.link.compare": "Does the other device show the same code?",
