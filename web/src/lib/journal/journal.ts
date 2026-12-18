@@ -689,7 +689,8 @@ export class JournalService implements JournalApi {
 
   /**
    * Keeps a key received over a device link as `unlock` keeps one. `LinkGoneError` once `wanted()` is false,
-   * `JournalLockedError` when the session changed since the link started; nothing is kept then.
+   * `JournalLockedError` when the session changed since the link started, checked again once the keyring stored it;
+   * nothing is kept then.
    */
   private async keepLinkedKey(
     me: Me,
@@ -697,13 +698,25 @@ export class JournalService implements JournalApi {
     linked: { raw: Bytes; keyId: string; remember: boolean; wanted: () => boolean },
   ): Promise<void> {
     const { raw, keyId, remember } = linked;
+    const stale = (): Error | null =>
+      !linked.wanted()
+        ? new LinkGoneError()
+        : epoch !== this.epoch || this.session.me.get()?.id !== me.id
+          ? new JournalLockedError()
+          : null;
     const key = await importJournalKey(raw);
-    if (!linked.wanted()) throw new LinkGoneError();
-    if (epoch !== this.epoch || this.session.me.get()?.id !== me.id) throw new JournalLockedError();
-    await this.keyring.keep(me.id, { key, keyId }, raw, remember).then(
-      () => this.remembered.set(remember),
-      () => this.remembered.set(false),
+    const before = stale();
+    if (before) throw before;
+    const kept = await this.keyring.keep(me.id, { key, keyId }, raw, remember).then(
+      () => remember,
+      () => false,
     );
+    const after = stale();
+    if (after) {
+      await this.keyring.drop(me.id);
+      throw after;
+    }
+    this.remembered.set(kept);
     this.key = key;
     this.keyUser = me.id;
     this.holdRaw(me.id, keyId, raw);

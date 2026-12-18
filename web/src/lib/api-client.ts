@@ -627,7 +627,7 @@ export class ApiClient {
 
   /** `DELETE /api/me/journal-link/{id}` (v1.49): ends the link; 404 when gone. */
   deleteJournalLink(id: string): Promise<void> {
-    return this.http.request('DELETE', `/api/me/journal-link/${seg(id)}`, { body: {} });
+    return this.http.request('DELETE', `/api/me/journal-link/${seg(id)}`);
   }
 
   /** `GET /api/me/helps` (v1.46): the "What helps me" list, sealed or plaintext, or null when there is none (404). */

@@ -84,6 +84,22 @@ export class Keyring {
     memory.remembered = remember;
   }
 
+  /** Forgets the key kept for `userId` (memory and this device's storage); held edits stay. Never throws. */
+  async drop(userId: string): Promise<void> {
+    if (this.memory?.userId === userId) this.memory = null;
+    try {
+      if (this.secure) {
+        const stored = await this.secure.get(secureKey);
+        if (stored && (JSON.parse(stored) as { userId?: unknown }).userId === userId) await this.secure.remove(secureKey);
+        return;
+      }
+      const db = await this.open();
+      await done(db.transaction(storeName, 'readwrite').objectStore(storeName).delete(userId));
+    } catch {
+      return;
+    }
+  }
+
   /** Forgets every journal key: memory, IndexedDB and secure storage. Never throws. */
   async forget(): Promise<void> {
     this.memory = null;

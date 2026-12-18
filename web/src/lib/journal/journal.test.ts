@@ -39,6 +39,7 @@ import {
   LinkCodeError,
   LinkGoneError,
   LinkKeyError,
+  type LinkReceiver,
   LinkTakenError,
   LinkUnavailableError,
   WrongSecretError,
@@ -391,6 +392,7 @@ describe('JournalService', () => {
   afterEach(() => {
     server.stop();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   /** One device signed in as the server's user; `secure` makes it a native build. */
@@ -1372,6 +1374,36 @@ describe('JournalService', () => {
       await expect(incoming.status()).rejects.toBeInstanceOf(LinkCodeError);
       expect(server.links.size).toBe(0);
       expect(await incoming.status()).toEqual({ state: 'gone' });
+    });
+
+    it.each([
+      ['the link is cancelled', (incoming: LinkReceiver) => incoming.cancel(), LinkGoneError],
+      ['the device forgets the key', (_: LinkReceiver, receiver: JournalService) => receiver.forget(), JournalLockedError],
+    ])('keeps nothing when %s while the key is being stored', async (_, interrupt, expected) => {
+      const { sender, receiver } = await pair();
+      const { incoming, outgoing } = await connected(sender, receiver);
+      await outgoing.confirm();
+      const keep = Keyring.prototype.keep;
+      let reached!: () => void;
+      const storing = new Promise<void>((resolve) => (reached = resolve));
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      vi.spyOn(Keyring.prototype, 'keep').mockImplementation(async function (this: Keyring, ...args) {
+        reached();
+        await gate;
+        return keep.apply(this, args);
+      });
+
+      const accepting = incoming.accept(true);
+      await storing;
+      await interrupt(incoming, receiver);
+      release();
+
+      await expect(accepting).rejects.toBeInstanceOf(expected);
+      expect(receiver.state.get()).toBe('locked');
+      expect(receiver.canLink.get()).toBe(false);
+      expect(receiver.remembered.get()).toBe(false);
+      expect(await new Keyring(null).get(baseMe.id)).toBeNull();
     });
 
     it('treats a resent key as sent when the first send landed but its answer was lost', async () => {
