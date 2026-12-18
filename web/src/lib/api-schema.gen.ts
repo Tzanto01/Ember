@@ -3545,7 +3545,57 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["JournalLinkOfferRequest"];
+                    "application/json": components["schemas"]["JournalLinkPublicKeyRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JournalLinkDto"];
+                    };
+                };
+                /** @description A problem */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/journal-link/{id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["JournalLinkPublicKeyRequest"];
                 };
             };
             responses: {
@@ -5047,7 +5097,8 @@ export interface components {
         JournalLinkDto: {
             /** Format: date-time */
             expiresAt: string;
-            offer: null | components["schemas"]["JournalLinkOfferDto"];
+            offer: null | components["schemas"]["JournalLinkPublicKeyDto"];
+            reveal: null | components["schemas"]["JournalLinkPublicKeyDto"];
             key: null | components["schemas"]["JournalLinkKeyDto"];
         };
         JournalLinkKeyDto: {
@@ -5058,10 +5109,10 @@ export interface components {
             iv: null | string;
             ct: null | string;
         };
-        JournalLinkOfferDto: {
+        JournalLinkPublicKeyDto: {
             publicKey: string;
         };
-        JournalLinkOfferRequest: {
+        JournalLinkPublicKeyRequest: {
             publicKey: null | string;
         };
         JournalState: {

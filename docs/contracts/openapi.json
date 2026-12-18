@@ -3026,7 +3026,56 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/JournalLinkOfferRequest"
+                "$ref": "#/components/schemas/JournalLinkPublicKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalLinkDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/journal-link/{id}/reveal": {
+      "post": {
+        "tags": [
+          "Ember.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalLinkPublicKeyRequest"
               }
             }
           },
@@ -5456,6 +5505,7 @@
         "required": [
           "expiresAt",
           "offer",
+          "reveal",
           "key"
         ],
         "type": "object",
@@ -5470,7 +5520,17 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/JournalLinkOfferDto"
+                "$ref": "#/components/schemas/JournalLinkPublicKeyDto"
+              }
+            ]
+          },
+          "reveal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JournalLinkPublicKeyDto"
               }
             ]
           },
@@ -5522,7 +5582,7 @@
           }
         }
       },
-      "JournalLinkOfferDto": {
+      "JournalLinkPublicKeyDto": {
         "required": [
           "publicKey"
         ],
@@ -5533,7 +5593,7 @@
           }
         }
       },
-      "JournalLinkOfferRequest": {
+      "JournalLinkPublicKeyRequest": {
         "required": [
           "publicKey"
         ],

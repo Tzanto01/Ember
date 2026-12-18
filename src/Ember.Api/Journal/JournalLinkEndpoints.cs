@@ -12,12 +12,14 @@ namespace Ember.Api.Journal;
 internal static class JournalLinkEndpoints
 {
     public sealed record JournalLinkCreatedDto(string Id, DateTime ExpiresAt);
-    public sealed record JournalLinkOfferDto(string PublicKey);
+    public sealed record JournalLinkPublicKeyDto(string PublicKey);
     public sealed record JournalLinkKeyDto(string Iv, string Ct);
-    /// <param name="Offer">The offering device's public key; null until one is offered.</param>
+    /// <param name="Offer">The scanning device's public key; null until one is offered.</param>
+    /// <param name="Reveal">The new device's public key, whose hash its QR code carries; null until the new device reveals it.</param>
     /// <param name="Key">The encrypted journal key, only for the session that created the link; null until it is posted.</param>
-    public sealed record JournalLinkDto(DateTime ExpiresAt, JournalLinkOfferDto? Offer, JournalLinkKeyDto? Key);
-    public sealed record JournalLinkOfferRequest(string? PublicKey);
+    public sealed record JournalLinkDto(DateTime ExpiresAt, JournalLinkPublicKeyDto? Offer, JournalLinkPublicKeyDto? Reveal,
+        JournalLinkKeyDto? Key);
+    public sealed record JournalLinkPublicKeyRequest(string? PublicKey);
     public sealed record JournalLinkKeyRequest(string? Iv, string? Ct);
 
     private const int PublicKeyBytes = 65;
@@ -41,12 +43,11 @@ internal static class JournalLinkEndpoints
             links.Find(principal.UserId(), id) is { } link ? Results.Ok(ToDto(link, AuthSessions.IdOf(principal))) : Problems.NotFound())
             .Produces<JournalLinkDto>();
 
-        api.MapPost("/me/journal-link/{id}/offer", (string id, JournalLinkOfferRequest request, ClaimsPrincipal principal,
+        api.MapPost("/me/journal-link/{id}/offer", (string id, JournalLinkPublicKeyRequest request, ClaimsPrincipal principal,
             JournalLinks links) =>
         {
             if (AuthSessions.IdOf(principal) is not { } session) return Problems.Unauthenticated();
-            if (Decoded(request.PublicKey, PublicKeyBytes) is not [UncompressedPoint, ..])
-                return Problems.Validation("publicKey", $"Must be base64 of an uncompressed P-256 point ({PublicKeyBytes} bytes starting with 0x04).");
+            if (InvalidPublicKey(request) is { } invalid) return invalid;
 
             var (result, link) = links.Offer(principal.UserId(), id, session, request.PublicKey!);
             return result switch
@@ -54,6 +55,23 @@ internal static class JournalLinkEndpoints
                 JournalLinks.WriteResult.Saved => Results.Ok(ToDto(link!, session)),
                 JournalLinks.WriteResult.AlreadyOffered => Problems.Conflict("Another device already answered this code. Show a new code and try again."),
                 JournalLinks.WriteResult.OwnLink => Problems.Conflict("Scan this code with your other device."),
+                _ => Problems.NotFound(),
+            };
+        }).Produces<JournalLinkDto>();
+
+        api.MapPost("/me/journal-link/{id}/reveal", (string id, JournalLinkPublicKeyRequest request, ClaimsPrincipal principal,
+            JournalLinks links) =>
+        {
+            if (AuthSessions.IdOf(principal) is not { } session) return Problems.Unauthenticated();
+            if (InvalidPublicKey(request) is { } invalid) return invalid;
+
+            var (result, link) = links.Reveal(principal.UserId(), id, session, request.PublicKey!);
+            return result switch
+            {
+                JournalLinks.WriteResult.Saved => Results.Ok(ToDto(link!, session)),
+                JournalLinks.WriteResult.NotCreator => Problems.Conflict("Only the device that shows the code can answer."),
+                JournalLinks.WriteResult.NoOffer => Problems.Conflict("Scan the code with your other device first."),
+                JournalLinks.WriteResult.AlreadyRevealed => Problems.Conflict("This device already answered."),
                 _ => Problems.NotFound(),
             };
         }).Produces<JournalLinkDto>();
@@ -73,6 +91,7 @@ internal static class JournalLinkEndpoints
                 JournalLinks.WriteResult.Saved => Results.Ok(ToDto(link!, session)),
                 JournalLinks.WriteResult.NoOffer => Problems.Conflict("Scan the code on the new device first."),
                 JournalLinks.WriteResult.NotOfferer => Problems.Conflict("Only the device that scanned the code can send the key."),
+                JournalLinks.WriteResult.NotRevealed => Problems.Conflict("The new device hasn't answered yet."),
                 JournalLinks.WriteResult.KeyPosted => Problems.Conflict("The key was already sent."),
                 _ => Problems.NotFound(),
             };
@@ -84,6 +103,10 @@ internal static class JournalLinkEndpoints
         return api;
     }
 
+    private static IResult? InvalidPublicKey(JournalLinkPublicKeyRequest request)
+        => Decoded(request.PublicKey, PublicKeyBytes) is [UncompressedPoint, ..] ? null
+            : Problems.Validation("publicKey", $"Must be base64 of an uncompressed P-256 point ({PublicKeyBytes} bytes starting with 0x04).");
+
     /// <summary>The bytes of strict (padded, no whitespace) base64 of exactly <paramref name="length"/> bytes, or null.</summary>
     private static byte[]? Decoded(string? value, int length)
     {
@@ -94,6 +117,7 @@ internal static class JournalLinkEndpoints
 
     private static JournalLinkDto ToDto(JournalLinks.Link link, Guid? session) => new(
         link.ExpiresAt.UtcDateTime,
-        link is { PublicKey: { } publicKey } ? new JournalLinkOfferDto(publicKey) : null,
+        link.OfferKey is { } offer ? new JournalLinkPublicKeyDto(offer) : null,
+        link.RevealKey is { } reveal ? new JournalLinkPublicKeyDto(reveal) : null,
         link is { Iv: { } iv, Ct: { } ct } && link.CreatorSession == session ? new JournalLinkKeyDto(iv, ct) : null);
 }

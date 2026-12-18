@@ -1960,6 +1960,9 @@
       },
       "offer": {
         "publicKey": "string"
+      },
+      "reveal": {
+        "publicKey": "string"
       }
     }
   },
@@ -1986,6 +1989,9 @@
       "key": "null",
       "offer": {
         "publicKey": "string"
+      },
+      "reveal": {
+        "publicKey": "string"
       }
     }
   },
@@ -1998,7 +2004,8 @@
     "body": {
       "expiresAt": "datetime",
       "key": "null",
-      "offer": "null"
+      "offer": "null",
+      "reveal": "null"
     }
   },
   "journal-link.key.again": {
@@ -2092,6 +2099,23 @@
       "type": "conflict"
     }
   },
+  "journal-link.key.not-revealed": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/key",
+    "request": {
+      "ct": "string",
+      "iv": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "The new device hasn't answered yet.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
   "journal-link.key.ok": {
     "method": "POST",
     "route": "/api/me/journal-link/{p1}/key",
@@ -2106,6 +2130,9 @@
       "expiresAt": "datetime",
       "key": "null",
       "offer": {
+        "publicKey": "string"
+      },
+      "reveal": {
         "publicKey": "string"
       }
     }
@@ -2175,7 +2202,8 @@
       "key": "null",
       "offer": {
         "publicKey": "string"
-      }
+      },
+      "reveal": "null"
     }
   },
   "journal-link.offer.own-link": {
@@ -2217,6 +2245,94 @@
     "body": {
       "expiresAt": "datetime",
       "id": "string"
+    }
+  },
+  "journal-link.reveal.again": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "This device already answered.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.reveal.invalid": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "publicKey": [
+          "Must be base64 of an uncompressed P-256 point (65 bytes starting with 0x04)."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "journal-link.reveal.no-offer": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "Scan the code with your other device first.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.reveal.not-creator": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "Only the device that shows the code can answer.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.reveal.ok": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "expiresAt": "datetime",
+      "key": "null",
+      "offer": {
+        "publicKey": "string"
+      },
+      "reveal": {
+        "publicKey": "string"
+      }
     }
   },
   "me.journal-on": {

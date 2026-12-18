@@ -6,18 +6,19 @@ namespace Ember.Api.Journal;
 
 /// <summary>
 /// The live device links (contract "Device link"): at most one per user, in memory only, so a restart drops them. The server relays
-/// the offering device's public key and the encrypted journal key between two sessions of the user and can read neither.
+/// the two devices' public keys (the offer from the scanning device, then the reveal from the new device) and the encrypted journal key
+/// between two sessions of the user and can read the key with neither.
 /// </summary>
 internal sealed class JournalLinks(TimeProvider time)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
 
     /// <param name="Id">16 random bytes, base64url without padding.</param>
-    /// <param name="CreatorSession">The sign-in session that created the link; only it reads the key.</param>
-    public sealed record Link(string Id, Guid CreatorSession, DateTimeOffset ExpiresAt, string? PublicKey = null,
-        Guid? OfferSession = null, string? Iv = null, string? Ct = null);
+    /// <param name="CreatorSession">The sign-in session that created the link; only it reveals and reads the key.</param>
+    public sealed record Link(string Id, Guid CreatorSession, DateTimeOffset ExpiresAt, string? OfferKey = null,
+        Guid? OfferSession = null, string? RevealKey = null, string? Iv = null, string? Ct = null);
 
-    public enum WriteResult { Saved, NotFound, AlreadyOffered, OwnLink, NoOffer, NotOfferer, KeyPosted }
+    public enum WriteResult { Saved, NotFound, AlreadyOffered, OwnLink, NoOffer, NotCreator, AlreadyRevealed, NotOfferer, NotRevealed, KeyPosted }
 
     private readonly Dictionary<Guid, Link> _links = [];
     private readonly Lock _lock = new();
@@ -50,11 +51,24 @@ internal sealed class JournalLinks(TimeProvider time)
             if (Live(userId, id) is not { } link) return (WriteResult.NotFound, null);
             if (link.OfferSession is not null) return (WriteResult.AlreadyOffered, link);
             if (link.CreatorSession == session) return (WriteResult.OwnLink, link);
-            return (WriteResult.Saved, _links[userId] = link with { PublicKey = publicKey, OfferSession = session });
+            return (WriteResult.Saved, _links[userId] = link with { OfferKey = publicKey, OfferSession = session });
         }
     }
 
-    /// <summary>Records the encrypted key, once, from the offering session.</summary>
+    /// <summary>Records the new device's public key, once, from the creating session after the offer.</summary>
+    public (WriteResult Result, Link? Link) Reveal(Guid userId, string id, Guid session, string publicKey)
+    {
+        lock (_lock)
+        {
+            if (Live(userId, id) is not { } link) return (WriteResult.NotFound, null);
+            if (link.CreatorSession != session) return (WriteResult.NotCreator, link);
+            if (link.OfferSession is null) return (WriteResult.NoOffer, link);
+            if (link.RevealKey is not null) return (WriteResult.AlreadyRevealed, link);
+            return (WriteResult.Saved, _links[userId] = link with { RevealKey = publicKey });
+        }
+    }
+
+    /// <summary>Records the encrypted key, once, from the offering session after the reveal.</summary>
     public (WriteResult Result, Link? Link) PostKey(Guid userId, string id, Guid session, string iv, string ct)
     {
         lock (_lock)
@@ -62,6 +76,7 @@ internal sealed class JournalLinks(TimeProvider time)
             if (Live(userId, id) is not { } link) return (WriteResult.NotFound, null);
             if (link.OfferSession is not { } offerer) return (WriteResult.NoOffer, link);
             if (offerer != session) return (WriteResult.NotOfferer, link);
+            if (link.RevealKey is null) return (WriteResult.NotRevealed, link);
             if (link.Ct is not null) return (WriteResult.KeyPosted, link);
             return (WriteResult.Saved, _links[userId] = link with { Iv = iv, Ct = ct });
         }

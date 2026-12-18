@@ -87,6 +87,7 @@ DELETE /api/me/journal-link/{p1} | signed-in | - | route[p1:string] query[] | bo
 GET /api/me/journal-link/{p1} | signed-in | - | route[p1:string] query[] | body[-]
 POST /api/me/journal-link/{p1}/key | signed-in | - | route[p1:string] query[] | body[{ct?: string, iv?: string}]
 POST /api/me/journal-link/{p1}/offer | signed-in | - | route[p1:string] query[] | body[{publicKey?: string}]
+POST /api/me/journal-link/{p1}/reveal | signed-in | - | route[p1:string] query[] | body[{publicKey?: string}]
 POST /api/me/phones | signed-in | - | route[] query[] | body[{installId?: string, label?: string}]
 DELETE /api/me/push-subscriptions | signed-in | - | route[] query[endpoint?:string] | body[-]
 POST /api/me/push-subscriptions | signed-in | - | route[] query[] | body[{endpoint?: string, keys?: {auth?: string, p256dh?: string}, showNames?: boolean}]

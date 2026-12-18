@@ -122,6 +122,7 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         POST /api/me/journal-link -> authenticated
         POST /api/me/journal-link/{id}/key -> authenticated
         POST /api/me/journal-link/{id}/offer -> authenticated
+        POST /api/me/journal-link/{id}/reveal -> authenticated
         POST /api/me/phones -> authenticated
         POST /api/me/push-subscriptions -> authenticated
         POST /api/me/widget-key -> authenticated

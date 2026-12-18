@@ -215,6 +215,7 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
     private const string JournalLinks = "/api/me/journal-link";
     private const string JournalLink = "/api/me/journal-link/{id}";
     private const string JournalLinkOffer = "/api/me/journal-link/{id}/offer";
+    private const string JournalLinkReveal = "/api/me/journal-link/{id}/reveal";
     private const string JournalLinkKey = "/api/me/journal-link/{id}/key";
 
     private async Task DeviceLink()
@@ -231,10 +232,16 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         var url = $"{JournalLinks}/{(await created.ExpectJson()).GetProperty("id").GetString()}";
         await Rec("journal-link.get.waiting", JournalLink, newDevice.Get(url));
         await Rec("journal-link.key.no-offer", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
+        await Rec("journal-link.reveal.no-offer", JournalLinkReveal, newDevice.Post($"{url}/reveal", new { publicKey }));
         await Rec("journal-link.offer.invalid", JournalLinkOffer, phone.Post($"{url}/offer", new { publicKey = B64(64) }));
         await Rec("journal-link.offer.own-link", JournalLinkOffer, newDevice.Post($"{url}/offer", new { publicKey }));
         await Rec("journal-link.offer.ok", JournalLinkOffer, phone.Post($"{url}/offer", new { publicKey }));
         await Rec("journal-link.offer.again", JournalLinkOffer, phone.Post($"{url}/offer", new { publicKey }));
+        await Rec("journal-link.key.not-revealed", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
+        await Rec("journal-link.reveal.invalid", JournalLinkReveal, newDevice.Post($"{url}/reveal", new { publicKey = B64(64) }));
+        await Rec("journal-link.reveal.not-creator", JournalLinkReveal, phone.Post($"{url}/reveal", new { publicKey }));
+        await Rec("journal-link.reveal.ok", JournalLinkReveal, newDevice.Post($"{url}/reveal", new { publicKey }));
+        await Rec("journal-link.reveal.again", JournalLinkReveal, newDevice.Post($"{url}/reveal", new { publicKey }));
         await Rec("journal-link.key.invalid", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(11), ct = "" }));
         await Rec("journal-link.key.not-offerer", JournalLinkKey, newDevice.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
         await Rec("journal-link.key.ok", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
