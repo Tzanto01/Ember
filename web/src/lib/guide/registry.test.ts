@@ -46,6 +46,10 @@ describe('the guide registry', () => {
     expect(broken.map((entry) => `${entry.id}: ${entry.covers.join(', ')}`)).toEqual([]);
   });
 
+  it('formats stamps one per line with a blank line between them', () => {
+    expect(formatStamps({ a: '1', 'b"c': '2' })).toBe('{\n  "a": "1",\n\n  "b\\"c": "2"\n}\n');
+  });
+
   it('keeps a blank line between stamps, so parallel pull requests stamping different entries merge cleanly', () => {
     const body = readFileSync(fingerprintsFile, 'utf8');
     expect(body, 'Run `bun run guide:stamp <entry id>` instead of editing the file by hand.').toBe(
