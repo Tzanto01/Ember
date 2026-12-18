@@ -213,7 +213,7 @@ Android tests and lint (from `mobile/android`, after the same two `web/` steps; 
 
 The HTTP API is described in [docs/contracts/api-v1.md](docs/contracts/api-v1.md); its request and response shapes are in [docs/contracts/openapi.json](docs/contracts/openapi.json), which every build of `src/Ember.Api` rewrites. CI fails when either generated file is stale.
 
-CI (`.github/workflows/ci.yml`) runs on every push. For .NET it restores, checks for vulnerable packages, builds and runs the tests, the ops suite included. For the web it runs the unit tests and both builds. An Android job runs the JVM unit tests, and an end-to-end job runs the tests below and uploads the Playwright report, traces and test host log when they fail.
+CI (`.github/workflows/ci.yml`) runs every job on every pull request and on each push to `staging` and `main`; a branch without a pull request runs it by hand (`gh workflow run ci.yml --ref <branch>`). Its last job, `ci-passed`, succeeds only when every other job did. For .NET it restores, checks for vulnerable packages, builds and runs the tests, the ops suite included. For the web it runs the unit tests and both builds. An Android job runs the JVM unit tests, and an end-to-end job runs the tests below and uploads the Playwright report, traces and test host log when they fail.
 
 ### End-to-end tests
 

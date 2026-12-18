@@ -1,4 +1,4 @@
-// Runs the shell of the version-gate and main-pr-guard workflows, exactly as committed,
+// Runs the shell of the version-gate, main-pr-guard and ci-passed jobs, exactly as committed,
 // against a fake gh CLI. Run: bun test .github/tests
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -291,5 +291,31 @@ describe("main-pr-guard", () => {
     expect(closed(r)).toBe(true);
     expect(existsSync(join(r.dir, "pwned"))).toBe(false);
     expect(existsSync(join(r.dir, "pwned2"))).toBe(false);
+  });
+});
+
+describe("ci-passed", () => {
+  const { step, doc } = loadStep("ci.yml", "ci-passed");
+  const others = Object.keys(doc.jobs).filter((job) => job !== "ci-passed");
+
+  const verdict = (results: Record<string, string>) =>
+    run(step, {}, {
+      NEEDS: JSON.stringify(Object.fromEntries(others.map((job) => [job, { result: results[job] ?? "success", outputs: {} }]))),
+    });
+
+  test("needs every other CI job, none of which is skipped by a job condition", () => {
+    expect(doc.jobs["ci-passed"].if).toBe("always()");
+    expect([...doc.jobs["ci-passed"].needs].sort()).toEqual([...others].sort());
+    expect(others.filter((job) => doc.jobs[job].if !== undefined)).toEqual([]);
+  });
+
+  test("passes when every job succeeded", () => {
+    expect(verdict({}).code).toBe(0);
+  });
+
+  test.each(["failure", "skipped", "cancelled"])("fails and names the job when one is %s", (result) => {
+    const r = verdict({ e2e: result });
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain(`::error title=ci-passed::e2e: ${result}`);
   });
 });

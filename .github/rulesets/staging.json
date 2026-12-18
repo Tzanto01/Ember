@@ -29,15 +29,7 @@
         "do_not_enforce_on_create": false,
         "required_status_checks": [
           { "context": "version-gate", "integration_id": 15368 },
-          { "context": "build-and-test", "integration_id": 15368 },
-          { "context": "migration-order", "integration_id": 15368 },
-          { "context": "repo-tools", "integration_id": 15368 },
-          { "context": "web", "integration_id": 15368 },
-          { "context": "web-build", "integration_id": 15368 },
-          { "context": "android", "integration_id": 15368 },
-          { "context": "e2e (1)", "integration_id": 15368 },
-          { "context": "e2e (2)", "integration_id": 15368 },
-          { "context": "e2e (3)", "integration_id": 15368 }
+          { "context": "ci-passed", "integration_id": 15368 }
         ]
       }
     }
