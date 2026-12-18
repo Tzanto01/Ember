@@ -51,7 +51,8 @@ jobs:
 
   migration-order:
     # EF Core skips a migration whose id sorts before one already applied, so new ids must sort after every id
-    # on the branch they land on: a pull request's base, the commit a push replaced, or staging for a manual run.
+    # on the branch they land on: a pull request's base, the commit a push replaced, or for a manual run main
+    # on main and staging anywhere else.
     runs-on: ubuntu-latest
 
     steps:
@@ -63,14 +64,18 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           dir=src/Ember.Core/Data/Migrations
           ids() { sed -n 's|.*/\([0-9]\{14\}\)_[^/]*\.cs$|\1|p' | sort -u; }
           if [ -n "${BASE_REF:-}" ]; then
             base=origin/$BASE_REF; where=$BASE_REF
-          elif [ -n "${BEFORE:-}" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+          elif [ -n "${BEFORE:-}" ]; then
             base=$BEFORE; where="the branch before this push"
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || base=HEAD^1
+          elif [ "${REF_NAME:-}" = main ]; then
+            base=origin/main; where=main
           else
             base=origin/staging; where=staging
           fi
@@ -80,7 +85,7 @@ jobs:
           fail=0
           for id in $added; do
             if [[ ! "$id" > "$last" ]]; then
-              echo "::error::Migration $id sorts before $last on $where; create it with dotnet ef migrations add"
+              echo "::error::Migration $id does not sort after $last on $where; create it with dotnet ef migrations add"
               fail=1
             fi
           done

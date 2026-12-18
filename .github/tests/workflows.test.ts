@@ -328,7 +328,7 @@ describe("ci-passed", () => {
 });
 
 describe("migration-order", () => {
-  const { step } = loadStep("ci.yml", "migration-order");
+  const { step, doc } = loadStep("ci.yml", "migration-order");
   const MIGRATIONS = "src/Ember.Core/Data/Migrations";
   const gitEnv = {
     PATH: process.env.PATH!,
@@ -355,38 +355,70 @@ describe("migration-order", () => {
   };
 
   // origin/main has one migration and origin/staging one newer; HEAD adds `added` on top of staging.
-  function repo(added: string) {
+  function pullRequest(added: string) {
     const dir = mkdtempSync(join(tmpdir(), "migrations-"));
     git(dir, "init", "-q", "-b", "work");
     git(dir, "update-ref", "refs/remotes/origin/main", commitMigration(dir, "20261101000000"));
-    const staging = commitMigration(dir, "20261201000000");
-    git(dir, "update-ref", "refs/remotes/origin/staging", staging);
+    git(dir, "update-ref", "refs/remotes/origin/staging", commitMigration(dir, "20261201000000"));
     commitMigration(dir, added);
-    return { dir, staging };
+    return dir;
   }
+
+  // main got a hotfix migration staging lacks, staging added 20261201000000, and HEAD is the release:
+  // staging merged into main and pushed.
+  function release(hotfix: string) {
+    const dir = mkdtempSync(join(tmpdir(), "migrations-"));
+    git(dir, "init", "-q", "-b", "main");
+    const start = commitMigration(dir, "20261101000000");
+    const mainBefore = commitMigration(dir, hotfix);
+    git(dir, "checkout", "-q", "-b", "staging", start);
+    git(dir, "update-ref", "refs/remotes/origin/staging", commitMigration(dir, "20261201000000"));
+    git(dir, "checkout", "-q", "main");
+    git(dir, "merge", "-q", "--no-edit", "staging");
+    git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    return { dir, mainBefore };
+  }
+
   const check = (dir: string, event: Record<string, string>) => {
     const p = Bun.spawnSync(["bash", "-e", "-c", step.run], { cwd: dir, env: { ...gitEnv, ...event } });
     return { code: p.exitCode, out: p.stdout.toString() + p.stderr.toString() };
   };
 
-  test("takes the base from the pull request and the commit from the push event", () => {
-    expect(step.env).toEqual({ BASE_REF: "${{ github.base_ref }}", BEFORE: "${{ github.event.before }}" });
+  test("takes its base from the event, with the full history checked out", () => {
+    expect(step.env).toEqual({
+      BASE_REF: "${{ github.base_ref }}",
+      BEFORE: "${{ github.event.before }}",
+      REF_NAME: "${{ github.ref_name }}",
+    });
+    expect(step.run).not.toContain("${{");
+    expect(doc.jobs["migration-order"].steps[0].with["fetch-depth"]).toBe(0);
   });
 
   test("a pull request fails on a migration that sorts before its base's newest, even when it sorts after main's", () => {
-    const r = check(repo("20261115000000").dir, { BASE_REF: "staging" });
+    const r = check(pullRequest("20261115000000"), { BASE_REF: "staging" });
     expect(r.code).not.toBe(0);
-    expect(r.out).toContain("::error::Migration 20261115000000 sorts before 20261201000000 on staging");
+    expect(r.out).toContain("::error::Migration 20261115000000 does not sort after 20261201000000 on staging");
   });
 
   test("a pull request passes a migration that sorts after its base's newest", () => {
-    expect(check(repo("20261218000000").dir, { BASE_REF: "staging" }).code).toBe(0);
+    expect(check(pullRequest("20261218000000"), { BASE_REF: "staging" }).code).toBe(0);
   });
 
-  test("a push is checked against the commit it replaced", () => {
-    const { dir, staging } = repo("20261115000000");
-    const r = check(dir, { BASE_REF: "", BEFORE: staging });
+  test("a push to main is checked against main before the push, not against staging", () => {
+    const { dir, mainBefore } = release("20261210000000");
+    const r = check(dir, { BEFORE: mainBefore, REF_NAME: "main" });
     expect(r.code).not.toBe(0);
-    expect(r.out).toContain("sorts before 20261201000000 on the branch before this push");
+    expect(r.out).toContain("Migration 20261201000000 does not sort after 20261210000000 on the branch before this push");
+  });
+
+  test("a push whose previous commit is unknown is checked against the first parent", () => {
+    const r = check(release("20261210000000").dir, { BEFORE: "0".repeat(40), REF_NAME: "main" });
+    expect(r.out).toContain("Migration 20261201000000 does not sort after 20261210000000 on the branch before this push");
+  });
+
+  test("a release whose migrations sort after main's hotfix passes, pushed or run by hand on main", () => {
+    const { dir, mainBefore } = release("20261120000000");
+    expect(check(dir, { BEFORE: mainBefore, REF_NAME: "main" }).code).toBe(0);
+    expect(check(dir, { REF_NAME: "main" }).code).toBe(0);
   });
 });
