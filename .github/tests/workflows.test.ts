@@ -131,6 +131,42 @@ describe("version-gate", () => {
     expect(r.out).toContain("milestone is 0.11.0-beta.1");
   });
 
+  describe("milestone and labels set after the pull request was opened", () => {
+    const opened = (s: object, EVENT_ACTION = "opened") => run(step, s, { PR_NUMBER: "5", EVENT_ACTION, SETTLE_SECONDS: "0" });
+    const issueReads = (log: string) => log.split("\n").filter((l) => l.endsWith("/issues/5")).length;
+
+    test("waits on opened until the milestone arrives", () => {
+      const r = opened(state({ issue_reads: [issue(null), issue(null), issue("0.12.0-beta.1")] }));
+      expect(r.code).toBe(0);
+      expect(issueReads(r.log)).toBe(3);
+    });
+
+    test("waits on reopened during a freeze until the bug label arrives", () => {
+      const r = opened(
+        state({
+          issues: [releaseIssue("0.12.0-beta.1", ["frozen"])],
+          issue_reads: [issue("0.12.0-beta.1"), issue("0.12.0-beta.1", ["bug"])],
+        }),
+        "reopened",
+      );
+      expect(r.code).toBe(0);
+      expect(r.out).toContain("frozen, labelled bug");
+    });
+
+    test("fails on opened once the wait is over and names the milestone", () => {
+      const r = opened(state({ issue: issue(null) }));
+      expect(r.code).toBe(1);
+      expect(r.out).toContain("no milestone; set the milestone 0.12.0-beta.1");
+      expect(issueReads(r.log)).toBe(1 + Number(step.env.SETTLE_TRIES));
+    });
+
+    test("does not wait on any other event", () => {
+      const r = opened(state({ issue_reads: [issue(null), issue("0.12.0-beta.1")] }), "demilestoned");
+      expect(r.code).toBe(1);
+      expect(issueReads(r.log)).toBe(1);
+    });
+  });
+
   test("passes with a notice when staging has no VERSION yet", () => {
     const s: any = state({ issue: issue(null) });
     delete s.version;
