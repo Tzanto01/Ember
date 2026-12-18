@@ -61,9 +61,13 @@ publish/
 *.db-shm
 *.db-wal
 
-# Tool/agent directories
+# Tool/agent directories; repo skills under .claude/skills are tracked
 .wolf/
-.claude/
+**/.claude/*
+!/.claude/skills/
+
+# Test host log of scripts/check.sh e2e (kept when the run fails)
+/testhost.log
 
 # Others
 ~$*
