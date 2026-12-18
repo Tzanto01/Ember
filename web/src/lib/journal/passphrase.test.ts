@@ -31,6 +31,9 @@ describe('passphrase check', () => {
     'kaffee tisch fenster garten',
     'sonne.mond.sterne.himmel',
     'ich liebe meine katze',
+    'Kaffee Tisch Fenster Garten',
+    'kaffee—tisch—fenster—garten',
+    'coffee & table & window & garden!',
   ])('refuses the phrase of four everyday words %s', async (passphrase) => {
     expect(await checkPassphrase(passphrase)).toEqual({ ok: false, reason: 'weak' });
   });
@@ -48,6 +51,10 @@ describe('passphrase check', () => {
     expect(await checkPassphrase('violet-anchor-pebble-sunrise-mitten-orbit')).toEqual({
       ok: true,
     });
+  });
+
+  it('accepts a long random password with symbols', async () => {
+    expect(await checkPassphrase('q7#Vx!m2&Rk=9pL$')).toEqual({ ok: true });
   });
 
   it('suggests six random words that pass the check, a different set every time', async () => {
