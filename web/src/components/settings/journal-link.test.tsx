@@ -1,0 +1,292 @@
+import { act, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeJournal, renderWithJournal } from '@/test/fake-journal';
+import {
+  type JournalApi,
+  LinkCodeError,
+  type LinkReceiver,
+  type LinkSender,
+  LinkTakenError,
+} from '@/lib/journal/types';
+import { Store } from '@/lib/store';
+import { me } from '@/test/test-support';
+import { JournalSettings } from './journal-settings';
+import { UnlockForm } from './journal-forms';
+import { frameReader } from './qr-frame';
+
+vi.mock('./qr-frame', () => ({ frameReader: vi.fn() }));
+
+const minutes = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
+const linkText = 'ember-link:1:c3ludGhldGljLWxpbmstaWQ:synthetic-public-key';
+
+async function flush(ms = 0) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: new Date('2026-12-18T10:00:00Z') });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+});
+
+describe('Unlock with another device', () => {
+  function receiver(): LinkReceiver & {
+    status: ReturnType<typeof vi.fn<LinkReceiver['status']>>;
+    accept: ReturnType<typeof vi.fn<LinkReceiver['accept']>>;
+    cancel: ReturnType<typeof vi.fn<LinkReceiver['cancel']>>;
+  } {
+    return {
+      qrText: linkText,
+      expiresAt: minutes(5),
+      status: vi.fn<LinkReceiver['status']>().mockResolvedValue({ state: 'waiting' }),
+      accept: vi.fn<LinkReceiver['accept']>().mockResolvedValue('waiting'),
+      cancel: vi.fn<LinkReceiver['cancel']>().mockResolvedValue(undefined),
+    };
+  }
+
+  async function open(first = receiver()) {
+    const journal = {
+      ...fakeJournal({ state: 'locked' }),
+      receiveLink: vi.fn<JournalApi['receiveLink']>().mockResolvedValue(first),
+    };
+    const onUnlocked = vi.fn();
+    renderWithJournal(<UnlockForm onUnlocked={onUnlocked} />, journal);
+    await flush();
+    click('Unlock with another device');
+    await flush();
+    return { journal, onUnlocked, link: first };
+  }
+
+  it('shows the QR code, then the check code, and accepts only after "Same code" until the key arrives', async () => {
+    const { link, onUnlocked } = await open();
+    expect(screen.getByRole('img', { name: 'QR code to link this device' })).toBeInTheDocument();
+
+    link.status.mockResolvedValue({ state: 'code', code: '123456' });
+    await flush(2000);
+    expect(screen.getByText('123 456')).toBeInTheDocument();
+    expect(screen.getByText('1 2 3 4 5 6')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'QR code to link this device' })).toBeNull();
+    await flush(6000);
+    expect(link.accept).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Remember on this device' }));
+    click('Same code');
+    await flush();
+    expect(link.accept).toHaveBeenCalledWith(true);
+    expect(onUnlocked).not.toHaveBeenCalled();
+
+    link.accept.mockResolvedValue('unlocked');
+    await flush(2000);
+    expect(onUnlocked).toHaveBeenCalledWith(false);
+  });
+
+  it('"Different code" ends the link without accepting and offers a new code', async () => {
+    const { link, journal } = await open();
+    link.status.mockResolvedValue({ state: 'code', code: '123456' });
+    await flush(2000);
+
+    click('Different code');
+    await flush(4000);
+    expect(link.cancel).toHaveBeenCalled();
+    expect(link.accept).not.toHaveBeenCalled();
+    expect(screen.getByText(/Nothing was unlocked\. The codes need to match/)).toBeInTheDocument();
+
+    click('Show a new code');
+    await flush();
+    expect(journal.receiveLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('says a gone link expired and makes a new one on "Show a new code"', async () => {
+    const { link, journal } = await open();
+    const next = { ...receiver(), qrText: `${linkText}-2` };
+    journal.receiveLink.mockResolvedValue(next);
+
+    link.status.mockResolvedValue({ state: 'gone' });
+    await flush(2000);
+    expect(screen.getByText('This code expired or was cancelled. Nothing was unlocked.')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'QR code to link this device' })).toBeNull();
+
+    click('Show a new code');
+    await flush();
+    expect(journal.receiveLink).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('img', { name: 'QR code to link this device' })).toBeInTheDocument();
+  });
+
+  it('ends by itself once the code is past its expiry, even while the server still answers', async () => {
+    const { link } = await open();
+    await flush(5 * 60_000);
+    expect(screen.getByText('This code expired or was cancelled. Nothing was unlocked.')).toBeInTheDocument();
+    expect(link.status.mock.calls.length).toBeGreaterThan(0);
+  });
+
+  it('keeps polling through a network error instead of treating it as gone', async () => {
+    const { link } = await open();
+    link.status.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValue({ state: 'code', code: '000042' });
+    await flush(2000);
+    expect(screen.getByRole('img', { name: 'QR code to link this device' })).toBeInTheDocument();
+    await flush(2000);
+    expect(screen.getByText('000 042')).toBeInTheDocument();
+  });
+
+  it('shows no QR code when the link cannot start', async () => {
+    const journal = {
+      ...fakeJournal({ state: 'locked' }),
+      receiveLink: vi.fn<JournalApi['receiveLink']>().mockRejectedValue(new Error('boom')),
+    };
+    renderWithJournal(<UnlockForm onUnlocked={vi.fn()} />, journal);
+    await flush();
+    click('Unlock with another device');
+    await flush();
+    expect(screen.getByText('Something went wrong on this device. You can try again.')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('is not offered while Private mode is turning off', async () => {
+    const journal = { ...fakeJournal({ state: 'locked' }), turningOff: new Store(true) };
+    renderWithJournal(<UnlockForm onUnlocked={vi.fn()} />, journal);
+    await flush();
+    expect(screen.queryByRole('button', { name: 'Unlock with another device' })).toBeNull();
+  });
+});
+
+describe('Link a new device', () => {
+  function sender(): LinkSender & {
+    status: ReturnType<typeof vi.fn<LinkSender['status']>>;
+    confirm: ReturnType<typeof vi.fn<LinkSender['confirm']>>;
+    cancel: ReturnType<typeof vi.fn<LinkSender['cancel']>>;
+  } {
+    return {
+      code: '654321',
+      expiresAt: minutes(5),
+      status: vi.fn<LinkSender['status']>().mockResolvedValue('waiting'),
+      confirm: vi.fn<LinkSender['confirm']>().mockResolvedValue(undefined),
+      cancel: vi.fn<LinkSender['cancel']>().mockResolvedValue(undefined),
+    };
+  }
+
+  function camera(getUserMedia: () => Promise<MediaStream>) {
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(getUserMedia) }, configurable: true });
+    return navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+  }
+
+  function stream() {
+    const track = { stop: vi.fn() };
+    return { track, stream: { getTracks: () => [track] } as unknown as MediaStream };
+  }
+
+  function scans(...texts: string[]) {
+    vi.mocked(frameReader).mockResolvedValue(() => texts.shift() ?? null);
+  }
+
+  async function open({ canLink = true, remembered = false } = {}) {
+    const journal = {
+      ...fakeJournal({ state: 'unlocked' }),
+      canLink: new Store(canLink),
+      remembered: new Store(remembered),
+      hasPassphrase: vi.fn<JournalApi['hasPassphrase']>().mockResolvedValue(true),
+      unlock: vi.fn<JournalApi['unlock']>(),
+      sendLink: vi.fn<JournalApi['sendLink']>(),
+    };
+    renderWithJournal(<JournalSettings me={{ ...me, journal: { ...me.journal, encrypted: true } }} />, journal);
+    await flush();
+    click('Link a new device');
+    await flush();
+    return journal;
+  }
+
+  it('says when this device has no camera, and points to the passphrase or recovery code', async () => {
+    await open();
+    expect(screen.getByText(/This device has no camera Ember can use/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Camera view')).toBeNull();
+  });
+
+  it('says when camera access was refused', async () => {
+    camera(() => Promise.reject(new DOMException('denied', 'NotAllowedError')));
+    await open();
+    expect(screen.getByText(/Camera access was refused/)).toBeInTheDocument();
+  });
+
+  it('keeps scanning past a foreign code, stops the camera on a link code and sends only after "Same code"', async () => {
+    const { track, stream: media } = stream();
+    camera(() => Promise.resolve(media));
+    scans('https://example.test/not-a-link', linkText);
+    const link = sender();
+    const journal = await open();
+    journal.sendLink.mockImplementation((text) =>
+      text === linkText ? Promise.resolve(link) : Promise.reject(new LinkCodeError()),
+    );
+
+    await flush(250);
+    expect(screen.getByText(/That isn't an Ember link code/)).toBeInTheDocument();
+    expect(track.stop).not.toHaveBeenCalled();
+
+    await flush(250);
+    expect(journal.sendLink).toHaveBeenLastCalledWith(linkText);
+    expect(track.stop).toHaveBeenCalled();
+    expect(screen.getByText('654 321')).toBeInTheDocument();
+    await flush(6000);
+    expect(link.confirm).not.toHaveBeenCalled();
+
+    click('Same code');
+    await flush();
+    expect(link.confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Sent. Confirm the code on the new device too.')).toBeInTheDocument();
+
+    link.status.mockResolvedValue('gone');
+    await flush(2000);
+    expect(screen.getByText(/This link is finished/)).toBeInTheDocument();
+    expect(screen.queryByText('654 321')).toBeNull();
+  });
+
+  it('"Different code" cancels and sends nothing', async () => {
+    camera(() => Promise.resolve(stream().stream));
+    scans(linkText);
+    const link = sender();
+    const journal = await open();
+    journal.sendLink.mockResolvedValue(link);
+    await flush(250);
+
+    click('Different code');
+    await flush(4000);
+    expect(link.cancel).toHaveBeenCalled();
+    expect(link.confirm).not.toHaveBeenCalled();
+    expect(screen.getByText(/Nothing was sent\. The codes need to match/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Scan again' })).toBeInTheDocument();
+  });
+
+  it('says when another device answered first, with a way to scan again', async () => {
+    camera(() => Promise.resolve(stream().stream));
+    scans(linkText);
+    const journal = await open();
+    journal.sendLink.mockRejectedValue(new LinkTakenError());
+    await flush(250);
+    expect(screen.getByText(/Another device already answered this code/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Scan again' })).toBeInTheDocument();
+  });
+
+  it('asks for the passphrase first when this device cannot send its key, keeping the remembered choice', async () => {
+    const getUserMedia = camera(() => Promise.resolve(stream().stream));
+    scans();
+    const journal = await open({ canLink: false, remembered: true });
+    journal.unlock.mockImplementation(async () => {
+      journal.canLink.set(true);
+      return { needsNewPassphrase: false };
+    });
+    expect(screen.queryByRole('checkbox', { name: 'Remember on this device' })).toBeNull();
+    expect(getUserMedia).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'synthetic quiet lamp' } });
+    click('Continue');
+    await flush();
+    expect(journal.unlock).toHaveBeenCalledWith({ passphrase: 'synthetic quiet lamp' }, true);
+    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: 'environment' }, audio: false });
+    expect(screen.getByLabelText('Camera view')).toBeInTheDocument();
+  });
+});
