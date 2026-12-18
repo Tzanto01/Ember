@@ -119,11 +119,15 @@ describe('Unlock with another device', () => {
     expect(screen.getByRole('img', { name: 'QR code to link this device' })).toBeInTheDocument();
   });
 
-  it('ends by itself once the code is past its expiry, even while the server still answers', async () => {
+  it('stays live past its expiresAt while the server still answers, and ends only on the server saying gone', async () => {
     const { link } = await open();
-    await flush(5 * 60_000);
+    await flush(6 * 60_000);
+    expect(screen.getByRole('img', { name: 'QR code to link this device' })).toBeInTheDocument();
+    expect(screen.queryByText('This code expired or was cancelled. Nothing was unlocked.')).toBeNull();
+
+    link.status.mockResolvedValue({ state: 'gone' });
+    await flush(2000);
     expect(screen.getByText('This code expired or was cancelled. Nothing was unlocked.')).toBeInTheDocument();
-    expect(link.status.mock.calls.length).toBeGreaterThan(0);
   });
 
   it('keeps polling through a network error instead of treating it as gone', async () => {
@@ -260,6 +264,27 @@ describe('Link a new device', () => {
     await flush(2000);
     expect(screen.getByText(/This link is finished/)).toBeInTheDocument();
     expect(screen.queryByText('654 321')).toBeNull();
+  });
+
+  it('"Cancel" before "Same code" ends the link', async () => {
+    const { link } = await scanned();
+    click('Cancel');
+    await flush();
+    expect(screen.queryByText('654 321')).toBeNull();
+    expect(link.cancel).toHaveBeenCalled();
+    expect(link.confirm).not.toHaveBeenCalled();
+  });
+
+  it('"Done" after "Same code" closes the panel without ending the link', async () => {
+    const { link } = await scanned();
+    click('Same code');
+    await flush();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+
+    click('Done');
+    await flush();
+    expect(screen.queryByText('654 321')).toBeNull();
+    expect(link.cancel).not.toHaveBeenCalled();
   });
 
   it('"Different code" cancels and sends nothing', async () => {

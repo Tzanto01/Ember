@@ -1785,6 +1785,7 @@
   "journalSettings.linkSend.untrusted": "Die Antwort des neuen Geräts passt nicht zu seinem QR-Code. Den Codes ist deshalb nicht zu trauen, und die Verbindung wurde beendet. Es wurde nichts gesendet. Lass dir auf dem neuen Gerät einen neuen Code zeigen und scanne ihn noch mal.",
   "journalSettings.linkSend.unavailable": "Es wurde nichts gesendet. Gib deine Passphrase oder deinen Wiederherstellungscode noch einmal ein und scanne dann noch mal.",
   "journalSettings.linkSend.scanAgain": "Noch mal scannen",
+  "journalSettings.linkSend.close": "Fertig",
   "feedback.page.lede": "Ember ist in der Beta, und jede Rückmeldung hilft, es freundlicher und einfacher zu machen.",
   "feedback.page.back": "Zurück zur Anmeldung",
   "feedback.remaining_one": "Noch {{count}} Zeichen",

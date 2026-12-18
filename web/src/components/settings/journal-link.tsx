@@ -24,8 +24,6 @@ import { frameReader } from './qr-frame';
 const pollMs = 2000;
 const scanMs = 250;
 
-const past = (expiresAt: string) => Date.now() >= Date.parse(expiresAt);
-
 /** Calls `tick` every 2 seconds while `active`, one call at a time, and stops on unmount. */
 function usePoll(active: boolean, tick: () => Promise<void>): void {
   const latest = useRef(tick);
@@ -117,10 +115,6 @@ export function ReceiveLinkPanel({
     setPhase((now) => (now.step === 'ended' || now.step === 'failed' ? now : { step: 'ended', message }));
 
   async function check(link: LinkReceiver): Promise<void> {
-    if (past(link.expiresAt)) {
-      end(t('journalSettings.link.gone'));
-      return;
-    }
     try {
       const result = await link.status();
       if (result.state === 'gone') {
@@ -134,10 +128,6 @@ export function ReceiveLinkPanel({
   }
 
   async function take(link: LinkReceiver, code: string, keep: boolean): Promise<void> {
-    if (past(link.expiresAt)) {
-      end(t('journalSettings.link.gone'));
-      return;
-    }
     try {
       if ((await link.accept(keep)) === 'unlocked') {
         onUnlocked();
@@ -380,8 +370,15 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
   const [problem, setProblem] = useState<string | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const sender = phase.step === 'scan' || phase.step === 'ended' ? null : phase.sender;
+  const sent = useRef(false);
 
-  useEffect(() => (sender ? () => void sender.cancel() : undefined), [sender]);
+  useEffect(() => {
+    if (!sender) return;
+    sent.current = false;
+    return () => {
+      if (!sent.current) void sender.cancel();
+    };
+  }, [sender]);
   useEffect(() => status.current?.focus(), [phase.step, canLink]);
 
   async function scanned(text: string): Promise<boolean> {
@@ -405,6 +402,7 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
     setProblem(null);
     try {
       await link.confirm();
+      sent.current = true;
       setPhase({ step: 'sent', sender: link, code });
     } catch (error) {
       if (error instanceof ApiError) setProblem(journalProblem(error));
@@ -425,7 +423,7 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
     if (!sender) return;
     let result: LinkStatus;
     try {
-      result = past(sender.expiresAt) ? { state: 'gone' } : await sender.status();
+      result = await sender.status();
     } catch (error) {
       if (error instanceof LinkCodeError) endOpen(t('journalSettings.linkSend.untrusted'));
       return;
@@ -442,7 +440,7 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
   const cancel = (
     <div>
       <Button type="button" variant="ghost" onClick={onCancel}>
-        {t('settings.cancel')}
+        {phase.step === 'sent' ? t('journalSettings.linkSend.close') : t('settings.cancel')}
       </Button>
     </div>
   );

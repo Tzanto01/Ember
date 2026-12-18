@@ -1785,6 +1785,7 @@
   "journalSettings.linkSend.untrusted": "The new device's answer didn't match its QR code, so the codes can't be trusted and the link ended. Nothing was sent. Show a new code on the new device and scan it again.",
   "journalSettings.linkSend.unavailable": "Nothing was sent. Enter your passphrase or recovery code once more, then scan again.",
   "journalSettings.linkSend.scanAgain": "Scan again",
+  "journalSettings.linkSend.close": "Done",
   "feedback.page.lede": "Ember is in beta, and every note helps make it kinder and simpler.",
   "feedback.page.back": "Back to sign in",
   "feedback.remaining_one": "{{count}} character left",
