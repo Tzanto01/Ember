@@ -61,22 +61,46 @@ fi
 fail() { echo "::error::$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 
-# One local test run at a time across checkouts: the homeserver runs production next to us.
+# One local test run at a time across checkouts: the homeserver runs production next to us. The lock is a
+# directory holding the owner's pid, not flock: build servers that outlive the run would inherit a lock fd.
+lock_dir=${XDG_RUNTIME_DIR:-/tmp}/ember-check.lock
 locked=false
 take_lock() {
   in_ci || $locked && return 0
-  exec 9>"${XDG_RUNTIME_DIR:-/tmp}/ember-check.lock"
-  if ! flock -n 9; then
-    echo "Another scripts/check.sh run is testing; waiting for it to finish."
-    flock 9
-  fi
+  local holder said=false
+  until mkdir "$lock_dir" 2>/dev/null; do
+    holder=$(cat "$lock_dir/pid" 2>/dev/null || true)
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+      rm -rf "$lock_dir"
+      continue
+    fi
+    $said || echo "Another scripts/check.sh run (pid ${holder:-starting}) is testing; waiting for it to finish."
+    said=true
+    sleep 15
+  done
+  echo $$ >"$lock_dir/pid"
   locked=true
-  local others said=false
-  while others=$(pgrep -af 'dotnet test|vitest|playwright test'); do
+
+  # Test runs started outside this script; our own ancestors may name these commands in their arguments.
+  local ancestors=" " pid=$$ others
+  while [ "$pid" -gt 1 ]; do
+    ancestors+="$pid "
+    pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+  done
+  said=false
+  while others=$(pgrep -af 'dotnet test|vitest|playwright test' | while read -r p rest; do
+    [[ "$ancestors" == *" $p "* ]] || echo "$p $rest"
+  done) && [ -n "$others" ]; do
     $said || printf 'Waiting for other test runs on this machine to finish:\n%s\n' "$others"
     said=true
     sleep 15
   done
+}
+
+release_lock() {
+  $locked || return 0
+  [ "$(cat "$lock_dir/pid" 2>/dev/null)" != "$$" ] || rm -rf "$lock_dir"
+  locked=false
 }
 
 require_docker() {
@@ -247,6 +271,7 @@ current=
 finish() {
   local code=$?
   stop_host
+  release_lock
   [ -z "$current" ] || results+=("$current: FAILED")
   local s ran=" ${results[*]} "
   for s in "${selected[@]}"; do
