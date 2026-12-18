@@ -213,7 +213,14 @@ Android tests and lint (from `mobile/android`, after the same two `web/` steps; 
 
 The HTTP API is described in [docs/contracts/api-v1.md](docs/contracts/api-v1.md); its request and response shapes are in [docs/contracts/openapi.json](docs/contracts/openapi.json), which every build of `src/Ember.Api` rewrites. CI fails when either generated file is stale.
 
-CI (`.github/workflows/ci.yml`) runs every job on every pull request and on each push to `staging` and `main`; a branch without a pull request runs it by hand (`gh workflow run ci.yml --ref <branch>`). Its last job, `ci-passed`, succeeds only when every other job did. For .NET it restores, checks for vulnerable packages, builds and runs the tests, the ops suite included. For the web it runs the unit tests and both builds. An Android job runs the JVM unit tests, and an end-to-end job runs the tests below and uploads the Playwright report, traces and test host log when they fail.
+CI (`.github/workflows/ci.yml`) runs every job on every pull request and on each push to `staging` and `main`; a branch without a pull request runs it by hand (`gh workflow run ci.yml --ref <branch>`). Its last job, `ci-passed`, succeeds only when every other job did. For .NET it restores, checks for vulnerable packages, builds and runs the tests, the ops suite included. For the web it runs the unit tests and both builds. An Android job runs the JVM unit tests, and an end-to-end job runs the tests below and uploads the Playwright report, traces and test host log when they fail. The `migration-order` job fails when a new migration's id sorts before the newest one on the pull request's base (on a push, the branch before the push).
+
+When a pull request conflicts with `staging` after another one merged, bring it up to date (`gh pr update-branch <pr>`, or merge `origin/staging` into the branch) and settle these files as follows:
+
+- `src/Ember.Core/Data/Migrations/EmberDbContextModelSnapshot.cs`: take `staging`'s side, delete your migration's two files (not with `dotnet ef migrations remove`, which removes the newest migration, maybe the other one) and create it again with `dotnet ef migrations add`. The snapshot then holds both changes and your migration's id sorts after the base's newest.
+- `docs/contracts/api-v1.md`: keep the other change's version entry, give yours the next number and check it still holds next to the other change.
+- `docs/contracts/openapi.json` and `web/src/lib/api-schema.gen.ts`: build `src/Ember.Api` and run `bun --bun run api:types` instead of merging them by hand.
+- `web/src/lib/guide/guide-fingerprints.json`: stamps of different answers merge on their own. A conflict means both pull requests changed what one answer describes: re-read it against both changes and run `bun run guide:stamp <entry id>`.
 
 ### End-to-end tests
 
