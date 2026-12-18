@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { settingsGroups } from '@/components/settings/settings-groups';
 import { de, en } from '@/lib/i18n';
-import { fingerprint, fingerprintsFile, repoRoot } from './fingerprint';
+import { fingerprint, fingerprintsFile, formatStamps, repoRoot } from './fingerprint';
 import { guideFor, guides } from './registry';
 
 const english = en as Record<string, string>;
@@ -44,6 +44,13 @@ describe('the guide registry', () => {
         entry.covers.length < 1 || entry.covers.length > 3 || entry.covers.some((path) => !existsSync(repoRoot + path)),
     );
     expect(broken.map((entry) => `${entry.id}: ${entry.covers.join(', ')}`)).toEqual([]);
+  });
+
+  it('keeps a blank line between stamps, so parallel pull requests stamping different entries merge cleanly', () => {
+    const body = readFileSync(fingerprintsFile, 'utf8');
+    expect(body, 'Run `bun run guide:stamp <entry id>` instead of editing the file by hand.').toBe(
+      formatStamps(JSON.parse(body) as Record<string, string>),
+    );
   });
 
   it('still matches the files each answer describes', () => {
