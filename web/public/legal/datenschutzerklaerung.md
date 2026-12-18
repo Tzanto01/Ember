@@ -27,8 +27,8 @@ Einen Datenschutzbeauftragten gibt es derzeit nicht. Bei allen Fragen zum Datens
 **Die Namen in dieser Erklärung.**
 
 - **Der Betreiber** ist der oben genannte Verantwortliche.
-- **Wir** (auch „uns“ oder „das Ember-Team“) sind die Menschen, die Ember entwickeln und betreiben. Derzeit ist das nur der Betreiber. Für alles, was diese Erklärung über uns sagt, ist der Betreiber verantwortlich.
-- **Ember** ist der Dienst mit seiner Software: der Server, der Discord-Bot und die Apps. Wenn hier steht, dass Ember etwas tut, tut das die Software.
+- **Wir** (auch „uns“ oder „das Ember-Team“) sind die Menschen, die Ember entwickeln und betreiben. Derzeit ist das nur der Betreiber. Für alles, was diese Erklärung über uns sagt, ist der Betreiber als Verantwortlicher zuständig.
+- **Ember** ist der Dienst mit seiner Software: der Server, der Discord-Bot und die Apps. Wenn hier steht, dass Ember etwas tut, ist damit der Dienst gemeint. Verantwortlich dafür ist der Betreiber.
 - **Die App** ist die Android-App oder die Web-App, je nachdem, womit du Ember nutzt. Wo nur eine von beiden gemeint ist, steht ihr Name.
 
 ## 2. Das Wichtigste in Kürze
