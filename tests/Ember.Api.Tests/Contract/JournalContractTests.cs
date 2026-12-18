@@ -48,6 +48,7 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
         var mood = await Plaintext(user, habit);
         await Encrypted(user, habit, mood);
         await Helps_(user);
+        await DeviceLink();
         await PillSlotText();
         await ImportEncrypted();
         Verify();
@@ -209,6 +210,42 @@ public class JournalContractTests(PostgresFixture postgres) : ContractTestBase(p
 
         var withoutConsent = await Host.SignedInAsync(consent: false);
         await Rec("helps.put.consent-required", Helps, withoutConsent.Put(Helps, new { encrypted = "x", version = 0 }));
+    }
+
+    private const string JournalLinks = "/api/me/journal-link";
+    private const string JournalLink = "/api/me/journal-link/{id}";
+    private const string JournalLinkOffer = "/api/me/journal-link/{id}/offer";
+    private const string JournalLinkKey = "/api/me/journal-link/{id}/key";
+
+    private async Task DeviceLink()
+    {
+        var newDevice = await Host.SignedInAsync();
+        await Rec("journal-link.post.journal-off", JournalLinks, newDevice.Post(JournalLinks, new { }));
+        await (await newDevice.Put(JournalKey, Key())).Expect(HttpStatusCode.OK);
+        var phone = Host.NewClient();
+        phone.Email = newDevice.Email;
+        await phone.LoginAsync();
+        var publicKey = Convert.ToBase64String([4, .. Enumerable.Repeat((byte)7, 64)]);
+
+        var created = await Rec("journal-link.post.ok", JournalLinks, newDevice.Post(JournalLinks, new { }));
+        var url = $"{JournalLinks}/{(await created.ExpectJson()).GetProperty("id").GetString()}";
+        await Rec("journal-link.get.waiting", JournalLink, newDevice.Get(url));
+        await Rec("journal-link.key.no-offer", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
+        await Rec("journal-link.offer.invalid", JournalLinkOffer, phone.Post($"{url}/offer", new { publicKey = B64(64) }));
+        await Rec("journal-link.offer.own-link", JournalLinkOffer, newDevice.Post($"{url}/offer", new { publicKey }));
+        await Rec("journal-link.offer.ok", JournalLinkOffer, phone.Post($"{url}/offer", new { publicKey }));
+        await Rec("journal-link.offer.again", JournalLinkOffer, phone.Post($"{url}/offer", new { publicKey }));
+        await Rec("journal-link.key.invalid", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(11), ct = "" }));
+        await Rec("journal-link.key.not-offerer", JournalLinkKey, newDevice.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
+        await Rec("journal-link.key.ok", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
+        await Rec("journal-link.key.again", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
+        await Rec("journal-link.get.offerer", JournalLink, phone.Get(url));
+        await Rec("journal-link.get.creator", JournalLink, newDevice.Get(url));
+        await Rec("journal-link.delete.ok", JournalLink, newDevice.Delete(url));
+        await Rec("journal-link.delete.gone", JournalLink, newDevice.Delete(url));
+        await Rec("journal-link.get.gone", JournalLink, phone.Get(url));
+        await Rec("journal-link.offer.gone", JournalLinkOffer, phone.Post($"{url}/offer", new { publicKey }));
+        await Rec("journal-link.key.gone", JournalLinkKey, phone.Post($"{url}/key", new { iv = B64(12), ct = B64(48) }));
     }
 
     private const string PillsHabit = "/api/habits/{id:guid}";

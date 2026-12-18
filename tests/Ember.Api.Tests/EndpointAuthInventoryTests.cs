@@ -41,6 +41,7 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         DELETE /api/me/discord -> authenticated
         DELETE /api/me/helps -> authenticated
         DELETE /api/me/journal-key -> authenticated
+        DELETE /api/me/journal-link/{id} -> authenticated
         DELETE /api/me/push-subscriptions -> authenticated
         DELETE /api/routines/{id:guid} -> authenticated
         GET /api/account/merge -> authenticated
@@ -65,6 +66,7 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         GET /api/me/export -> authenticated
         GET /api/me/helps -> authenticated
         GET /api/me/journal-key -> authenticated
+        GET /api/me/journal-link/{id} -> authenticated
         GET /api/me/reminder-destinations -> authenticated
         GET /api/moods -> authenticated
         GET /api/push/vapid-public-key -> anonymous
@@ -117,6 +119,9 @@ public class EndpointAuthInventoryTests(PostgresFixture postgres) : ApiTestBase(
         POST /api/me/dm-reminders/resume -> authenticated
         POST /api/me/import -> authenticated
         POST /api/me/journal-key/turn-off -> authenticated
+        POST /api/me/journal-link -> authenticated
+        POST /api/me/journal-link/{id}/key -> authenticated
+        POST /api/me/journal-link/{id}/offer -> authenticated
         POST /api/me/phones -> authenticated
         POST /api/me/push-subscriptions -> authenticated
         POST /api/me/widget-key -> authenticated
