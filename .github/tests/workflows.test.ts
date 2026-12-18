@@ -303,6 +303,12 @@ describe("ci-passed", () => {
       NEEDS: JSON.stringify(Object.fromEntries(others.map((job) => [job, { result: results[job] ?? "success", outputs: {} }]))),
     });
 
+  test("runs on every pull request, whatever its base, and on pushes to staging and main only", () => {
+    expect(doc.on.pull_request).toBeNull();
+    expect(doc.on.push.branches).toEqual(["staging", "main"]);
+    expect("workflow_dispatch" in doc.on).toBe(true);
+  });
+
   test("needs every other CI job, none of which is skipped by a job condition", () => {
     expect(doc.jobs["ci-passed"].if).toBe("always()");
     expect([...doc.jobs["ci-passed"].needs].sort()).toEqual([...others].sort());
