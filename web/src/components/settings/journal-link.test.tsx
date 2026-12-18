@@ -163,9 +163,8 @@ describe('Link a new device', () => {
     cancel: ReturnType<typeof vi.fn<LinkSender['cancel']>>;
   } {
     return {
-      code: '654321',
       expiresAt: minutes(5),
-      status: vi.fn<LinkSender['status']>().mockResolvedValue('waiting'),
+      status: vi.fn<LinkSender['status']>().mockResolvedValue({ state: 'code', code: '654321' }),
       confirm: vi.fn<LinkSender['confirm']>().mockResolvedValue(undefined),
       cancel: vi.fn<LinkSender['cancel']>().mockResolvedValue(undefined),
     };
@@ -213,11 +212,22 @@ describe('Link a new device', () => {
     expect(screen.getByText(/Camera access was refused/)).toBeInTheDocument();
   });
 
-  it('keeps scanning past a foreign code, stops the camera on a link code and sends only after "Same code"', async () => {
+  async function scanned(link = sender()) {
+    camera(() => Promise.resolve(stream().stream));
+    scans(linkText);
+    const journal = await open();
+    journal.sendLink.mockResolvedValue(link);
+    await flush(250);
+    await flush(2000);
+    return { journal, link };
+  }
+
+  it('keeps scanning past a foreign code, stops the camera on a link code, waits for the code and sends only after "Same code"', async () => {
     const { track, stream: media } = stream();
     camera(() => Promise.resolve(media));
     scans('https://example.test/not-a-link', linkText);
     const link = sender();
+    link.status.mockResolvedValue({ state: 'waiting' });
     const journal = await open();
     journal.sendLink.mockImplementation((text) =>
       text === linkText ? Promise.resolve(link) : Promise.reject(new LinkCodeError()),
@@ -230,7 +240,14 @@ describe('Link a new device', () => {
     await flush(250);
     expect(journal.sendLink).toHaveBeenLastCalledWith(linkText);
     expect(track.stop).toHaveBeenCalled();
+    expect(screen.getByText('Waiting for the new device…')).toBeInTheDocument();
+    await flush(4000);
+    expect(screen.queryByRole('button', { name: 'Same code' })).toBeNull();
+
+    link.status.mockResolvedValue({ state: 'code', code: '654321' });
+    await flush(2000);
     expect(screen.getByText('654 321')).toBeInTheDocument();
+    expect(screen.getByText('6 5 4 3 2 1')).toBeInTheDocument();
     await flush(6000);
     expect(link.confirm).not.toHaveBeenCalled();
 
@@ -239,19 +256,14 @@ describe('Link a new device', () => {
     expect(link.confirm).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Sent. Confirm the code on the new device too.')).toBeInTheDocument();
 
-    link.status.mockResolvedValue('gone');
+    link.status.mockResolvedValue({ state: 'gone' });
     await flush(2000);
     expect(screen.getByText(/This link is finished/)).toBeInTheDocument();
     expect(screen.queryByText('654 321')).toBeNull();
   });
 
   it('"Different code" cancels and sends nothing', async () => {
-    camera(() => Promise.resolve(stream().stream));
-    scans(linkText);
-    const link = sender();
-    const journal = await open();
-    journal.sendLink.mockResolvedValue(link);
-    await flush(250);
+    const { link } = await scanned();
 
     click('Different code');
     await flush(4000);
@@ -261,13 +273,33 @@ describe('Link a new device', () => {
     expect(screen.getByRole('button', { name: 'Scan again' })).toBeInTheDocument();
   });
 
+  it('ends without sending when the revealed key fails the QR code commitment', async () => {
+    const link = sender();
+    link.status.mockRejectedValue(new LinkCodeError());
+    await scanned(link);
+
+    expect(screen.getByText(/the codes can't be trusted/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Same code' })).toBeNull();
+    expect(link.confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Scan again' })).toBeInTheDocument();
+  });
+
+  it('keeps waiting through a network error instead of ending the link', async () => {
+    const link = sender();
+    link.status.mockRejectedValueOnce(new TypeError('offline'));
+    await scanned(link);
+    expect(screen.getByText('Waiting for the new device…')).toBeInTheDocument();
+    await flush(2000);
+    expect(screen.getByText('654 321')).toBeInTheDocument();
+  });
+
   it('says when another device answered first, with a way to scan again', async () => {
     camera(() => Promise.resolve(stream().stream));
     scans(linkText);
     const journal = await open();
     journal.sendLink.mockRejectedValue(new LinkTakenError());
     await flush(250);
-    expect(screen.getByText(/Another device already answered this code/)).toBeInTheDocument();
+    expect(screen.getByText(/Another device already answered this code.*Don't confirm any code on the new device/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Scan again' })).toBeInTheDocument();
   });
 

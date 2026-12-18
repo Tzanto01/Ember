@@ -11,6 +11,7 @@ import {
   LinkKeyError,
   type LinkReceiver,
   type LinkSender,
+  type LinkStatus,
   LinkTakenError,
   LinkUnavailableError,
 } from '@/lib/journal/types';
@@ -353,8 +354,9 @@ function QrScanner({ onScan }: { onScan: (text: string) => Promise<boolean> }) {
 
 type Send =
   | { step: 'scan'; hint: boolean }
-  | { step: 'code'; sender: LinkSender }
-  | { step: 'sent'; sender: LinkSender }
+  | { step: 'waiting'; sender: LinkSender }
+  | { step: 'code'; sender: LinkSender; code: string }
+  | { step: 'sent'; sender: LinkSender; code: string }
   | { step: 'ended'; message: string };
 
 function sendProblem(error: unknown): string {
@@ -366,7 +368,8 @@ function sendProblem(error: unknown): string {
 
 /**
  * The unlocked device's side of a device link: asks once for the passphrase or recovery code when this device can't
- * send its key (`canLink`), scans the new device's QR code, and sends the key only after "Same code".
+ * send its key (`canLink`), scans the new device's QR code, waits for the check code (the new device reveals its key
+ * first) and sends the key only after "Same code".
  */
 export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => void; onCancel: () => void }) {
   const { t } = useTranslation();
@@ -376,7 +379,7 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
-  const sender = phase.step === 'code' || phase.step === 'sent' ? phase.sender : null;
+  const sender = phase.step === 'scan' || phase.step === 'ended' ? null : phase.sender;
 
   useEffect(() => (sender ? () => void sender.cancel() : undefined), [sender]);
   useEffect(() => status.current?.focus(), [phase.step, canLink]);
@@ -384,7 +387,7 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
   async function scanned(text: string): Promise<boolean> {
     try {
       const next = await journal.sendLink(text);
-      setPhase({ step: 'code', sender: next });
+      setPhase({ step: 'waiting', sender: next });
       return false;
     } catch (error) {
       if (error instanceof LinkCodeError) {
@@ -396,13 +399,13 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
     }
   }
 
-  async function confirm(link: LinkSender): Promise<void> {
+  async function confirm(link: LinkSender, code: string): Promise<void> {
     if (busy) return;
     setBusy(true);
     setProblem(null);
     try {
       await link.confirm();
-      setPhase({ step: 'sent', sender: link });
+      setPhase({ step: 'sent', sender: link, code });
     } catch (error) {
       if (error instanceof ApiError) setProblem(journalProblem(error));
       else setPhase({ step: 'ended', message: sendProblem(error) });
@@ -415,12 +418,25 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
     setPhase({ step: 'ended', message: t('journalSettings.linkSend.nothingSent') });
   }
 
+  const endOpen = (message: string) =>
+    setPhase((now) => (now.step === 'waiting' || now.step === 'code' ? { step: 'ended', message } : now));
+
   usePoll(sender !== null, async () => {
     if (!sender) return;
-    const gone = past(sender.expiresAt) || (await sender.status()) === 'gone';
-    if (!gone) return;
-    if (phase.step === 'sent') onDone(t('journalSettings.linkSend.done'));
-    else setPhase((now) => (now.step === 'code' ? { step: 'ended', message: t('journalSettings.linkSend.gone') } : now));
+    let result: LinkStatus;
+    try {
+      result = past(sender.expiresAt) ? { state: 'gone' } : await sender.status();
+    } catch (error) {
+      if (error instanceof LinkCodeError) endOpen(t('journalSettings.linkSend.untrusted'));
+      return;
+    }
+    if (result.state === 'code') {
+      const { code } = result;
+      setPhase((now) => (now.step === 'waiting' ? { step: 'code', sender: now.sender, code } : now));
+    } else if (result.state === 'gone') {
+      if (phase.step === 'sent') onDone(t('journalSettings.linkSend.done'));
+      else endOpen(t('journalSettings.linkSend.gone'));
+    }
   });
 
   const cancel = (
@@ -447,7 +463,9 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
   const message =
     phase.step === 'scan'
       ? t('journalSettings.linkSend.scan')
-      : phase.step === 'code'
+      : phase.step === 'waiting'
+        ? t('journalSettings.linkSend.waiting')
+        : phase.step === 'code'
         ? t('journalSettings.linkSend.compare')
         : phase.step === 'sent'
           ? t('journalSettings.linkSend.sent')
@@ -467,14 +485,14 @@ export function SendLinkPanel({ onDone, onCancel }: { onDone: (text: string) => 
           </p>
         </>
       )}
-      {(phase.step === 'code' || phase.step === 'sent') && <CheckCode code={phase.sender.code} />}
+      {(phase.step === 'code' || phase.step === 'sent') && <CheckCode code={phase.code} />}
       {phase.step === 'code' && (
         <div className="flex flex-wrap gap-3">
           <BusyButton
             type="button"
             busy={busy}
             busyLabel={t('journalSettings.linkSend.sending')}
-            onClick={() => void confirm(phase.sender)}
+            onClick={() => void confirm(phase.sender, phase.code)}
           >
             {t('journalSettings.link.same')}
           </BusyButton>
