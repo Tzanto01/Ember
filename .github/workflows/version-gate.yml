@@ -78,7 +78,7 @@ jobs:
             pass "release bump $head_ref by $author touches only VERSION and release notes"
           fi
           $touches_version && fail "only a chore/release-* pull request by a trusted author that touches nothing but VERSION and $RELEASE_NOTES may change VERSION"
-          $touches_notes && fail "put the release note in this pull request's description under ## Release note; only a chore/release-* pull request by a trusted author edits $RELEASE_NOTES"
+          $touches_notes && fail "put the release note in this pull request's description under ## Release note; only a chore/release-* pull request by a trusted author that touches nothing but VERSION and $RELEASE_NOTES may edit $RELEASE_NOTES"
 
           frozen=$(gh api --paginate "repos/$REPO/issues?labels=release&state=all&per_page=100" \
             | jq -r --arg title "Release $version" '.[] | select(.pull_request == null and .title == $title) | select(any(.labels[]; .name == "frozen")) | .number')

@@ -177,7 +177,13 @@ describe("version-gate", () => {
   });
 
   test("passes when the head is main of this repository (a hotfix merged back)", () => {
-    const r = gate(state({ pr: pr({ head: { ref: "main", repo: { full_name: REPO } } }), issue: issue(null) }));
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "main", repo: { full_name: REPO } } }),
+        files: ["src/Ember.Api/Program.cs", "web/public/release-notes.json"],
+        issue: issue(null),
+      }),
+    );
     expect(r.code).toBe(0);
     expect(r.out).toContain("head is main");
   });
@@ -238,10 +244,28 @@ describe("version-gate", () => {
       state({
         pr: pr({ head: { ref: "chore/release-notes-0.12.0-beta.1", repo: { full_name: REPO } } }),
         files: ["web/public/release-notes.json"],
+        issue: issue(null),
         issues: [releaseIssue("0.12.0-beta.1", ["frozen"])],
       }),
     );
     expect(r.code).toBe(0);
+  });
+
+  test("a chore/release-notes-* pull request that also touches code is not exempt", () => {
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "chore/release-notes-0.12.0-beta.1", repo: { full_name: REPO } } }),
+        files: ["web/public/release-notes.json", "web/src/app.tsx"],
+      }),
+    );
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("may edit web/public/release-notes.json");
+  });
+
+  test("renaming the release notes away counts as editing them", () => {
+    const r = gate(state({ files: [{ filename: "web/public/notes.json", previous_filename: "web/public/release-notes.json" }] }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("under ## Release note");
   });
 
   test("passes without checks when the live base is no longer staging", () => {
