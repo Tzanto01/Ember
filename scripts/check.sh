@@ -26,6 +26,14 @@ fi
 
 usage() { sed -n '2,12s/^# \{0,1\}//p' "$self"; }
 
+is_one_of() {
+  local item=$1 candidate
+  shift
+  for candidate in "$@"; do [ "$candidate" != "$item" ] || return 0; done
+  return 1
+}
+
+args=("$@")
 selected=()
 e2e_args=()
 while [ $# -gt 0 ]; do
@@ -37,14 +45,28 @@ while [ $# -gt 0 ]; do
     --list) printf '%s\n' "${STAGES[@]}"; exit 0 ;;
     -*) echo "check.sh: unknown option $arg" >&2; usage >&2; exit 2 ;;
     *)
-      [[ " ${STAGES[*]} " == *" $arg "* ]] || { echo "check.sh: unknown stage $arg (stages: ${STAGES[*]})" >&2; exit 2; }
+      is_one_of "$arg" "${STAGES[@]}" || { echo "check.sh: unknown stage $arg (stages: ${STAGES[*]})" >&2; exit 2; }
       selected+=("$arg") ;;
   esac
 done
 [ ${#selected[@]} -gt 0 ] || selected=("${STAGES[@]}")
-if [ ${#e2e_args[@]} -gt 0 ] && [[ " ${selected[*]} " != *" e2e "* ]]; then
+if [ ${#e2e_args[@]} -gt 0 ] && ! is_one_of e2e "${selected[@]}"; then
   echo "check.sh: arguments after -- go to Playwright and need the e2e stage" >&2
   exit 2
+fi
+
+# One local test run of this script at a time, across checkouts: the homeserver runs production next to
+# us. flock -o holds the lock in the flock process alone, so build servers that outlive the run don't keep it.
+TEST_STAGES=(build-and-test web android e2e)
+needs_lock=false
+for s in "${selected[@]}"; do
+  if is_one_of "$s" "${TEST_STAGES[@]}"; then needs_lock=true; fi
+done
+if ! in_ci && $needs_lock && [ -z "${EMBER_CHECK_LOCK:-}" ]; then
+  EMBER_CHECK_LOCK=/tmp/ember-check-$(id -u).lock
+  export EMBER_CHECK_LOCK
+  flock -n "$EMBER_CHECK_LOCK" true || echo "Another scripts/check.sh run is testing; waiting for it to finish."
+  exec flock -o "$EMBER_CHECK_LOCK" bash "$self" "${args[@]}"
 fi
 
 if in_ci; then
@@ -61,46 +83,22 @@ fi
 fail() { echo "::error::$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 
-# One local test run at a time across checkouts: the homeserver runs production next to us. The lock is a
-# directory holding the owner's pid, not flock: build servers that outlive the run would inherit a lock fd.
-lock_dir=${XDG_RUNTIME_DIR:-/tmp}/ember-check.lock
-locked=false
-take_lock() {
-  in_ci || $locked && return 0
-  local holder said=false
-  until mkdir "$lock_dir" 2>/dev/null; do
-    holder=$(cat "$lock_dir/pid" 2>/dev/null || true)
-    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
-      rm -rf "$lock_dir"
-      continue
-    fi
-    $said || echo "Another scripts/check.sh run (pid ${holder:-starting}) is testing; waiting for it to finish."
-    said=true
-    sleep 15
-  done
-  echo $$ >"$lock_dir/pid"
-  locked=true
-
-  # Test runs started outside this script; our own ancestors may name these commands in their arguments.
-  local ancestors=" " pid=$$ others
-  while [ "$pid" -gt 1 ]; do
+# Test runs started outside this script (dotnet test, vitest, playwright test). Our own ancestors are left
+# out: a shell that started this script may name those commands in its arguments.
+wait_for_other_tests() {
+  ! in_ci || return 0
+  local ancestors=" " pid=$$ others said=false
+  while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
     ancestors+="$pid "
-    pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ') || break
   done
-  said=false
-  while others=$(pgrep -af 'dotnet test|vitest|playwright test' | while read -r p rest; do
-    [[ "$ancestors" == *" $p "* ]] || echo "$p $rest"
+  while others=$(pgrep -u "$(id -u)" -af 'dotnet test|[ /]vitest(\.mjs)?( |$)|playwright test' | while read -r p rest; do
+    [[ "$ancestors" == *" $p "* ]] || echo "$p ${rest:0:140}"
   done) && [ -n "$others" ]; do
     $said || printf 'Waiting for other test runs on this machine to finish:\n%s\n' "$others"
     said=true
     sleep 15
   done
-}
-
-release_lock() {
-  $locked || return 0
-  [ "$(cat "$lock_dir/pid" 2>/dev/null)" != "$$" ] || rm -rf "$lock_dir"
-  locked=false
 }
 
 require_docker() {
@@ -111,7 +109,7 @@ bun_checked=false
 check_bun() {
   $bun_checked && return 0
   local want have
-  want=$(sed -n "s/^ *bun-version: '\(.*\)'/\1/p" .github/workflows/ci.yml | head -1)
+  want=$(sed -n "s/^ *bun-version: '\(.*\)'/\1/p;T;q" .github/workflows/ci.yml)
   have=$(bun --version)
   [ "$have" = "$want" ] || echo "Warning: Bun $have here, CI uses $want."
   bun_checked=true
@@ -127,7 +125,7 @@ web_install() {
 }
 
 stage_build-and-test() {
-  take_lock
+  wait_for_other_tests
   require_docker build-and-test
   step "dotnet restore"
   dotnet restore
@@ -183,7 +181,7 @@ stage_repo-tools() {
 }
 
 stage_web() {
-  take_lock
+  wait_for_other_tests
   web_install
   cd web
   step "API types are current"
@@ -204,7 +202,7 @@ stage_web-build() {
 }
 
 stage_android() {
-  take_lock
+  wait_for_other_tests
   web_install
   if [ -z "${ANDROID_HOME:-}${ANDROID_SDK_ROOT:-}" ] && [ ! -f mobile/android/local.properties ]; then
     [ -d "$HOME/Android/Sdk" ] || fail "No Android SDK: set ANDROID_HOME or sdk.dir in mobile/android/local.properties"
@@ -224,17 +222,19 @@ host_pid=
 stop_host() {
   [ -n "$host_pid" ] || return 0
   kill -TERM -- "-$host_pid" 2>/dev/null || true
+  # The whole group: the host outlives dotnet run while it removes its PostgreSQL container.
   for _ in $(seq 1 30); do
-    kill -0 "$host_pid" 2>/dev/null || break
+    kill -0 -- "-$host_pid" 2>/dev/null || break
     sleep 1
   done
   kill -KILL -- "-$host_pid" 2>/dev/null || true
+  wait "$host_pid" 2>/dev/null || true
   host_pid=
 }
 
 # CI downloads the web build from the web-build job; a local run builds it unless web-build just ran.
 stage_e2e() {
-  take_lock
+  wait_for_other_tests
   require_docker e2e
   local port=${E2E_PORT:-5081} webroot=web/dist/ember-web/browser
   web_install
@@ -271,7 +271,6 @@ current=
 finish() {
   local code=$?
   stop_host
-  release_lock
   [ -z "$current" ] || results+=("$current: FAILED")
   local s ran=" ${results[*]} "
   for s in "${selected[@]}"; do
