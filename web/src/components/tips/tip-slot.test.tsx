@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Habit, type Me, tipIds } from '@/lib/models';
+import { type Habit, type Me, type TipId, tipIds } from '@/lib/models';
 import { auth } from '@/lib/services';
 import { type FetchMock, habit, me, mockFetch, uid } from '@/test/test-support';
 import { readTipMemory } from '@/lib/tips';
@@ -11,6 +11,7 @@ import { TipSlot } from './tip-slot';
 
 const notes = [{ version: '0.10.0-beta.1', date: '2026-11-14', notes: { en: ['Something new.'] } }];
 const three: Habit[] = [1, 2, 3].map((n) => ({ ...habit, id: uid(n), name: `Habit ${n}` }));
+const earlierSeen: TipId[] = ['streaks', 'private-journal'];
 
 function renderSlot(f: FetchMock, user: Me, slot: ComponentType) {
   auth.setMe(user);
@@ -68,11 +69,25 @@ describe('TipSlot', () => {
     );
   });
 
+  it('offers Private mode to a new account on its first day, before any note is saved', async () => {
+    await renderSlot(f, { ...me, id: 'first-day', tipsSeen: [] }, () => (
+      <TipSlot place="journal" habits={[]} />
+    ));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Keep what you write private? Recommended.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Set up Private mode' })).toHaveAttribute(
+      'href',
+      '/settings/journal#journal',
+    );
+    expect(f.all.some((c) => c.url.includes('/api/day-notes'))).toBe(false);
+  });
+
   it('dismisses a link tip with the × and sends the mark', async () => {
-    await renderSlot(f, { ...me, id: 'dismiss', tipsSeen: ['streaks'] }, () => (
+    await renderSlot(f, { ...me, id: 'dismiss', tipsSeen: earlierSeen }, () => (
       <TipSlot place="below" habits={three} routines={[]} />
     ));
-    (await f.next('GET', '/api/day-notes')).respond(200, []);
 
     expect(await screen.findByRole('link', { name: 'Make a routine' })).toHaveAttribute(
       'href',
@@ -86,10 +101,9 @@ describe('TipSlot', () => {
   });
 
   it('keeps a failed mark on the device, stays hidden and sends it again when back online', async () => {
-    await renderSlot(f, { ...me, id: 'offline', tipsSeen: ['streaks'] }, () => (
+    await renderSlot(f, { ...me, id: 'offline', tipsSeen: earlierSeen }, () => (
       <TipSlot place="below" habits={three} routines={[]} />
     ));
-    (await f.next('GET', '/api/day-notes')).respond(200, []);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Dismiss tip' }));
     (await f.next('PUT', '/api/me/tips/routines')).fail();
@@ -106,12 +120,11 @@ describe('TipSlot', () => {
       'ember.tips.restart',
       JSON.stringify({ first: '2026-10-01', pending: ['routines'] }),
     );
-    await renderSlot(f, { ...me, id: 'restart', tipsSeen: ['streaks'] }, () => (
+    await renderSlot(f, { ...me, id: 'restart', tipsSeen: earlierSeen }, () => (
       <TipSlot place="below" habits={three} routines={[]} />
     ));
 
     (await f.next('PUT', '/api/me/tips/routines')).respond(204);
-    (await f.next('GET', '/api/day-notes')).respond(200, []);
     await waitFor(() => expect(readTipMemory('restart').pending).toEqual([]));
     expect(screen.queryByRole('link', { name: 'Make a routine' })).toBeNull();
   });

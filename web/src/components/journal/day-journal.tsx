@@ -16,7 +16,7 @@ import { formatDate } from '@/lib/local-date';
 import { hasMoments } from '@/lib/moment/moments';
 import type { DayNote, LocalDateString, MoodKey } from '@/lib/models';
 import { asApiError, problemToMessage } from '@/lib/problem';
-import { anyNoteKey, journalKey } from '@/lib/query-keys';
+import { journalKey } from '@/lib/query-keys';
 import { auth, offlineQueue } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -204,7 +204,6 @@ export function DayJournal({ date, className }: { date: LocalDateString; classNa
       const { queued } = await journal.save(date, entry);
       const saved: DayNote | null = entry.text === null && entry.mood === null ? null : { date, ...entry };
       queryClient.setQueryData<typeof query.data>(queryKey, (old) => (old ? { ...old, note: saved } : old));
-      if (saved) queryClient.setQueryData(anyNoteKey, true);
       if (onMood) {
         setDraft((current) => (current && current.text !== base ? { ...current, mood: entry.mood } : null));
         setStatus(queued ? 'queued' : entry.mood ? 'mood' : 'moodCleared');

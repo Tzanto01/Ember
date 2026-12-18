@@ -13,19 +13,18 @@ const base: TipFacts = {
   native: false,
   account: true,
   showStreaks: true,
-  plainJournal: true,
+  plainJournal: false,
   discordLinked: true,
   habits: 1,
   activeHabits: 1,
   routines: 1,
   checkInDays: 0,
-  hasNote: false,
   pictureOffer: false,
 };
 
 const everything: Partial<TipFacts> = {
   showStreaks: false,
-  hasNote: true,
+  plainJournal: true,
   activeHabits: 3,
   habits: 3,
   routines: 0,
@@ -59,10 +58,11 @@ describe('pickTip', () => {
     expect(pickTip({ ...due, seen: [], waitDay: '2026-11-14' })).toBe('streaks');
   });
 
-  it('allows only the streaks question on the account first day', () => {
+  it('allows only the streaks question and the Private mode card on the account first day', () => {
     const first = { ...base, ...everything, firstDay: '2026-11-14' };
     expect(pickTip(first)).toBe('streaks');
-    expect(pickTip({ ...first, seen: ['streaks'] })).toBeNull();
+    expect(pickTip({ ...first, seen: ['streaks'] })).toBe('private-journal');
+    expect(pickTip({ ...first, seen: ['streaks', 'private-journal'] })).toBeNull();
   });
 
   it('shows nothing while the What new card shows, not even streaks', () => {
@@ -94,12 +94,13 @@ describe('pickTip', () => {
     expect(pickTip({ ...base, showStreaks: false, habits: 0 })).toBeNull();
   });
 
-  it('offers the private journal only with an account, a plain journal and a saved note', () => {
-    const due = { ...base, hasNote: true };
+  it('offers Private mode with an account and a plain journal from the first day, before any note', () => {
+    const due = { ...base, plainJournal: true, firstDay: '2026-11-14' };
     expect(pickTip(due)).toBe('private-journal');
     expect(pickTip({ ...due, account: false })).toBeNull();
     expect(pickTip({ ...due, plainJournal: false })).toBeNull();
-    expect(pickTip({ ...due, hasNote: false })).toBeNull();
+    expect(pickTip({ ...due, calm: true })).toBeNull();
+    expect(pickTip({ ...due, waitDay: '2026-11-14' })).toBeNull();
   });
 
   it('offers routines from 3 active habits without a routine', () => {
@@ -125,9 +126,6 @@ describe('pickTip', () => {
   });
 
   it('waits while a higher tip is still unknown instead of showing a lower one first', () => {
-    const due = { ...base, hasNote: null, habits: 3, activeHabits: 3, routines: 0 };
-    expect(pickTip(due)).toBeNull();
-    expect(pickTip({ ...due, hasNote: false })).toBe('routines');
     expect(
       pickTip({ ...base, routines: null, habits: 3, activeHabits: 3, checkInDays: 3 }),
     ).toBeNull();
@@ -161,7 +159,9 @@ describe('pictureOfferFor', () => {
   const read: Habit = { ...habit, id: uid(2), name: 'Read' };
 
   it("offers the first matching habit in Today's order, with the picture its name suggests", () => {
-    expect(pictureOfferFor([{ ...habit, id: uid(3), name: 'Stretch' }, read, walk], undefined)).toEqual({
+    expect(
+      pictureOfferFor([{ ...habit, id: uid(3), name: 'Stretch' }, read, walk], undefined),
+    ).toEqual({
       habit: read,
       picture: 'shelf',
     });

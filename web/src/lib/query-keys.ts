@@ -29,6 +29,3 @@ export const routineHabitsKey = [...routinesKey, 'habits'] as const;
 
 /** Query key prefix of every journal read, so writes elsewhere can refresh them. */
 export const journalKey = ['journal'] as const;
-
-/** Whether the account has any saved day note (the private-journal tip); a journal save sets it. */
-export const anyNoteKey = [...journalKey, 'any'] as const;
