@@ -255,8 +255,8 @@ describe('DayJournal', { timeout: 15_000 }, () => {
     const journal = recoveryJournal();
     const user = await unlockWithRecoveryCode(journal);
 
-    await user.type(await screen.findByLabelText('New passphrase'), 'warm kettle morning');
-    await user.type(screen.getByLabelText('Type it again'), 'warm kettle morning');
+    await user.type(await screen.findByLabelText('New passphrase'), 'synthetic harbour lantern quiver orbit meadow');
+    await user.type(screen.getByLabelText('Type it again'), 'synthetic harbour lantern quiver orbit meadow');
     await user.type(screen.getByLabelText('Your login password'), 'synthetic-login-1');
     await user.click(screen.getByRole('button', { name: 'Save passphrase' }));
 
