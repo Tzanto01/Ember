@@ -227,6 +227,23 @@ describe("version-gate", () => {
     expect(r.out).toContain("may change VERSION");
   });
 
+  test("an ordinary pull request that edits the release notes fails and points at its description", () => {
+    const r = gate(state({ files: ["web/src/app.tsx", "web/public/release-notes.json"] }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("put the release note in this pull request's description under ## Release note");
+  });
+
+  test("passes a chore/release-notes-* pull request by a trusted author that touches only the release notes", () => {
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "chore/release-notes-0.12.0-beta.1", repo: { full_name: REPO } } }),
+        files: ["web/public/release-notes.json"],
+        issues: [releaseIssue("0.12.0-beta.1", ["frozen"])],
+      }),
+    );
+    expect(r.code).toBe(0);
+  });
+
   test("passes without checks when the live base is no longer staging", () => {
     const r = gate(state({ pr: pr({ base: { ref: "main" } }), issue: issue(null) }));
     expect(r.code).toBe(0);
