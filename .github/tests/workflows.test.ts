@@ -2,7 +2,7 @@
 // against a fake gh CLI, and the migration-order check against a scratch git repository.
 // Run: bun test .github/tests
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -420,7 +420,11 @@ describe("migration-order", () => {
     return { dir, mainBefore };
   }
 
+  // The step calls scripts/check.sh, which works on the repository it sits in: put a copy in the scratch one.
   const check = (dir: string, event: Record<string, string>) => {
+    mkdirSync(join(dir, "scripts"), { recursive: true });
+    copyFileSync(join(root, "scripts/check.sh"), join(dir, "scripts/check.sh"));
+    chmodSync(join(dir, "scripts/check.sh"), 0o755);
     const p = Bun.spawnSync(["bash", "-e", "-c", step.run], { cwd: dir, env: { ...gitEnv, ...event } });
     return { code: p.exitCode, out: p.stdout.toString() + p.stderr.toString() };
   };
@@ -472,5 +476,25 @@ describe("migration-order", () => {
     const { dir, mainBefore } = release("20261120000000");
     expect(check(dir, { BEFORE: mainBefore, REF_NAME: "main" }).code).toBe(0);
     expect(check(dir, { REF_NAME: "main" }).code).toBe(0);
+  });
+});
+
+describe("check script", () => {
+  const doc = Bun.YAML.parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")) as any;
+  const jobs = Object.keys(doc.jobs).filter((job) => job !== "ci-passed");
+
+  test("every CI job runs only scripts/check.sh with its own name, so a local run runs the same commands", () => {
+    for (const job of jobs) {
+      expect({ job, runs: doc.jobs[job].steps.filter((s: any) => s.run).map((s: any) => s.run) }).toEqual({
+        job,
+        runs: [`scripts/check.sh ${job}`],
+      });
+    }
+  });
+
+  test("has a stage for every CI job and none besides", () => {
+    const p = Bun.spawnSync(["bash", join(root, "scripts/check.sh"), "--list"], { env: { PATH: process.env.PATH!, CI: "true" } });
+    expect(p.exitCode).toBe(0);
+    expect(p.stdout.toString().trim().split("\n")).toEqual(jobs);
   });
 });
