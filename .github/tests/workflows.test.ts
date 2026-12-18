@@ -85,6 +85,7 @@ describe("version-gate", () => {
     expect(doc.permissions).toEqual({});
     expect(doc.jobs["version-gate"].permissions).toEqual({ contents: "read", issues: "read", "pull-requests": "read" });
     expect(doc.jobs["version-gate"].if).toContain("staging");
+    expect(step.env.EVENT_ACTION).toBe("${{ github.event.action }}");
     expect(doc.jobs["version-gate"].steps.some((s: any) => String(s.uses ?? "").includes("checkout"))).toBe(false);
     expect(step.run).not.toContain("${{");
   });

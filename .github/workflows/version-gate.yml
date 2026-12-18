@@ -80,7 +80,12 @@ jobs:
           frozen=$(gh api --paginate "repos/$REPO/issues?labels=release&state=all&per_page=100" \
             | jq -r --arg title "Release $version" '.[] | select(.pull_request == null and .title == $title) | select(any(.labels[]; .name == "frozen")) | .number')
 
-          read_issue() { issue=$(gh api "repos/$REPO/issues/$PR_NUMBER"); milestone=$(jq -r '.milestone.title // ""' <<<"$issue"); }
+          read_issue() {
+            local read
+            read=$(gh api "repos/$REPO/issues/$PR_NUMBER") || return 1
+            issue=$read
+            milestone=$(jq -r '.milestone.title // ""' <<<"$issue")
+          }
           labelled_bug() { jq -e 'any(.labels[]; .name == "bug")' <<<"$issue" >/dev/null; }
           settled() { [ -n "$milestone" ] && { [ -z "$frozen" ] || labelled_bug; }; }
 
@@ -89,7 +94,7 @@ jobs:
             for _ in $(seq "$SETTLE_TRIES"); do
               settled && break
               sleep "$SETTLE_SECONDS"
-              read_issue
+              read_issue || true
             done
           fi
 
