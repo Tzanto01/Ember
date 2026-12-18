@@ -27,10 +27,25 @@ test('declining the streaks question hides it for good and on a second device', 
     const device = await second.newPage();
     await logIn(device, email);
     await expect(device.getByRole('heading', { name: 'Drink water', exact: true })).toBeVisible();
-    await expect(device.locator('[data-tip]')).toHaveCount(0);
+    await expect(device.locator('section[data-tip="streaks"]')).toHaveCount(0);
   } finally {
     await second.close();
   }
+});
+
+test('a new account is offered Private mode on its first day, once', async ({ page }) => {
+  await createWebUser(page);
+
+  const card = page.locator('section[data-tip="private-journal"]');
+  await expect(card.getByRole('heading', { name: 'Keep what you write private? Recommended.' })).toBeVisible();
+  await card.getByRole('button', { name: 'Dismiss tip' }).click();
+  await expect(card).toHaveCount(0);
+
+  await expect.poll(async () => (await me(page)).tipsSeen).toContain('private-journal');
+  await nextDay(page);
+  await page.reload();
+  await expect(page.locator('#main h1')).toBeVisible();
+  await expect(card).toHaveCount(0);
 });
 
 test('showing streaks from the question turns streaks on', async ({ page }) => {
@@ -51,6 +66,7 @@ test('a dismissed tip stays gone and no other tip follows the same day', async (
   await createWebUser(page);
   for (const name of ['Water', 'Stretch', 'Read']) await createHabit(page, name);
   await markTipSeen(page, 'streaks');
+  await markTipSeen(page, 'private-journal');
   await nextDay(page);
   await page.reload();
 
@@ -69,6 +85,7 @@ test('calm mode shows no tip but the streaks question', async ({ page }) => {
   await createWebUser(page);
   for (const name of ['Water', 'Stretch', 'Read']) await createHabit(page, name);
   await markTipSeen(page, 'streaks');
+  await markTipSeen(page, 'private-journal');
   await nextDay(page);
   await page.reload();
   await expect(routinesTip(page)).toBeVisible();

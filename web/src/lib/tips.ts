@@ -64,8 +64,6 @@ export interface TipFacts {
   routines: number | null;
   /** Local days with any check-in. */
   checkInDays: number | null;
-  /** Whether the account has a saved day note. */
-  hasNote: boolean | null;
   /** A habit on Today the picture tip may ask about ({@link pictureOfferFor}). */
   pictureOffer: boolean;
 }
@@ -73,21 +71,30 @@ export interface TipFacts {
 const atLeast = (count: number | null, min: number) => (count === null ? null : count >= min);
 
 /**
- * The one tip to show now, by the contract's priority order with the picture offer last, or null. Returns null while a
- * higher-priority tip's condition is still unknown, so a lower one never flashes first.
+ * The one tip to show now, by the contract's priority order with the picture offer last, or null. Only the streaks
+ * question and the Private mode card may show on the account's first day. Returns null while a higher-priority tip's
+ * condition is still unknown, so a lower one never flashes first.
  */
 export function pickTip(f: TipFacts): ShownTip | null {
   if (f.whatsNew) return null;
-  const quiet = f.calm || f.today <= f.firstDay || (f.waitDay !== null && f.today <= f.waitDay);
+  const waiting = f.calm || (f.waitDay !== null && f.today <= f.waitDay);
+  const quiet = waiting || f.today <= f.firstDay;
+  const held: Record<TipId, boolean> = {
+    streaks: false,
+    'private-journal': waiting,
+    routines: quiet,
+    android: quiet,
+    discord: quiet,
+  };
   const conditions: Record<TipId, () => boolean | null> = {
     streaks: () => f.habits > 0 && !f.showStreaks,
-    'private-journal': () => f.account && f.plainJournal && f.hasNote,
+    'private-journal': () => f.account && f.plainJournal,
     routines: () => f.activeHabits >= 3 && (f.routines === null ? null : f.routines === 0),
     android: () => !f.native && atLeast(f.checkInDays, 3),
     discord: () => f.account && !f.discordLinked && atLeast(f.checkInDays, 7),
   };
   for (const id of tipIds) {
-    if (f.seen.includes(id) || (id !== 'streaks' && quiet)) continue;
+    if (f.seen.includes(id) || held[id]) continue;
     const holds = conditions[id]();
     if (holds === null) return null;
     if (holds) return id;
