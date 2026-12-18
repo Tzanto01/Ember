@@ -19,6 +19,11 @@ One thread does one issue. Work is tracked in GitHub issues on this repository; 
 - **Freeze.** The label `frozen` on the release issue `Release <version>` means feature freeze: only pull requests labelled `bug` pass `version-gate`.
 - **Release.** Only Nico starts a release, with the `release` skill; it follows [docs/release/checklist.md](docs/release/checklist.md) and opens the pull request from `staging` into `main`, which Nico merges. Hotfixes use the `release-hotfix` skill: a `hotfix/{slug}` branch from `main`, a pull request into `main`, then `main` merged back into `staging` through a pull request. A pull request into `main` from anyone else, or from any other branch, is closed automatically.
 
+## Checks
+
+- `scripts/check.sh` from the repository root runs exactly what CI runs: every stage with no arguments, or named stages (`build-and-test`, `migration-order`, `repo-tools`, `web`, `web-build`, `android`, `e2e`; Playwright arguments after `--`). The `verify` skill picks the stages for a change.
+- Run it before every push that asks CI for a verdict and quote its summary. It keeps the CPU rules below by itself and fails when Docker is missing; a stage it did not run is not verified.
+
 ## CPU on the homeserver
 
 The homeserver has 4 cores and runs production Ember next to our work.
