@@ -25,6 +25,92 @@ export class WrongSecretError extends Error {
   }
 }
 
+/** Thrown for a scanned text that isn't a device link QR code, or a link answer with an invalid public key. */
+export class LinkCodeError extends Error {
+  constructor() {
+    super('Not a device link code.');
+    this.name = 'LinkCodeError';
+  }
+}
+
+/** Thrown when a device link expired or was cancelled on either device (404). Nothing was unlocked or sent. */
+export class LinkGoneError extends Error {
+  constructor() {
+    super('The device link expired or was cancelled.');
+    this.name = 'LinkGoneError';
+  }
+}
+
+/** Thrown when another device already answered this device link, or already sent its key (409). */
+export class LinkTakenError extends Error {
+  constructor() {
+    super('Another device already answered this link.');
+    this.name = 'LinkTakenError';
+  }
+}
+
+/** Thrown when the key from the other device doesn't open for this journal key. Nothing was kept; the link is ended. */
+export class LinkKeyError extends Error {
+  constructor() {
+    super('The key from the other device did not open.');
+    this.name = 'LinkKeyError';
+  }
+}
+
+/**
+ * Thrown when this device can't send its key: it is locked, or it holds only a key the browser remembered, which it
+ * can't read back. Unlocking with the passphrase or recovery code makes it possible.
+ */
+export class LinkUnavailableError extends Error {
+  constructor() {
+    super('Unlock with the passphrase or recovery code to link a device.');
+    this.name = 'LinkUnavailableError';
+  }
+}
+
+/** What the new device sees while waiting: no answer yet, a check code to compare, or the link gone (404). */
+export type LinkStatus = { state: 'waiting' } | { state: 'code'; code: string } | { state: 'gone' };
+
+/** The new device's side of a device link (it shows the QR code and receives the key). */
+export interface LinkReceiver {
+  /** The text to show as a QR code. */
+  readonly qrText: string;
+  /** When the server drops the link (ISO instant). */
+  readonly expiresAt: string;
+  /**
+   * Reads the link once. `code` once a device answered (the same code stays for this link); `gone` after a 404 or
+   * once the link ended here. `LinkCodeError` when the answer holds an invalid key or changes (the link is ended).
+   * Network and server errors reject and may be retried.
+   */
+  status(): Promise<LinkStatus>;
+  /**
+   * Call only after the user confirmed that both devices show the same code. Reads the link afresh: `waiting` until
+   * the other device sent its key, then opens, keeps (with `remember` as `unlock` does) and ends the link:
+   * `unlocked`. Rejects with `LinkGoneError` on a 404, `LinkKeyError` when the key doesn't open (link ended, nothing
+   * kept), `JournalLockedError` when the session changed meanwhile; network and server errors reject and may be retried.
+   */
+  accept(remember: boolean): Promise<'unlocked' | 'waiting'>;
+  /** Ends the link (codes differ, or the user left). Never throws. */
+  cancel(): Promise<void>;
+}
+
+/** The unlocked device's side of a device link (it scanned the QR code and sends the key). */
+export interface LinkSender {
+  /** The check code to compare with the new device's. */
+  readonly code: string;
+  /** When the server drops the link (ISO instant). */
+  readonly expiresAt: string;
+  /** `gone` once the link expired, was cancelled or ended after the new device took the key (404); else `waiting`. */
+  status(): Promise<'waiting' | 'gone'>;
+  /**
+   * Call only after the user confirmed that both devices show the same code: sends the journal key sealed for the new
+   * device. `LinkGoneError` on a 404, `LinkTakenError` on a 409, `LinkUnavailableError` when this device locked meanwhile.
+   */
+  confirm(): Promise<void>;
+  /** Ends the link without sending anything (codes differ, or the user left). Never throws. */
+  cancel(): Promise<void>;
+}
+
 /**
  * The day journal for the signed-in user, plain or end-to-end encrypted (contract "Journal for the day" and
  * "Private journal"). Screens use only this; it hides whether entries are encrypted.
@@ -41,6 +127,12 @@ export interface JournalApi {
   readonly turningOff: Store<boolean>;
   /** True when this device keeps the unlocked key (remember on this device); false for memory only or locked. */
   readonly remembered: Store<boolean>;
+  /**
+   * True while this device can send its key to a new device: unlocked in this session from the passphrase, recovery
+   * code, Private mode switch-on or a device link, or (native) from the key it remembers. False for a key the browser
+   * remembered; `unlock` again makes it true.
+   */
+  readonly canLink: Store<boolean>;
 
   /** Readable entries in the range, oldest first. `hidden` counts encrypted entries this device can't read (locked). */
   notes(from?: LocalDateString, to?: LocalDateString): Promise<{ notes: DayNote[]; hidden: number }>;
@@ -103,6 +195,17 @@ export interface JournalApi {
   discard(password?: string): Promise<void>;
   /** The readable journal as a file, built on the client. */
   exportDecrypted(): Promise<ExportFile>;
+  /**
+   * Starts a device link (`POST /api/me/journal-link`) so this device receives the key: a fresh key pair and the QR text
+   * to show. Nothing is kept before `accept`. `JournalLockedError` while Private mode is off or turning off.
+   */
+  receiveLink(): Promise<LinkReceiver>;
+  /**
+   * Answers a scanned device link (`POST .../offer`) and resolves the check code; nothing is sent before `confirm`.
+   * `LinkUnavailableError` unless `canLink`, `LinkCodeError` for a text that isn't a link code, `LinkGoneError` on a
+   * 404, `LinkTakenError` on a 409.
+   */
+  sendLink(qrText: string): Promise<LinkSender>;
   /** Forgets the key on this device (sign-out, session end, account delete). Never throws. */
   forget(): Promise<void>;
 }

@@ -7,6 +7,8 @@ const storeName = 'keys';
 const heldName = 'held';
 const secureKey = 'ember.journalKey';
 
+type Bytes = Uint8Array<ArrayBuffer>;
+
 /** A journal key and the id of the server key it belongs to (`recovery.salt`), to notice a replaced key. */
 export interface KeyEntry {
   key: CryptoKey;
@@ -34,9 +36,9 @@ export class Keyring {
 
   /**
    * The key for `userId`: from memory, else from this device's storage, else null; `remembered` when this device
-   * keeps it. Never throws.
+   * keeps it. Read from secure storage (native), it comes with its `raw` bytes, which the caller wipes. Never throws.
    */
-  async get(userId: string): Promise<(KeyEntry & { remembered: boolean }) | null> {
+  async get(userId: string): Promise<(KeyEntry & { remembered: boolean; raw?: Bytes }) | null> {
     if (this.memory?.userId === userId) {
       const { key, keyId, remembered } = this.memory;
       return { key, keyId, remembered };
@@ -44,7 +46,7 @@ export class Keyring {
     try {
       const entry = this.secure ? await this.readSecure(userId) : await this.readDb(userId);
       if (!entry) return null;
-      this.memory = { userId, ...entry, remembered: true };
+      this.memory = { userId, key: entry.key, keyId: entry.keyId, remembered: true };
       return { ...entry, remembered: true };
     } catch {
       return null;
@@ -128,7 +130,7 @@ export class Keyring {
     await done(db.transaction(heldName, 'readwrite').objectStore(heldName).delete(id));
   }
 
-  private async readSecure(userId: string): Promise<KeyEntry | null> {
+  private async readSecure(userId: string): Promise<(KeyEntry & { raw: Bytes }) | null> {
     const stored = await this.secure!.get(secureKey);
     if (!stored) return null;
     const value = JSON.parse(stored) as { userId?: unknown; keyId?: unknown; key?: unknown };
@@ -136,9 +138,11 @@ export class Keyring {
       return null;
     const raw = fromBase64(value.key);
     try {
-      return raw.length === 32 ? { key: await importJournalKey(raw), keyId: value.keyId } : null;
-    } finally {
+      if (raw.length !== 32) throw new RangeError('A journal key has 32 bytes.');
+      return { key: await importJournalKey(raw), keyId: value.keyId, raw };
+    } catch (error) {
       raw.fill(0);
+      throw error;
     }
   }
 

@@ -33,7 +33,14 @@ import {
 import { type JournalOptions, JournalService } from './journal';
 import { Keyring } from './keyring';
 import { suggestPassphrase, WeakPassphraseError } from './passphrase';
-import { JournalLockedError, WrongSecretError } from './types';
+import {
+  JournalLockedError,
+  LinkGoneError,
+  LinkKeyError,
+  LinkTakenError,
+  LinkUnavailableError,
+  WrongSecretError,
+} from './types';
 
 interface HabitBody {
   pillSlots?: { name: string; note: string; time?: string | null }[];
@@ -72,6 +79,10 @@ class FakeServer {
   /** How many helps writes answer 409 before one may succeed. */
   helpsConflicts = 0;
   dayEdits = 0;
+  links = new Map<string, { expiresAt: string; offer: { publicKey: string } | null; key: { iv: string; ct: string } | null }>();
+  /** How many device link reads fail the way a lost network does. */
+  failLinkReads = 0;
+  private nextLink = 0;
   private nextMood = 100;
   private timer: ReturnType<typeof setInterval>;
 
@@ -307,6 +318,40 @@ class FakeServer {
       this.key = null;
       this.turningOff = false;
       return call.respond(204);
+    }
+    if (path.startsWith('/api/me/journal-link')) return this.link(call, path);
+    call.respond(404);
+  }
+
+  /** The device link relay (contract "Device link v1.49"), without sessions: every device sees `key`. */
+  private link(call: FakeCall, path: string): void {
+    if (call.method === 'POST' && path === '/api/me/journal-link') {
+      if (!this.key) return call.respond(404);
+      const id = toBase64(new Uint8Array(16).fill(++this.nextLink)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      this.links.set(id, { expiresAt: '2026-11-01T12:05:00Z', offer: null, key: null });
+      return call.respond(201, { id, expiresAt: '2026-11-01T12:05:00Z' });
+    }
+    const [, id, action] = /^\/api\/me\/journal-link\/([^/]+)(?:\/(offer|key))?$/.exec(path) ?? [];
+    const link = id ? this.links.get(decodeURIComponent(id)) : undefined;
+    if (call.method === 'GET' && this.failLinkReads > 0) {
+      this.failLinkReads--;
+      return call.fail();
+    }
+    if (!link) return call.respond(404);
+    if (call.method === 'GET' && !action) return call.respond(200, link);
+    if (call.method === 'DELETE' && !action) {
+      this.links.delete(decodeURIComponent(id!));
+      return call.respond(204);
+    }
+    if (call.method === 'POST' && action === 'offer') {
+      if (link.offer) return call.respond(409, { type: 'conflict' });
+      link.offer = { publicKey: (call.body as { publicKey: string }).publicKey };
+      return call.respond(200, link);
+    }
+    if (call.method === 'POST' && action === 'key') {
+      if (!link.offer || link.key) return call.respond(409, { type: 'conflict' });
+      link.key = call.body as { iv: string; ct: string };
+      return call.respond(200, link);
     }
     call.respond(404);
   }
@@ -1214,6 +1259,152 @@ describe('JournalService', () => {
       await journal.unlock({ passphrase: 'old pass' }, false);
 
       expect(journal.state.get()).toBe('unlocked');
+    });
+  });
+
+  describe('linking a device', () => {
+    /** An unlocked device that wrote one entry, and a second device of the same user, still locked. */
+    async function pair() {
+      const sender = await device();
+      await sender.journal.enable(passphrase, false, loginPassword);
+      await sender.journal.save('2026-11-01', { text: 'Written on the phone.', mood: null });
+      const receiver = await device();
+      return { sender: sender.journal, receiver: receiver.journal };
+    }
+
+    const onlyLink = () => [...server.links.values()][0]!;
+
+    it('unlocks the new device only after it confirms the code, with the key that opens what the other device wrote', async () => {
+      const { sender, receiver } = await pair();
+
+      const incoming = await receiver.receiveLink();
+      expect(await incoming.status()).toEqual({ state: 'waiting' });
+      const outgoing = await sender.sendLink(incoming.qrText);
+      expect(outgoing.expiresAt).toBe('2026-11-01T12:05:00Z');
+      expect(onlyLink().key).toBeNull();
+      expect(await incoming.status()).toEqual({ state: 'code', code: outgoing.code });
+      expect(await incoming.accept(true)).toBe('waiting');
+
+      await outgoing.confirm();
+      expect(receiver.state.get()).toBe('locked');
+      expect(await new Keyring(null).get(baseMe.id)).toBeNull();
+
+      expect(await incoming.accept(true)).toBe('unlocked');
+      expect(receiver.state.get()).toBe('unlocked');
+      expect(receiver.canLink.get()).toBe(true);
+      expect(await receiver.notes('2026-11-01', '2026-11-01')).toEqual({
+        notes: [{ date: '2026-11-01', text: 'Written on the phone.', mood: null }],
+        hidden: 0,
+      });
+      expect(await new Keyring(null).get(baseMe.id)).not.toBeNull();
+      expect(server.links.size).toBe(0);
+      expect(await outgoing.status()).toBe('gone');
+    });
+
+    it('stays locked when the link expires or the other device cancels', async () => {
+      const { sender, receiver } = await pair();
+      const incoming = await receiver.receiveLink();
+      const outgoing = await sender.sendLink(incoming.qrText);
+      await incoming.status();
+      await outgoing.confirm();
+      server.links.clear();
+
+      await expect(incoming.accept(false)).rejects.toBeInstanceOf(LinkGoneError);
+      expect(await incoming.status()).toEqual({ state: 'gone' });
+      expect(receiver.state.get()).toBe('locked');
+
+      const again = await receiver.receiveLink();
+      const answer = await sender.sendLink(again.qrText);
+      await answer.cancel();
+      expect(await again.status()).toEqual({ state: 'gone' });
+      await expect(again.accept(false)).rejects.toBeInstanceOf(LinkGoneError);
+      await expect(answer.confirm()).rejects.toBeInstanceOf(LinkGoneError);
+      expect(receiver.state.get()).toBe('locked');
+    });
+
+    it('reports a lost connection as an error to retry, not as a gone link, and unlocks on the next try', async () => {
+      const { sender, receiver } = await pair();
+      const incoming = await receiver.receiveLink();
+      const outgoing = await sender.sendLink(incoming.qrText);
+      await incoming.status();
+      await outgoing.confirm();
+
+      server.failLinkReads = 2;
+      await expect(incoming.status()).rejects.toMatchObject({ status: 0 });
+      await expect(incoming.accept(false)).rejects.toMatchObject({ status: 0 });
+      expect(receiver.state.get()).toBe('locked');
+      expect(server.links.size).toBe(1);
+
+      expect(await incoming.accept(false)).toBe('unlocked');
+    });
+
+    it('keeps nothing and ends the link when the sent key was changed on the way', async () => {
+      const { sender, receiver } = await pair();
+      const incoming = await receiver.receiveLink();
+      const outgoing = await sender.sendLink(incoming.qrText);
+      await incoming.status();
+      await outgoing.confirm();
+      const ct = fromBase64(onlyLink().key!.ct);
+      ct[0]! ^= 1;
+      onlyLink().key!.ct = toBase64(ct);
+
+      await expect(incoming.accept(true)).rejects.toBeInstanceOf(LinkKeyError);
+      expect(receiver.state.get()).toBe('locked');
+      expect(server.links.size).toBe(0);
+      expect(await new Keyring(null).get(baseMe.id)).toBeNull();
+    });
+
+    it('refuses a key the sending device holds for a journal key the server replaced since', async () => {
+      const { sender, receiver } = await pair();
+      server.key = { ...server.key!, recovery: { ...server.key!.recovery, salt: toBase64(new Uint8Array(16).fill(9)) } };
+      const incoming = await receiver.receiveLink();
+      const outgoing = await sender.sendLink(incoming.qrText);
+      await incoming.status();
+      await outgoing.confirm();
+
+      await expect(incoming.accept(false)).rejects.toBeInstanceOf(LinkKeyError);
+      expect(receiver.state.get()).toBe('locked');
+    });
+
+    it('lets only the first device answer a link', async () => {
+      const { sender, receiver } = await pair();
+      const incoming = await receiver.receiveLink();
+      const first = await sender.sendLink(incoming.qrText);
+
+      await expect(sender.sendLink(incoming.qrText)).rejects.toBeInstanceOf(LinkTakenError);
+      expect(await incoming.status()).toEqual({ state: 'code', code: first.code });
+    });
+
+    it('can link from a key unlocked in this session or remembered natively, not from one the browser remembered', async () => {
+      const first = await device();
+      await first.journal.enable(passphrase, true, loginPassword);
+      expect(first.journal.canLink.get()).toBe(true);
+
+      const restored = (await device()).journal;
+      expect(restored.state.get()).toBe('unlocked');
+      expect(restored.canLink.get()).toBe(false);
+      await expect(restored.sendLink('ember-link:1:x:y')).rejects.toBeInstanceOf(LinkUnavailableError);
+      await restored.unlock({ passphrase }, true);
+      expect(restored.canLink.get()).toBe(true);
+
+      const { store } = memorySecureStore();
+      await (await device(store)).journal.unlock({ passphrase }, true);
+      const native = (await device(store)).journal;
+      expect(native.state.get()).toBe('unlocked');
+      expect(native.canLink.get()).toBe(true);
+    });
+
+    it('wipes the raw key bytes when the device forgets the key', async () => {
+      const { journal } = await device();
+      await journal.enable(passphrase, false, loginPassword);
+      const held = (journal as unknown as { raw: { bytes: Uint8Array } }).raw.bytes;
+      expect(held.some((byte) => byte !== 0)).toBe(true);
+
+      await journal.forget();
+
+      expect(held.every((byte) => byte === 0)).toBe(true);
+      expect(journal.canLink.get()).toBe(false);
+      await expect(journal.sendLink('ember-link:1:x:y')).rejects.toBeInstanceOf(LinkUnavailableError);
     });
   });
 
