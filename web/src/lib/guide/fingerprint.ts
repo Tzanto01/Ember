@@ -21,3 +21,9 @@ export function fingerprint(covers: readonly string[]): string {
   }
   return hash.digest('hex');
 }
+
+/** The fingerprints file body: a blank line between entries, so git merges stamps of different entries without a conflict. */
+export function formatStamps(stamps: Record<string, string>): string {
+  const lines = Object.entries(stamps).map(([id, stamp]) => `  ${JSON.stringify(id)}: ${JSON.stringify(stamp)}`);
+  return `{\n${lines.join(',\n\n')}\n}\n`;
+}
