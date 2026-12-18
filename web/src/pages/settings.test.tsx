@@ -357,7 +357,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     journal: ['journal', 'moods', 'helps', 'moments'],
     appearance: ['appearance', 'calm', 'this-device'],
     people: ['fireside'],
-    support: ['feedback', 'diagnostics', 'whats-new', 'about'],
+    support: ['feedback', 'diagnostics', 'android-app', 'whats-new', 'about'],
     help: ['help'],
   };
   const localCards = {
@@ -368,7 +368,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     habits: habitRows,
     journal: ['moods', 'helps'],
     appearance: ['appearance', 'calm', 'this-device'],
-    support: ['feedback', 'diagnostics', 'whats-new', 'about'],
+    support: ['feedback', 'diagnostics', 'android-app', 'whats-new', 'about'],
     help: ['help'],
   };
 
@@ -466,13 +466,30 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     const user = userEvent.setup();
     await openSettings('/settings/support');
 
-    expect([...document.querySelectorAll('section')].map((section) => section.id)).toEqual(['feedback', 'diagnostics']);
+    expect([...document.querySelectorAll('section')].map((section) => section.id)).toEqual([
+      'feedback',
+      'diagnostics',
+      'android-app',
+    ]);
     await user.click(screen.getByRole('button', { name: 'Look at the report' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Send a tech report' });
     const report = await within(dialog).findByRole('region', { name: 'The report' });
     expect(JSON.parse(report.textContent ?? '')).toMatchObject({ platform: 'web', launches: [], exits: [] });
     expect(dialog).toHaveTextContent("This page also sends a random number with it, only so Ember can limit uploads.");
+  });
+
+  it('offers the published Android APK on the web, with its version and the way to the install steps', async () => {
+    const { fetch } = await openSettings('/settings/support');
+
+    const card = within(screen.getByRole('region', { name: 'Android app' }));
+    const apk = card.getByRole('link', { name: 'Download for Android' });
+    expect(apk).toHaveAttribute('href', '/download/ember-beta.apk');
+    expect(apk).toHaveAttribute('download');
+    expect(card.getByRole('link', { name: 'How to install it' })).toHaveAttribute('href', '/download');
+
+    (await fetch.next('GET', '/download/latest.json')).respond(200, { versionName: '9.9.9-beta.1', size: 4_900_876 });
+    expect(await card.findByText('Version 9.9.9-beta.1, about 4.9 MB, for Android 7 or newer.')).toBeInTheDocument();
   });
 
   it('waits for the grace PATCH before sending the theme one, across groups', async () => {

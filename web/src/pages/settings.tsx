@@ -13,6 +13,7 @@ import { LegalPagesLine } from '@/components/legal-links';
 import { DeviceDataSettings } from '@/components/local/device-data-settings';
 import { PageHeader } from '@/components/page-header';
 import { AccountCard } from '@/components/settings/account-card';
+import { AndroidAppCard } from '@/components/settings/android-app-card';
 import { AppearanceCard } from '@/components/settings/appearance-card';
 import { AppUpdatesSettings } from '@/components/settings/app-updates-settings';
 import { ConsentCard } from '@/components/settings/consent-card';
@@ -345,6 +346,7 @@ export default function SettingsPage() {
     { id: 'feedback', title: t('settings.card.feedback') },
     ...(techReportAvailable() ? [{ id: 'diagnostics', title: t('settings.card.diagnostics') }] : []),
     ...(updaterAvailable() ? [{ id: 'app-updates', title: t('settings.card.appUpdates') }] : []),
+    ...(env.native ? [] : [{ id: 'android-app', title: t('settings.card.androidApp') }]),
     { id: 'whats-new', title: t('title.whatsNew') },
     { id: 'about', title: t('title.about') },
     { id: 'help', title: t('settings.card.help') },
@@ -519,6 +521,8 @@ export default function SettingsPage() {
             <AppUpdatesSettings />
           </SettingsCard>
         );
+      case 'android-app':
+        return <AndroidAppCard title={title('android-app')} />;
       case 'help':
         return (
           <SettingsCard id="help" title={title('help')}>
