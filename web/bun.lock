@@ -22,6 +22,8 @@
         "@tanstack/react-query": "^5.108.4",
         "@zxcvbn-ts/core": "^4.3.0",
         "@zxcvbn-ts/language-common": "^4.2.0",
+        "@zxcvbn-ts/language-de": "^4.1.2",
+        "@zxcvbn-ts/language-en": "^4.1.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "i18next": "^27.2.10",
@@ -724,6 +726,10 @@
     "@zxcvbn-ts/dictionary-compression": ["@zxcvbn-ts/dictionary-compression@3.0.1", "", {}, "sha512-p3KyPzxGc3vWSap5hHA6SllbUCmh7s+NtpGyC3qEWrxYJT9t9TUAzjPm48Okipo+UUyPQfDlIvTcs9JRShBFiQ=="],
 
     "@zxcvbn-ts/language-common": ["@zxcvbn-ts/language-common@4.2.0", "", { "dependencies": { "@zxcvbn-ts/dictionary-compression": "^3.0.1" } }, "sha512-LPcIu73i+ZV2fYPRDAd/JfaBblFUMVXSjupxkr0NU04wViVkYuzZ6ncw6pDgUdm7MMM5llMMzkbzhKrwXgv1tg=="],
+
+    "@zxcvbn-ts/language-de": ["@zxcvbn-ts/language-de@4.1.2", "", { "dependencies": { "@zxcvbn-ts/dictionary-compression": "^3.0.1" } }, "sha512-nSCUtdGk9Il3wxfE80dTHFJc6GXgiC/69j4MNB9KCuDeSSxkmC4USk44Z9Ndh19hLIL2Di8sb6jg6LMlLbw0Iw=="],
+
+    "@zxcvbn-ts/language-en": ["@zxcvbn-ts/language-en@4.1.2", "", { "dependencies": { "@zxcvbn-ts/dictionary-compression": "^3.0.1" } }, "sha512-VICTXVOYrfSCtmrLLv41x4nx34H+BEJO2FPYMUXK3DGYxVtBfqUKx9Xq9WfxBpDAvvlQ4DocUA9bqNN18zKMXA=="],
 
     "acorn": ["acorn@8.19.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw=="],
 

@@ -25,6 +25,16 @@ describe('passphrase check', () => {
     expect(await checkPassphrase(passphrase)).toEqual({ ok: false, reason: 'weak' });
   });
 
+  it.each([
+    'coffee table window garden',
+    'apple-orange-banana-cherry',
+    'kaffee tisch fenster garten',
+    'sonne.mond.sterne.himmel',
+    'ich liebe meine katze',
+  ])('refuses the phrase of four everyday words %s', async (passphrase) => {
+    expect(await checkPassphrase(passphrase)).toEqual({ ok: false, reason: 'weak' });
+  });
+
   it('counts the account name and address as known words', async () => {
     const userInputs = ['Greta Lindqvist', 'greta.lindqvist@example.test'];
 
