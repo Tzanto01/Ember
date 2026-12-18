@@ -1,7 +1,8 @@
 // Runs the shell of the version-gate, main-pr-guard and ci-passed jobs, exactly as committed,
-// against a fake gh CLI. Run: bun test .github/tests
+// against a fake gh CLI, and the migration-order check against a scratch git repository.
+// Run: bun test .github/tests
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -323,5 +324,69 @@ describe("ci-passed", () => {
     const r = verdict({ e2e: result });
     expect(r.code).not.toBe(0);
     expect(r.out).toContain(`::error title=ci-passed::e2e: ${result}`);
+  });
+});
+
+describe("migration-order", () => {
+  const { step } = loadStep("ci.yml", "migration-order");
+  const MIGRATIONS = "src/Ember.Core/Data/Migrations";
+  const gitEnv = {
+    PATH: process.env.PATH!,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "test",
+    GIT_AUTHOR_EMAIL: "test@example.invalid",
+    GIT_COMMITTER_NAME: "test",
+    GIT_COMMITTER_EMAIL: "test@example.invalid",
+  };
+
+  const git = (dir: string, ...args: string[]) => {
+    const p = Bun.spawnSync(["git", ...args], { cwd: dir, env: gitEnv });
+    if (p.exitCode !== 0) throw new Error(p.stderr.toString());
+    return p.stdout.toString().trim();
+  };
+  const commitMigration = (dir: string, id: string) => {
+    mkdirSync(join(dir, MIGRATIONS), { recursive: true });
+    writeFileSync(join(dir, MIGRATIONS, `${id}_Change${id}.cs`), "");
+    writeFileSync(join(dir, MIGRATIONS, `${id}_Change${id}.Designer.cs`), "");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", id);
+    return git(dir, "rev-parse", "HEAD");
+  };
+
+  // origin/main has one migration and origin/staging one newer; HEAD adds `added` on top of staging.
+  function repo(added: string) {
+    const dir = mkdtempSync(join(tmpdir(), "migrations-"));
+    git(dir, "init", "-q", "-b", "work");
+    git(dir, "update-ref", "refs/remotes/origin/main", commitMigration(dir, "20261101000000"));
+    const staging = commitMigration(dir, "20261201000000");
+    git(dir, "update-ref", "refs/remotes/origin/staging", staging);
+    commitMigration(dir, added);
+    return { dir, staging };
+  }
+  const check = (dir: string, event: Record<string, string>) => {
+    const p = Bun.spawnSync(["bash", "-e", "-c", step.run], { cwd: dir, env: { ...gitEnv, ...event } });
+    return { code: p.exitCode, out: p.stdout.toString() + p.stderr.toString() };
+  };
+
+  test("takes the base from the pull request and the commit from the push event", () => {
+    expect(step.env).toEqual({ BASE_REF: "${{ github.base_ref }}", BEFORE: "${{ github.event.before }}" });
+  });
+
+  test("a pull request fails on a migration that sorts before its base's newest, even when it sorts after main's", () => {
+    const r = check(repo("20261115000000").dir, { BASE_REF: "staging" });
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("::error::Migration 20261115000000 sorts before 20261201000000 on staging");
+  });
+
+  test("a pull request passes a migration that sorts after its base's newest", () => {
+    expect(check(repo("20261218000000").dir, { BASE_REF: "staging" }).code).toBe(0);
+  });
+
+  test("a push is checked against the commit it replaced", () => {
+    const { dir, staging } = repo("20261115000000");
+    const r = check(dir, { BASE_REF: "", BEFORE: staging });
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("sorts before 20261201000000 on the branch before this push");
   });
 });

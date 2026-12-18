@@ -50,7 +50,8 @@ jobs:
         run: dotnet test --no-build -c Release --verbosity normal
 
   migration-order:
-    # EF Core skips a migration whose id sorts before one already applied, so new ids must sort after every id on main.
+    # EF Core skips a migration whose id sorts before one already applied, so new ids must sort after every id
+    # on the branch they land on: a pull request's base, the commit a push replaced, or staging for a manual run.
     runs-on: ubuntu-latest
 
     steps:
@@ -58,18 +59,28 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: New migrations sort after main's
+      - name: New migrations sort after the base branch's
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           dir=src/Ember.Core/Data/Migrations
           ids() { sed -n 's|.*/\([0-9]\{14\}\)_[^/]*\.cs$|\1|p' | sort -u; }
-          last=$(git ls-tree --name-only origin/main "$dir/" | ids | tail -1)
-          [ -n "$last" ] || { echo "::error::No migrations found on origin/main"; exit 1; }
-          added=$(git diff --name-only --no-renames --diff-filter=A origin/main...HEAD -- "$dir" | ids)
+          if [ -n "${BASE_REF:-}" ]; then
+            base=origin/$BASE_REF; where=$BASE_REF
+          elif [ -n "${BEFORE:-}" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base=$BEFORE; where="the branch before this push"
+          else
+            base=origin/staging; where=staging
+          fi
+          last=$(git ls-tree --name-only "$base" "$dir/" | ids | tail -1)
+          [ -n "$last" ] || { echo "::error::No migrations found on $where"; exit 1; }
+          added=$(git diff --name-only --no-renames --diff-filter=A "$base...HEAD" -- "$dir" | ids)
           fail=0
           for id in $added; do
             if [[ ! "$id" > "$last" ]]; then
-              echo "::error::Migration $id sorts before $last on main; create it with dotnet ef migrations add"
+              echo "::error::Migration $id sorts before $last on $where; create it with dotnet ef migrations add"
               fail=1
             fi
           done
