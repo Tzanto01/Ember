@@ -75,7 +75,7 @@ export type LinkStatus = { state: 'waiting' } | { state: 'code'; code: string } 
 export interface LinkReceiver {
   /** The text to show as a QR code. */
   readonly qrText: string;
-  /** When the server drops the link (ISO instant). */
+  /** When the server drops the link (ISO instant), for display; only the server's 404 ends a link. */
   readonly expiresAt: string;
   /**
    * Reads the link once. Once a device answered, reveals this device's public key (`POST .../reveal`) and resolves
@@ -97,7 +97,7 @@ export interface LinkReceiver {
 
 /** The unlocked device's side of a device link (it scanned the QR code and sends the key). */
 export interface LinkSender {
-  /** When the server drops the link (ISO instant). */
+  /** When the server drops the link (ISO instant), for display; only the server's 404 ends a link. */
   readonly expiresAt: string;
   /**
    * Reads the link once. `waiting` until the new device revealed its key, then `code` (the same code stays for this

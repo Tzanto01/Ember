@@ -92,6 +92,10 @@ class FakeServer {
   >();
   /** How many device link reads fail the way a lost network does. */
   failLinkReads = 0;
+  /** How many reveals answer 503. */
+  failReveals = 0;
+  /** How many sent keys are stored but their answer is lost on the way back. */
+  loseKeyAnswers = 0;
   private nextLink = 0;
   private nextMood = 100;
   private timer: ReturnType<typeof setInterval>;
@@ -359,6 +363,7 @@ class FakeServer {
       return call.respond(200, link);
     }
     if (call.method === 'POST' && action === 'reveal') {
+      if (this.failReveals-- > 0) return call.respond(503);
       if (!link.offer || link.reveal) return call.respond(409, { type: 'conflict' });
       link.reveal = { publicKey: (call.body as { publicKey: string }).publicKey };
       return call.respond(200, link);
@@ -366,6 +371,7 @@ class FakeServer {
     if (call.method === 'POST' && action === 'key') {
       if (!link.reveal || link.key) return call.respond(409, { type: 'conflict' });
       link.key = call.body as { iv: string; ct: string };
+      if (this.loseKeyAnswers-- > 0) return call.fail();
       return call.respond(200, link);
     }
     call.respond(404);
@@ -1351,6 +1357,32 @@ describe('JournalService', () => {
 
       await expect(incoming.status()).rejects.toBeInstanceOf(LinkCodeError);
       expect(server.links.size).toBe(0);
+    });
+
+    it('ends the link when the answer changes after a reveal that failed, and shows no code', async () => {
+      const { sender, receiver } = await pair();
+      const incoming = await receiver.receiveLink();
+      await sender.sendLink(incoming.qrText);
+      server.failReveals = 1;
+
+      await expect(incoming.status()).rejects.toMatchObject({ status: 503 });
+      expect(server.links.size).toBe(1);
+      onlyLink().offer = { publicKey: toBase64((await newLinkKeyPair()).publicKey) };
+
+      await expect(incoming.status()).rejects.toBeInstanceOf(LinkCodeError);
+      expect(server.links.size).toBe(0);
+      expect(await incoming.status()).toEqual({ state: 'gone' });
+    });
+
+    it('treats a resent key as sent when the first send landed but its answer was lost', async () => {
+      const { sender, receiver } = await pair();
+      const { incoming, outgoing } = await connected(sender, receiver);
+      server.loseKeyAnswers = 1;
+
+      await expect(outgoing.confirm()).rejects.toMatchObject({ status: 0 });
+      await outgoing.confirm();
+
+      expect(await incoming.accept(false)).toBe('unlocked');
     });
 
     it('shows the code when two reads raced to reveal the same key', async () => {

@@ -64,14 +64,17 @@ function linkError(error: unknown): unknown {
 }
 
 /**
- * The new device's side of a device link. Invariants: the first valid answer fixes the check code for good, and a
- * changed answer or a revealed key that isn't this device's ends the link; once ended (here, or a 404) it stays ended;
- * nothing is kept before `accept` reads the sealed key afresh and it opens.
+ * The new device's side of a device link. Invariants: the first valid answer is pinned before this device reveals its
+ * key and fixes the check code for good; a changed answer (even after a failed reveal) or a revealed key that isn't
+ * this device's ends the link; once ended (here, or a 404) it stays ended; nothing is kept before `accept` reads the
+ * sealed key afresh and it opens.
  */
 export class LinkReceiverSession implements LinkReceiver {
   private readonly idBytes: Bytes;
   private readonly ownKey: string;
-  private answer: (LinkSecrets & { offer: string }) | null = null;
+  /** The first valid answer, pinned before this device reveals its key. */
+  private pinned: { offer: string; senderKey: Bytes } | null = null;
+  private answer: LinkSecrets | null = null;
   private ended = false;
   private accepting: Promise<'unlocked' | 'waiting'> | null = null;
 
@@ -152,21 +155,22 @@ export class LinkReceiverSession implements LinkReceiver {
   /** The secrets for the device that answered, once this device revealed its key; see the class invariants. */
   private async answered(link: JournalLink): Promise<LinkSecrets | null> {
     const offer = link.offer?.publicKey ?? null;
-    if (this.answer) {
-      if (offer === this.answer.offer && link.reveal?.publicKey === this.ownKey) return this.answer;
+    const changed = this.pinned !== null && offer !== this.pinned.offer;
+    if (changed || (this.answer && link.reveal?.publicKey !== this.ownKey)) {
       await this.cancel();
       throw new LinkCodeError();
     }
+    if (this.answer) return this.answer;
     if (offer === null) return null;
     try {
-      const senderKey = await linkPublicKey(offer);
+      this.pinned ??= { offer, senderKey: await linkPublicKey(offer) };
       if (!(await this.reveal(link))) return null;
-      const secrets = await deriveLinkSecrets(this.pair.privateKey, senderKey, {
+      const senderKey = this.pinned.senderKey;
+      this.answer = await deriveLinkSecrets(this.pair.privateKey, senderKey, {
         idBytes: this.idBytes,
         newDeviceKey: this.pair.publicKey,
         senderKey,
       });
-      this.answer = { ...secrets, offer };
       return this.answer;
     } catch (error) {
       if (error instanceof LinkCodeError) await this.cancel();
@@ -201,7 +205,8 @@ export class LinkReceiverSession implements LinkReceiver {
 /**
  * The sending device's side of a device link. Invariants: the first revealed key that matches the QR code's
  * commitment fixes the check code for good, and a mismatched or changed reveal ends the link without sending; the key
- * goes out once, only on `confirm` after a code; once ended (here, or a 404) it stays ended.
+ * goes out once, only on `confirm` after a code (a 409 on a link that already holds a key means an earlier send
+ * landed); once ended (here, or a 404) it stays ended.
  */
 export class LinkSenderSession implements LinkSender {
   private answer: (LinkSecrets & { reveal: string }) | null = null;
@@ -249,9 +254,20 @@ export class LinkSenderSession implements LinkSender {
       await this.port.api.sendJournalLinkKey(this.qr.id, sealed);
     } catch (error) {
       if (isGone(error)) this.ended = true;
-      throw linkError(error);
+      if (asApiError(error).status !== 409 || !(await this.keyPosted())) throw linkError(error);
     }
     this.sent = true;
+  }
+
+  /** Whether the link already holds a sealed key: an earlier send landed though its answer was lost. */
+  private async keyPosted(): Promise<boolean> {
+    try {
+      return !!(await this.port.api.getJournalLink(this.qr.id)).key;
+    } catch (error) {
+      if (!isGone(error)) throw error;
+      this.ended = true;
+      throw new LinkGoneError();
+    }
   }
 
   async cancel(): Promise<void> {
