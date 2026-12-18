@@ -411,8 +411,19 @@ describe("migration-order", () => {
     expect(r.out).toContain("Migration 20261201000000 does not sort after 20261210000000 on the branch before this push");
   });
 
+  test("a push of several commits is checked from the commit it replaced, not only the last one", () => {
+    const { dir, mainBefore } = release("20261210000000");
+    writeFileSync(join(dir, "README.md"), "after the release\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "docs");
+    const r = check(dir, { BEFORE: mainBefore, REF_NAME: "main" });
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("Migration 20261201000000 does not sort after 20261210000000");
+  });
+
   test("a push whose previous commit is unknown is checked against the first parent", () => {
     const r = check(release("20261210000000").dir, { BEFORE: "0".repeat(40), REF_NAME: "main" });
+    expect(r.code).not.toBe(0);
     expect(r.out).toContain("Migration 20261201000000 does not sort after 20261210000000 on the branch before this push");
   });
 
