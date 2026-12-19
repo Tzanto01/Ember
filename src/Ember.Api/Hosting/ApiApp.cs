@@ -81,6 +81,7 @@ public static class ApiApp
         });
         services.AddMemoryCache();
         services.AddScoped<AuthSessions>();
+        services.AddSingleton<JournalLinks>();
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(5));
         services.ConfigureApplicationCookie(options =>
         {
@@ -202,6 +203,7 @@ public static class ApiApp
         signedIn.MapReminderDestinations();
         signedIn.MapLowDays();
         signedIn.MapJournal();
+        signedIn.MapJournalLink();
         signedIn.MapHelps();
         signedIn.MapStats();
         signedIn.MapFireside();
