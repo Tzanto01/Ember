@@ -136,6 +136,18 @@ public class JournalLinkApiTests(PostgresFixture postgres) : ApiTestBase(postgre
     }
 
     [DockerFact]
+    public async Task Deleting_the_journal_key_ends_a_live_link()
+    {
+        var user = await WithJournalKeyAsync();
+        var id = await CreateAsync(user);
+
+        await (await user.Send(HttpMethod.Delete, "/api/me/journal-key",
+            new { password = ApiClient.Passphrase, discardEncrypted = true })).Expect(HttpStatusCode.NoContent);
+
+        await (await user.Get($"/api/me/journal-link/{id}")).ExpectProblem(HttpStatusCode.NotFound, "not_found");
+    }
+
+    [DockerFact]
     public async Task Another_users_link_is_not_found_on_every_endpoint_and_stays_untouched()
     {
         var owner = await WithJournalKeyAsync();
