@@ -11,6 +11,13 @@ Base: `staging` (work branches `{type}/{issue}-{slug}`), never `main`. Milestone
 
 Closes #
 
+## Release note
+
+<!-- What a user notices, one line in English and one in German, in the voice of web/public/release-notes.json; or "none". The release collects these; never edit release-notes.json here. -->
+
+EN:
+DE:
+
 ## How to test
 
 <!-- Steps a reviewer or tester follows, and what they should see (expected behaviour). -->
