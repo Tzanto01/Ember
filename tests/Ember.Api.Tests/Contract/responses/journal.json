@@ -1927,6 +1927,420 @@
       "type": "validation"
     }
   },
+  "journal-link.delete.gone": {
+    "method": "DELETE",
+    "route": "/api/me/journal-link/{p1}",
+    "status": 404,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 404,
+      "title": "Not Found",
+      "type": "not_found"
+    }
+  },
+  "journal-link.delete.ok": {
+    "method": "DELETE",
+    "route": "/api/me/journal-link/{p1}",
+    "status": 204,
+    "contentType": null,
+    "headers": {}
+  },
+  "journal-link.get.creator": {
+    "method": "GET",
+    "route": "/api/me/journal-link/{p1}",
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "expiresAt": "datetime",
+      "key": {
+        "ct": "string",
+        "iv": "string"
+      },
+      "offer": {
+        "publicKey": "string"
+      },
+      "reveal": {
+        "publicKey": "string"
+      }
+    }
+  },
+  "journal-link.get.gone": {
+    "method": "GET",
+    "route": "/api/me/journal-link/{p1}",
+    "status": 404,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 404,
+      "title": "Not Found",
+      "type": "not_found"
+    }
+  },
+  "journal-link.get.offerer": {
+    "method": "GET",
+    "route": "/api/me/journal-link/{p1}",
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "expiresAt": "datetime",
+      "key": {
+        "ct": "string",
+        "iv": "string"
+      },
+      "offer": {
+        "publicKey": "string"
+      },
+      "reveal": {
+        "publicKey": "string"
+      }
+    }
+  },
+  "journal-link.get.waiting": {
+    "method": "GET",
+    "route": "/api/me/journal-link/{p1}",
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "expiresAt": "datetime",
+      "key": "null",
+      "offer": "null",
+      "reveal": "null"
+    }
+  },
+  "journal-link.key.again": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/key",
+    "request": {
+      "ct": "string",
+      "iv": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "The key was already sent.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.key.gone": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/key",
+    "request": {
+      "ct": "string",
+      "iv": "string"
+    },
+    "status": 404,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 404,
+      "title": "Not Found",
+      "type": "not_found"
+    }
+  },
+  "journal-link.key.invalid": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/key",
+    "request": {
+      "ct": "string",
+      "iv": "string"
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "ct": [
+          "Must be base64 of 48 bytes."
+        ],
+        "iv": [
+          "Must be base64 of 12 bytes."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "journal-link.key.no-offer": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/key",
+    "request": {
+      "ct": "string",
+      "iv": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "Scan the code on the new device first.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.key.not-offerer": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/key",
+    "request": {
+      "ct": "string",
+      "iv": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "Only the device that scanned the code can send the key.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.key.not-revealed": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/key",
+    "request": {
+      "ct": "string",
+      "iv": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "The new device hasn't answered yet.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.key.ok": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/key",
+    "request": {
+      "ct": "string",
+      "iv": "string"
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "expiresAt": "datetime",
+      "key": {
+        "ct": "string",
+        "iv": "string"
+      },
+      "offer": {
+        "publicKey": "string"
+      },
+      "reveal": {
+        "publicKey": "string"
+      }
+    }
+  },
+  "journal-link.offer.again": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/offer",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "Another device already answered this code. Show a new code and try again.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.offer.gone": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/offer",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 404,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 404,
+      "title": "Not Found",
+      "type": "not_found"
+    }
+  },
+  "journal-link.offer.invalid": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/offer",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "publicKey": [
+          "Must be base64 of an uncompressed P-256 point (65 bytes starting with 0x04)."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "journal-link.offer.ok": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/offer",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "expiresAt": "datetime",
+      "key": "null",
+      "offer": {
+        "publicKey": "string"
+      },
+      "reveal": "null"
+    }
+  },
+  "journal-link.offer.own-link": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/offer",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "Scan this code with your other device.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.post.journal-off": {
+    "method": "POST",
+    "route": "/api/me/journal-link",
+    "request": {},
+    "status": 404,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "status": 404,
+      "title": "Not Found",
+      "type": "not_found"
+    }
+  },
+  "journal-link.post.ok": {
+    "method": "POST",
+    "route": "/api/me/journal-link",
+    "request": {},
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "expiresAt": "datetime",
+      "id": "string"
+    }
+  },
+  "journal-link.reveal.again": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "This device already answered.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.reveal.invalid": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 400,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "errors": {
+        "publicKey": [
+          "Must be base64 of an uncompressed P-256 point (65 bytes starting with 0x04)."
+        ]
+      },
+      "status": 400,
+      "title": "One or more validation errors occurred.",
+      "type": "validation"
+    }
+  },
+  "journal-link.reveal.no-offer": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "Scan the code with your other device first.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.reveal.not-creator": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 409,
+    "contentType": "application/problem+json",
+    "headers": {},
+    "body": {
+      "detail": "Only the device that shows the code can answer.",
+      "status": 409,
+      "title": "Conflict",
+      "type": "conflict"
+    }
+  },
+  "journal-link.reveal.ok": {
+    "method": "POST",
+    "route": "/api/me/journal-link/{p1}/reveal",
+    "request": {
+      "publicKey": "string"
+    },
+    "status": 200,
+    "contentType": "application/json",
+    "headers": {},
+    "body": {
+      "expiresAt": "datetime",
+      "key": "null",
+      "offer": {
+        "publicKey": "string"
+      },
+      "reveal": {
+        "publicKey": "string"
+      }
+    }
+  },
   "me.journal-on": {
     "method": "GET",
     "route": "/api/me",

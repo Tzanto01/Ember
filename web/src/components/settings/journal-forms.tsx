@@ -26,6 +26,8 @@ import {
 import { JournalLockedError, WrongSecretError } from '@/lib/journal/types';
 import type { Me } from '@/lib/models';
 import { ApiError, problemToMessage } from '@/lib/problem';
+import { useStore } from '@/lib/store';
+import { ReceiveLinkPanel } from './journal-link';
 import { CopyButton, GroupedCode } from './secret-codes';
 
 const passphraseRule: Validator = (value) => {
@@ -377,21 +379,37 @@ export function RecoveryStep({ code, onFinish }: { code: string; onFinish: () =>
   );
 }
 
-/** Unlocks this device with the passphrase or the recovery code. */
-export function UnlockForm({ onUnlocked }: { onUnlocked: (needsNewPassphrase: boolean) => void }) {
+/**
+ * Unlocks this device with the passphrase or the recovery code, or (locked, not turning off) with another device by QR
+ * code. `keepRemembered` asks again on an unlocked device and keeps its "remember on this device" choice.
+ */
+export function UnlockForm({
+  onUnlocked,
+  keepRemembered = false,
+  submitLabel,
+}: {
+  onUnlocked: (needsNewPassphrase: boolean) => void;
+  keepRemembered?: boolean;
+  submitLabel?: string;
+}) {
   const { t } = useTranslation();
   const journal = useJournal();
+  const state = useStore(journal.state);
+  const turningOff = useStore(journal.turningOff);
   const form = useRef<HTMLFormElement>(null);
+  const linkButton = useRef<HTMLButtonElement>(null);
   const [chooseRecovery, setUseRecovery] = useState(false);
   const [hasPassphrase, setHasPassphrase] = useState<boolean | null>(null);
   const passphrase = useField(requiredPassphrase);
   const recovery = useField(requiredRecovery);
   const [remember, setRemember] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const useRecovery = chooseRecovery || hasPassphrase === false;
   const field = useRecovery ? recovery : passphrase;
+  const canReceive = state === 'locked' && !turningOff && !keepRemembered;
 
   useEffect(() => {
     let current = true;
@@ -413,7 +431,7 @@ export function UnlockForm({ onUnlocked }: { onUnlocked: (needsNewPassphrase: bo
     try {
       const result = await journal.unlock(
         useRecovery ? { recoveryCode: recovery.value } : { passphrase: passphrase.value },
-        remember,
+        keepRemembered ? journal.remembered.get() : remember,
       );
       onUnlocked(result.needsNewPassphrase);
     } catch (error) {
@@ -431,6 +449,15 @@ export function UnlockForm({ onUnlocked }: { onUnlocked: (needsNewPassphrase: bo
     setUseRecovery(!useRecovery);
     setWrong(false);
     setProblem(null);
+  }
+
+  function closeLink(): void {
+    flushSync(() => setLinking(false));
+    linkButton.current?.focus();
+  }
+
+  if (linking && canReceive) {
+    return <ReceiveLinkPanel remember={remember} onUnlocked={() => onUnlocked(false)} onBack={closeLink} />;
   }
 
   const error =
@@ -474,13 +501,26 @@ export function UnlockForm({ onUnlocked }: { onUnlocked: (needsNewPassphrase: bo
           </Button>
         </div>
       )}
-      <Remember checked={remember} onChange={setRemember} />
+      {!keepRemembered && <Remember checked={remember} onChange={setRemember} />}
       <ProblemNotice text={problem} />
       <div>
         <BusyButton type="submit" busy={busy} busyLabel={t('journalSettings.unlock.busy')}>
-          {t('journalSettings.unlock.submit')}
+          {submitLabel ?? t('journalSettings.unlock.submit')}
         </BusyButton>
       </div>
+      {canReceive && (
+        <div>
+          <Button
+            ref={linkButton}
+            type="button"
+            variant="link"
+            className="px-0 text-left [overflow-wrap:anywhere]"
+            onClick={() => setLinking(true)}
+          >
+            {t('journalSettings.link.open')}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

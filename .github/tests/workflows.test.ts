@@ -1,7 +1,8 @@
 // Runs the shell of the version-gate, main-pr-guard and ci-passed jobs, exactly as committed,
-// against a fake gh CLI. Run: bun test .github/tests
+// against a fake gh CLI, and the migration-order check against a scratch git repository.
+// Run: bun test .github/tests
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -177,7 +178,13 @@ describe("version-gate", () => {
   });
 
   test("passes when the head is main of this repository (a hotfix merged back)", () => {
-    const r = gate(state({ pr: pr({ head: { ref: "main", repo: { full_name: REPO } } }), issue: issue(null) }));
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "main", repo: { full_name: REPO } } }),
+        files: ["src/Ember.Api/Program.cs", "web/public/release-notes.json"],
+        issue: issue(null),
+      }),
+    );
     expect(r.code).toBe(0);
     expect(r.out).toContain("head is main");
   });
@@ -225,6 +232,41 @@ describe("version-gate", () => {
     const r = gate(state({ files: ["web/src/app.tsx", "VERSION"] }));
     expect(r.code).toBe(1);
     expect(r.out).toContain("may change VERSION");
+  });
+
+  test("an ordinary pull request that edits the release notes fails and points at its description", () => {
+    const r = gate(state({ files: ["web/src/app.tsx", "web/public/release-notes.json"] }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("put the release note in this pull request's description under ## Release note");
+  });
+
+  test("passes a chore/release-notes-* pull request by a trusted author that touches only the release notes", () => {
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "chore/release-notes-0.12.0-beta.1", repo: { full_name: REPO } } }),
+        files: ["web/public/release-notes.json"],
+        issue: issue(null),
+        issues: [releaseIssue("0.12.0-beta.1", ["frozen"])],
+      }),
+    );
+    expect(r.code).toBe(0);
+  });
+
+  test("a chore/release-notes-* pull request that also touches code is not exempt", () => {
+    const r = gate(
+      state({
+        pr: pr({ head: { ref: "chore/release-notes-0.12.0-beta.1", repo: { full_name: REPO } } }),
+        files: ["web/public/release-notes.json", "web/src/app.tsx"],
+      }),
+    );
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("may edit web/public/release-notes.json");
+  });
+
+  test("renaming the release notes away counts as editing them", () => {
+    const r = gate(state({ files: [{ filename: "web/public/notes.json", previous_filename: "web/public/release-notes.json" }] }));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("under ## Release note");
   });
 
   test("passes without checks when the live base is no longer staging", () => {
@@ -323,5 +365,136 @@ describe("ci-passed", () => {
     const r = verdict({ e2e: result });
     expect(r.code).not.toBe(0);
     expect(r.out).toContain(`::error title=ci-passed::e2e: ${result}`);
+  });
+});
+
+describe("migration-order", () => {
+  const { step, doc } = loadStep("ci.yml", "migration-order");
+  const MIGRATIONS = "src/Ember.Core/Data/Migrations";
+  const gitEnv = {
+    PATH: process.env.PATH!,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "test",
+    GIT_AUTHOR_EMAIL: "test@example.invalid",
+    GIT_COMMITTER_NAME: "test",
+    GIT_COMMITTER_EMAIL: "test@example.invalid",
+  };
+
+  const git = (dir: string, ...args: string[]) => {
+    const p = Bun.spawnSync(["git", ...args], { cwd: dir, env: gitEnv });
+    if (p.exitCode !== 0) throw new Error(p.stderr.toString());
+    return p.stdout.toString().trim();
+  };
+  const commitMigration = (dir: string, id: string) => {
+    mkdirSync(join(dir, MIGRATIONS), { recursive: true });
+    writeFileSync(join(dir, MIGRATIONS, `${id}_Change${id}.cs`), "");
+    writeFileSync(join(dir, MIGRATIONS, `${id}_Change${id}.Designer.cs`), "");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", id);
+    return git(dir, "rev-parse", "HEAD");
+  };
+
+  // origin/main has one migration and origin/staging one newer; HEAD adds `added` on top of staging.
+  function pullRequest(added: string) {
+    const dir = mkdtempSync(join(tmpdir(), "migrations-"));
+    git(dir, "init", "-q", "-b", "work");
+    git(dir, "update-ref", "refs/remotes/origin/main", commitMigration(dir, "20261101000000"));
+    git(dir, "update-ref", "refs/remotes/origin/staging", commitMigration(dir, "20261201000000"));
+    commitMigration(dir, added);
+    return dir;
+  }
+
+  // main got a hotfix migration staging lacks, staging added 20261201000000, and HEAD is the release:
+  // staging merged into main and pushed.
+  function release(hotfix: string) {
+    const dir = mkdtempSync(join(tmpdir(), "migrations-"));
+    git(dir, "init", "-q", "-b", "main");
+    const start = commitMigration(dir, "20261101000000");
+    const mainBefore = commitMigration(dir, hotfix);
+    git(dir, "checkout", "-q", "-b", "staging", start);
+    git(dir, "update-ref", "refs/remotes/origin/staging", commitMigration(dir, "20261201000000"));
+    git(dir, "checkout", "-q", "main");
+    git(dir, "merge", "-q", "--no-edit", "staging");
+    git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    return { dir, mainBefore };
+  }
+
+  // The step calls scripts/check.sh, which works on the repository it sits in: put a copy in the scratch one.
+  const check = (dir: string, event: Record<string, string>) => {
+    mkdirSync(join(dir, "scripts"), { recursive: true });
+    copyFileSync(join(root, "scripts/check.sh"), join(dir, "scripts/check.sh"));
+    chmodSync(join(dir, "scripts/check.sh"), 0o755);
+    const p = Bun.spawnSync(["bash", "-e", "-c", step.run], { cwd: dir, env: { ...gitEnv, ...event } });
+    return { code: p.exitCode, out: p.stdout.toString() + p.stderr.toString() };
+  };
+
+  test("takes its base from the event, with the full history checked out", () => {
+    expect(step.env).toEqual({
+      BASE_REF: "${{ github.base_ref }}",
+      BEFORE: "${{ github.event.before }}",
+      REF_NAME: "${{ github.ref_name }}",
+    });
+    expect(step.run).not.toContain("${{");
+    expect(doc.jobs["migration-order"].steps[0].with["fetch-depth"]).toBe(0);
+  });
+
+  test("a pull request fails on a migration that sorts before its base's newest, even when it sorts after main's", () => {
+    const r = check(pullRequest("20261115000000"), { BASE_REF: "staging" });
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("::error::Migration 20261115000000 does not sort after 20261201000000 on staging");
+  });
+
+  test("a pull request passes a migration that sorts after its base's newest", () => {
+    expect(check(pullRequest("20261218000000"), { BASE_REF: "staging" }).code).toBe(0);
+  });
+
+  test("a push to main is checked against main before the push, not against staging", () => {
+    const { dir, mainBefore } = release("20261210000000");
+    const r = check(dir, { BEFORE: mainBefore, REF_NAME: "main" });
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("Migration 20261201000000 does not sort after 20261210000000 on the branch before this push");
+  });
+
+  test("a push of several commits is checked from the commit it replaced, not only the last one", () => {
+    const { dir, mainBefore } = release("20261210000000");
+    writeFileSync(join(dir, "README.md"), "after the release\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "docs");
+    const r = check(dir, { BEFORE: mainBefore, REF_NAME: "main" });
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("Migration 20261201000000 does not sort after 20261210000000");
+  });
+
+  test("a push whose previous commit is unknown is checked against the first parent", () => {
+    const r = check(release("20261210000000").dir, { BEFORE: "0".repeat(40), REF_NAME: "main" });
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("Migration 20261201000000 does not sort after 20261210000000 on the branch before this push");
+  });
+
+  test("a release whose migrations sort after main's hotfix passes, pushed or run by hand on main", () => {
+    const { dir, mainBefore } = release("20261120000000");
+    expect(check(dir, { BEFORE: mainBefore, REF_NAME: "main" }).code).toBe(0);
+    expect(check(dir, { REF_NAME: "main" }).code).toBe(0);
+  });
+});
+
+describe("check script", () => {
+  const doc = Bun.YAML.parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")) as any;
+  const jobs = Object.keys(doc.jobs).filter((job) => job !== "ci-passed");
+
+  test("every CI job runs only scripts/check.sh with its own name, so a local run runs the same commands", () => {
+    for (const job of jobs) {
+      expect({ job, runs: doc.jobs[job].steps.filter((s: any) => s.run).map((s: any) => s.run) }).toEqual({
+        job,
+        runs: [`scripts/check.sh ${job}`],
+      });
+    }
+  });
+
+  test("has a stage for every CI job and none besides", () => {
+    const p = Bun.spawnSync(["bash", join(root, "scripts/check.sh"), "--list"], { env: { PATH: process.env.PATH!, CI: "true" } });
+    expect(p.exitCode).toBe(0);
+    expect(p.stdout.toString().trim().split("\n")).toEqual(jobs);
   });
 });

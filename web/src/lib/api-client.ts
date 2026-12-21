@@ -22,6 +22,10 @@ import {
   type HabitTemplate,
   type JournalKey,
   type JournalKeyPut,
+  type JournalLink,
+  type JournalLinkCreated,
+  type JournalLinkKey,
+  type JournalLinkPublicKey,
   type LetGoHabit,
   type LocalDateString,
   type MadeItDay,
@@ -588,6 +592,42 @@ export class ApiClient {
   /** `DELETE /api/me/journal-key`: 409 `conflict` while encrypted data remains, unless `discardEncrypted`. */
   deleteJournalKey(body: { password?: string; discardEncrypted: boolean }): Promise<void> {
     return this.http.request('DELETE', '/api/me/journal-key', { body });
+  }
+
+  /** `POST /api/me/journal-link` (v1.49): a new device link for 5 minutes; 404 while the private journal is off. */
+  createJournalLink(): Promise<JournalLinkCreated> {
+    return this.http.request('POST', '/api/me/journal-link', { body: {} });
+  }
+
+  /** `GET /api/me/journal-link/{id}` (v1.49): 404 once it expired or was cancelled. */
+  getJournalLink(id: string): Promise<JournalLink> {
+    return this.http.request('GET', `/api/me/journal-link/${seg(id)}`);
+  }
+
+  /** `POST /api/me/journal-link/{id}/offer` (v1.49): 404 when gone, 409 `conflict` when already answered. */
+  offerJournalLink(id: string, body: JournalLinkPublicKey): Promise<JournalLink> {
+    return this.http.request('POST', `/api/me/journal-link/${seg(id)}/offer`, { body });
+  }
+
+  /**
+   * `POST /api/me/journal-link/{id}/reveal` (v1.49): the creating session's public key, after an offer; 404 when gone,
+   * 409 `conflict` before an offer, when revealed already or from another session.
+   */
+  revealJournalLink(id: string, body: JournalLinkPublicKey): Promise<JournalLink> {
+    return this.http.request('POST', `/api/me/journal-link/${seg(id)}/reveal`, { body });
+  }
+
+  /**
+   * `POST /api/me/journal-link/{id}/key` (v1.49): 404 when gone, 409 `conflict` before the reveal, when sent already or
+   * not from the answering session.
+   */
+  sendJournalLinkKey(id: string, body: JournalLinkKey): Promise<JournalLink> {
+    return this.http.request('POST', `/api/me/journal-link/${seg(id)}/key`, { body });
+  }
+
+  /** `DELETE /api/me/journal-link/{id}` (v1.49): ends the link; 404 when gone. */
+  deleteJournalLink(id: string): Promise<void> {
+    return this.http.request('DELETE', `/api/me/journal-link/${seg(id)}`);
   }
 
   /** `GET /api/me/helps` (v1.46): the "What helps me" list, sealed or plaintext, or null when there is none (404). */
