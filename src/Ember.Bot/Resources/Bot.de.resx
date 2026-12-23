@@ -479,9 +479,7 @@ Stell eine Erinnerung ein, damit ich dich zur richtigen Zeit anstupsen kann.</va
     <value>Du verfolgst jetzt **{0}**.
 
 So legst du los:
-• **Check täglich ein** mit `/today`: deinen Tag sehen und mit einem Tipp abhaken
-`/done`: ein Habit über seinen Namen abhaken
-`/habit checkin`
+• **Check täglich ein** mit `/habit checkin`
 • **Stell eine Erinnerung ein**, damit ich dich zur richtigen Zeit anstupse
 • **Kein schlechtes Gewissen**: verpasste Tage sind okay, Fortschritt zählt</value>
   </data>
@@ -678,7 +676,9 @@ Habits sind ein Teil davon: ohne schlechtes Gewissen, ohne Druck.</value>
     <value>Im Alltag</value>
   </data>
   <data name="help.daily.body" xml:space="preserve">
-    <value>`/habit checkin`: den heutigen Check-in eintragen
+    <value>`/today`: deinen Tag sehen und mit einem Tipp abhaken
+`/done`: ein Habit über seinen Namen abhaken
+`/habit checkin`: den heutigen Check-in eintragen
 `/habit history`: vergangene Tage nachtragen und Tiefs markieren
 `/habit list`: alle Habits und deinen Fortschritt sehen
 `/habit streak`: deine Statistik ansehen</value>
