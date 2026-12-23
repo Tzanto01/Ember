@@ -267,7 +267,7 @@ describe('BackupService', () => {
     ['more times than check-ins', (doc) => ((doc['habits'] as Record<string, unknown>[])[0]['reminder_times'] = ['07:30', '12:00']), "can't be read"],
     ['all seven weekdays', (doc) => ((doc['habits'] as Record<string, unknown>[])[1]['days'] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']), "can't be read"],
     ['a note over 2000 characters', (doc) => ((doc['day_notes'] as Record<string, unknown>[])[0]['text'] = 'x'.repeat(2001)), "can't be read"],
-    ['26 habits', (doc) => (doc['habits'] = Array.from({ length: 26 }, (_, i) => ({ ...(doc['habits'] as object[])[0], id: i + 1, routine_id: null }))), 'more than 25 habits'],
+    ['101 habits', (doc) => (doc['habits'] = Array.from({ length: 101 }, (_, i) => ({ ...(doc['habits'] as object[])[0], id: i + 1, routine_id: null }))), 'more than 100 habits'],
     ['11 routines', (doc) => (doc['routines'] = Array.from({ length: 11 }, (_, i) => ({ id: i + 1, name: `R${i}` }))), 'more than 10 routines'],
   ])('rejects a file with %s', (_name, change, message) => {
     const doc = v2File(sample());

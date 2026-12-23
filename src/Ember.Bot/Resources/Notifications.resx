@@ -96,6 +96,9 @@ Tap Done for each one you've done. No pressure 💙</value>
   <data name="weekly.link" xml:space="preserve">
     <value>[See your week in the Ember web app]({0})</value>
   </data>
+  <data name="list.more" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
   <data name="weekly.overflow.title" xml:space="preserve">
     <value>…and more</value>
   </data>

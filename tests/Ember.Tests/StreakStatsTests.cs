@@ -34,9 +34,9 @@ public class StreakStatsTests
         {
             var service = sp.GetRequiredService<HabitService>();
             if (customId is not null) await sp.GetRequiredService<UserSettingsService>().UpdateAsync(await TestUsers.ResolveOrCreateAsync(sp, UserId), new SettingsChange(ShowStreaks: customId == "habit:streaks:on"));
-            var (pages, toggle) = await StatsReply.RenderAsync(Ember.Bot.BotTexts.English, service, sp.GetRequiredService<UserSettingsService>(),
-                await TestUsers.UserIdAsync(sp, UserId));
-            return (pages.Single(), Button(toggle), await sp.GetRequiredService<UserSettingsService>().GetShowStreaksAsync(await TestUsers.UserIdAsync(sp, UserId)));
+            var (page, components) = (await StatsReply.RenderAsync(Ember.Bot.BotTexts.English, service, sp.GetRequiredService<UserSettingsService>(),
+                await TestUsers.UserIdAsync(sp, UserId)))!.Value;
+            return (page, Button(components), await sp.GetRequiredService<UserSettingsService>().GetShowStreaksAsync(await TestUsers.UserIdAsync(sp, UserId)));
         });
 
         var off = await ClickAsync(null);

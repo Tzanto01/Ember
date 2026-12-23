@@ -88,6 +88,12 @@ This usually happens when DMs from server members are turned off (server menu �
   <data name="common.logged-today" xml:space="preserve">
     <value>Logged! Great work today. ✅</value>
   </data>
+  <data name="common.page.back" xml:space="preserve">
+    <value>◀ Back</value>
+  </data>
+  <data name="common.page.next" xml:space="preserve">
+    <value>Next ▶</value>
+  </data>
   <data name="common.skipped-today" xml:space="preserve">
     <value>No worries, noted. Tomorrow's a fresh start. 💙</value>
   </data>
@@ -454,7 +460,7 @@ How many unlogged days per week can a streak carry before it resets?</value>
     <value>Habit name can't be empty.</value>
   </data>
   <data name="habit.limit" xml:space="preserve">
-    <value>You're already tracking {0} habits, which is the most Ember can hold at once. If you'd like to add this one, make some room with `/habit delete` first. 💙</value>
+    <value>You're already tracking {0} habits, which is the most Ember can hold at once. To add a new one, make some room with `/habit delete` first. 💙</value>
   </data>
   <data name="habit.add.started.title" xml:space="preserve">
     <value>Habit started</value>
@@ -891,6 +897,9 @@ Want me to nudge you at a set time each day?</value>
   </data>
   <data name="reflect.pick.question" xml:space="preserve">
     <value>Which habits did you do on {0}?</value>
+  </data>
+  <data name="reflect.pick.more" xml:space="preserve">
+    <value>Anything else you did on {0}?</value>
   </data>
   <data name="reflect.logged.one" xml:space="preserve">
     <value>Logged {0} habit for {1}. Nice. ✅</value>

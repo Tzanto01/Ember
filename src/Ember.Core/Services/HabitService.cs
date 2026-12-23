@@ -63,7 +63,7 @@ public partial class HabitService
             return (HabitWriteResult.ConsentRequired, null);
         if (definition.Id is { } chosen && await ChosenHabitIdInUseAsync(userId, chosen) is { } inUse)
             return inUse;
-        if (await _db.Habits.CountAsync(h => h.UserId == userId) >= Limits.HabitsPerUser)
+        if (await AtHabitLimitAsync(userId))
             return (HabitWriteResult.LimitReached, null);
 
         await using var transaction = pillSlotText is null ? null : await _db.Database.BeginTransactionAsync();
@@ -164,6 +164,9 @@ public partial class HabitService
 
     /// <summary>How many habits the user has.</summary>
     public Task<int> CountHabitsAsync(Guid userId) => _db.Habits.CountAsync(h => h.UserId == userId);
+
+    /// <summary>Whether the user already has <see cref="Limits.HabitsPerUser"/> habits, so a new one would be <see cref="HabitWriteResult.LimitReached"/>.</summary>
+    public async Task<bool> AtHabitLimitAsync(Guid userId) => await CountHabitsAsync(userId) >= Limits.HabitsPerUser;
 
     /// <summary>
     /// Logs the habit as done (<see cref="HabitLog.Count"/> = <see cref="Habit.TimesPerDay"/>) or explicitly not done (count 0,

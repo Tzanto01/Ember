@@ -1,10 +1,10 @@
 # Nutzungsbedingungen für Ember
 
-> **English summary (not binding; the German text below is the binding version).** Ember is free and offered as is, with no promise that it is always available. It is a beta: features, content and data can change, and the beta can end at any time. Ember is for people 16 and older. Use it fairly: no abuse, spam, illegal content, attempts to break it or to get at other people's data, and follow Discord's rules. Your data stays yours; you can export or delete it at any time. Keep your password safe. If you use the private journal, keep your passphrase and recovery code: without them nobody can read the encrypted entries, including us. Ember is not a medical product, so don't rely on it alone for medication or anything health-critical. It is a wellness tool: no diagnosis or treatment, and no replacement for professional help. In an emergency, call 112 in the EU or your local emergency number. Liability is limited as far as German law allows. German law applies. We tell you in Ember before major changes.
+> **English summary (not binding; the German text below is the binding version).** Ember is free and offered as is, with no promise that it is always available. It is a beta: features, content and data can change, and the beta can end at any time. Ember is for people 16 and older. Use it fairly: no abuse, spam, illegal content, attempts to break it or to get at other people's data, and follow Discord's rules. Your data stays yours; you can export or delete it at any time. Keep your password safe. If you use Private mode, keep your recovery code and, if you set one, your passphrase: without them nobody can read the encrypted entries, including us. Ember is not a medical product, so don't rely on it alone for medication or anything health-critical. It is a wellness tool: no diagnosis or treatment, and no replacement for professional help. In an emergency, call 112 in the EU or your local emergency number. Liability is limited as far as German law allows. German law applies. We tell you in Ember before major changes.
 
 ---
 
-**Stand:** 12. Dezember 2026
+**Stand:** 23. Dezember 2026
 
 Schön, dass du Ember nutzt. Diese Bedingungen regeln, wie das zwischen dir und uns läuft. Wir haben sie kurz gehalten.
 
@@ -26,9 +26,9 @@ Mit der ersten Nutzung von Ember oder mit der Anlage eines Kontos akzeptierst du
 - Die Anmeldung in zwei Schritten ist freiwillig. Bewahre die Wiederherstellungscodes sicher auf.
 - Du kannst dein Konto jederzeit löschen (Abschnitt 9).
 
-## 4. Privates Tagebuch
+## 4. Privater Modus
 
-Mit dem privaten Tagebuch verschlüsselt Ember deine Tagesnotizen und Stimmungen auf deinem Gerät, bevor sie den Server erreichen. Passphrase und Wiederherstellungscode bewahrst du selbst auf. Wer beides verliert, kann die verschlüsselten Einträge nicht mehr lesen. Auch wir können sie nicht wiederherstellen. Die Datenschutzerklärung beschreibt die Einzelheiten.
+Der „Private Modus“ ist freiwillig. Schaltest du ihn ein, verschlüsselt dein Gerät Tagesnotizen mit ihrer Stimmung, Habit-Notizen, eigene Stimmungen, die Liste „Was mir hilft“ sowie Namen und Notizen der Pillendosen-Fächer, bevor sie den Server erreichen. Deinen Wiederherstellungscode und, falls du eine festlegst, deine Passphrase bewahrst du selbst auf. Verlierst du den Wiederherstellungscode und, falls du eine hast, auch die Passphrase, und ist der „Private Modus“ auf keinem Gerät mehr entsperrt, kann niemand die verschlüsselten Einträge wieder lesen. Auch wir können sie nicht wiederherstellen. Die Datenschutzerklärung beschreibt die Einzelheiten (Abschnitt 3.4).
 
 ## 5. Kostenlos und ohne Garantie
 

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { inGerman, renderPage } from '@/test/test-utils';
@@ -46,6 +46,21 @@ describe('AboutPage', () => {
         /Kokoro-82M von hexgrad.*thorsten-medium.*Beide Stimmen sind computergeneriert/,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('credits the word lists of the passphrase check with links to their sources and licences', async () => {
+    renderPage('/about', AboutPage, '/about');
+    const credit = within(screen.getByText(/^Word lists for the passphrase check/));
+    expect(credit.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['OpenSubtitles (opens in a new tab)', 'https://www.opensubtitles.org/'],
+      ['OPUS (opens in a new tab)', 'https://opus.nlpl.eu/'],
+      ['ODC-BY 1.0 (opens in a new tab)', 'https://opendatacommons.org/licenses/by/1-0/'],
+      [
+        'Electronic Frontier Foundation’s passphrase word list (opens in a new tab)',
+        'https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases',
+      ],
+      ['CC BY 4.0 (opens in a new tab)', 'https://creativecommons.org/licenses/by/4.0/'],
+    ]);
   });
 
   it('offers the moment door and a way back', async () => {

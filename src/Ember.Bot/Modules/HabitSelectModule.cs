@@ -27,6 +27,26 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
         _settings = settings;
     }
 
+    // ── habit:select:{action}:{part}: the picker's menus past its first 25 habits pick the same way ──
+
+    [ComponentInteraction(HabitIds.SelectCheckIn + HabitIds.More)]
+    public Task OnSelectCheckinMoreAsync(string part, string[] values) => OnSelectCheckinAsync(values);
+
+    [ComponentInteraction(HabitIds.SelectShare + HabitIds.More)]
+    public Task OnSelectShareMoreAsync(string part, string[] values) => OnSelectShareAsync(values);
+
+    [ComponentInteraction(HabitIds.SelectDelete + HabitIds.More)]
+    public Task OnSelectDeleteMoreAsync(string part, string[] values) => OnSelectDeleteAsync(values);
+
+    [ComponentInteraction(HabitIds.SelectEdit + HabitIds.More)]
+    public Task OnSelectEditMoreAsync(string part, string[] values) => OnSelectEditAsync(values);
+
+    [ComponentInteraction(HabitIds.SelectPause + HabitIds.More)]
+    public Task OnSelectPauseMoreAsync(string part, string[] values) => OnSelectPauseAsync(values);
+
+    [ComponentInteraction(HabitIds.SelectFrequency + HabitIds.More)]
+    public Task OnSelectFrequencyMoreAsync(string part, string[] values) => OnSelectFrequencyAsync(values);
+
     // ── habit:select:checkin ──────────────────────────────────────────────────
 
     [ComponentInteraction(HabitIds.SelectCheckIn)]

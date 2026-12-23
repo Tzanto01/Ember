@@ -7,7 +7,7 @@ namespace Ember.Core.Rules;
 public static class Limits
 {
     /// <summary>Most habits a single user can track.</summary>
-    public const int HabitsPerUser = 25;
+    public const int HabitsPerUser = 100;
 
     /// <summary>Most routines a single user can have.</summary>
     public const int RoutinesPerUser = 10;

@@ -48,6 +48,7 @@ async function fillRoutineForm(user: ReturnType<typeof userEvent.setup>, f: Fetc
   await user.click(screen.getByRole('button', { name: 'Add Walk' }));
   await user.click(screen.getByRole('link', { name: 'Create a new habit' }));
   (await f.next('GET', '/api/habit-templates')).respond(200, []);
+  (await f.next('GET', '/api/habits')).respond(200, [habit]);
 }
 
 describe('creating a habit from the routine form', () => {

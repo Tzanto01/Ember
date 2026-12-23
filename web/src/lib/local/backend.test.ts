@@ -185,8 +185,8 @@ describe('LocalBackend through ApiClient', () => {
     ).toBeTruthy();
   });
 
-  it('stops at 25 habits with habit_limit', async () => {
-    await store.replace(seed(Array.from({ length: 25 }, (_, i) => localHabit(i + 1))));
+  it('stops at 100 habits with habit_limit', async () => {
+    await store.replace(seed(Array.from({ length: 100 }, (_, i) => localHabit(i + 1))));
 
     const error = await rejection(api.createHabit({ name: 'One more', frequency: 'daily' }));
 

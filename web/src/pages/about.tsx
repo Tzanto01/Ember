@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { TapLink } from '@/components/auth/busy-button';
 import { MomentDoor } from '@/components/moment/moment-door';
 import { PageHeader } from '@/components/page-header';
@@ -10,6 +11,24 @@ import { tipJarAllowed, tipJarUrl } from '@/lib/tip-jar';
 const productSite = 'https://ember.nicowoellnitz.de';
 
 const externalLink = 'inline-flex min-h-[44px] items-center gap-2 font-medium text-primary underline underline-offset-4';
+
+/** Sources and licences the word list credit links to, by the tag that marks each in `about.wordLists`. */
+const wordListLinks = {
+  subtitles: 'https://www.opensubtitles.org/',
+  opus: 'https://opus.nlpl.eu/',
+  odc: 'https://opendatacommons.org/licenses/by/1-0/',
+  eff: 'https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases',
+  cc: 'https://creativecommons.org/licenses/by/4.0/',
+};
+
+function CreditLink({ href, children }: { href: string; children?: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+      {children} <span className="sr-only">{t('about.newTab')}</span>
+    </a>
+  );
+}
 
 const sections = ['moment', 'habits', 'privacy'] as const;
 
@@ -56,6 +75,14 @@ export default function AboutPage() {
       )}
       <p className="text-muted-foreground">{t('about.beta')}</p>
       <p className="text-[0.875rem] text-muted-foreground">{t('about.voice')}</p>
+      <p className="text-[0.875rem] text-muted-foreground">
+        <Trans
+          i18nKey="about.wordLists"
+          components={Object.fromEntries(
+            Object.entries(wordListLinks).map(([tag, href]) => [tag, <CreditLink key={tag} href={href} />]),
+          )}
+        />
+      </p>
       <div className="flex flex-wrap gap-x-6">
         <a
           href={productSite}

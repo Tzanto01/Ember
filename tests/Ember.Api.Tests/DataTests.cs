@@ -193,15 +193,15 @@ public class DataTests(PostgresFixture postgres) : ApiTestBase(postgres)
     }
 
     [DockerFact]
-    public async Task The_26th_habit_is_a_409_habit_limit()
+    public async Task The_101st_habit_is_a_409_habit_limit()
     {
         var user = await Host.SignedInAsync();
-        for (var i = 0; i < 25; i++)
+        for (var i = 0; i < 100; i++)
             await user.CreateHabitAsync();
 
         await (await user.Post("/api/habits", new { name = "One too many", frequency = "daily" })).ExpectProblem(HttpStatusCode.Conflict, "habit_limit");
 
-        (await (await user.Get("/api/habits")).ExpectJson()).GetArrayLength().Should().Be(25);
+        (await (await user.Get("/api/habits")).ExpectJson()).GetArrayLength().Should().Be(100);
     }
 
     [DockerFact]

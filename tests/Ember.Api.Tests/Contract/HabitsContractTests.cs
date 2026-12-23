@@ -241,7 +241,7 @@ public class HabitsContractTests(PostgresFixture postgres) : ContractTestBase(po
     private async Task Limit()
     {
         var user = await Host.SignedInAsync();
-        for (var i = 0; i < 25; i++) await user.CreateHabitAsync();
+        for (var i = 0; i < Ember.Core.Rules.Limits.HabitsPerUser; i++) await user.CreateHabitAsync();
         await Rec("create.habit-limit", Habits, user.Post(Habits, new { name = "One too many", frequency = "daily" }));
     }
 
