@@ -136,7 +136,7 @@ public class HabitLimitBotTests
         var longName = new string('x', 90);
         await host.WithScopeAsync(async sp =>
         {
-            var user = new User { Id = TestUsers.Id(4747), Logins = TestUsers.Discord(4747), Settings = new() { Timezone = "Asia/Tokyo" } };
+            var user = new User { Id = TestUsers.Id(4747), Logins = TestUsers.Discord(4747), DiscordReminders = true, Settings = new() { Timezone = "Asia/Tokyo" } };
             foreach (var habit in Habits(Limits.HabitsPerUser, longName))
                 user.Habits.Add(new Habit { Name = habit.Name, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
             sp.GetRequiredService<Ember.Core.Data.EmberDbContext>().Users.Add(user);
