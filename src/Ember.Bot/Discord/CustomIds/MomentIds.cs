@@ -9,6 +9,9 @@ internal static class MomentIds
     public const string Home = "home";
     public const string Breathe = "breathe";
 
+    /// <summary>The "I need a moment" button on other messages: it opens a message of its own and leaves the one it is on alone.</summary>
+    public const string Start = "moment:start";
+
     public const string GoPattern = "moment:go:*";
     public const string HelpPattern = "moment:help:*";
     public const string RegionPattern = "moment:region:*";

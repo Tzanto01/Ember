@@ -104,5 +104,5 @@ internal sealed class EmberCard(Color edge)
         => $"{(mark is null ? "" : mark + " ")}**{Plain(name)}**{(detail is null ? "" : "\n-# " + detail)}";
 
     /// <summary>The text on one line and without markdown; a line break would let it start a heading.</summary>
-    private static string Plain(string text) => Format.Sanitize(text.ReplaceLineEndings(" "));
+    internal static string Plain(string text) => Format.Sanitize(text.ReplaceLineEndings(" "));
 }

@@ -98,6 +98,7 @@ public static class AppHost
                 services.AddSingleton<IReminderChannel, DiscordDmReminderChannel>();
                 services.AddSingleton<ReminderRetries>();
                 services.AddSingleton<FeedbackCooldown>();
+                services.AddSingleton<DayMarks>();
                 services.AddHttpClient(FeedbackModule.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
                     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
                     .RemoveAllLoggers();
@@ -122,7 +123,6 @@ public static class AppHost
                     services.AddSingleton<DiscordSocketClient>();
                     services.AddSingleton(sp => new InteractionService(sp.GetRequiredService<DiscordSocketClient>(), InteractionConfig()));
                     services.AddSingleton<IDiscordDmSender, DiscordDmSender>();
-                    services.AddSingleton<DayMarks>();
                     services.AddHttpClient(NoticePoller.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10))
                         .RemoveAllLoggers();
                     services.AddSingleton<NoticePoller>();

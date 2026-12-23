@@ -22,7 +22,7 @@ public sealed record WidgetDay(DateOnly Date, IReadOnlyList<WidgetRow> Habits, i
 /// </summary>
 public static class WidgetDays
 {
-    /// <summary>Habits a widget day lists before <see cref="WidgetDay.More"/> (the most an account can have).</summary>
+    /// <summary>Habits a widget day lists before <see cref="WidgetDay.More"/>.</summary>
     public const int Rows = 25;
 
     private static readonly CompareInfo Names = CultureInfo.InvariantCulture.CompareInfo;
@@ -33,15 +33,28 @@ public static class WidgetDays
     private sealed record Item(string Key, Guid Id, string Name, int? Minute, IReadOnlyList<Habit> Habits);
 
     /// <summary>
-    /// The widget day for the local <paramref name="date"/>, given the user's local <paramref name="today"/>: For today's build
-    /// habits in the account's <paramref name="order"/> (<see cref="UserSettings.TodayOrder"/>, null for automatic), routines flattened in
-    /// member order, done ones kept, let-go habits and Not for today (paused, a rest day of a weekdays habit, before the start on a
-    /// day other than its own today, a weekly target met before <paramref name="date"/>) left out, and none before its start. Rows
-    /// carry the day state on <paramref name="today"/> and are open with count 0 on any other date. Needs the habits' logs of
-    /// today's week loaded and <paramref name="routines"/> in the user's order with their member habits.
+    /// The widget day for the local <paramref name="date"/>: the first <see cref="Rows"/> of <see cref="HabitsFor"/>. Rows carry the day
+    /// state on <paramref name="today"/> and are open with count 0 on any other date.
     /// </summary>
     public static WidgetDay On(IEnumerable<Habit> habits, IEnumerable<Routine> routines, IReadOnlyList<string>? order,
         DateOnly date, DateOnly today, TimeZoneInfo tz, IReadOnlySet<DateOnly> lowDays)
+    {
+        var shown = HabitsFor(habits, routines, order, date, today, tz)
+            .Select(habit => Row(habit, date, today, tz, lowDays))
+            .ToList();
+        return new WidgetDay(date, shown.Take(Rows).ToList(), Math.Max(0, shown.Count - Rows),
+            shown.Count(row => row.State == "done"), shown.Count);
+    }
+
+    /// <summary>
+    /// The For today build habits of the local <paramref name="date"/>, given the user's local <paramref name="today"/>, in the account's
+    /// <paramref name="order"/> (<see cref="UserSettings.TodayOrder"/>, null for automatic): routines flattened in member order, done ones
+    /// kept, let-go habits and Not for today (paused, a rest day of a weekdays habit, before the start on a day other than its own today, a
+    /// weekly target met before <paramref name="date"/>) left out, and none before its start. Needs the habits' logs of today's longest
+    /// period loaded and <paramref name="routines"/> in the user's order with their member habits.
+    /// </summary>
+    public static List<Habit> HabitsFor(IEnumerable<Habit> habits, IEnumerable<Routine> routines, IReadOnlyList<string>? order,
+        DateOnly date, DateOnly today, TimeZoneInfo tz)
     {
         var build = habits.Where(h => h.Kind == HabitKind.Build).ToList();
         var byId = build.ToDictionary(h => h.Id);
@@ -64,13 +77,10 @@ public static class WidgetDays
             items.Add(new Item($"h:{habit.Id}", habit.Id, habit.Name, Minute(habit.ReminderTime), [habit]));
         }
 
-        var shown = Ordered(items, order)
+        return Ordered(items, order)
             .SelectMany(item => item.Habits)
             .Where(habit => date >= HabitRules.StartDate(habit, tz))
-            .Select(habit => Row(habit, date, today, tz, lowDays))
             .ToList();
-        return new WidgetDay(date, shown.Take(Rows).ToList(), Math.Max(0, shown.Count - Rows),
-            shown.Count(row => row.State == "done"), shown.Count);
     }
 
     private static WidgetRow Row(Habit habit, DateOnly date, DateOnly today, TimeZoneInfo tz, IReadOnlySet<DateOnly> lowDays)
