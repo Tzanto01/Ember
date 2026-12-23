@@ -48,6 +48,11 @@ describe('AboutPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('credits the word lists of the passphrase check with their licences', async () => {
+    renderPage('/about', AboutPage, '/about');
+    expect(screen.getByText(/OpenSubtitles 2024 through OPUS \(ODC-BY 1\.0\).*EFF.*\(CC BY 4\.0\)/)).toBeInTheDocument();
+  });
+
   it('offers the moment door and a way back', async () => {
     const router = renderPage('/about', AboutPage, '/about');
 

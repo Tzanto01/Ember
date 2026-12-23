@@ -5,7 +5,7 @@
 
 ---
 
-**Stand:** 18. Dezember 2026
+**Stand:** 23. Dezember 2026
 
 Ember befindet sich in einer Beta-Phase. Funktionen können sich noch ändern. Diese Erklärung beschreibt den Stand vom oben genannten Datum.
 
@@ -243,7 +243,7 @@ Legst du später ein Konto an, lädt die App deine Daten in einer einzigen Über
 
 Deine Habits, Check-ins, Tagesnotizen und anderen Daten schickt Ember dabei nicht mit. Auch ohne Konto gehen nur das Feedback und ein technischer Bericht, den du selbst abschickst, an den Server (Abschnitte 3.10 und 3.14); deine Daten auf dem Gerät bleiben dort. Im Discord-Bot laufen Text und Bilder über Discord (Abschnitt 6.1); Ember lädt die Bilder dort herunter. Bitte schreib nichts ins Feedback, was du nicht teilen möchtest.
 
-**Gesundheitsangaben im Feedback.** Am Formular steht dieser Hinweis: „Wenn dein Feedback oder ein Bild Angaben zu deiner Gesundheit enthält, willigst du mit dem Absenden ausdrücklich ein, dass der Betreiber sie zur Bearbeitung deines Feedbacks verarbeitet (Art. 9 Abs. 2 lit. a DSGVO). Du kannst das jederzeit per E-Mail an contact@nicowoellnitz.de widerrufen.“
+**Gesundheitsangaben im Feedback.** Am Formular steht dieser Hinweis: „Wenn dein Feedback oder ein Bild Angaben zu deiner Gesundheit enthält, willigst du mit dem Absenden ausdrücklich ein, dass der Betreiber sie zur Bearbeitung deines Feedbacks und, wenn du angemeldet bist, für Export und Löschung verarbeitet (Art. 9 Abs. 2 lit. a DSGVO). Du kannst das jederzeit per E-Mail an contact@nicowoellnitz.de widerrufen.“
 
 **Bilder.** Ember nimmt nur JPEG, PNG und WebP an. Die Web-App und die Android-App verkleinern Bilder schon auf deinem Gerät. Bevor Ember ein Bild speichert, entfernt der Server die Metadaten, zum Beispiel EXIF-Angaben wie Aufnahmeort (GPS), Aufnahmezeit und Kameramodell. Wir nutzen die Bilder nur, um dein Feedback zu bearbeiten und Ember zu verbessern. Sie bleiben gespeichert, bis das gemeldete Problem erledigt ist, und werden 30 Tage danach gelöscht, spätestens aber 12 Monate nach dem Eingang. Der Betreiber sieht die Bilder in seinem Feedback-Board (Abschnitt 6.6). Bildschirmfotos aus Ember können Tagesnotizen, Stimmungen oder Habit-Namen zeigen. Schau deshalb vor dem Senden, ob darauf etwas zu sehen ist, das du nicht teilen möchtest, auch Angaben über andere Menschen.
 

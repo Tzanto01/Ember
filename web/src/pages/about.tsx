@@ -56,6 +56,7 @@ export default function AboutPage() {
       )}
       <p className="text-muted-foreground">{t('about.beta')}</p>
       <p className="text-[0.875rem] text-muted-foreground">{t('about.voice')}</p>
+      <p className="text-[0.875rem] text-muted-foreground">{t('about.wordLists')}</p>
       <div className="flex flex-wrap gap-x-6">
         <a
           href={productSite}

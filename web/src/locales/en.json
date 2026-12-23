@@ -392,6 +392,7 @@
   "about.privacy.text": "With an account, your habits stay in sync on the web, in the Android app and in Discord. Without one, your data stays on this device only.",
   "about.beta": "Ember is still in beta and isn't a medical service. In an emergency, call 112.",
   "about.voice": "Guide voices: the English audio was made with Kokoro-82M by hexgrad (Apache License 2.0). The German audio was made with the Piper voice “thorsten-medium”, built on the Thorsten-Voice dataset (CC0). Both voices are computer-generated.",
+  "about.wordLists": "Word lists behind the passphrase check: common words from OpenSubtitles 2024 through OPUS (ODC-BY 1.0) and the EFF’s passphrase word list (CC BY 4.0).",
   "about.site": "Visit the Ember website",
   "about.newTab": "(opens in a new tab)",
   "tipJar.link": "Tip a coffee",
