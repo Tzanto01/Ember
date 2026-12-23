@@ -24,7 +24,7 @@
   --card-foreground: oklch(0.315 0.011 50);
   --popover: oklch(0.996 0.002 80);
   --popover-foreground: oklch(0.315 0.011 50);
-  --primary: oklch(0.55 0.075 47);
+  --primary: oklch(0.53 0.074 47);
   --primary-foreground: oklch(0.99 0.003 80);
   --secondary: oklch(0.95 0.006 75);
   --secondary-foreground: oklch(0.36 0.02 55);
@@ -42,7 +42,7 @@
   --notice-border: oklch(0.6 0.05 72);
   --success: oklch(0.48 0.035 155);
   --success-foreground: oklch(0.99 0.003 80);
-  --done: oklch(0.575 0.08 46);
+  --done: oklch(0.565 0.08 46);
   --done-foreground: oklch(0.995 0.002 80);
   --heat-1: oklch(0.67 0.06 52);
   --heat-2: oklch(0.625 0.073 49);

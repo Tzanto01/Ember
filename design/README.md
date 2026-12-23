@@ -69,10 +69,10 @@ Every pair from the contract, light and dark, for every theme file in `web/src/t
 <!-- contrast:start -->
 | Theme | Pairs | Light min | Dark min | Result |
 | --- | --- | --- | --- | --- |
-| fieldnotes | 56 × 2 | 1.04× | 1.05× | pass |
-| hearthlight | 56 × 2 | 1.02× | 1.08× | pass |
-| marigold | 56 × 2 | 1.05× | 1.05× | pass |
-| tidepool | 56 × 2 | 1.03× | 1.05× | pass |
+| fieldnotes | 59 × 2 | 1.04× | 1.05× | pass |
+| hearthlight | 59 × 2 | 1.02× | 1.08× | pass |
+| marigold | 59 × 2 | 1.05× | 1.05× | pass |
+| tidepool | 59 × 2 | 1.03× | 1.05× | pass |
 
 "min" is the smallest ratio divided by its required minimum (1.00× = exactly at the bar).
 
@@ -86,6 +86,9 @@ Every pair from the contract, light and dark, for every theme file in `web/src/t
 | primary-foreground on primary | text 4.5:1 | 7.51 | 10.62 |
 | primary on background | text 4.5:1 | 7.05 | 10.51 |
 | primary on card | text 4.5:1 | 7.51 | 9.37 |
+| primary on notice | text 4.5:1 | 6.68 | 8.32 |
+| primary on muted | text 4.5:1 | 6.48 | 8.40 |
+| primary on accent | text 4.5:1 | 6.32 | 7.94 |
 | secondary-foreground on secondary | text 4.5:1 | 11.98 | 10.98 |
 | muted-foreground on background | text 4.5:1 | 6.67 | 8.33 |
 | muted-foreground on card | text 4.5:1 | 7.11 | 7.43 |
@@ -144,9 +147,12 @@ Every pair from the contract, light and dark, for every theme file in `web/src/t
 | foreground on background | text 4.5:1 | 14.79 | 15.78 |
 | card-foreground on card | text 4.5:1 | 15.67 | 13.90 |
 | popover-foreground on popover | text 4.5:1 | 15.67 | 13.13 |
-| primary-foreground on primary | text 4.5:1 | 5.01 | 9.29 |
-| primary on background | text 4.5:1 | 4.81 | 9.29 |
-| primary on card | text 4.5:1 | 5.10 | 8.19 |
+| primary-foreground on primary | text 4.5:1 | 5.22 | 9.29 |
+| primary on background | text 4.5:1 | 5.01 | 9.29 |
+| primary on card | text 4.5:1 | 5.31 | 8.19 |
+| primary on notice | text 4.5:1 | 4.64 | 7.12 |
+| primary on muted | text 4.5:1 | 4.64 | 7.26 |
+| primary on accent | text 4.5:1 | 4.63 | 6.44 |
 | secondary-foreground on secondary | text 4.5:1 | 11.90 | 11.51 |
 | muted-foreground on background | text 4.5:1 | 6.71 | 8.87 |
 | muted-foreground on card | text 4.5:1 | 7.11 | 7.82 |
@@ -208,6 +214,9 @@ Every pair from the contract, light and dark, for every theme file in `web/src/t
 | primary-foreground on primary | text 4.5:1 | 14.32 | 11.62 |
 | primary on background | text 4.5:1 | 14.82 | 11.62 |
 | primary on card | text 4.5:1 | 15.80 | 10.36 |
+| primary on notice | text 4.5:1 | 13.03 | 8.61 |
+| primary on muted | text 4.5:1 | 13.68 | 9.19 |
+| primary on accent | text 4.5:1 | 12.28 | 8.00 |
 | secondary-foreground on secondary | text 4.5:1 | 11.67 | 10.23 |
 | muted-foreground on background | text 4.5:1 | 7.86 | 9.25 |
 | muted-foreground on card | text 4.5:1 | 8.38 | 8.24 |
@@ -269,6 +278,9 @@ Every pair from the contract, light and dark, for every theme file in `web/src/t
 | primary-foreground on primary | text 4.5:1 | 6.67 | 10.80 |
 | primary on background | text 4.5:1 | 6.26 | 10.80 |
 | primary on card | text 4.5:1 | 6.77 | 9.70 |
+| primary on notice | text 4.5:1 | 5.92 | 8.37 |
+| primary on muted | text 4.5:1 | 5.77 | 8.60 |
+| primary on accent | text 4.5:1 | 5.62 | 7.97 |
 | secondary-foreground on secondary | text 4.5:1 | 11.42 | 11.32 |
 | muted-foreground on background | text 4.5:1 | 6.19 | 8.86 |
 | muted-foreground on card | text 4.5:1 | 6.69 | 7.96 |

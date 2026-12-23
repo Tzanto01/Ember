@@ -2,7 +2,8 @@
 /**
  * Checks every theme in web/src/themes/*.css (plus any extra CSS paths given as arguments)
  * against docs/contracts/design-tokens-v1.md: required tokens, WCAG 2.x contrast pairs in
- * light and dark, the reward keyword, and the no-red rule. Exits 1 on any miss.
+ * light and dark, the reward keyword, and the no-red rule. Calm mode's copy of each theme's colours
+ * (web/src/calm.css) is held to the same. Exits 1 on any miss.
  * `--readme` also rewrites the contrast section of design/README.md.
  */
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -39,6 +40,9 @@ export const PAIRS = [
   ['primary-foreground', 'primary', 'text'],
   ['primary', 'background', 'text'],
   ['primary', 'card', 'text'],
+  ['primary', 'notice', 'text'],
+  ['primary', 'muted', 'text'],
+  ['primary', 'accent', 'text'],
   ['secondary-foreground', 'secondary', 'text'],
   ['muted-foreground', 'background', 'text'],
   ['muted-foreground', 'card', 'text'],
@@ -95,6 +99,13 @@ export function parseTheme(css) {
   const light = block(css, /^:root\[data-theme="[\w-]+"\]$/);
   const dark = { ...light, ...block(css, /^:root\[data-theme="[\w-]+"\]\.dark$/) };
   return { light, dark };
+}
+
+/** `theme` as calm mode shows it: with the colours `web/src/calm.css` sets for `id`. */
+function calmTheme(id, { light, dark }) {
+  const css = readFileSync(resolve(here, '../web/src/calm.css'), 'utf8');
+  const colors = (scheme) => block(css, new RegExp(`^:root\\[data-calm\\]\\[data-theme='${id}'\\]${scheme}$`));
+  return { light: { ...light, ...colors(':not\\(\\.dark\\)') }, dark: { ...dark, ...colors('\\.dark') } };
 }
 
 function sceneInks() {
@@ -242,7 +253,13 @@ if (isMain) {
     console.error('No theme files found.');
     process.exit(1);
   }
-  const results = files.map((file) => ({ id: basename(file, '.css'), ...checkTheme(parseTheme(readFileSync(file, 'utf8'))) }));
+  const results = files.map((file) => {
+    const id = basename(file, '.css');
+    const theme = parseTheme(readFileSync(file, 'utf8'));
+    const { rows, problems } = checkTheme(theme);
+    const calm = checkTheme(calmTheme(id, theme)).problems.filter((problem) => !problems.includes(problem));
+    return { id, rows, problems: [...problems, ...calm.map((problem) => `calm ${problem}`)] };
+  });
   for (const { id, problems } of results) {
     console.log(`${problems.length ? 'FAIL' : 'pass'}  ${id}`);
     for (const p of problems) console.log(`      ${p}`);

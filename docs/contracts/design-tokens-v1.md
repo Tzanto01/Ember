@@ -29,7 +29,7 @@ Any CSS color (`oklch()` preferred). "text" pairs need WCAG 2.x 4.5:1, "UI" pair
 | `--background` / `--foreground` | text: foreground on background |
 | `--card` / `--card-foreground` | text: card-foreground on card |
 | `--popover` / `--popover-foreground` | text |
-| `--primary` / `--primary-foreground` | text: primary-foreground on primary; text: primary on background and on card (links) |
+| `--primary` / `--primary-foreground` | text: primary-foreground on primary; text: primary on background, card, notice, muted and accent (links) |
 | `--secondary` / `--secondary-foreground` | text |
 | `--muted` / `--muted-foreground` | text: muted-foreground on background, card, muted, accent, secondary |
 | `--accent` / `--accent-foreground` | text |
