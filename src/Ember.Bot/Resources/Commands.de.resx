@@ -141,4 +141,7 @@
   <data name="privacy.withdraw.description" xml:space="preserve">
     <value>Einwilligung widerrufen: nichts Neues speichern, Erinnerungen stoppen</value>
   </data>
+  <data name="moment.description" xml:space="preserve">
+    <value>Atmen, im Hier und Jetzt ankommen oder jemanden zum Reden finden</value>
+  </data>
 </root>

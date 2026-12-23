@@ -1,5 +1,6 @@
 import de from '@/content/crisis-lines.de.json';
 import en from '@/content/crisis-lines.en.json';
+import zones from '@/content/crisis-zones.json';
 import { currentLanguage, t } from '@/lib/i18n';
 
 /** A region with its own entry in `content/crisis-lines.{en,de}.json`. */
@@ -65,58 +66,8 @@ const euMembers = new Set([
   'SE',
 ]);
 
-const usZones = [
-  'America/New_York',
-  'America/Detroit',
-  'America/Chicago',
-  'America/Denver',
-  'America/Phoenix',
-  'America/Los_Angeles',
-  'America/Anchorage',
-  'America/Boise',
-  'America/Indiana/Indianapolis',
-  'Pacific/Honolulu',
-];
-
-const euZones = [
-  'Europe/Amsterdam',
-  'Europe/Athens',
-  'Europe/Bratislava',
-  'Europe/Brussels',
-  'Europe/Bucharest',
-  'Europe/Budapest',
-  'Europe/Copenhagen',
-  'Europe/Helsinki',
-  'Europe/Lisbon',
-  'Europe/Ljubljana',
-  'Europe/Luxembourg',
-  'Europe/Madrid',
-  'Europe/Malta',
-  'Europe/Nicosia',
-  'Asia/Nicosia',
-  'Europe/Paris',
-  'Europe/Prague',
-  'Europe/Riga',
-  'Europe/Rome',
-  'Europe/Sofia',
-  'Europe/Stockholm',
-  'Europe/Tallinn',
-  'Europe/Vilnius',
-  'Europe/Warsaw',
-  'Europe/Zagreb',
-  'Europe/Mariehamn',
-  'Europe/Busingen',
-];
-
-const zoneRegions = new Map<string, CrisisRegion>([
-  ['Europe/Berlin', 'DE'],
-  ['Europe/Vienna', 'AT'],
-  ['Europe/Zurich', 'CH'],
-  ['Europe/London', 'GB'],
-  ['Europe/Dublin', 'IE'],
-  ...usZones.map((zone) => [zone, 'US'] as const),
-  ...euZones.map((zone) => [zone, 'EU'] as const),
-]);
+/** The region each listed time zone names; the Discord bot reads the same file. */
+const zoneRegions = new Map(Object.entries(zones) as [string, CrisisRegion][]);
 
 /** Maps an ISO 3166 country code to its crisis region: listed ones as is, other EU members to `EU`, the rest to `INTL`. */
 export function regionForCountry(country: string): CrisisRegion {

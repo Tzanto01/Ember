@@ -73,6 +73,7 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.9",
+    "gifenc": "^1.0.3",
     "jsdom": "^28.0.0",
     "openapi-typescript": "7.13.0",
     "prettier": "^3.10.3",

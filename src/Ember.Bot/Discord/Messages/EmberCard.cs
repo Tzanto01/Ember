@@ -20,7 +20,7 @@ internal sealed class EmberCard(Color edge)
     internal const int RowsPerPage = 8;
 
     private readonly ContainerBuilder _box = new ContainerBuilder().WithAccentColor(edge);
-    private readonly HashSet<FireState> _fires = [];
+    private readonly HashSet<string> _files = [];
 
     /// <summary>The card's title with an optional line under it, and the campfire beside them when <paramref name="fire"/> is given.</summary>
     internal EmberCard Heading(string title, string? line = null, FireState? fire = null)
@@ -31,9 +31,14 @@ internal sealed class EmberCard(Color edge)
             _box.WithTextDisplay(text);
             return this;
         }
-        _fires.Add(state);
-        _box.WithSection([new TextDisplayBuilder(text)],
-            new ThumbnailBuilder(new UnfurledMediaItemProperties($"attachment://{BotArt.FireFile(state)}")));
+        _box.WithSection([new TextDisplayBuilder(text)], new ThumbnailBuilder(Media(BotArt.FireFile(state))));
+        return this;
+    }
+
+    /// <summary>The picture <paramref name="file"/> of <see cref="BotArt"/> over the card's full width; <paramref name="alt"/> says what it shows.</summary>
+    internal EmberCard Picture(string file, string alt)
+    {
+        _box.WithMediaGallery([new MediaGalleryItemProperties(Media(file), alt)]);
         return this;
     }
 
@@ -87,7 +92,13 @@ internal sealed class EmberCard(Color edge)
         return this;
     }
 
-    internal Card Build() => new(new ComponentBuilderV2([_box]).Build(), [.. _fires.Select(BotArt.Fire)]);
+    internal Card Build() => new(new ComponentBuilderV2([_box]).Build(), [.. _files.Select(BotArt.Attachment)]);
+
+    private UnfurledMediaItemProperties Media(string file)
+    {
+        _files.Add(file);
+        return new UnfurledMediaItemProperties($"attachment://{file}");
+    }
 
     private static string RowText(string name, string? detail, string? mark)
         => $"{(mark is null ? "" : mark + " ")}**{Plain(name)}**{(detail is null ? "" : "\n-# " + detail)}";

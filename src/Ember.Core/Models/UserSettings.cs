@@ -15,7 +15,7 @@ public sealed record UserSettings
     /// <summary>Number of missed days per week that are forgiven before breaking a streak (0 to 3).</summary>
     public int GraceDaysPerWeek { get; init; } = 1;
 
-    /// <summary>The account's app theme id (one of <see cref="Themes"/>); null until the user picks one. The bot ignores it.</summary>
+    /// <summary>The account's app theme id (one of <see cref="Themes"/>); null until the user picks one. It also colours the edge of the bot's cards.</summary>
     public string? Theme { get; init; }
 
     /// <summary>

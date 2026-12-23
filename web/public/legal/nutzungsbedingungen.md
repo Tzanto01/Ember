@@ -21,7 +21,7 @@ Mit der ersten Nutzung von Ember oder mit der Anlage eines Kontos akzeptierst du
 ## 3. Konto und Zugang
 
 - Ember ist für Menschen ab 16 Jahren. Ember kann das Alter nicht prüfen.
-- Du kannst Ember mit einem Konto nutzen (E-Mail-Adresse und Passwort oder Anmeldung mit Discord) oder ohne Konto. Ohne Konto bleiben deine Daten auf deinem Gerät.
+- Du kannst Ember mit einem Konto nutzen (E-Mail-Adresse und Passwort oder Anmeldung mit Discord) oder ohne Konto. Nutzt du die App ohne Konto, bleiben deine Daten auf deinem Gerät.
 - Dein Passwort und deine Zugangsdaten gibst du nicht weiter. Du bist für alles verantwortlich, was über dein Konto passiert. Bei Verdacht auf Missbrauch sag uns Bescheid.
 - Die Anmeldung in zwei Schritten ist freiwillig. Bewahre die Wiederherstellungscodes sicher auf.
 - Du kannst dein Konto jederzeit löschen (Abschnitt 9).
@@ -42,9 +42,9 @@ Ember ist kein Medizinprodukt und ersetzt keine ärztliche oder therapeutische B
 
 Ember ist ein Wellness-Angebot. Es stellt keine Diagnose und bietet keine Behandlung an. Die Übungen im Ablauf „Ich brauche einen Moment“ sind einfache Übungen zum Atmen, zum Ankommen im Moment und zum Abwarten. Sie ersetzen keine professionelle Hilfe.
 
-Wenn sich eine Übung nicht gut anfühlt, hör auf. Du kannst eine Übung jederzeit mit „Beenden“ verlassen oder mit „Zum Ende springen“ ans Ende springen. Wird dir bei einer Atemübung schwindelig, atme einfach normal weiter. Hast du gesundheitliche Bedenken bei Atem- oder Kälteübungen, sprich vorher mit deiner Ärztin oder deinem Arzt.
+Wenn sich eine Übung nicht gut anfühlt, hör auf. Du kannst eine Übung jederzeit verlassen: in der App mit „Beenden“ (oder du springst mit „Zum Ende springen“ ans Ende), in Discord mit „Zurück“ oder indem du die Nachricht schließt. Wird dir bei einer Atemübung schwindelig, atme einfach normal weiter. Hast du gesundheitliche Bedenken bei Atem- oder Kälteübungen, sprich vorher mit deiner Ärztin oder deinem Arzt.
 
-Bei einem Notfall oder bei akuter Gefahr rufe sofort die **112** (EU) beziehungsweise den Notruf deines Landes an. Bei Gedanken, dir etwas anzutun, ist Ember keine ausreichende Hilfe: Wende dich sofort an eine der Krisennummern in der App oder an den Notruf. Ember ist kein Krisendienst. Die Krisennummern im Ablauf und auf der Seite „Hilfe jetzt“ sind Hinweise zum Nachschlagen. Ember kann nicht garantieren, dass eine Nummer erreichbar oder aktuell ist.
+Bei einem Notfall oder bei akuter Gefahr rufe sofort die **112** (EU) beziehungsweise den Notruf deines Landes an. Bei Gedanken, dir etwas anzutun, ist Ember keine ausreichende Hilfe: Wende dich sofort an eine der Krisennummern in der App oder in Discord unter „Dringende Hilfe“ oder an den Notruf. Ember ist kein Krisendienst. Die Krisennummern im Ablauf, in `/moment` und auf der Seite „Hilfe jetzt“ sind Hinweise zum Nachschlagen. Ember kann nicht garantieren, dass eine Nummer erreichbar oder aktuell ist.
 
 ## 7. Faire Nutzung
 
