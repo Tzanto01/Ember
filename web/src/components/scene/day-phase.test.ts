@@ -33,6 +33,7 @@ describe('useDayPhase', () => {
 
     for (let step = 0; step < 8; step++) {
       act(() => void vi.advanceTimersByTime(10_000));
+      header.rerender();
       expect(page.result.current).toBe(header.result.current);
     }
     expect(page.result.current).toBe('dusk');

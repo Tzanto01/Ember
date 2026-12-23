@@ -67,7 +67,7 @@
       color: oklch(0.27 0.05 290);
     }
     @media (hover: hover) {
-      &[data-sky] > .app-header button:hover {
+      &[data-sky] > .app-header button[aria-haspopup='dialog']:hover {
         color: var(--accent-foreground);
       }
     }

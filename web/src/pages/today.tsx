@@ -203,8 +203,9 @@ export default function TodayPage() {
   const lastCheckIn = useRef<string | null>(null);
   const pendingNote = useRef<Habit | null>(null);
   const noteOffer = useRef(0);
-  /** Runs while the campfire flares. */
+  /** Runs while the campfire flares, until `flareEnds`. */
   const flaring = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const flareEnds = useRef(0);
   const orderSeq = useRef(0);
   const orderChain = useRef<Promise<unknown>>(Promise.resolve());
   const ordersSaving = useRef(0);
@@ -573,7 +574,9 @@ export default function TodayPage() {
   useEffect(() => {
     if (!headerFire.flare) return;
     clearTimeout(flaring.current);
-    flaring.current = setTimeout(() => flareOver(), flareMs(headerFire.flare));
+    const now = performance.now();
+    flareEnds.current = Math.max(flareEnds.current, now + flareMs(headerFire.flare));
+    flaring.current = setTimeout(() => flareOver(), flareEnds.current - now);
     const check = lastCheckIn.current && document.getElementById(checkButtonId(lastCheckIn.current));
     const fire = scene.current?.querySelector('[data-fire-state]');
     if (check && fire) flySpark(check, fire);

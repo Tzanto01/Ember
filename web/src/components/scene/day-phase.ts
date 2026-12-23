@@ -14,13 +14,16 @@ const now = () => dayPhase(new Date().getHours());
 
 const watchers = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | undefined;
+let shown: DayPhase | undefined;
 const notify = () => {
+  shown = now();
   for (const watcher of [...watchers]) watcher();
 };
 
 /** One clock for every scene on the page, so they all change together. */
 function watchPhase(watcher: () => void): () => void {
   if (watchers.size === 0) {
+    shown = now();
     timer = setInterval(notify, 60_000);
     document.addEventListener('visibilitychange', notify);
   }
@@ -28,10 +31,11 @@ function watchPhase(watcher: () => void): () => void {
   return () => {
     watchers.delete(watcher);
     if (watchers.size > 0) return;
+    shown = undefined;
     clearInterval(timer);
     document.removeEventListener('visibilitychange', notify);
   };
 }
 
 /** The device's current time of day, checked each minute and when the page is shown again. */
-export const useDayPhase = (): DayPhase => useSyncExternalStore(watchPhase, now);
+export const useDayPhase = (): DayPhase => useSyncExternalStore(watchPhase, () => shown ?? now());

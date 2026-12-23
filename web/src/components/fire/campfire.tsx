@@ -19,8 +19,11 @@ export interface Flare {
   delayMs?: number;
 }
 
-/** How long `flare` takes from the moment it is asked for, its burst included. */
+const forcedColors = () => window.matchMedia?.('(forced-colors: active)').matches;
+
+/** How long `flare` takes from the moment it is asked for, its burst included; 0 in forced colours, where it never plays. */
 export function flareMs({ burst: sparks, delayMs = 0 }: Flare): number {
+  if (forcedColors()) return 0;
   const duration = themeSeconds('--ember-dur-slow', 0.42);
   return delayMs + 1000 * (sparks ? duration * 2.8 + 0.14 : duration);
 }
@@ -85,7 +88,7 @@ export function Campfire({ state, flare, glow = true, detail = 'full', className
   const small = detail === 'small';
   const [scope, animate] = useAnimate<SVGSVGElement>();
   useEffect(() => {
-    if (!flare || window.matchMedia?.('(forced-colors: active)').matches) return;
+    if (!flare || forcedColors()) return;
     const duration = themeSeconds('--ember-dur-slow', 0.42);
     const delay = (flare.delayMs ?? 0) / 1000;
     void animate(
