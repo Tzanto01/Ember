@@ -11,9 +11,9 @@
 
   "today-moment": "1e0ebe7635589f6f4602df110607f12e3150b96fbece0f66ee1fbb014e26e263",
 
-  "history-fill-in": "a85e988130b958386f818bd7cc8402c617f5bdae21bb3060dd364f2f1d87c20c",
+  "history-fill-in": "88f0d7313a3c026dd5c9157cec8bc1af4574e258464489f5a48776b5dc4d90d0",
 
-  "history-low-day": "986ca8c02e7416f3df690a92f7e00eea4b4916c1e00a609a30d2cc3e9d2c8782",
+  "history-low-day": "29e32253f5de169ba2d12685ed675a40e7a0f5a19079ebd2669b0362d0ace7ed",
 
   "history-kept": "d9e39956e554f15b6a93560a00570a5916a890dc9e018a8a2ae7f938acd7b824",
 
@@ -29,9 +29,9 @@
 
   "habit-frequency": "5d97673d41ad2c198449d87945f0cfaa8d842bc02f7f1cd2f570cc3b31abc5f5",
 
-  "habit-times-a-day": "d49e696f7fb4c75fb7195790dfde18b0d8313afa923da5033ef9c2e6671cea67",
+  "habit-times-a-day": "75ef21f83eb4c53195da6aae876878f85d5e6a4c1d517948ad248336afa0da1d",
 
-  "habit-limits": "d1e991ed42c33d1317eaf8b69feed5d203146f1300453e25a6b59972118a8f82",
+  "habit-limits": "bb84ad167df25c4a5ad3da08a83bdfe4f67d35f7e48cdb5b6943cc0ffdc8226b",
 
   "habit-pause": "fd798e632773d8f64b5bb7e409b37f3f030871899106532e2972ad4d25bcce73",
 
@@ -45,15 +45,15 @@
 
   "routines-one": "1d972b562776c001ff594a69015faf63a88878556be75557abfb3f09b2aa833a",
 
-  "routines-limits": "e88623b246d870123bc5d53b511abb75447f05ea4c5b26ad48c42f80c9ad60f7",
+  "routines-limits": "c1fb6ccf5b15060827a5107c8a014b711bc8a30b7a5f068cc4ce6c6553e88444",
 
   "routines-order": "db6e39f76d3e7a98ba0523654902a3e3afe4992ea14adc7aade93cb8a4222e67",
 
-  "settings-streaks": "b06550e5faae8c84eabdc12360f98e80a39cd71c29febf64068888bd33699683",
+  "settings-streaks": "3017e92b29e0fefcc840a6a4a0cc93cbb7ab9090fedd6c531ee847dee94d6abd",
 
-  "settings-looks": "865f86e00685ec341b29413dc787d47710fd5959d45b6530b845d6c1e1064f55",
+  "settings-looks": "3f12bc9fab87b7d3e9b58c8c08750f3a430530aa1a239d33bfaca40ffa4a9cc7",
 
-  "settings-sign-out": "e369321ac077369c33e5353251086cf0b61793387ddae83537eacb8c83ba8394",
+  "settings-sign-out": "ce497f44787dc39dc2dd7456ad45229ec0ed3112d631f742785b77222209c425",
 
   "account-sign-out": "373731bbcba0653fcd48e9b765ed0d99e0c4649ad819ef39a430e4366c050301",
 
@@ -63,15 +63,15 @@
 
   "support-anonymous": "195712bd0d600f86bf2eee6edc56c40e673a137f29de3d07da1536059842a50f",
 
-  "settings-down": "71080504a9afbb8698f80fd2e5f25e3bac2e4fefd2f329f9537100241b902445",
+  "settings-down": "4a32490e3ee774ee30bb048710d8d023868a61059e99f237582cbf8373b7d2f2",
 
-  "settings-tech-report": "e9135eec8c198f19f8821d92b73e58a66c7e36a967c0215d8775a02949884da1",
+  "settings-tech-report": "d66233f8fb39f1b50387947959e379ebaf2f9844daaacfd575bb7291043e09bf",
 
   "help-region": "7c6d3769ee05e1728d71344543d5f1d7dc98eed8aa70e83b0c8127bff62014ec",
 
   "help-calls": "0f0fce6538eb76750e1c5992b713faad7a4bef297ff97fb0b6c8966365293470",
 
-  "settings-help-right-now": "be6ab3257a0a8e17696d8c4bc27e5f05a9ef1a838d03ef5fe4f0571d83295734",
+  "settings-help-right-now": "f69f672e21ef08ac0ccd15abe3a711096ef819a8f0f29ab91acd02db7a0cc40d",
 
   "reminders-when": "72e7ac51551f31cde34e1ca5a9ae917281c7dc95b9a937fc1e7ef441f297da1e",
 
@@ -81,7 +81,7 @@
 
   "reminders-second": "7faa71906561b3cec9dfaa5be2fa69d292e3a564b093433ab5eaca56547a787e",
 
-  "reminders-weekly": "473c2078dccb0959ce7b117b617a78d2b4665906ebe53ad404dbb6af387dd295",
+  "reminders-weekly": "dde00e5d95ac2cce325a969ba02931b4a97b878038feba9c14f942f9e846f583",
 
   "habits-days-streaks": "821df90e093d672e63a17e5c9d804b03ed0ae69833a4ad97e25e4ffcbe99132c",
 

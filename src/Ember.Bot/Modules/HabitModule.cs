@@ -28,39 +28,60 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
         _config = config;
     }
 
-    // ── Habit select menu builder (shared by several commands) ───────────────
+    // ── Habit picker (shared by several commands) ─────────────────────────────
 
-    internal static SelectMenuBuilder BuildHabitSelectMenu(
+    /// <summary>
+    /// The habit picker: one select menu per 25 habits, so every habit up to <see cref="Limits.HabitsPerUser"/> fits in Discord's five
+    /// rows. The first menu has <paramref name="selectId"/>, the next ones <see cref="HabitIds.SelectMore"/>; with more than one menu
+    /// each placeholder names the habits it holds by number. A let-go habit shows its days free, any other its frequency.
+    /// </summary>
+    internal static ComponentBuilder BuildHabitPicker(
         Texts t,
         IReadOnlyList<Habit> habits,
-        string customId,
+        string selectId,
         string placeholder,
         DateOnly today = default,
         TimeZoneInfo? tz = null)
     {
-        var menu = new SelectMenuBuilder()
-            .WithCustomId(customId)
-            .WithPlaceholder(placeholder)
-            .WithMinValues(1)
-            .WithMaxValues(1);
-
-        foreach (var h in habits.Take(25))
+        var builder = new ComponentBuilder();
+        var menus = habits.Chunk(SelectMenuBuilder.MaxOptionCount).Take(ComponentBuilder.MaxActionRowCount).ToList();
+        for (var part = 0; part < menus.Count; part++)
         {
-            var label = h.Name.Length > SelectMenuOptionBuilder.MaxSelectLabelLength
-                ? h.Name[..SelectMenuOptionBuilder.MaxSelectLabelLength]
-                : h.Name;
-            menu.AddOption(label, h.Id.ToString(), h.Kind == HabitKind.LetGo && tz is not null
-                ? HabitText.DaysFreeText(t, LetGoRules.StatsOn(h, today, tz).DaysFree)
-                : HabitText.FrequencyLabel(t, h));
+            var from = part * SelectMenuBuilder.MaxOptionCount + 1;
+            var menu = new SelectMenuBuilder()
+                .WithCustomId(part == 0 ? selectId : HabitIds.SelectMore(selectId, part + 1))
+                .WithPlaceholder(menus.Count > 1 ? $"{placeholder} ({from}–{from + menus[part].Length - 1})" : placeholder)
+                .WithMinValues(1)
+                .WithMaxValues(1);
+
+            foreach (var h in menus[part])
+            {
+                var label = h.Name.Length > SelectMenuOptionBuilder.MaxSelectLabelLength
+                    ? h.Name[..SelectMenuOptionBuilder.MaxSelectLabelLength]
+                    : h.Name;
+                menu.AddOption(label, h.Id.ToString(), h.Kind == HabitKind.LetGo && tz is not null
+                    ? HabitText.DaysFreeText(t, LetGoRules.StatsOn(h, today, tz).DaysFree)
+                    : HabitText.FrequencyLabel(t, h));
+            }
+
+            builder.WithSelectMenu(menu, row: part);
         }
 
-        return menu;
+        return builder;
     }
 
-    /// <summary><see cref="BuildHabitSelectMenu"/> for the user of this interaction, with days free on let-go habits.</summary>
-    private async Task<SelectMenuBuilder> HabitMenuAsync(Texts t, Guid userId, IReadOnlyList<Habit> habits, string customId, string placeholder)
-        => BuildHabitSelectMenu(t, habits, customId, placeholder,
-            await _settings.GetLocalTodayAsync(userId), await _settings.GetTimeZoneAsync(userId));
+    /// <summary><see cref="BuildHabitPicker"/> for the user of this interaction, with days free on let-go habits.</summary>
+    private async Task<MessageComponent> HabitPickerAsync(Texts t, Guid userId, IReadOnlyList<Habit> habits, string selectId, string placeholder)
+        => BuildHabitPicker(t, habits, selectId, placeholder,
+            await _settings.GetLocalTodayAsync(userId), await _settings.GetTimeZoneAsync(userId)).Build();
+
+    /// <summary>Answers with <c>habit.limit</c> when the user has no room for another habit, before any form opens.</summary>
+    private async Task<bool> RefusedAtLimitAsync(Texts t, Guid userId)
+    {
+        if (!await _habits.AtHabitLimitAsync(userId)) return false;
+        await RespondAsync(t.Format("habit.limit", Limits.HabitsPerUser), ephemeral: true);
+        return true;
+    }
 
     // ── /habit add ────────────────────────────────────────────────────────────
 
@@ -74,6 +95,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             await ConsentPrompt.RespondAsync(Context, _config, _habits, _consent);
             return;
         }
+        if (await RefusedAtLimitAsync(t, userId)) return;
 
         var modal = new ModalBuilder()
             .WithTitle(t.Get("habit.add.modal.title"))
@@ -98,6 +120,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             await ConsentPrompt.RespondAsync(Context, _config, _habits, _consent);
             return;
         }
+        if (await RefusedAtLimitAsync(t, userId)) return;
 
         var menu = new SelectMenuBuilder()
             .WithCustomId(HabitIds.TemplateSelect)
@@ -129,54 +152,14 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
     [SlashCommand("list", "See all your habits and their recent progress")]
     public async Task ListAsync()
     {
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
-        var habits = await _habits.GetHabitsAsync(userId);
-        var grace = await _settings.GetGraceDaysAsync(userId);
-        var today = await _settings.GetLocalTodayAsync(userId);
-        var lowDays = await _habits.GetLowDaysAsync(userId);
-        var tz = await _settings.GetTimeZoneAsync(userId);
-        var showStreaks = await _settings.GetShowStreaksAsync(userId);
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-
-        if (habits.Count == 0)
+        if (await ListReply.RenderAsync(t, _habits, _settings, await _habits.FindDiscordUserAsync(Context.User.Id), page: 0) is not { } reply)
         {
             await RespondAsync(t.Get("habit.none.start-both"), ephemeral: true);
             return;
         }
 
-        const int pageSize = 8;
-        var pages = (int)Math.Ceiling(habits.Count / (double)pageSize);
-
-        for (int page = 0; page < pages; page++)
-        {
-            var slice = habits.Skip(page * pageSize).Take(pageSize).ToList();
-
-            var embed = new EmbedBuilder()
-                .WithColor(0xF4845F)
-                .WithTitle(pages > 1 ? t.Format("habit.list.title.paged", page + 1, pages) : t.Get("habit.list.title"));
-
-            foreach (var h in slice)
-            {
-                var todayMark = h.Kind == HabitKind.LetGo ? HabitText.LetGoMark(LetGoRules.DayOn(h, today, tz)) : HabitText.DayMark(h, today);
-                var reminderStr = HabitText.FormatReminder(t, h.ReminderTimes);
-                var pauseStr = HabitText.PausedSuffix(t, h, today);
-
-                var progressStr = HabitText.ListProgress(t, h, today, grace, lowDays, tz, showStreaks);
-
-                embed.AddField(
-                    $"{todayMark} {h.Name}{pauseStr} _({HabitText.FrequencyLabel(t, h)})_",
-                    $"{progressStr}\n{reminderStr}",
-                    inline: false);
-            }
-
-            embed.WithFooter(t.Get("habit.list.footer"));
-            var buttons = LetGoButtons.List(t, slice, today, tz);
-
-            if (page == 0)
-                await RespondAsync(embed: embed.Build(), components: buttons, ephemeral: true);
-            else
-                await FollowupAsync(embed: embed.Build(), components: buttons, ephemeral: true);
-        }
+        await RespondAsync(embed: reply.Page, components: reply.Components, ephemeral: true);
     }
 
     // ── /habit checkin ────────────────────────────────────────────────────────
@@ -195,8 +178,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var menu = await HabitMenuAsync(t, userId, habits, HabitIds.SelectCheckIn, t.Get("habit.checkin.placeholder"));
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
+        var components = await HabitPickerAsync(t, userId, habits, HabitIds.SelectCheckIn, t.Get("habit.checkin.placeholder"));
         await RespondAsync(t.Get("habit.checkin.prompt"), components: components, ephemeral: true);
     }
 
@@ -216,8 +198,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var menu = await HabitMenuAsync(t, userId, habits, HabitIds.SelectHistory, t.Get("habit.history.placeholder"));
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
+        var components = await HabitPickerAsync(t, userId, habits, HabitIds.SelectHistory, t.Get("habit.history.placeholder"));
         await RespondAsync(t.Get("habit.history.prompt"), components: components, ephemeral: true);
     }
 
@@ -227,17 +208,13 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
     public async Task StreakAsync()
     {
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var (pages, toggle) = await StatsReply.RenderAsync(t, _habits, _settings, await _habits.FindDiscordUserAsync(Context.User.Id));
-
-        if (pages.Count == 0)
+        if (await StatsReply.RenderAsync(t, _habits, _settings, await _habits.FindDiscordUserAsync(Context.User.Id)) is not { } reply)
         {
             await RespondAsync(t.Get("habit.stats.none"), ephemeral: true);
             return;
         }
 
-        await RespondAsync(embed: pages[0], components: toggle, ephemeral: true);
-        foreach (var page in pages.Skip(1))
-            await FollowupAsync(embed: page, ephemeral: true);
+        await RespondAsync(embed: reply.Page, components: reply.Components, ephemeral: true);
     }
 
     // ── /habit share ──────────────────────────────────────────────────────────
@@ -256,8 +233,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var menu = await HabitMenuAsync(t, userId, habits, HabitIds.SelectShare, t.Get("habit.share.prompt"));
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
+        var components = await HabitPickerAsync(t, userId, habits, HabitIds.SelectShare, t.Get("habit.share.prompt"));
         await RespondAsync(t.Get("habit.share.prompt"), components: components, ephemeral: true);
     }
 
@@ -277,8 +253,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var menu = await HabitMenuAsync(t, userId, habits, HabitIds.SelectDelete, t.Get("habit.delete.placeholder"));
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
+        var components = await HabitPickerAsync(t, userId, habits, HabitIds.SelectDelete, t.Get("habit.delete.placeholder"));
         await RespondAsync(t.Get("habit.delete.prompt"), components: components, ephemeral: true);
     }
 
@@ -298,8 +273,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var menu = await HabitMenuAsync(t, userId, habits, HabitIds.SelectEdit, t.Get("habit.edit.prompt"));
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
+        var components = await HabitPickerAsync(t, userId, habits, HabitIds.SelectEdit, t.Get("habit.edit.prompt"));
         await RespondAsync(t.Get("habit.edit.prompt"), components: components, ephemeral: true);
     }
 
@@ -319,8 +293,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var menu = await HabitMenuAsync(t, userId, habits, HabitIds.SelectFrequency, t.Get("habit.frequency.placeholder"));
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
+        var components = await HabitPickerAsync(t, userId, habits, HabitIds.SelectFrequency, t.Get("habit.frequency.placeholder"));
         await RespondAsync(t.Get("habit.frequency.prompt"), components: components, ephemeral: true);
     }
 
@@ -340,8 +313,7 @@ public class HabitModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var menu = await HabitMenuAsync(t, userId, habits, HabitIds.SelectPause, t.Get("habit.pause.prompt"));
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
+        var components = await HabitPickerAsync(t, userId, habits, HabitIds.SelectPause, t.Get("habit.pause.prompt"));
         await RespondAsync(t.Get("habit.pause.prompt"), components: components, ephemeral: true);
     }
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ChevronRight, type LucideIcon, Smartphone } from 'lucide-react';
 import { Fragment, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -13,6 +13,7 @@ import { LegalPagesLine } from '@/components/legal-links';
 import { DeviceDataSettings } from '@/components/local/device-data-settings';
 import { PageHeader } from '@/components/page-header';
 import { AccountCard } from '@/components/settings/account-card';
+import { AndroidAppCard } from '@/components/settings/android-app-card';
 import { AppearanceCard } from '@/components/settings/appearance-card';
 import { AppUpdatesSettings } from '@/components/settings/app-updates-settings';
 import { ConsentCard } from '@/components/settings/consent-card';
@@ -181,20 +182,23 @@ function ListLink({
   );
 }
 
-/** One group in the wide side rail; `apart` gives Help right now its own soft surface. */
+/** One entry of the wide side rail; `apart` gives Help right now its own soft surface. */
 function RailLink({
-  group,
-  current,
+  to,
+  icon: Icon,
+  name,
+  current = false,
   apart = false,
 }: {
-  group: Omit<SettingsGroup, 'cards'>;
-  current: boolean;
+  to: string;
+  icon: LucideIcon;
+  name: string;
+  current?: boolean;
   apart?: boolean;
 }) {
-  const { t } = useTranslation();
   return (
     <Link
-      to={`/settings/${group.slug}`}
+      to={to}
       aria-current={current ? 'page' : undefined}
       className={cn(
         'flex min-h-[44px] items-center gap-3 rounded-md px-3 no-underline focus-visible:-outline-offset-3',
@@ -211,8 +215,8 @@ function RailLink({
             ),
       )}
     >
-      <group.icon aria-hidden className="size-[18px] shrink-0" />
-      {t(group.nameKey)}
+      <Icon aria-hidden className="size-[18px] shrink-0" />
+      {name}
     </Link>
   );
 }
@@ -229,7 +233,8 @@ function blocksOf<T extends Pick<SettingsGroup, 'block'>>(groups: T[]) {
 
 /**
  * `/settings` and `/settings/:group`: every settings card, in the groups of `settingsGroups`. On phones `/settings`
- * lists the groups in their blocks, Help right now apart at the end, and `/settings/:group` shows one with a way back;
+ * lists the groups in their blocks, Help right now apart after them and, on the web, a link to the Android app card at
+ * the end, and `/settings/:group` shows one with a way back;
  * from `md` a side rail picks the group and `/settings` opens the first. A `#card-id` in the address (also the older
  * `/settings#card-id`) opens that card's group, scrolls to the card and focuses its heading, and an older card id
  * becomes the id of the card that took its place; an older group slug opens
@@ -345,6 +350,7 @@ export default function SettingsPage() {
     { id: 'feedback', title: t('settings.card.feedback') },
     ...(techReportAvailable() ? [{ id: 'diagnostics', title: t('settings.card.diagnostics') }] : []),
     ...(updaterAvailable() ? [{ id: 'app-updates', title: t('settings.card.appUpdates') }] : []),
+    ...(env.native ? [] : [{ id: 'android-app', title: t('settings.card.androidApp') }]),
     { id: 'whats-new', title: t('title.whatsNew') },
     { id: 'about', title: t('title.about') },
     { id: 'help', title: t('settings.card.help') },
@@ -386,6 +392,11 @@ export default function SettingsPage() {
     pathname !== location.pathname || discordPending || hash !== location.hash
       ? `${pathname}${search ? `?${search}` : ''}${hash}`
       : null;
+  const androidAppLink = {
+    to: '/settings/support#android-app',
+    icon: Smartphone,
+    name: t('settings.card.androidApp'),
+  };
   const fromList = (location.state as { fromList?: boolean } | null)?.fromList === true;
 
   function renderCard(id: string, me: Me): ReactNode {
@@ -519,6 +530,8 @@ export default function SettingsPage() {
             <AppUpdatesSettings />
           </SettingsCard>
         );
+      case 'android-app':
+        return <AndroidAppCard title={title('android-app')} />;
       case 'help':
         return (
           <SettingsCard id="help" title={title('help')}>
@@ -536,13 +549,13 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const id = location.hash.slice(1);
-    if (redirect || !me || !id || scrolled.current === id || !document.getElementById(`${id}-heading`)) return;
+    if (redirect || !me || !id || scrolled.current === location.key || !document.getElementById(`${id}-heading`)) return;
     const frame = requestAnimationFrame(() => {
-      scrolled.current = id;
+      scrolled.current = location.key;
       focusSection(id);
     });
     return () => cancelAnimationFrame(frame);
-  }, [me, pushAvailable, location.hash, redirect]);
+  }, [me, pushAvailable, location.hash, location.key, redirect]);
 
   const notice = discordNotice && (
     <Notice tone={discordNotice.tone}>
@@ -595,6 +608,11 @@ export default function SettingsPage() {
               ))}
             </ul>
           )}
+          {!env.native && (
+            <div className={listClass}>
+              <ListLink {...androidAppLink} summary={t('settings.androidApp.summary')} fromList />
+            </div>
+          )}
         </nav>
         <LegalPagesLine className="px-1" />
       </div>
@@ -622,7 +640,12 @@ export default function SettingsPage() {
                   <ul aria-labelledby={`settings-rail-block-${block.id}`} className="flex flex-col gap-1">
                     {block.groups.map((group) => (
                       <li key={group.slug}>
-                        <RailLink group={group} current={group.slug === current.slug} />
+                        <RailLink
+                          to={`/settings/${group.slug}`}
+                          icon={group.icon}
+                          name={t(group.nameKey)}
+                          current={group.slug === current.slug}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -632,11 +655,18 @@ export default function SettingsPage() {
                 <ul className="mt-3 flex flex-col gap-1">
                   {listed.apart.map((group) => (
                     <li key={group.slug}>
-                      <RailLink group={group} current={group.slug === current.slug} apart />
+                      <RailLink
+                        to={`/settings/${group.slug}`}
+                        icon={group.icon}
+                        name={t(group.nameKey)}
+                        current={group.slug === current.slug}
+                        apart
+                      />
                     </li>
                   ))}
                 </ul>
               )}
+              {!env.native && <RailLink {...androidAppLink} />}
             </nav>
             <LegalPagesLine stacked className="px-3" />
           </div>

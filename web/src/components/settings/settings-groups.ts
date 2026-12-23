@@ -127,7 +127,7 @@ export const settingsGroups: SettingsGroup[] = [
     slug: 'support',
     nameKey: 'settings.group.support',
     icon: MessageSquare,
-    cards: ['feedback', 'diagnostics', 'app-updates', 'whats-new', 'about'],
+    cards: ['feedback', 'diagnostics', 'app-updates', 'android-app', 'whats-new', 'about'],
     block: 'support',
     summaryKey: 'settings.group.supportSummary',
   },

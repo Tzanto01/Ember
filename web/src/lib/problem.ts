@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { limits } from './local/limits';
 import type { ProblemDetails } from './models';
 
 /**
@@ -221,7 +222,7 @@ export function problemToMessage(
     case 409:
       result.message =
         error.type === 'habit_limit'
-          ? t('errors.habitLimit')
+          ? t('errors.habitLimit', { max: limits.habits })
           : (detail ?? t('errors.conflict'));
       return result;
     case 413:
