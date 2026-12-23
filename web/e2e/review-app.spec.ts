@@ -284,6 +284,7 @@ for (const { code, strings } of languages) {
       await extraWidths('streaks-question');
 
       await markTipSeen(page, 'streaks');
+      await markTipSeen(page, 'private-journal');
       await nextDay(page);
       await page.reload();
       await ready(page, tr('today.title'));

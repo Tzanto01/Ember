@@ -125,7 +125,7 @@ public class PrivacyDeleteTests
                 var habit = new Habit { Name = $"Habit {userId}", CreatedAt = now.UtcDateTime.AddDays(created) };
                 if (withLogs)
                     habit.Logs.Add(new HabitLog { Date = DateOnly.FromDateTime(now.UtcDateTime).AddDays(-1), Completed = true });
-                var user = new User { Id = TestUsers.Id(userId), Logins = TestUsers.Discord(userId), Settings = new() { Timezone = "UTC" } };
+                var user = new User { Id = TestUsers.Id(userId), Logins = TestUsers.Discord(userId), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
                 user.Habits.Add(habit);
                 db.Users.Add(user);
             }
