@@ -74,7 +74,7 @@ public static class WidgetDays
         foreach (var habit in build)
         {
             if (placed.Contains(habit.Id) || !IsForDay(habit, date, today, tz)) continue;
-            items.Add(new Item($"h:{habit.Id}", habit.Id, habit.Name, Minute(habit.ReminderTime), [habit]));
+            items.Add(AsItem(habit));
         }
 
         return Ordered(items, order)
@@ -82,6 +82,12 @@ public static class WidgetDays
             .Where(habit => date >= HabitRules.StartDate(habit, tz))
             .ToList();
     }
+
+    /// <summary>The let-go habits in the order of Today's Letting go section: the account's <paramref name="order"/>, else automatic, as <see cref="HabitsFor"/>.</summary>
+    public static List<Habit> LetGoHabits(IEnumerable<Habit> habits, IReadOnlyList<string>? order)
+        => [.. Ordered([.. habits.Where(h => h.Kind == HabitKind.LetGo).Select(AsItem)], order).SelectMany(item => item.Habits)];
+
+    private static Item AsItem(Habit habit) => new($"h:{habit.Id}", habit.Id, habit.Name, Minute(habit.ReminderTime), [habit]);
 
     private static WidgetRow Row(Habit habit, DateOnly date, DateOnly today, TimeZoneInfo tz, IReadOnlySet<DateOnly> lowDays)
     {

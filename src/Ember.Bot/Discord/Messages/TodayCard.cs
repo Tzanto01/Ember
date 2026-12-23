@@ -6,6 +6,7 @@ using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
+using Microsoft.Extensions.DependencyInjection;
 using DayMark = Ember.Bot.Discord.Art.DayMark;
 
 namespace Ember.Bot.Discord.Messages;
@@ -15,7 +16,8 @@ internal sealed record TodayNews(string? Text = null, Guid? Undo = null);
 
 /// <summary>
 /// The <c>/today</c> card: the habits that are for today, by the web app's Today rules (<see cref="WidgetDays.HabitsFor"/>), then the let-go
-/// habits, one button each. Logs, slips and made-it days of <paramref name="habits"/> are loaded.
+/// habits (<see cref="WidgetDays.LetGoHabits"/>), one button each. Slips and made-it days of <paramref name="habits"/> are loaded, and their
+/// logs of today's longest period, or all of them when the account shows streaks.
 /// </summary>
 internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, DateOnly today, IReadOnlyList<Habit> habits,
     IReadOnlyList<Routine> routines, IReadOnlySet<DateOnly> lowDays, string? webOrigin)
@@ -26,10 +28,21 @@ internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, 
     private readonly TimeZoneInfo _tz = TimeZones.Find(settings.Timezone) ?? TimeZoneInfo.Utc;
     private readonly bool _lowDay = lowDays.Contains(today);
 
-    /// <summary>Loads everything the card shows.</summary>
-    internal static async Task<TodayCard> LoadAsync(Texts t, DayMarks marks, HabitService habits, UserSettingsService settings, Guid userId, string? webOrigin)
-        => new(t, marks, await settings.GetAsync(userId), await settings.GetLocalTodayAsync(userId), await habits.GetHabitsAsync(userId),
+    /// <summary>
+    /// Loads everything the card shows in a scope of its own, so it reads what is stored and never what an earlier write of the same
+    /// interaction still has in memory.
+    /// </summary>
+    internal static async Task<TodayCard> LoadAsync(Texts t, IServiceProvider services, Guid userId, string? webOrigin)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var habits = scope.ServiceProvider.GetRequiredService<HabitService>();
+        var service = scope.ServiceProvider.GetRequiredService<UserSettingsService>();
+        var settings = await service.GetAsync(userId);
+        var today = await service.GetLocalTodayAsync(userId);
+        return new(t, services.GetRequiredService<DayMarks>(), settings, today,
+            await habits.GetHabitsAsync(userId, settings.ShowStreaks ? default : HabitRules.PeriodLogsFrom(today)),
             await habits.GetRoutinesAsync(userId), await habits.GetLowDaysAsync(userId), webOrigin);
+    }
 
     /// <summary>The user's local day the card shows.</summary>
     internal DateOnly Today => today;
@@ -41,7 +54,7 @@ internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, 
     internal IReadOnlyList<Habit> Rows { get; } =
     [
         .. WidgetDays.HabitsFor(habits, routines, settings.TodayOrder, today, today, TimeZones.Find(settings.Timezone) ?? TimeZoneInfo.Utc),
-        .. habits.Where(h => h.Kind == HabitKind.LetGo && !HabitRules.IsPausedOn(h, today)),
+        .. WidgetDays.LetGoHabits(habits, settings.TodayOrder).Where(h => !HabitRules.IsPausedOn(h, today)),
     ];
 
     /// <summary>The page <paramref name="habitId"/> is on, the first one for a habit that isn't on the card.</summary>
@@ -53,7 +66,11 @@ internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, 
         : LogOf(habit) is { } log && (log.Completed || log.Count >= habit.TimesPerDay);
 
     /// <summary>Today's check-ins of the habit; a day that counts as done has at least one.</summary>
-    internal int CountOf(Habit habit) => LogOf(habit) is { } log ? Math.Clamp(log.Count, log.Completed ? 1 : 0, habit.TimesPerDay) : 0;
+    internal int CountOf(Habit habit) => CountOn(habit, today);
+
+    /// <summary><see cref="CountOf"/> for any <paramref name="day"/>.</summary>
+    internal static int CountOn(Habit habit, DateOnly day)
+        => habit.Logs.FirstOrDefault(l => l.Date == day) is { } log ? Math.Clamp(log.Count, log.Completed ? 1 : 0, habit.TimesPerDay) : 0;
 
     /// <summary>Page <paramref name="page"/> (from 0, clamped to the last one).</summary>
     internal Card Build(int page = 0, TodayNews? news = null)
@@ -83,8 +100,8 @@ internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, 
         var done = IsDone(habit);
         var mark = done ? DayMark.Done : count > 0 ? DayMark.Partly : _lowDay ? DayMark.Low : DayMark.Open;
         var button = done
-            ? ButtonBuilder.CreateSecondaryButton(t.Get("today.undo-button"), TodayIds.Count(habit.Id, today, count - 1, page))
-            : ButtonBuilder.CreateSuccessButton(t.Get("today.done-button"), TodayIds.Count(habit.Id, today, count + 1, page));
+            ? ButtonBuilder.CreateSecondaryButton(t.Get("today.undo-button"), TodayIds.Count(habit.Id, today, count, count - 1, page))
+            : ButtonBuilder.CreateSuccessButton(t.Get("today.done-button"), TodayIds.Count(habit.Id, today, count, count + 1, page));
         card.Row(habit.Name, Detail(habit, count), button, marks.Text(mark));
     }
 
@@ -97,7 +114,7 @@ internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, 
             parts.Add(HabitText.StreakText(t, streak));
         if (count == 0 && _lowDay) parts.Add(t.Get("today.resting"));
         if (habit.RoutineId is { } id && routines.FirstOrDefault(r => r.Id == id) is { } routine)
-            parts.Add(EmberCard.Plain(Shortened(routine.Name, MaxRoutineName)));
+            parts.Add(EmberCard.Plain(HabitText.Shortened(routine.Name, MaxRoutineName)));
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
@@ -120,18 +137,19 @@ internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, 
     private SelectMenuBuilder? SlipMenu(IEnumerable<Habit> shown, int page)
     {
         var options = shown.Where(h => h.Kind == HabitKind.LetGo)
-            .Select(h => new SelectMenuOptionBuilder(Shortened(h.Name, SelectMenuOptionBuilder.MaxSelectLabelLength), h.Id.ToString()))
+            .Select(h => new SelectMenuOptionBuilder(HabitText.Shortened(h.Name, SelectMenuOptionBuilder.MaxSelectLabelLength), h.Id.ToString()))
             .ToList();
         return options.Count == 0 ? null : new SelectMenuBuilder(TodayIds.Slip(today, page), options, t.Get("today.slip-menu"));
     }
 
-    /// <summary>At most six buttons: a full page of <see cref="EmberCard.RowsPerPage"/> rows with the slip menu leaves no room for more.</summary>
+    /// <summary>Undo for a check-in whose row has none (a part of the day's count, or a habit that isn't for today), paging and the ways on. At most six buttons: a full page of <see cref="EmberCard.RowsPerPage"/> rows with the slip menu leaves no room for more.</summary>
     private List<ButtonBuilder> Footer(int page, int pages, Guid? undo)
     {
         var buttons = new List<ButtonBuilder>();
-        if (undo is { } id && Rows.FirstOrDefault(h => h.Id == id) is { } habit && !IsDone(habit) && CountOf(habit) is > 0 and var count)
+        if (undo is { } id && habits.FirstOrDefault(h => h.Id == id) is { } habit && CountOf(habit) is > 0 and var count
+            && !(IsDone(habit) && Rows.Contains(habit)))
             buttons.Add(ButtonBuilder.CreateSecondaryButton(
-                Shortened(t.Format("today.undo-button.named", habit.Name), ButtonBuilder.MaxButtonLabelLength), TodayIds.Count(id, today, count - 1, page)));
+                HabitText.Shortened(t.Format("today.undo-button.named", habit.Name), ButtonBuilder.MaxButtonLabelLength), TodayIds.Count(id, today, count, count - 1, page)));
         if (pages > 1)
         {
             buttons.Add(ButtonBuilder.CreateSecondaryButton(t.Get("common.page.back"), TodayIds.Page(Math.Max(page - 1, 0))).WithDisabled(page == 0));
@@ -163,6 +181,4 @@ internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, 
         : t.Get(_lowDay ? "today.status.resting" : "today.status.none");
 
     private HabitLog? LogOf(Habit habit) => habit.Logs.FirstOrDefault(l => l.Date == today);
-
-    private static string Shortened(string text, int length) => text.Length > length ? text[..(length - 1)] + "…" : text;
 }

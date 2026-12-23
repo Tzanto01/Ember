@@ -119,11 +119,12 @@ public partial class HabitService
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
     }
 
-    public async Task<List<Habit>> GetHabitsAsync(Guid userId)
+    /// <summary>The user's habits in creation order with their slips, made-it days and logs, all of them or only those from the local <paramref name="logsFrom"/> on.</summary>
+    public async Task<List<Habit>> GetHabitsAsync(Guid userId, DateOnly logsFrom = default)
     {
         return await _db.Habits
             .Where(h => h.UserId == userId)
-            .Include(h => h.Logs)
+            .Include(h => h.Logs.Where(l => l.Date >= logsFrom))
             .Include(h => h.Slips)
             .Include(h => h.MadeItDays)
             .AsSplitQuery()

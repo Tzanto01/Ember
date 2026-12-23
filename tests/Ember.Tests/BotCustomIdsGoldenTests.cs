@@ -58,7 +58,7 @@ public class BotCustomIdsGoldenTests
         ReminderIds.Set(Habit), ReminderIds.Time(Habit.ToString()), ReminderIds.Preset(Habit, new TimeOnly(7, 30)), ReminderIds.Skip(Habit),
         ReminderIds.Clear(Habit), ReminderIds.Cancel(Habit),
         TipIds.Streaks(show: true), TipIds.Streaks(show: false),
-        TodayIds.Count(NewHabit, Day, 10, 12), TodayIds.MadeIt(NewHabit, Day, on: true, 0), TodayIds.MadeIt(NewHabit, Day, on: false, 0),
+        TodayIds.Count(NewHabit, Day, 9, 10, 12), TodayIds.MadeIt(NewHabit, Day, on: true, 0), TodayIds.MadeIt(NewHabit, Day, on: false, 0),
         TodayIds.LowDay(Day, on: true, 0), TodayIds.LowDay(Day, on: false, 0), TodayIds.Slip(Day, 0), TodayIds.Page(1),
     ];
 

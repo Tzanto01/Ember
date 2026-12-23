@@ -3,12 +3,12 @@ using System.Globalization;
 namespace Ember.Bot.Discord.CustomIds;
 
 /// <summary>
-/// Custom ids of the <c>/today</c> card. Every change names the local day it is for and the state it leads to, never "one more", so a
-/// double tap changes nothing the second time and a card from yesterday can't change today. The last segment is the page to show again.
+/// Custom ids of the <c>/today</c> card. Every change names the local day it is for, and a check-in the count it was offered at, so a
+/// double tap, a card from yesterday or one that is behind the app changes nothing. The last segment is the page to show again.
 /// </summary>
 internal static class TodayIds
 {
-    public const string CountPattern = "today:count:*:*:*:*";
+    public const string CountPattern = "today:count:*:*:*:*:*";
     public const string MadeItPattern = "today:madeit:*:*:*:*";
     public const string LowDayPattern = "today:low:*:*:*";
     public const string SlipPattern = "today:slip:*:*";
@@ -16,8 +16,8 @@ internal static class TodayIds
 
     private const string On = "on";
 
-    /// <summary>Sets the habit's check-ins of <paramref name="day"/> to <paramref name="count"/>.</summary>
-    public static string Count(Guid habitId, DateOnly day, int count, int page) => $"today:count:{habitId}:{Day(day)}:{count}:{page}";
+    /// <summary>Takes the habit's check-ins of <paramref name="day"/> from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    public static string Count(Guid habitId, DateOnly day, int from, int to, int page) => $"today:count:{habitId}:{Day(day)}:{from}:{to}:{page}";
 
     /// <summary>Marks a let-go habit's <paramref name="day"/> as made it, or takes the mark back.</summary>
     public static string MadeIt(Guid habitId, DateOnly day, bool on, int page) => $"today:madeit:{habitId}:{Day(day)}:{Switch(on)}:{page}";

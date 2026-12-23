@@ -2,6 +2,7 @@ using Discord;
 using Ember.Bot;
 using Ember.Bot.Discord.Art;
 using Ember.Bot.Discord.CustomIds;
+using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
 using Ember.Bot.Modules;
 using Ember.Core.Data;
@@ -58,17 +59,19 @@ public class TodayTests
         var habit = await SeedAsync(host, "Read");
 
         var opened = await RunAsync(host, m => m.TodayAsync());
-        Ids(opened.Card).Should().Contain(TodayIds.Count(habit, Today, 1, 0));
+        Ids(opened.Card).Should().Contain(TodayIds.Count(habit, Today, 0, 1, 0));
 
-        await RunAsync(host, m => m.OnCountAsync(habit.ToString(), Day, 1, 0));
-        var tapped = await RunAsync(host, m => m.OnCountAsync(habit.ToString(), Day, 1, 0));
+        await RunAsync(host, m => m.OnCountAsync(habit.ToString(), Day, 0, 1, 0));
+        var tapped = await RunAsync(host, m => m.OnCountAsync(habit.ToString(), Day, 0, 1, 0));
         (await LogsAsync(host)).Should().ContainSingle().Which.Should().Match<HabitLog>(l => l.Completed && l.Count == 1 && l.Date == Today);
         tapped.Card.Components.AllText().Should().Contain("That's everything for today.");
         tapped.Card.Files.Single().FileName.Should().Be(BotArt.FireFile(FireState.Full));
-        Ids(tapped.Card).Should().Contain(TodayIds.Count(habit, Today, 0, 0));
+        Ids(tapped.Card).Should().Contain(TodayIds.Count(habit, Today, 1, 0, 0));
 
-        await RunAsync(host, m => m.OnCountAsync(habit.ToString(), Day, 0, 0));
+        var undone = await RunAsync(host, m => m.OnCountAsync(habit.ToString(), Day, 1, 0, 0));
         (await LogsAsync(host)).Should().BeEmpty();
+        undone.Card.Files.Single().FileName.Should().Be(BotArt.FireFile(FireState.Embers));
+        Ids(undone.Card).Should().Contain(TodayIds.Count(habit, Today, 0, 1, 0));
     }
 
     [DockerFact]
@@ -78,11 +81,24 @@ public class TodayTests
         var water = await SeedAsync(host, "Water", timesPerDay: 3);
         await SeedAsync(host, "Read");
 
-        var tapped = await RunAsync(host, m => m.OnCountAsync(water.ToString(), Day, 1, 0));
+        var tapped = await RunAsync(host, m => m.OnCountAsync(water.ToString(), Day, 0, 1, 0));
 
         tapped.Card.Components.AllText().Should().Contain("1 of 3 today").And.Contain("1 checked in today");
         tapped.Card.Files.Single().FileName.Should().Be(BotArt.FireFile(FireState.Kindled));
-        Ids(tapped.Card).Should().Contain([TodayIds.Count(water, Today, 2, 0), TodayIds.Count(water, Today, 0, 0)]);
+        Ids(tapped.Card).Should().Contain([TodayIds.Count(water, Today, 1, 2, 0), TodayIds.Count(water, Today, 1, 0, 0)]);
+    }
+
+    [DockerFact]
+    public async Task A_card_that_is_behind_the_app_only_catches_up()
+    {
+        await using var host = await HostAsync();
+        var water = await SeedAsync(host, "Water", timesPerDay: 3);
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().SetCountAsync(await TestUsers.UserIdAsync(sp, User), water, Today, 3));
+
+        var tapped = await RunAsync(host, m => m.OnCountAsync(water.ToString(), Day, 0, 1, 0));
+
+        (await LogsAsync(host)).Single().Should().Match<HabitLog>(l => l.Completed && l.Count == 3);
+        tapped.Card.Components.AllText().Should().Contain("3 of 3 today");
     }
 
     [DockerFact]
@@ -91,11 +107,11 @@ public class TodayTests
         await using var host = await HostAsync();
         var habit = await SeedAsync(host, "Read");
 
-        var tapped = await RunAsync(host, m => m.OnCountAsync(habit.ToString(), "20270114", 1, 0));
+        var tapped = await RunAsync(host, m => m.OnCountAsync(habit.ToString(), "20270114", 0, 1, 0));
 
         (await LogsAsync(host)).Should().BeEmpty();
         tapped.Card.Components.AllText().Should().Contain("A new day has started");
-        Ids(tapped.Card).Should().Contain(TodayIds.Count(habit, Today, 1, 0));
+        Ids(tapped.Card).Should().Contain(TodayIds.Count(habit, Today, 0, 1, 0));
     }
 
     [DockerFact]
@@ -107,7 +123,7 @@ public class TodayTests
 
         foreach (var call in new Func<RecordingTodayModule, Task>[]
         {
-            m => m.OnCountAsync(build.ToString(), Day, 1, 0), m => m.DoneAsync("Read"), m => m.DoneAsync("Sugar"),
+            m => m.OnCountAsync(build.ToString(), Day, 0, 1, 0), m => m.DoneAsync("Read"), m => m.DoneAsync("Sugar"),
             m => m.OnMadeItAsync(letGo.ToString(), Day, "on", 0), m => m.OnSlipAsync(Day, 0, [letGo.ToString()]), m => m.OnLowDayAsync(Day, "on", 0),
         })
         {
@@ -132,7 +148,7 @@ public class TodayTests
         await host.WithScopeAsync(async sp =>
         {
             var module = BotHandlers.Attach(new RecordingTodayModule(sp), User + 1);
-            await module.OnCountAsync(habit.ToString(), Day, 1, 0);
+            await module.OnCountAsync(habit.ToString(), Day, 0, 1, 0);
             module.Card.Components.AllText().Should().Contain("Couldn't find that habit.").And.NotContain("Piano");
         });
 
@@ -183,6 +199,33 @@ public class TodayTests
         (await RunAsync(host, m => m.DoneAsync(book.ToString()))).Card.Components.AllText().Should().Contain("Read a book is already done today.");
         (await RunAsync(host, m => m.DoneAsync(water.ToString()))).Card.Components.AllText().Should().Contain("Water: 1 of 2 today.");
         (await LogsAsync(host)).Select(l => (l.HabitId, l.Count)).Should().BeEquivalentTo([(book, 1), (water, 1)]);
+    }
+
+    [DockerFact]
+    public async Task Done_asks_for_a_pick_when_two_habits_share_a_name_and_offers_undo_for_one_that_is_not_for_today()
+    {
+        await using var host = await HostAsync();
+        await SeedAsync(host, "Walk");
+        await SeedAsync(host, "walk");
+        var paused = await SeedAsync(host, "Run");
+        await host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().PauseHabitAsync(await TestUsers.UserIdAsync(sp, User), paused, Today));
+
+        await RunAsync(host, m => m.DoneAsync("walk"));
+        (await LogsAsync(host)).Should().BeEmpty();
+
+        Ids((await RunAsync(host, m => m.DoneAsync("run"))).Card).Should().Contain(TodayIds.Count(paused, Today, 1, 0, 0));
+    }
+
+    [Fact]
+    public void Let_go_habits_follow_the_accounts_order_and_a_cut_name_keeps_its_emoji_whole()
+    {
+        Habit LetGo(string name) => new() { Name = name, Kind = HabitKind.LetGo, CreatedAt = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
+        Habit[] habits = [LetGo("Sugar"), LetGo("Alcohol"), LetGo("News")];
+        TodayCard Card(List<string>? order) => new(BotTexts.English, Marks, new UserSettings { TodayOrder = order }, Today, habits, [], new HashSet<DateOnly>(), null);
+
+        Card(null).Rows.Select(h => h.Name).Should().Equal("Alcohol", "News", "Sugar");
+        Card([$"h:{habits[2].Id}", $"h:{habits[0].Id}"]).Rows.Select(h => h.Name).Should().Equal("News", "Sugar", "Alcohol");
+        HabitText.Shortened("ab🌿cd", 4).Should().Be("ab…");
     }
 
     [DockerFact]

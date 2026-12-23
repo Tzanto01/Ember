@@ -1,7 +1,6 @@
 using System.Globalization;
 using Discord;
 using Discord.Interactions;
-using Ember.Bot.Discord.Art;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
@@ -20,19 +19,18 @@ namespace Ember.Bot.Modules;
 /// </summary>
 public class TodayModule : CardModule
 {
+    private readonly IServiceProvider _services;
     private readonly HabitService _habits;
     private readonly ConsentService _consent;
     private readonly UserSettingsService _settings;
-    private readonly DayMarks _marks;
     private readonly IConfiguration _config;
 
-    /// <summary>The services come one by one from the scope, because <see cref="DayMarks"/> is internal and a module's constructor is not.</summary>
     public TodayModule(IServiceProvider services)
     {
+        _services = services;
         _habits = services.GetRequiredService<HabitService>();
         _consent = services.GetRequiredService<ConsentService>();
         _settings = services.GetRequiredService<UserSettingsService>();
-        _marks = services.GetRequiredService<DayMarks>();
         _config = services.GetRequiredService<IConfiguration>();
     }
 
@@ -44,7 +42,7 @@ public class TodayModule : CardModule
     }
 
     [SlashCommand("done", "Check off a habit by its name")]
-    public async Task DoneAsync([Summary("habit", "Start typing its name"), Autocomplete(typeof(OpenHabits))] string name)
+    public async Task DoneAsync([Summary("habit", "Start typing its name"), Autocomplete(typeof(OpenHabits)), MaxLength(Limits.HabitNameLength)] string name)
     {
         var (t, userId) = await UserAsync();
         var card = await LoadAsync(t, userId);
@@ -84,13 +82,13 @@ public class TodayModule : CardModule
     }
 
     [ComponentInteraction(TodayIds.CountPattern)]
-    public Task OnCountAsync(string habitIdStr, string day, int count, int page) => ChangeAsync(day, page, async (t, userId, today) =>
+    public Task OnCountAsync(string habitIdStr, string day, int from, int to, int page) => ChangeAsync(day, page, async (t, userId, today) =>
     {
         if (!Guid.TryParse(habitIdStr, out var habitId) || await _habits.GetHabitAsync(userId, habitId) is not { } habit) return new(t.Get("common.not-found"));
-        count = Math.Clamp(count, 0, habit.TimesPerDay);
-        var result = count == 0
+        if (TodayCard.CountOn(habit, today) != from || to < 0 || to > habit.TimesPerDay) return new(Undo: habitId);
+        var result = to == 0
             ? await _habits.ClearDayAsync(userId, habitId, today)
-            : await _habits.SetCountAsync(userId, habitId, today, count, Context.Guild?.Id);
+            : await _habits.SetCountAsync(userId, habitId, today, to, Context.Guild?.Id);
         return result == DayEditResult.ConsentRequired ? null : new TodayNews(Undo: habitId);
     });
 
@@ -148,14 +146,15 @@ public class TodayModule : CardModule
     }
 
     /// <summary>
-    /// The habit <paramref name="typed"/> means: the id a suggestion carries, else the one with that name, else the only one with it in its name.
+    /// The habit <paramref name="typed"/> means: the id a suggestion carries, else the only one with that name, else the only one with it in its name.
     /// </summary>
     internal static Habit? Find(IReadOnlyList<Habit> habits, string typed)
     {
         typed = typed.Trim();
         if (Guid.TryParse(typed, out var id)) return habits.FirstOrDefault(h => h.Id == id);
         var matches = habits.Where(h => Matches(h, typed)).ToList();
-        return matches.FirstOrDefault(h => h.Name.Equals(typed, StringComparison.OrdinalIgnoreCase)) ?? (matches.Count == 1 ? matches[0] : null);
+        var named = matches.Where(h => h.Name.Equals(typed, StringComparison.OrdinalIgnoreCase)).ToList();
+        return named.Count == 1 ? named[0] : matches.Count == 1 ? matches[0] : null;
     }
 
     private static bool Matches(Habit habit, string typed) => CultureInfo.InvariantCulture.CompareInfo
@@ -164,7 +163,7 @@ public class TodayModule : CardModule
     private async Task<(Texts Texts, Guid UserId)> UserAsync()
         => (await BotTexts.ForAsync(_habits, Context.Interaction), await _habits.FindDiscordUserAsync(Context.User.Id));
 
-    private Task<TodayCard> LoadAsync(Texts t, Guid userId) => TodayCard.LoadAsync(t, _marks, _habits, _settings, userId, WebLinks.Origin(_config));
+    private Task<TodayCard> LoadAsync(Texts t, Guid userId) => TodayCard.LoadAsync(t, _services, userId, WebLinks.Origin(_config));
 
     /// <summary>Answers with the consent question and leaves the card as it is.</summary>
     internal virtual Task AskConsentAsync() => ConsentPrompt.RespondAsync(Context, _config, _habits, _consent);
@@ -175,9 +174,8 @@ public class TodayModule : CardModule
         public override async Task<AutocompletionResult> GenerateSuggestionsAsync(IInteractionContext context, IAutocompleteInteraction autocompleteInteraction,
             IParameterInfo parameter, IServiceProvider services)
         {
-            var habits = services.GetRequiredService<HabitService>();
-            var card = await TodayCard.LoadAsync(BotTexts.English, services.GetRequiredService<DayMarks>(), habits,
-                services.GetRequiredService<UserSettingsService>(), await habits.FindDiscordUserAsync(context.User.Id), webOrigin: null);
+            var userId = await services.GetRequiredService<HabitService>().FindDiscordUserAsync(context.User.Id);
+            var card = await TodayCard.LoadAsync(BotTexts.English, services, userId, webOrigin: null);
             return AutocompletionResult.FromSuccess(Suggest(card, autocompleteInteraction.Data.Current.Value?.ToString() ?? ""));
         }
 

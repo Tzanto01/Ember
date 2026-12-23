@@ -1,5 +1,5 @@
 slash /done
-  habit: String required autocomplete
+  habit: String required autocomplete maxLength=100
 slash /export
   format: String choices=[Csv, Json]
 slash /feedback
@@ -114,7 +114,7 @@ component reminder:set:*
 component reminder:skip:*
 component reminder:time:*
 component tip:streaks:*
-component today:count:*:*:*:*
+component today:count:*:*:*:*:*
 component today:low:*:*:*
 component today:madeit:*:*:*:*
 component today:page:*
