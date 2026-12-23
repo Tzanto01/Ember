@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ember_background">#FBF5EC</color>
+    <color name="ember_background">#FAF7F1</color>
     <bool name="ember_light_bars">true</bool>
-    <color name="ember_widget_background">#FFFCF8</color>
+    <color name="ember_widget_background">#FFFEFB</color>
     <color name="ember_widget_text">#2C2019</color>
     <color name="ember_widget_muted">#665448</color>
-    <color name="ember_widget_accent">#944E12</color>
-    <color name="ember_widget_border">#E7DCD0</color>
+    <color name="ember_widget_accent">#B54F05</color>
+    <color name="ember_widget_border">#E7E2DC</color>
+    <color name="ember_moment_background">#E7E4FA</color>
+    <color name="ember_moment_text">#453C80</color>
+    <color name="ember_scene_ink">#FAF7F1</color>
 </resources>

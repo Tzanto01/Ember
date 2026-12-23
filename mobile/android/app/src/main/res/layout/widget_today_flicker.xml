@@ -9,22 +9,30 @@
     android:outAnimation="@android:anim/fade_out">
 
     <ImageView
-        android:layout_width="18dp"
-        android:layout_height="21dp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitEnd"
         android:src="@drawable/widget_flame_0" />
 
     <ImageView
-        android:layout_width="18dp"
-        android:layout_height="21dp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitEnd"
         android:src="@drawable/widget_flame_1" />
 
     <ImageView
-        android:layout_width="18dp"
-        android:layout_height="21dp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitEnd"
         android:src="@drawable/widget_flame_2" />
 
     <ImageView
-        android:layout_width="18dp"
-        android:layout_height="21dp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitEnd"
         android:src="@drawable/widget_flame_3" />
 </ViewFlipper>

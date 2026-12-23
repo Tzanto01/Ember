@@ -18,9 +18,10 @@
         <item name="android:windowLightStatusBar">@bool/ember_light_bars</item>
     </style>
 
-
+    <!-- Shown until the activity's first frame; Capacitor's BridgeActivity then sets AppTheme.NoActionBar itself. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
         <item name="windowSplashScreenBackground">@color/ember_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_flame</item>
+        <item name="android:windowLightStatusBar">@bool/ember_light_bars</item>
     </style>
 </resources>
