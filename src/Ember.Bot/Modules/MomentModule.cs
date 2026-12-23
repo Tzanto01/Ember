@@ -7,6 +7,7 @@ using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Services;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Ember.Bot.Modules;
@@ -21,13 +22,13 @@ public class MomentModule : CardModule
     /// <summary>How long the account may take to load; Discord drops an interaction that isn't answered within 3 seconds.</summary>
     private static readonly TimeSpan AccountTimeout = TimeSpan.FromSeconds(1.5);
 
-    private readonly HabitService _habits;
+    private readonly IServiceScopeFactory _scopes;
     private readonly IConfiguration _config;
     private readonly ILogger<MomentModule> _logger;
 
-    public MomentModule(HabitService habits, IConfiguration config, ILogger<MomentModule> logger)
+    public MomentModule(IServiceScopeFactory scopes, IConfiguration config, ILogger<MomentModule> logger)
     {
-        _habits = habits;
+        _scopes = scopes;
         _config = config;
         _logger = logger;
     }
@@ -55,13 +56,22 @@ public class MomentModule : CardModule
     {
         try
         {
-            using var timeout = new CancellationTokenSource(AccountTimeout);
-            return await _habits.FindDiscordSettingsAsync(Context.User.Id, timeout.Token);
+            return await FindSettingsAsync(Context.User.Id).WaitAsync(AccountTimeout);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not read an account's settings; answering in the Discord language.");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Reads the settings in a scope of its own, so a lookup that <see cref="AccountTimeout"/> gave up on can end by itself. Cancelling it
+    /// would not be enough: Npgsql waits for a silent server to confirm the cancellation.
+    /// </summary>
+    internal virtual async Task<UserSettings?> FindSettingsAsync(ulong discordUserId)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<HabitService>().FindDiscordSettingsAsync(discordUserId);
     }
 }

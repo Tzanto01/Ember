@@ -1601,13 +1601,13 @@ Gilt einmal, für 30 Minuten.</value>
     <value>In Ember öffnen</value>
   </data>
   <data name="moment.nothing-saved" xml:space="preserve">
-    <value>Ember speichert hiervon nichts.</value>
+    <value>Ember speichert hiervon nichts. Discord sieht, was du antippst.</value>
   </data>
   <data name="moment.help" xml:space="preserve">
     <value>Dringende Hilfe</value>
   </data>
   <data name="moment.help.lede" xml:space="preserve">
-    <value>Wenn dir alles zu viel wird, hört dir ein Mensch zu, zu jeder Tageszeit.</value>
+    <value>Wenn dir alles zu viel wird, musst du da nicht allein durch. Ruf eine dieser Nummern an.</value>
   </data>
   <data name="moment.help.where" xml:space="preserve">
     <value>Wo bist du?</value>

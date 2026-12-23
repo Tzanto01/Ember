@@ -8,7 +8,6 @@ using Ember.Bot.Modules;
 using Ember.Bot.Moment;
 using Ember.Core.Data;
 using Ember.Core.Models;
-using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -146,7 +145,7 @@ public class MomentTests
         var card = await host.WithScopeAsync(async sp =>
         {
             var module = Module(sp, "de");
-            await sp.GetRequiredService<EmberDbContext>().DisposeAsync();
+            module.Lookup = Task.FromException<UserSettings?>(new InvalidOperationException("down"));
             await module.OnHelpAsync(MomentIds.Home);
             return module.Cards.Single();
         });
@@ -154,12 +153,32 @@ public class MomentTests
         card.Components.AllText().Should().Contain("TelefonSeelsorge");
     }
 
-    private static RecordingMomentModule Module(IServiceProvider services, string locale)
-        => BotHandlers.Attach(new RecordingMomentModule(services.GetRequiredService<HabitService>()), DiscordId, locale);
+    [DockerFact]
+    public async Task It_answers_within_Discords_three_seconds_when_the_database_hangs()
+    {
+        await using var host = await IntegrationTestHost.CreateAsync(start: false);
 
-    private sealed class RecordingMomentModule(HabitService habits) : MomentModule(habits, BotHandlers.NoConfig, NullLogger<MomentModule>.Instance)
+        await host.WithScopeAsync(async sp =>
+        {
+            var module = Module(sp, "de");
+            module.Lookup = new TaskCompletionSource<UserSettings?>().Task;
+            await module.OnHelpAsync(MomentIds.Home).WaitAsync(TimeSpan.FromSeconds(2.5));
+            module.Cards.Should().ContainSingle();
+            return 0;
+        });
+    }
+
+    private static RecordingMomentModule Module(IServiceProvider services, string locale)
+        => BotHandlers.Attach(new RecordingMomentModule(services.GetRequiredService<IServiceScopeFactory>()), DiscordId, locale);
+
+    private sealed class RecordingMomentModule(IServiceScopeFactory scopes) : MomentModule(scopes, BotHandlers.NoConfig, NullLogger<MomentModule>.Instance)
     {
         public List<Card> Cards { get; } = [];
+
+        /// <summary>Stands in for the account lookup when set.</summary>
+        public Task<UserSettings?>? Lookup { get; set; }
+
+        internal override Task<UserSettings?> FindSettingsAsync(ulong discordUserId) => Lookup ?? base.FindSettingsAsync(discordUserId);
 
         internal override Task SendAsync(Card card)
         {

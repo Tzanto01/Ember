@@ -80,12 +80,12 @@ public partial class HabitService
         => (await FindDiscordSettingsAsync(discordUserId))?.Language ?? Languages.FromLocale(discordLocale);
 
     /// <summary>The settings of the account linked to this Discord user, or null when Ember stores nothing about them.</summary>
-    public async Task<UserSettings?> FindDiscordSettingsAsync(ulong discordUserId, CancellationToken cancellationToken = default)
+    public async Task<UserSettings?> FindDiscordSettingsAsync(ulong discordUserId)
     {
         var key = DiscordLogin.Key(discordUserId);
         return await _db.UserLogins
             .Where(l => l.LoginProvider == DiscordLogin.Provider && l.ProviderKey == key)
             .Join(_db.Users, l => l.UserId, u => u.Id, (_, u) => u.Settings)
-            .FirstOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync();
     }
 }
