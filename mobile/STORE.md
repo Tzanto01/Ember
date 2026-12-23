@@ -83,6 +83,7 @@ From the merged manifest of the `play` build (the `beta` sideload build adds `RE
 | Permission | Source | Why | Declaration |
 |---|---|---|---|
 | INTERNET | App manifest | Talk to the Ember API (account mode) | None |
+| CAMERA | App manifest (camera not required) | Scan the QR code that links a new device for Private mode. Runtime prompt, asked only when scanning starts. Frames are decoded on the device and never stored or sent. | Runtime prompt only |
 | POST_NOTIFICATIONS | Notifications plugin | Android 13+ runtime prompt. Asked when a phone reminder is turned on, and once on a new phone or after a reinstall when reminders already exist. | Runtime prompt only |
 | RECEIVE_BOOT_COMPLETED | Notifications plugin | Restore scheduled reminders after a reboot | None |
 | WAKE_LOCK | Notifications plugin | Declared by the plugin | None |

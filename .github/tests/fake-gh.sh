@@ -25,7 +25,7 @@ done
 answer() { if [ -n "$filter" ]; then jq -r "$filter" <<<"$1"; else printf '%s\n' "$1"; fi; }
 
 case "$path" in
-  */pulls/*/files*) answer "$(jq '.files | map({filename: .})' "$state")" ;;
+  */pulls/*/files*) answer "$(jq '.files | map(if type == "string" then {filename: .} else . end)' "$state")" ;;
   */pulls/*) answer "$(jq '.pr' "$state")" ;;
   */contents/VERSION*)
     if jq -e 'has("version")' "$state" >/dev/null; then jq -j '.version' "$state"

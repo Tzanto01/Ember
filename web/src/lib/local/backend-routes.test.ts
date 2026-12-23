@@ -105,6 +105,13 @@ const serverOnly = [
   'POST /api/me/journal-key/turn-off',
   'PUT /api/me/helps',
   'PUT /api/me/journal-key',
+  // Linking a new device to the private journal.
+  `DELETE /api/me/journal-link/${uid(1)}`,
+  `GET /api/me/journal-link/${uid(1)}`,
+  'POST /api/me/journal-link',
+  `POST /api/me/journal-link/${uid(1)}/key`,
+  `POST /api/me/journal-link/${uid(1)}/offer`,
+  `POST /api/me/journal-link/${uid(1)}/reveal`,
   // Server reminder destinations, the phone's registration and the widget key.
   'GET /api/me/reminder-destinations',
   `PATCH /api/me/reminder-destinations/${uid(1)}`,

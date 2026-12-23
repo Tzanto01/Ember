@@ -269,25 +269,28 @@ internal static class JournalEndpoints
         }).Produces<JournalKeyDto>().RequireRateLimiting(RateLimits.AuthPolicy);
 
         api.MapPost("/me/journal-key/turn-off", async (PasswordRequest? request, ClaimsPrincipal principal, UserManager<User> users,
-            SignInManager<User> signIn, JournalService journal) =>
+            SignInManager<User> signIn, JournalService journal, JournalLinks links) =>
         {
             var user = await users.GetUserAsync(principal);
             if (user is null) return Problems.Unauthenticated();
             if (await PasswordChecks.PasswordProblemAsync(user, request?.Password, users, signIn) is { } problem) return problem;
 
-            return await journal.TurnOffJournalAsync(user.Id) is { } key ? Results.Ok(ToDto(key)) : Problems.NotFound();
+            var key = await journal.TurnOffJournalAsync(user.Id);
+            links.Clear(user.Id);
+            return key is not null ? Results.Ok(ToDto(key)) : Problems.NotFound();
         }).Produces<JournalKeyDto>().RequireRateLimiting(RateLimits.AuthPolicy);
 
         api.MapDelete("/me/journal-key", async ([FromBody] DeleteJournalKeyRequest? request, ClaimsPrincipal principal,
-            UserManager<User> users, SignInManager<User> signIn, JournalService journal) =>
+            UserManager<User> users, SignInManager<User> signIn, JournalService journal, JournalLinks links) =>
         {
             var user = await users.GetUserAsync(principal);
             if (user is null) return Problems.Unauthenticated();
             if (await PasswordChecks.PasswordProblemAsync(user, request?.Password, users, signIn) is { } problem) return problem;
 
-            return await journal.DeleteJournalKeyAsync(user.Id, request?.DiscardEncrypted == true)
-                ? Results.NoContent()
-                : Problems.Conflict("Some journal entries, moods, pill box texts or your “What helps me” list are still encrypted. Finish turning the private journal off first.");
+            if (!await journal.DeleteJournalKeyAsync(user.Id, request?.DiscardEncrypted == true))
+                return Problems.Conflict("Some journal entries, moods, pill box texts or your “What helps me” list are still encrypted. Finish turning the private journal off first.");
+            links.Clear(user.Id);
+            return Results.NoContent();
         }).RequireRateLimiting(RateLimits.AuthPolicy);
 
         return api;

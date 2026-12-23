@@ -50,6 +50,7 @@ import {
   wrapWithRecovery,
 } from './crypto';
 import type { Keyring } from './keyring';
+import { LinkReceiverSession, LinkSenderSession } from './link-session';
 import { requireStrongPassphrase } from './passphrase';
 import { t } from '../i18n';
 import {
@@ -57,6 +58,10 @@ import {
   JournalLockedError,
   type JournalSecret,
   type JournalState,
+  LinkGoneError,
+  type LinkReceiver,
+  type LinkSender,
+  LinkUnavailableError,
   WrongSecretError,
 } from './types';
 
@@ -80,6 +85,12 @@ export type JournalSource = Pick<
   | 'sealPillSlotText'
   | 'getHelps'
   | 'putHelps'
+  | 'createJournalLink'
+  | 'getJournalLink'
+  | 'offerJournalLink'
+  | 'revealJournalLink'
+  | 'sendJournalLinkKey'
+  | 'deleteJournalLink'
 >;
 
 /** The signed-in user, as `AuthService` provides it. */
@@ -162,9 +173,12 @@ export class JournalService implements JournalApi {
   readonly changed = new Store(0);
   readonly turningOff = new Store(false);
   readonly remembered = new Store(false);
+  readonly canLink = new Store(false);
 
   private key: CryptoKey | null = null;
   private keyUser: string | null = null;
+  /** The raw bytes of `key` while this session holds them, for a device link; never stored. */
+  private raw: { userId: string; keyId: string; bytes: Bytes } | null = null;
   private epoch = 0;
   private rewrap: {
     userId: string;
@@ -450,6 +464,7 @@ export class JournalService implements JournalApi {
       this.epoch++;
       this.key = key;
       this.keyUser = me.id;
+      this.holdRaw(me.id, body.recovery.salt, raw);
       this.holdRewrap({ userId: me.id, raw: raw.slice(), version: stored.version, recovery: body.recovery });
       await this.keyring.keep(me.id, { key, keyId: body.recovery.salt }, raw, remember).then(
         () => this.remembered.set(remember),
@@ -491,6 +506,7 @@ export class JournalService implements JournalApi {
       );
       this.key = key;
       this.keyUser = me.id;
+      this.holdRaw(me.id, stored.recovery.salt, raw);
       this.holdRewrap({ userId: me.id, raw, version: stored.version, recovery: stored.recovery });
     } catch (error) {
       raw.fill(0);
@@ -647,6 +663,76 @@ export class JournalService implements JournalApi {
     await this.keyring.forget();
   }
 
+  async receiveLink(): Promise<LinkReceiver> {
+    const me = this.requireMe();
+    if (!me.journal.encrypted || me.journal.turningOff) throw new JournalLockedError();
+    const epoch = this.epoch;
+    return LinkReceiverSession.start({
+      api: this.api,
+      currentKeyId: async () => {
+        try {
+          return (await this.api.getJournalKey()).recovery.salt;
+        } catch (error) {
+          if (asApiError(error).status === 404) return null;
+          throw error;
+        }
+      },
+      keep: (raw, keyId, remember, wanted) => this.keepLinkedKey(me, epoch, { raw, keyId, remember, wanted }),
+    });
+  }
+
+  async sendLink(qrText: string): Promise<LinkSender> {
+    const me = this.requireMe();
+    this.linkableKey(me);
+    return LinkSenderSession.start({ api: this.api, heldKey: () => this.linkableKey(me) }, qrText);
+  }
+
+  /**
+   * Keeps a key received over a device link as `unlock` keeps one. `LinkGoneError` once `wanted()` is false,
+   * `JournalLockedError` when the session changed since the link started, checked again once the keyring stored it;
+   * nothing is kept then.
+   */
+  private async keepLinkedKey(
+    me: Me,
+    epoch: number,
+    linked: { raw: Bytes; keyId: string; remember: boolean; wanted: () => boolean },
+  ): Promise<void> {
+    const { raw, keyId, remember } = linked;
+    const stale = (): Error | null =>
+      !linked.wanted()
+        ? new LinkGoneError()
+        : epoch !== this.epoch || this.session.me.get()?.id !== me.id
+          ? new JournalLockedError()
+          : null;
+    const key = await importJournalKey(raw);
+    const before = stale();
+    if (before) throw before;
+    const kept = await this.keyring.keep(me.id, { key, keyId }, raw, remember).then(
+      () => remember,
+      () => false,
+    );
+    const after = stale();
+    if (after) {
+      await this.keyring.drop(me.id);
+      throw after;
+    }
+    this.remembered.set(kept);
+    this.key = key;
+    this.keyUser = me.id;
+    this.holdRaw(me.id, keyId, raw);
+    this.refresh();
+    this.bump();
+    this.resume(me);
+  }
+
+  /** The raw key this device can send to a new device; `LinkUnavailableError` unless it is unlocked and holds them. */
+  private linkableKey(me: Me): { keyId: string; bytes: Bytes } {
+    const raw = this.raw;
+    const current = this.state.get() === 'unlocked' && this.keyUser === me.id && this.session.me.get()?.id === me.id;
+    if (!current || !raw || raw.userId !== me.id) throw new LinkUnavailableError();
+    return raw;
+  }
+
   private refresh(): void {
     const me = this.session.me.get();
     if (!me || me.id !== this.keyUser) {
@@ -654,9 +740,12 @@ export class JournalService implements JournalApi {
       this.keyUser = null;
     }
     if (this.rewrap && this.rewrap.userId !== me?.id) this.dropRewrap();
+    const linkable = !!me?.journal.encrypted && !me.journal.turningOff && this.raw?.userId === me.id;
+    if (this.raw && (!this.key || !linkable)) this.dropRaw();
     if (!this.key) this.remembered.set(false);
     this.turningOff.set(!!me?.journal.encrypted && me.journal.turningOff);
     this.state.set(!me?.journal.encrypted ? 'off' : this.key ? 'unlocked' : 'locked');
+    this.canLink.set(!!this.raw && this.state.get() === 'unlocked');
   }
 
   /** The key to encrypt writes with: null for a plain journal or while turning off; locked throws. */
@@ -819,18 +908,25 @@ export class JournalService implements JournalApi {
     }
     const epoch = this.epoch;
     let entry = await this.keyring.get(me.id);
-    if (entry) {
-      try {
-        if ((await this.api.getJournalKey()).recovery.salt !== entry.keyId) entry = null;
-      } catch (error) {
-        if (asApiError(error).status === 404) entry = null;
+    const raw = entry?.raw;
+    try {
+      if (entry) {
+        try {
+          if ((await this.api.getJournalKey()).recovery.salt !== entry.keyId) entry = null;
+        } catch (error) {
+          if (asApiError(error).status === 404) entry = null;
+        }
+        if (!entry && epoch === this.epoch) await this.keyring.forget();
       }
-      if (!entry && epoch === this.epoch) await this.keyring.forget();
-    }
-    if (entry && epoch === this.epoch && this.session.me.get()?.id === me.id) {
-      this.key = entry.key;
-      this.keyUser = me.id;
-      this.remembered.set(entry.remembered);
+      if (entry && epoch === this.epoch && this.session.me.get()?.id === me.id) {
+        this.key = entry.key;
+        this.keyUser = me.id;
+        this.remembered.set(entry.remembered);
+        if (raw) this.holdRaw(me.id, entry.keyId, raw);
+        else this.dropRaw();
+      }
+    } finally {
+      raw?.fill(0);
     }
     this.refresh();
     this.resume(me);
@@ -1022,6 +1118,17 @@ export class JournalService implements JournalApi {
   private requireKey(): CryptoKey {
     if (!this.key) throw new JournalLockedError();
     return this.key;
+  }
+
+  /** Keeps a copy of `raw` (the key just set) for a device link; the caller wipes its own. */
+  private holdRaw(userId: string, keyId: string, raw: Bytes): void {
+    this.dropRaw();
+    this.raw = { userId, keyId, bytes: raw.slice() };
+  }
+
+  private dropRaw(): void {
+    this.raw?.bytes.fill(0);
+    this.raw = null;
   }
 
   private holdRewrap(hold: {

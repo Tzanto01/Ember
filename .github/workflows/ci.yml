@@ -1,6 +1,7 @@
 name: CI
 
 # A work branch is tested by its pull request run; workflow_dispatch checks a branch without one.
+# Every job sets up its tools and then runs scripts/check.sh with its own name, the same command a local run uses.
 on:
   push:
     branches: [staging, main]
@@ -26,33 +27,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Restore
-        run: dotnet restore
-
-      - name: Check for vulnerable packages
-        run: |
-          dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
-          if grep -q "has the following vulnerable packages" vulnerable.txt; then
-            echo "::error::Vulnerable NuGet packages found"
-            exit 1
-          fi
-
-      - name: Format
-        run: dotnet format Ember.slnx --verify-no-changes --no-restore
-
-      - name: Build
-        run: dotnet build --no-restore -c Release
-
-      - name: OpenAPI document is current
-        run: git diff --exit-code -- docs/contracts/openapi.json || { echo "::error::docs/contracts/openapi.json is stale; build the API and commit it"; exit 1; }
-
-      - name: Test
-        run: dotnet test --no-build -c Release --verbosity normal
+      - name: Restore, vulnerable packages, format, build, OpenAPI document, tests
+        run: scripts/check.sh build-and-test
 
   migration-order:
-    # EF Core skips a migration whose id sorts before one already applied, so new ids must sort after every id
-    # on the branch they land on: a pull request's base, the commit a push replaced, or for a manual run main
-    # on main and staging anywhere else.
     runs-on: ubuntu-latest
 
     steps:
@@ -65,31 +43,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
           REF_NAME: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          dir=src/Ember.Core/Data/Migrations
-          ids() { sed -n 's|.*/\([0-9]\{14\}\)_[^/]*\.cs$|\1|p' | sort -u; }
-          if [ -n "${BASE_REF:-}" ]; then
-            base=origin/$BASE_REF; where=$BASE_REF
-          elif [ -n "${BEFORE:-}" ]; then
-            base=$BEFORE; where="the branch before this push"
-            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || base=HEAD^1
-          elif [ "${REF_NAME:-}" = main ]; then
-            base=origin/main; where=main
-          else
-            base=origin/staging; where=staging
-          fi
-          last=$(git ls-tree --name-only "$base" "$dir/" | ids | tail -1)
-          [ -n "$last" ] || { echo "::error::No migrations found on $where"; exit 1; }
-          added=$(git diff --name-only --no-renames --diff-filter=A "$base...HEAD" -- "$dir" | ids)
-          fail=0
-          for id in $added; do
-            if [[ ! "$id" > "$last" ]]; then
-              echo "::error::Migration $id does not sort after $last on $where; create it with dotnet ef migrations add"
-              fail=1
-            fi
-          done
-          exit $fail
+        run: scripts/check.sh migration-order
 
   repo-tools:
     runs-on: ubuntu-latest
@@ -101,14 +55,11 @@ jobs:
         with:
           bun-version: '1.4.5'
 
-      - name: Workflow gate and staging seed tests
-        run: bun test ./.github/tests ./tools/staging-seed
+      - name: Workflow gate, check script and staging seed tests
+        run: scripts/check.sh repo-tools
 
   web:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,23 +68,11 @@ jobs:
         with:
           bun-version: '1.4.5'
 
-      - name: Install
-        run: bun install --frozen-lockfile
-
-      - name: API types are current
-        run: bun --bun run api:types:check
-
-      - name: Lint
-        run: bun --bun run lint --max-warnings 0
-
-      - name: Unit tests
-        run: bun --bun run test
+      - name: Install, API types, lint, unit tests
+        run: scripts/check.sh web
 
   web-build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,11 +81,8 @@ jobs:
         with:
           bun-version: '1.4.5'
 
-      - name: Install
-        run: bun install --frozen-lockfile
-
-      - name: Web build
-        run: bun --bun run build
+      - name: Install, web build
+        run: scripts/check.sh web-build
 
       - name: Upload web build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -173,21 +109,8 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Install
-        working-directory: web
-        run: bun install --frozen-lockfile
-
-      - name: Mobile build and Capacitor sync
-        working-directory: web
-        run: bun --bun run build:mobile && bunx cap sync android
-
-      - name: Android unit tests
-        working-directory: mobile/android
-        run: ./gradlew --no-daemon testBetaDebugUnitTest testPlayDebugUnitTest
-
-      - name: Android lint
-        working-directory: mobile/android
-        run: ./gradlew --no-daemon lintBetaDebug lintPlayDebug
+      - name: Install, mobile build, Capacitor sync, Android unit tests and lint
+        run: scripts/check.sh android
 
   e2e:
     needs: web-build
@@ -214,39 +137,17 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install
-        working-directory: web
-        run: bun install --frozen-lockfile
-
-      - name: Install Playwright Chromium
-        working-directory: web
-        run: bunx playwright install --with-deps chromium
-
       - name: Download web build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web-dist
           path: web/dist/ember-web/browser
 
-      - name: Build test host
-        run: dotnet build tests/Ember.Api.TestHost -c Release
-
-      - name: Start test host
-        run: |
-          nohup dotnet run --no-build -c Release --project tests/Ember.Api.TestHost -- --urls http://localhost:5081 --webroot web/dist/ember-web/browser > testhost.log 2>&1 &
-          for i in $(seq 1 60); do
-            curl -fs http://localhost:5081/health && exit 0
-            sleep 2
-          done
-          cat testhost.log
-          exit 1
-
-      - name: End-to-end tests
-        working-directory: web
-        timeout-minutes: 15
+      - name: Install, Playwright Chromium, test host, end-to-end tests
+        timeout-minutes: 18
         env:
-          E2E_BASE_URL: http://localhost:5081
-        run: bunx playwright test --shard=${{ matrix.shard }}/3
+          E2E_SHARD: ${{ matrix.shard }}/3
+        run: scripts/check.sh e2e
 
       - name: Upload Playwright report
         if: failure()

@@ -1,2 +1,3 @@
 docs/contracts/openapi.json text eol=lf
 web/src/lib/api-schema.gen.ts text eol=lf
+web/src/lib/guide/guide-fingerprints.json text eol=lf
