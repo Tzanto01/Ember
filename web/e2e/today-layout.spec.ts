@@ -289,10 +289,11 @@ test.describe('Today layout: the sky behind the header', () => {
 
     await context.setOffline(true);
     const check = page.getByRole('button', { name: 'Check in Water for today' });
+    await check.hover();
     const before = await box(check);
     await check.click();
     await expect(page.getByText(/saved on this device/)).toBeVisible();
-    expect(Math.abs((await box(check)).y - before.y)).toBeLessThanOrEqual(1);
+    await expect.poll(async () => Math.abs((await box(check)).y - before.y)).toBeLessThanOrEqual(1);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(brand).toBeVisible();
     const bar = await box(page.getByRole('banner'));

@@ -18,6 +18,11 @@
   display: none;
 }
 
+/* Reduced motion turns every change into a tiny transition; the switch to a bar has to be there at once (`useSteadyPage`). */
+.app-shell :is(.app-header, main, .page-header, .day-scene) {
+  transition-property: none;
+}
+
 @media (max-width: 47.99rem) {
   .app-shell:is([data-sky], [data-native]):not(
       :has([data-shell-pending], [data-shell-notices] > :not(.sr-only))
