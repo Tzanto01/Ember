@@ -270,7 +270,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     expect(within(rail.getByRole('list', { name: 'Support' })).getAllByRole('link').map((link) => link.textContent)).toEqual(
       ['Feedback & about'],
     );
-    expect(rail.getAllByRole('link').at(-1)).toHaveTextContent('Help right now');
+    expect(rail.getAllByRole('link').slice(-2).map((link) => link.textContent)).toEqual(['Help right now', 'Android app']);
     expectLegalPagesAfter(screen.getByRole('navigation', { name: 'Settings' }));
     expect(rail.getByRole('link', { name: 'Account & sign-in' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('region', { name: 'Account' })).toBeInTheDocument();
@@ -300,6 +300,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     ['/settings/support', "Send feedback, what's new, app version"],
     ['/settings/help', 'Crisis lines, any time of day'],
   ];
+  const androidApp = ['/settings/support#android-app', 'Get Ember on your Android phone'];
 
   it.each([
     ['without an account on the web', 'local', false, [
@@ -312,6 +313,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       ['/settings/appearance', 'Light or dark, theme, calm mode'],
       ['/settings/support', "Send feedback, what's new, app version"],
       ['/settings/help', 'Crisis lines, any time of day'],
+      androidApp,
     ]],
     ['without an account in the Android app', 'local', true, [
       ['/settings/account', 'Backups and an account of your own'],
@@ -324,9 +326,9 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       ['/settings/support', "Send feedback, what's new, app version"],
       ['/settings/help', 'Crisis lines, any time of day'],
     ]],
-    ['signed in on the web', 'account', false, signedIn],
+    ['signed in on the web', 'account', false, [...signedIn, androidApp]],
     ['signed in in the beta Android app', 'account', true, signedIn],
-  ] as const)('lists the groups %s with their summaries, Help right now last and apart', async (_, mode, native, expected) => {
+  ] as const)('lists the groups %s with their summaries, Help right now apart and the Android app below it on the web', async (_, mode, native, expected) => {
     localMode.mode.set(mode);
     if (native) {
       exactAlarms.beta = true;
@@ -342,7 +344,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       const summary = expected[index][1].replace(/[.*+?^${}()|[\]\\]/g, (char) => `\\${char}`);
       expect(link).toHaveAccessibleName(new RegExp(`${summary}$`));
     });
-    const help = links.at(-1) as HTMLElement;
+    const help = links.find((link) => link.getAttribute('href') === '/settings/help') as HTMLElement;
     expect(help.closest('ul')).not.toHaveAccessibleName();
     expectLegalPagesAfter(nav);
   });
@@ -357,7 +359,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     journal: ['journal', 'moods', 'helps', 'moments'],
     appearance: ['appearance', 'calm', 'this-device'],
     people: ['fireside'],
-    support: ['feedback', 'diagnostics', 'whats-new', 'about'],
+    support: ['feedback', 'diagnostics', 'android-app', 'whats-new', 'about'],
     help: ['help'],
   };
   const localCards = {
@@ -368,7 +370,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     habits: habitRows,
     journal: ['moods', 'helps'],
     appearance: ['appearance', 'calm', 'this-device'],
-    support: ['feedback', 'diagnostics', 'whats-new', 'about'],
+    support: ['feedback', 'diagnostics', 'android-app', 'whats-new', 'about'],
     help: ['help'],
   };
 
@@ -398,7 +400,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     const slugs = within(screen.getByRole('navigation', { name: 'Settings groups' }))
       .getAllByRole('link')
       .map((link) => link.getAttribute('href')?.replace('/settings/', ''));
-    expect(slugs).toEqual(Object.keys(expected));
+    expect(slugs).toEqual([...Object.keys(expected), ...(native ? [] : ['support#android-app'])]);
 
     const shown: Record<string, string[]> = {};
     for (const slug of Object.keys(expected)) {
@@ -466,13 +468,44 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     const user = userEvent.setup();
     await openSettings('/settings/support');
 
-    expect([...document.querySelectorAll('section')].map((section) => section.id)).toEqual(['feedback', 'diagnostics']);
+    expect([...document.querySelectorAll('section')].map((section) => section.id)).toEqual([
+      'feedback',
+      'diagnostics',
+      'android-app',
+    ]);
     await user.click(screen.getByRole('button', { name: 'Look at the report' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Send a tech report' });
     const report = await within(dialog).findByRole('region', { name: 'The report' });
     expect(JSON.parse(report.textContent ?? '')).toMatchObject({ platform: 'web', launches: [], exits: [] });
     expect(dialog).toHaveTextContent("This page also sends a random number with it, only so Ember can limit uploads.");
+  });
+
+  it('opens the Android app card from its entry below Help right now', async () => {
+    const user = userEvent.setup();
+    const { router } = await openSettings('/settings');
+
+    await user.click(screen.getByRole('link', { name: /^Android app/ }));
+
+    expect(router.state.location.pathname).toBe('/settings/support');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Android app' })).toHaveFocus());
+
+    await user.click(screen.getByRole('link', { name: 'Back to Settings' }));
+    await user.click(await screen.findByRole('link', { name: /^Android app/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Android app' })).toHaveFocus());
+  });
+
+  it('offers the published Android APK on the web, with its version and the way to the install steps', async () => {
+    const { fetch } = await openSettings('/settings/support');
+
+    const card = within(screen.getByRole('region', { name: 'Android app' }));
+    const apk = card.getByRole('link', { name: 'Download for Android' });
+    expect(apk).toHaveAttribute('href', '/download/ember-beta.apk');
+    expect(apk).toHaveAttribute('download');
+    expect(card.getByRole('link', { name: 'How to install it' })).toHaveAttribute('href', '/download');
+
+    (await fetch.next('GET', '/download/latest.json')).respond(200, { versionName: '9.9.9-beta.1', size: 4_900_876 });
+    expect(await card.findByText('Version 9.9.9-beta.1, about 4.9 MB, for Android 7 or newer.')).toBeInTheDocument();
   });
 
   it('waits for the grace PATCH before sending the theme one, across groups', async () => {

@@ -20,7 +20,7 @@ describe('settingsGroups', () => {
       {
         slug: 'support',
         block: 'support',
-        cards: ['feedback', 'diagnostics', 'app-updates', 'whats-new', 'about'],
+        cards: ['feedback', 'diagnostics', 'app-updates', 'android-app', 'whats-new', 'about'],
       },
       { slug: 'help', block: null, cards: ['help'] },
     ]);

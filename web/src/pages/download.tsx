@@ -1,36 +1,24 @@
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Download, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
+import { ApkDownloadButton, ApkMeta, usePublishedApk } from '@/components/android-download';
 import { TapLink } from '@/components/auth/busy-button';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { pitch } from '@/content/pitch';
-import { downloads, loadPublishedApk } from '@/lib/downloads';
+import { downloads } from '@/lib/downloads';
 import { env } from '@/lib/env';
-import { currentLanguage } from '@/lib/i18n';
 
 function AndroidSection() {
   const { t } = useTranslation();
-  const { apkUrl } = downloads.android;
-  const published = useQuery({ queryKey: ['published-apk'], queryFn: loadPublishedApk, retry: false, staleTime: 5 * 60_000 });
-  const version = published.data?.version ?? __EMBER_VERSION__;
-  const sizeMb = published.data?.sizeMb;
-  const sha256 = published.data?.sha256;
-  const meta = sizeMb
-    ? t('download.android.meta', { version, size: new Intl.NumberFormat(currentLanguage()).format(sizeMb) })
-    : t('download.android.metaNoSize', { version });
+  const apk = usePublishedApk();
+  const { sha256 } = apk;
   return (
     <section aria-labelledby="download-android" className="flex flex-col gap-3">
       <h2 id="download-android" className="text-[1.375rem]">
         Android
       </h2>
-      <Button asChild className="self-start">
-        <a href={apkUrl} download>
-          <Download aria-hidden />
-          {t('download.android.button')}
-        </a>
-      </Button>
-      <p className="text-muted-foreground">{meta}</p>
+      <ApkDownloadButton className="self-start" />
+      <ApkMeta apk={apk} className="text-muted-foreground" />
       {sha256 && (
         <p className="text-[0.875rem] text-muted-foreground">
           <Trans
