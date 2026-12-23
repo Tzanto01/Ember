@@ -2,6 +2,7 @@ using System.Globalization;
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
+using Ember.Bot.Discord.Art;
 using Ember.Bot.Jobs;
 using Ember.Bot.Modules;
 using Ember.Bot.Notifications;
@@ -121,6 +122,7 @@ public static class AppHost
                     services.AddSingleton<DiscordSocketClient>();
                     services.AddSingleton(sp => new InteractionService(sp.GetRequiredService<DiscordSocketClient>(), InteractionConfig()));
                     services.AddSingleton<IDiscordDmSender, DiscordDmSender>();
+                    services.AddSingleton<DayMarks>();
                     services.AddHttpClient(NoticePoller.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10))
                         .RemoveAllLoggers();
                     services.AddSingleton<NoticePoller>();

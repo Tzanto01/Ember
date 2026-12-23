@@ -787,9 +787,6 @@ public partial class HabitService
         return habit;
     }
 
-    /// <summary>Total number of habits across all users.</summary>
-    public Task<int> CountHabitsAsync() => _db.Habits.CountAsync();
-
     /// <summary>Id and timezone of every user with at least one habit whose consent isn't withdrawn.</summary>
     public async Task<List<(Guid UserId, string Timezone)>> GetUserTimezonesWithHabitsAsync(CancellationToken cancellationToken = default)
     {
