@@ -65,7 +65,7 @@ type PracticeStep =
 ## Crisis lines (`web/src/content/crisis-lines.json`, bundled by import)
 
 - `{ region, name, numbers: string[], hours, url?, checked: "YYYY-MM-DD" }[]`. Regions: DE (TelefonSeelsorge 0800 111 0 111, 0800 111 0 222, 116 123), AT, CH, GB (emergency 999), IE (Samaritans 116 123; emergency 999; plus the EU 112 row), US (988, call or text; emergency 911), EU (112, named "Emergency number (EU)") and INTL (call your local emergency number; 112 in the EU).
-- Region: `Intl.Locale(navigator.languages[i]).region`, else a timezone map, else INTL. EU regions always show 112 too. Numbers are `tel:` links.
+- Region: `Intl.Locale(navigator.languages[i]).region`, else a timezone map (`crisis-zones.json`), else INTL. EU regions always show 112 too. Numbers are `tel:` links.
 - Shown in the moment header panel (every step), on `/help`, and in Settings under "Help right now".
 
 ## Native doors (Android)
@@ -74,6 +74,14 @@ type PracticeStep =
 - `EmberWidget.takeLaunchAction(): Promise<{ action: 'moment' | null }>` returns and clears the pending launch action. The web app calls it before creating the router and replaces the URL with `/moment`, so the sign-in page never flashes on a cold start.
 - Event `openMoment` on `EmberWidget` for a warm start (`onNewIntent`); the web app navigates to `/moment`.
 - The PWA manifest lists `/moment` as its first shortcut.
+
+## Discord (`/moment`)
+
+- Slow breathing, 5-4-3-2-1 and the crisis lines in one ephemeral message. Works without an Ember account (and creates none), without consent and when the database doesn't answer. The other exercises answer a feeling, and the bot never asks for one: no tiles, no intensity, no text, no Reflect.
+- What Discord can see: that the command was used, which exercise and step was opened, and the country picked for the crisis lines. Ember stores and logs none of it; where the user is stands in the button ids.
+- Exercises, crisis lines and the time zone map (`practices.{en,de}.json`, `crisis-lines.{en,de}.json`, `crisis-zones.json`) are the web app's files, embedded into the bot at build time. `web/scripts/bot-art.tsx` draws the breathing circle at the pace in `practices.en.json`. Calm mode shows no moving picture.
+- Region: the account's time zone, else DE for a German text, else INTL. Discord's locale never picks a country, because `en-US` is its default for English. The country menu is always there. "Urgent help" is on every card, and Back returns to the card it was opened from.
+- The consent question and the paused-reminders notice never follow a moment interaction.
 
 ## Copy deck
 

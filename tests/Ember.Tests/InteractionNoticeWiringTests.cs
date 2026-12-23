@@ -3,6 +3,7 @@ using Discord;
 using Discord.Interactions;
 using Ember.Bot;
 using Ember.Bot.Discord.Messages;
+using Ember.Bot.Modules;
 using Ember.Core.Data;
 using Ember.Core.Models;
 using FluentAssertions;
@@ -15,7 +16,7 @@ namespace Ember.Tests;
 
 /// <summary>
 /// The production host (gateway included, initialized and started like <c>Program.cs</c>) shows the paused-reminders notice
-/// and the consent prompt as ephemeral follow-ups after any successful interaction.
+/// and the consent prompt as ephemeral follow-ups after any successful interaction outside a quiet module.
 /// </summary>
 [Collection("Integration")]
 public class InteractionNoticeWiringTests
@@ -53,6 +54,11 @@ public class InteractionNoticeWiringTests
 
         var interactions = host.Services.GetRequiredService<InteractionService>();
         await interactions.AddModuleAsync<ProbeModule>(host.Services);
+        await interactions.AddModuleAsync<QuietProbeModule>(host.Services);
+        var quiet = new ConcurrentQueue<FakeFollowup>();
+        (await interactions.ExecuteCommandAsync(new FakeInteractionContext(FakeInteraction.Component(DiscordId, QuietProbeModule.CustomId, quiet)), host.Services))
+            .IsSuccess.Should().BeTrue();
+
         var followups = new ConcurrentQueue<FakeFollowup>();
         var context = new FakeInteractionContext(FakeInteraction.Component(DiscordId, ProbeModule.CustomId, followups));
 
@@ -65,6 +71,7 @@ public class InteractionNoticeWiringTests
 
         var t = BotTexts.English;
         followups.Should().HaveCount(2);
+        quiet.Should().BeEmpty("a quiet module's interaction leaves both notices for the next one");
         followups.Should().ContainSingle(f => f.Text == DmRetryNotice.NoticeText(t)).Which.Ephemeral.Should().BeTrue();
         followups.Should().ContainSingle(f => f.Embed != null && f.Embed.Description == ConsentPrompt.PromptEmbed(t, host.Services.GetRequiredService<IConfiguration>()).Description)
             .Which.Ephemeral.Should().BeTrue();
@@ -74,6 +81,15 @@ public class InteractionNoticeWiringTests
     public sealed class ProbeModule : InteractionModuleBase<IInteractionContext>
     {
         public const string CustomId = "test:notice-probe";
+
+        [ComponentInteraction(CustomId)]
+        public Task Probe() => RespondAsync();
+    }
+
+    [Quiet]
+    public sealed class QuietProbeModule : InteractionModuleBase<IInteractionContext>
+    {
+        public const string CustomId = "test:quiet-probe";
 
         [ComponentInteraction(CustomId)]
         public Task Probe() => RespondAsync();

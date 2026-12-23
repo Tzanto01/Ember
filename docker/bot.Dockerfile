@@ -5,6 +5,8 @@ COPY src/Ember.Core/Ember.Core.csproj src/Ember.Core/
 COPY src/Ember.Bot/Ember.Bot.csproj src/Ember.Bot/
 RUN dotnet restore src/Ember.Bot/Ember.Bot.csproj
 COPY src/ src/
+# The bot embeds the app's exercises and crisis lines.
+COPY web/src/content/ web/src/content/
 RUN dotnet publish src/Ember.Bot/Ember.Bot.csproj \
     -c Release \
     --no-restore \

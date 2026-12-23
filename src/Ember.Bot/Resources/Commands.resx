@@ -141,4 +141,7 @@
   <data name="privacy.withdraw.description" xml:space="preserve">
     <value>Withdraw your health-data consent: nothing new is saved, reminders stop</value>
   </data>
+  <data name="moment.description" xml:space="preserve">
+    <value>Breathe, ground yourself or find someone to talk to</value>
+  </data>
 </root>

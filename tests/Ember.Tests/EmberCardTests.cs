@@ -28,7 +28,7 @@ public class EmberCardTests
             .Small("Page 1 of 13")
             .Build();
 
-        var all = Flatten(built.Components.Components).ToList();
+        var all = built.Components.Flatten().ToList();
         all.Should().HaveCountLessThanOrEqualTo(ComponentBuilderV2.MaxChildCount);
         all.OfType<TextDisplayComponent>().Sum(t => t.Content.Length).Should().BeLessThanOrEqualTo(TextDisplayBuilder.MaxContentLength);
         all.OfType<ButtonComponent>().Should().HaveCount(EmberCard.RowsPerPage + 7);
@@ -39,7 +39,7 @@ public class EmberCardTests
     {
         var card = new EmberCard(CardColors.For(null)).Row("**loud**\n# _name_", null).Build();
 
-        Flatten(card.Components.Components).OfType<TextDisplayComponent>().Single().Content
+        card.Components.Flatten().OfType<TextDisplayComponent>().Single().Content
             .Should().Be(@"**\*\*loud\*\* # \_name\_**");
     }
 
@@ -53,14 +53,9 @@ public class EmberCardTests
             var file = card.Files.Should().ContainSingle().Subject;
             using var stream = file.Stream;
             stream.Length.Should().BePositive();
-            Flatten(card.Components.Components).OfType<ThumbnailComponent>().Single().Media.Url.Should().Be($"attachment://{file.FileName}");
+            card.Components.Flatten().OfType<ThumbnailComponent>().Single().Media.Url.Should().Be($"attachment://{file.FileName}");
         }
     }
 
     private static ButtonBuilder Button(string id) => new ButtonBuilder().WithLabel("Done").WithCustomId(id).WithStyle(ButtonStyle.Success);
-
-    private static IEnumerable<IMessageComponent> Flatten(IEnumerable<IMessageComponent> components)
-        => components.SelectMany(c => new[] { c }
-            .Concat(c is INestedComponent nested ? Flatten(nested.Components) : [])
-            .Concat(c is SectionComponent section ? [section.Accessory] : []));
 }

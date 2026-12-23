@@ -30,8 +30,11 @@ internal static class BotArt
         _ => "fire-embers.png",
     };
 
-    /// <summary>The campfire as an upload for the message that shows it.</summary>
-    internal static FileAttachment Fire(FireState state) => new(Open(FireFile(state)), FireFile(state));
+    /// <summary>A circle that grows and shrinks at the pace of the app's slow breathing, in a loop.</summary>
+    internal const string BreathingFile = "breathing.gif";
+
+    /// <summary>The picture <paramref name="file"/> as an upload for the message that shows it.</summary>
+    internal static FileAttachment Attachment(string file) => new(Open(file), file);
 
     /// <summary>The embedded picture <paramref name="file"/>.</summary>
     internal static Stream Open(string file)

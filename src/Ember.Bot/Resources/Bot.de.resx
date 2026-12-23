@@ -656,6 +656,12 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>Ein ruhiger Begleiter für schwere Momente und sanfte Tage.
 Habits sind ein Teil davon: ohne schlechtes Gewissen, ohne Druck.</value>
   </data>
+  <data name="help.moment.title" xml:space="preserve">
+    <value>In einem schweren Moment</value>
+  </data>
+  <data name="help.moment.body" xml:space="preserve">
+    <value>`/moment`: atmen, im Hier und Jetzt ankommen oder jemanden zum Reden finden</value>
+  </data>
   <data name="help.start.title" xml:space="preserve">
     <value>Erste Schritte</value>
   </data>
@@ -1560,5 +1566,77 @@ Gilt einmal, für 30 Minuten.</value>
   </data>
   <data name="date.full" xml:space="preserve">
     <value>dd.MM.yyyy</value>
+  </data>
+  <data name="moment.title" xml:space="preserve">
+    <value>Du bist hier.</value>
+  </data>
+  <data name="moment.lede" xml:space="preserve">
+    <value>Das reicht fürs Erste.</value>
+  </data>
+  <data name="moment.breathe" xml:space="preserve">
+    <value>Mit mir atmen</value>
+  </data>
+  <data name="moment.breathe.alt" xml:space="preserve">
+    <value>Ein Kreis, der {0} Sekunden lang langsam wächst und {1} Sekunden lang schrumpft</value>
+  </data>
+  <data name="moment.breathe.follow" xml:space="preserve">
+    <value>Atme ein, während der Kreis wächst, und aus, während er schrumpft. Mach {0} Runden oder so viele, wie du magst.</value>
+  </data>
+  <data name="moment.breathe.count" xml:space="preserve">
+    <value>Zähl im Kopf mit. Mach {0} Runden oder so viele, wie du magst.</value>
+  </data>
+  <data name="moment.step" xml:space="preserve">
+    <value>Schritt {0} von {1}</value>
+  </data>
+  <data name="moment.next" xml:space="preserve">
+    <value>Weiter</value>
+  </data>
+  <data name="moment.back" xml:space="preserve">
+    <value>Zurück</value>
+  </data>
+  <data name="moment.finish" xml:space="preserve">
+    <value>Fertig</value>
+  </data>
+  <data name="moment.open-app" xml:space="preserve">
+    <value>In Ember öffnen</value>
+  </data>
+  <data name="moment.nothing-saved" xml:space="preserve">
+    <value>Ember speichert hiervon nichts.</value>
+  </data>
+  <data name="moment.help" xml:space="preserve">
+    <value>Dringende Hilfe</value>
+  </data>
+  <data name="moment.help.lede" xml:space="preserve">
+    <value>Wenn dir alles zu viel wird, hört dir ein Mensch zu, zu jeder Tageszeit.</value>
+  </data>
+  <data name="moment.help.where" xml:space="preserve">
+    <value>Wo bist du?</value>
+  </data>
+  <data name="moment.help.notice" xml:space="preserve">
+    <value>Ember ist kein Krisendienst und liest nicht, was du schreibst.</value>
+  </data>
+  <data name="moment.region.DE" xml:space="preserve">
+    <value>Deutschland</value>
+  </data>
+  <data name="moment.region.AT" xml:space="preserve">
+    <value>Österreich</value>
+  </data>
+  <data name="moment.region.CH" xml:space="preserve">
+    <value>Schweiz</value>
+  </data>
+  <data name="moment.region.GB" xml:space="preserve">
+    <value>Vereinigtes Königreich</value>
+  </data>
+  <data name="moment.region.IE" xml:space="preserve">
+    <value>Irland</value>
+  </data>
+  <data name="moment.region.US" xml:space="preserve">
+    <value>USA</value>
+  </data>
+  <data name="moment.region.EU" xml:space="preserve">
+    <value>Anderswo in der EU</value>
+  </data>
+  <data name="moment.region.INTL" xml:space="preserve">
+    <value>Woanders</value>
   </data>
 </root>

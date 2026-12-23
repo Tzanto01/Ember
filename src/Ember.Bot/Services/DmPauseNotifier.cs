@@ -1,6 +1,7 @@
 using Discord;
 using Discord.Interactions;
 using Ember.Bot.Discord.Messages;
+using Ember.Bot.Modules;
 using Ember.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Ember.Bot.Services;
 
 /// <summary>
-/// After any successful interaction, tells a user whose DM reminders are paused why, once,
+/// After any successful interaction outside a <see cref="QuietAttribute"/> module, tells a user whose DM reminders are paused why, once,
 /// with an ephemeral follow-up and a button to try again.
 /// </summary>
 public class DmPauseNotifier
@@ -24,7 +25,7 @@ public class DmPauseNotifier
 
     public async Task OnInteractionExecutedAsync(ICommandInfo command, IInteractionContext context, IResult result)
     {
-        if (!result.IsSuccess || context.Interaction is IAutocompleteInteraction || !context.Interaction.HasResponded)
+        if (!QuietAttribute.AllowsNoticeAfter(command, context, result))
             return;
 
         using var scope = _services.CreateScope();

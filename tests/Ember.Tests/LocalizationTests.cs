@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Ember.Bot;
 using Ember.Bot.Modules;
+using Ember.Bot.Moment;
 using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Services;
@@ -120,7 +121,7 @@ public class LocalizationTests
     [Fact]
     public void EveryKeyTheCodeBuildsFromABoundedSetExists()
     {
-        string[] helpSections = ["start", "daily", "manage", "share", "web", "fireside", "privacy", "feedback"];
+        string[] helpSections = ["moment", "start", "daily", "manage", "share", "web", "fireside", "privacy", "feedback"];
         IEnumerable<string> keys =
         [
             .. Enumerable.Range(0, 5).Select(n => $"missedday.closing.{n}"),
@@ -130,6 +131,7 @@ public class LocalizationTests
             .. OnboardingModule.Timezones.Values.SelectMany(ids => ids).Select(id => $"onboard.tz.{id}"),
             .. HabitTemplates.All.SelectMany(tpl => new[] { $"template.{tpl.Key}.name", $"template.{tpl.Key}.description" }),
             .. FiresideService.Messages.Select(m => $"fireside.message.{m}"),
+            .. MomentContent.Regions.Select(r => $"moment.region.{r}"),
             .. ScheduleDayNames.All.Select(d => $"weekday.{d}"),
             "fireside.notify.warmth", "fireside.notify.warmth.unnamed", "fireside.notify.joined", "fireside.notify.joined.unnamed",
             "push.reminder.habit.first", "push.reminder.habit.second", "push.reminder.routine.first", "push.reminder.routine.second",
