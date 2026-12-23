@@ -549,13 +549,13 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const id = location.hash.slice(1);
-    if (redirect || !me || !id || scrolled.current === id || !document.getElementById(`${id}-heading`)) return;
+    if (redirect || !me || !id || scrolled.current === location.key || !document.getElementById(`${id}-heading`)) return;
     const frame = requestAnimationFrame(() => {
-      scrolled.current = id;
+      scrolled.current = location.key;
       focusSection(id);
     });
     return () => cancelAnimationFrame(frame);
-  }, [me, pushAvailable, location.hash, redirect]);
+  }, [me, pushAvailable, location.hash, location.key, redirect]);
 
   const notice = discordNotice && (
     <Notice tone={discordNotice.tone}>

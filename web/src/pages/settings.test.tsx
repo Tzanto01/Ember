@@ -489,6 +489,10 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
 
     expect(router.state.location.pathname).toBe('/settings/support');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Android app' })).toHaveFocus());
+
+    await user.click(screen.getByRole('link', { name: 'Back to Settings' }));
+    await user.click(await screen.findByRole('link', { name: /^Android app/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Android app' })).toHaveFocus());
   });
 
   it('offers the published Android APK on the web, with its version and the way to the install steps', async () => {
