@@ -28,7 +28,7 @@ Mit der ersten Nutzung von Ember oder mit der Anlage eines Kontos akzeptierst du
 
 ## 4. Privater Modus
 
-Der „Private Modus“ ist freiwillig. Schaltest du ihn ein, verschlüsselt dein Gerät Tagesnotizen mit ihrer Stimmung, Habit-Notizen, eigene Stimmungen, die Liste „Was mir hilft“ sowie Namen und Notizen der Pillendosen-Fächer, bevor sie den Server erreichen. Deinen Wiederherstellungscode und, falls du eine festlegst, deine Passphrase bewahrst du selbst auf. Verlierst du beides und ist der „Private Modus“ auf keinem Gerät mehr entsperrt, kann niemand die verschlüsselten Einträge wieder lesen. Auch wir können sie nicht wiederherstellen. Die Datenschutzerklärung beschreibt die Einzelheiten (Abschnitt 3.4).
+Der „Private Modus“ ist freiwillig. Schaltest du ihn ein, verschlüsselt dein Gerät Tagesnotizen mit ihrer Stimmung, Habit-Notizen, eigene Stimmungen, die Liste „Was mir hilft“ sowie Namen und Notizen der Pillendosen-Fächer, bevor sie den Server erreichen. Deinen Wiederherstellungscode und, falls du eine festlegst, deine Passphrase bewahrst du selbst auf. Verlierst du den Wiederherstellungscode und, falls du eine hast, auch die Passphrase, und ist der „Private Modus“ auf keinem Gerät mehr entsperrt, kann niemand die verschlüsselten Einträge wieder lesen. Auch wir können sie nicht wiederherstellen. Die Datenschutzerklärung beschreibt die Einzelheiten (Abschnitt 3.4).
 
 ## 5. Kostenlos und ohne Garantie
 
