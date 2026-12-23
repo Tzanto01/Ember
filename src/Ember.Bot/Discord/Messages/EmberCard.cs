@@ -1,0 +1,97 @@
+using Discord;
+using Ember.Bot.Discord.Art;
+
+namespace Ember.Bot.Discord.Messages;
+
+/// <summary>
+/// A finished card. <paramref name="Components"/> is the whole message: Discord takes no text or embed beside it. <paramref name="Files"/>
+/// are the pictures it shows and go with it. Send it with <see cref="AllowedMentions.None"/>, because its text would ping, unlike an embed's.
+/// </summary>
+internal sealed record Card(MessageComponent Components, IReadOnlyList<FileAttachment> Files);
+
+/// <summary>
+/// Builds a message in Ember's look with Discord's layout components: one box with the edge colour from <see cref="CardColors"/>, a heading
+/// with the campfire beside it, and rows with a button each. Names and headings are plain text and get escaped here; every other text is
+/// Discord markdown. Discord allows 40 components in a message, a row being three, so a page holds <see cref="RowsPerPage"/> rows.
+/// </summary>
+internal sealed class EmberCard(Color edge)
+{
+    /// <summary>The habit rows of one page. They leave room for a heading with the campfire, two dividers, a small line and at most seven buttons.</summary>
+    internal const int RowsPerPage = 8;
+
+    private readonly ContainerBuilder _box = new ContainerBuilder().WithAccentColor(edge);
+    private readonly HashSet<FireState> _fires = [];
+
+    /// <summary>The card's title with an optional line under it, and the campfire beside them when <paramref name="fire"/> is given.</summary>
+    internal EmberCard Heading(string title, string? line = null, FireState? fire = null)
+    {
+        var text = "## " + Plain(title) + (line is null ? "" : "\n" + line);
+        if (fire is not { } state)
+        {
+            _box.WithTextDisplay(text);
+            return this;
+        }
+        _fires.Add(state);
+        _box.WithSection([new TextDisplayBuilder(text)],
+            new ThumbnailBuilder(new UnfurledMediaItemProperties($"attachment://{BotArt.FireFile(state)}")));
+        return this;
+    }
+
+    /// <summary>A habit, or anything else with a name and one action: the name after its <paramref name="mark"/>, a small line and the button.</summary>
+    internal EmberCard Row(string name, string? detail, ButtonBuilder button, string? mark = null)
+    {
+        _box.WithSection([new TextDisplayBuilder(RowText(name, detail, mark))], button);
+        return this;
+    }
+
+    /// <summary>A row without an action.</summary>
+    internal EmberCard Row(string name, string? detail, string? mark = null)
+    {
+        _box.WithTextDisplay(RowText(name, detail, mark));
+        return this;
+    }
+
+    /// <summary>A paragraph.</summary>
+    internal EmberCard Text(string text)
+    {
+        _box.WithTextDisplay(text);
+        return this;
+    }
+
+    /// <summary>A small, quiet line.</summary>
+    internal EmberCard Small(string text)
+    {
+        _box.WithTextDisplay("-# " + text);
+        return this;
+    }
+
+    /// <summary>A thin line between two parts.</summary>
+    internal EmberCard Divider()
+    {
+        _box.WithSeparator(SeparatorSpacingSize.Small, isDivider: true);
+        return this;
+    }
+
+    /// <summary>Buttons side by side, five in a row.</summary>
+    internal EmberCard Buttons(params IEnumerable<ButtonBuilder> buttons)
+    {
+        foreach (var row in buttons.Chunk(ActionRowBuilder.MaxChildCount))
+            _box.WithActionRow(row);
+        return this;
+    }
+
+    /// <summary>A select menu over the card's full width.</summary>
+    internal EmberCard Menu(SelectMenuBuilder menu)
+    {
+        _box.WithActionRow([menu]);
+        return this;
+    }
+
+    internal Card Build() => new(new ComponentBuilderV2([_box]).Build(), [.. _fires.Select(BotArt.Fire)]);
+
+    private static string RowText(string name, string? detail, string? mark)
+        => $"{(mark is null ? "" : mark + " ")}**{Plain(name)}**{(detail is null ? "" : "\n-# " + detail)}";
+
+    /// <summary>The text on one line and without markdown; a line break would let it start a heading.</summary>
+    private static string Plain(string text) => Format.Sanitize(text.ReplaceLineEndings(" "));
+}

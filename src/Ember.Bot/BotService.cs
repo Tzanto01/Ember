@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
+using Ember.Bot.Discord.Art;
 using Ember.Bot.Modules;
 using Ember.Bot.Services;
 using Ember.Core.Localization;
@@ -28,8 +29,8 @@ public class BotService : IHostedService
     private readonly IConfiguration _config;
     private readonly ILogger<BotService> _logger;
     private readonly OncePerProcess _commandRegistration;
+    private readonly OncePerProcess _dayMarkUpload;
     private readonly NoticePoller _notices;
-    private Timer? _statusTimer;
     private readonly SemaphoreSlim _statusLock = new(1, 1);
     private string? _lastActivity;
     private readonly CancellationTokenSource _stopping = new();
@@ -51,6 +52,8 @@ public class BotService : IHostedService
         _logger = logger;
         _notices = notices;
         _commandRegistration = new OncePerProcess(RegisterCommandsAsync);
+        _dayMarkUpload = new OncePerProcess(() => services.GetRequiredService<DayMarks>().SyncAsync(
+            () => client.GetApplicationEmotesAsync(), (name, picture) => client.CreateApplicationEmoteAsync(name, picture)));
     }
 
     /// <summary>A bot whose Discord connection attempt is <paramref name="connectAsync"/>, called with the bot token, instead of <see cref="StartClientAsync"/>.</summary>
@@ -157,7 +160,6 @@ public class BotService : IHostedService
         {
         }
 
-        _statusTimer?.Dispose();
         await _client.StopAsync();
     }
 
@@ -173,8 +175,15 @@ public class BotService : IHostedService
         }
 
         await UpdateStatusAsync(force: true);
-        _statusTimer ??= new Timer(_ => _ = UpdateStatusAsync(), null,
-            TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(30));
+
+        try
+        {
+            await _dayMarkUpload.RunAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the bot's day marks; using plain emoji until the next Ready.");
+        }
     }
 
     private async Task RegisterCommandsAsync()
@@ -204,15 +213,10 @@ public class BotService : IHostedService
         await _statusLock.WaitAsync();
         try
         {
-            var (text, activity) = await StatusAsync(_notices.Active, async () =>
-            {
-                using var scope = _services.CreateScope();
-                return await scope.ServiceProvider.GetRequiredService<HabitService>().CountHabitsAsync();
-            });
-
+            var text = StatusText(_notices.Active);
             if (!force && text == _lastActivity) return;
             await _client.SetStatusAsync(UserStatus.Online);
-            await _client.SetActivityAsync(activity);
+            await _client.SetActivityAsync(new CustomStatusGame(text));
             _lastActivity = text;
         }
         catch (Exception ex)
@@ -225,27 +229,8 @@ public class BotService : IHostedService
         }
     }
 
-    /// <summary>
-    /// The bot's activity: the active notice as a custom status, otherwise the habit count (read only then) as "Watching".
-    /// <c>Text</c> is what the user sees, used to skip unchanged updates.
-    /// </summary>
-    internal static async Task<(string Text, IActivity Activity)> StatusAsync(Notice? notice, Func<Task<int>> countHabits)
-    {
-        if (notice is not null)
-        {
-            var status = NoticePoller.StatusText(notice);
-            return (status, new CustomStatusGame(status));
-        }
-
-        var habitCount = await countHabits();
-        var text = habitCount switch
-        {
-            0 => "habits take shape 🌿",
-            1 => "1 habit tracked 🔥",
-            _ => $"{habitCount} habits tracked 🔥",
-        };
-        return (text, new Game(text, ActivityType.Watching));
-    }
+    /// <summary>The bot's custom status: the active notice, otherwise one calm line.</summary>
+    internal static string StatusText(Notice? notice) => notice is null ? "Keeping the fire going" : NoticePoller.StatusText(notice);
 
     private Task OnNoticesChangedAsync()
         => _client.ConnectionState == ConnectionState.Connected ? UpdateStatusAsync() : Task.CompletedTask;
