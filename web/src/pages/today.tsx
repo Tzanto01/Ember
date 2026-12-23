@@ -92,6 +92,10 @@ const unheardNoticeId = 'today-reminders-unheard';
 const columns =
   'flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start 2xl:grid-cols-[minmax(0,1.8fr)_minmax(24rem,1fr)] 2xl:gap-8';
 
+/** Someone is typing, or has a menu or dialog open. */
+const busyElsewhere = () =>
+  !!document.activeElement?.closest('input, textarea, select, [contenteditable], [role="menu"], [role="dialog"]');
+
 interface Problem {
   heading: string;
   message: string;
@@ -292,12 +296,15 @@ export default function TodayPage() {
     setReward(id, null);
     offerPendingNote(id);
   };
-  /** Opens the note that waits for `id`'s check-in, once its reward has ended and the campfire's flare is over. */
+  /**
+   * Opens the note that waits for `id`'s check-in, once its reward has ended and the campfire's flare is over, unless
+   * someone is already typing or in a menu or dialog.
+   */
   const offerPendingNote = (id: string) => {
     const pending = pendingNote.current;
     if (pending?.id !== id || playing.current.has(id) || flaring.current) return;
     pendingNote.current = null;
-    if (offersNoteNow(pending)) openNote(pending, true);
+    if (offersNoteNow(pending) && !busyElsewhere()) openNote(pending, true);
   };
   /** A check-in that finishes `habit`'s day offers a note while the account's switch and the habit's own are on. */
   const offersNoteNow = (habit: Habit) => !!auth.me.get()?.offerHabitNote && offersNote(habit);
@@ -1118,7 +1125,7 @@ export default function TodayPage() {
             {hasHabits && <EmberLine {...ember} />}
           </p>
         )}
-        <div className="mt-auto pt-1">
+        <div className="mt-auto pt-3">
           <MomentDoor variant="today" />
         </div>
       </DayScene>

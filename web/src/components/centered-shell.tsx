@@ -72,7 +72,7 @@ export function CenteredShell({ variant = 'page' }: { variant?: 'auth' | 'page' 
             variant="panel"
             phase={phase}
             fire={<Campfire state="full" glow={false} />}
-            className="hidden lg:col-span-5 lg:block"
+            className="hidden lg:sticky lg:top-6 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-7.5rem)]"
           >
             <p className="font-display text-[2.25rem] leading-[1.1] font-extrabold">{pitch.hero}</p>
             <div className="flex [--day-gap:8px] gap-[8px]">

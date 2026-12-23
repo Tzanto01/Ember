@@ -138,7 +138,7 @@
 
 .scene-fire {
   position: absolute;
-  right: 16px;
+  right: 24px;
   bottom: 10px;
   z-index: -1;
 }
@@ -204,7 +204,10 @@
   overflow: clip;
   border-radius: 24px;
 }
-/* No stars behind the words. */
+/* No pines or stars behind the words. */
+.day-scene[data-variant='today'] .scene-word-pines {
+  display: none;
+}
 .day-scene[data-variant='today'] .scene-stars {
   mask-image: linear-gradient(to right, transparent var(--words, 56%), black calc(var(--words, 56%) + 8%));
 }
@@ -281,6 +284,13 @@
   }
 }
 
+/* Beside the fire, so its light stays off the words. */
+@media (min-width: 380px) and (max-width: 47.99rem) {
+  .day-scene[data-variant='today'][data-phase='dusk'] {
+    --orb-x: max(62%, 16.25rem);
+  }
+}
+
 @media (min-width: 48rem) {
   .day-scene[data-variant='today'] {
     --words: 34%;
@@ -302,6 +312,11 @@
   .day-scene[data-variant='page'] .scene-orb {
     display: block;
   }
+  /* Low between the words and the card, not behind either. */
+  .day-scene[data-variant='page']:is([data-phase='dawn'], [data-phase='dusk']) {
+    --orb-x: 50%;
+    --orb-y: 60%;
+  }
   .day-scene[data-variant='page'] .scene-fire {
     right: 16%;
     bottom: 1.5rem;
@@ -309,6 +324,16 @@
   }
   .day-scene[data-variant='moment'] {
     --land-height: 46vh;
+  }
+}
+
+/* The scene has a sky light of its own. */
+:root:has(.day-scene[data-variant='today']) .ember-moon {
+  display: none;
+}
+@media (min-width: 64rem) {
+  :root:has(.day-scene[data-variant='panel']) .ember-moon {
+    display: none;
   }
 }
 

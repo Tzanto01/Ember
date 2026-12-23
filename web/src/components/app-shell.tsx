@@ -19,6 +19,7 @@ import { TimerNotice } from '@/components/timer-notice';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { useArrival } from '@/hooks/use-arrival';
+import { useSteadyPage } from '@/hooks/use-steady-page';
 import { env } from '@/lib/env';
 import { helpsAvailable } from '@/lib/helps/helps';
 import { formatDate } from '@/lib/local-date';
@@ -93,6 +94,7 @@ const publishNoticeHeight = publishHeight('--shell-notice');
 export function AppShell() {
   const { t } = useTranslation();
   const pending = useStore(offlineQueue.pending);
+  useSteadyPage(offlineQueue.pending, pending > 0);
   const dropped = useStore(deviceSync.dropped);
   const droppedNotes = useStore(offlineQueue.droppedNotes);
   const local = useStore(localMode.mode) === 'local';

@@ -276,7 +276,7 @@ test.describe('Today layout: the sky behind the header', () => {
     context,
   }) => {
     await createWebUser(page);
-    await createHabit(page, 'Water');
+    for (const name of ['Water', 'Read', 'Walk']) await createHabit(page, name);
     await page.goto('/today');
     const brand = page.getByRole('banner').getByRole('link', { name: 'Ember' });
     await expect(firstRow(page)).toBeVisible();
@@ -288,8 +288,12 @@ test.describe('Today layout: the sky behind the header', () => {
     await expect(page.getByRole('button', { name: 'How this works' })).toBeVisible();
 
     await context.setOffline(true);
-    await page.getByRole('button', { name: 'Check in Water for today' }).click();
+    const check = page.getByRole('button', { name: 'Check in Water for today' });
+    const before = await box(check);
+    await check.click();
     await expect(page.getByText(/saved on this device/)).toBeVisible();
+    expect(Math.abs((await box(check)).y - before.y)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expect(brand).toBeVisible();
     const bar = await box(page.getByRole('banner'));
     expect((await box(header(page))).y).toBeGreaterThanOrEqual(bar.y + bar.height);

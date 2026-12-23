@@ -2597,6 +2597,24 @@ describe('TodayPage note offer after the reward', () => {
     expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
   });
 
+  it('drops the offer when a menu is open by the time it would come', async () => {
+    await load([habit, water]);
+
+    await userEvent.click(await checkButton());
+    (await f.next('PUT', day)).respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+    const walkButton = await checkButton();
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Water' }));
+    const menu = await screen.findByRole('menu');
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    rewardEnds(walkButton);
+
+    noDialog();
+    expect(menu).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    noDialog();
+  });
+
   it('drops the offer when the check-in is undone before the reward ends', async () => {
     await load([habit]);
 
