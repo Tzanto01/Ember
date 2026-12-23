@@ -1,4 +1,6 @@
-# Ember design tokens v1.4
+# Ember design tokens v1.5
+
+v1.5 (2026-12-23, Nico): the scene tokens, 24 per theme, for the campfire landscape at four times of day. Hearthlight dark is ink violet instead of brown. Orange (`--primary`, `--done`) means doing; violet (`--lowday`) means resting, a low day or help.
 
 v1.4 (2026-12-08): the app sets `--scrim`, the dimmer behind sheets, for light and dark; themes do not set it.
 
@@ -46,6 +48,15 @@ Any CSS color (`oklch()` preferred). "text" pairs need WCAG 2.x 4.5:1, "UI" pair
 | `--beforestart` | text: on card (a muted date number) |
 | `--flame` / `--flame-core` | decorative |
 | `--chart-1` … `--chart-3` | UI: on card |
+
+## Scene tokens
+
+The landscape behind Today's header, the start and sign-in pages and "I need a moment". `--{phase}-sky-1..3` run from the top of the sky to the horizon, `--{phase}-land-1..3` from the far hills to the near ground, for the phases `dawn` (from 5:00), `day` (from 9:00), `dusk` (from 16:00) and `night` (from 21:00) in device time.
+
+- A theme sets them once, in its light block: they follow the time of day, not light or dark. Calm mode shows the same scene, standing still.
+- No red or pink here either.
+- Text on the sky takes the phase's ink from `web/src/components/scene/scene.css`; `design/contrast.mjs` checks that ink against the sky it stands on (text 4.5:1) for every phase and theme.
+- `mobile/android/.../widget/ScenePalette.kt` holds the same colours for the widget. Change both together.
 
 ## Shape, type and motion tokens
 
