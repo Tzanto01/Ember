@@ -30,7 +30,7 @@ public enum DeliveryOutcome
 /// </param>
 public sealed record Reminder(Guid UserId, ulong? DiscordUserId, Guid ItemId, string ItemName, int RecentCompletions, bool Snoozed,
     DateOnly Day, IReadOnlyList<RoutineHabit>? PendingHabits = null, bool Second = false, IReadOnlyList<int>? PushSubscriptionIds = null,
-    string Language = Languages.English, bool LetGo = false)
+    string Language = Languages.English, bool LetGo = false, string? Theme = null)
 {
     /// <summary>True for a routine reminder (<see cref="PendingHabits"/> is set), false for a habit reminder.</summary>
     public bool IsRoutine => PendingHabits is not null;

@@ -16,55 +16,43 @@
     <value>Heute auslassen</value>
   </data>
   <data name="reminder.logged-line" xml:space="preserve">
-    <value>-# ✅ Eingetragen.</value>
+    <value>Eingetragen.</value>
   </data>
   <data name="reminder.nothing-left-line" xml:space="preserve">
-    <value>-# Für heute ist nichts mehr offen.</value>
+    <value>Für heute ist nichts mehr offen.</value>
   </data>
   <data name="reminder.closed-line" xml:space="preserve">
-    <value>-# Diese Erinnerung ist abgelaufen.</value>
+    <value>Diese Erinnerung ist abgelaufen.</value>
   </data>
   <data name="reminder.done" xml:space="preserve">
-    <value>Erledigt ✅</value>
+    <value>Erledigt</value>
   </data>
   <data name="reminder.snooze" xml:space="preserve">
-    <value>1 Std. später ⏰</value>
+    <value>1 Std. später</value>
   </data>
   <data name="reminder.intro.snoozed" xml:space="preserve">
-    <value>⏰ Wie versprochen, noch mal: **{0}**. Ganz in deinem Tempo!</value>
+    <value>Wie versprochen, noch mal.</value>
   </data>
   <data name="reminder.intro.great" xml:space="preserve">
-    <value>Hey! Ein sanfter Schubs für **{0}**. Du machst das richtig gut 🔥</value>
+    <value>Ein sanfter Schubs. Du bist in letzter Zeit gut dabei.</value>
   </data>
   <data name="reminder.intro.some" xml:space="preserve">
-    <value>Hey! Kleine Erinnerung an **{0}**. Kein Druck, schon das Dranbleiben zählt 💙</value>
+    <value>Ein sanfter Schubs. Kein Druck.</value>
   </data>
   <data name="reminder.intro.fresh" xml:space="preserve">
-    <value>Hey 👋 Wie steht's mit **{0}**? Ist ein Weilchen her, und das ist okay. Heute ist ein neuer Anfang, wann immer du so weit bist.</value>
-  </data>
-  <data name="reminder.habit" xml:space="preserve">
-    <value>{0}
-
-Hast du dieses Habit heute gemacht?</value>
+    <value>Es ist ein Weilchen her, und das ist okay. Heute ist offen, wann immer du magst.</value>
   </data>
   <data name="reminder.second" xml:space="preserve">
-    <value>🔔 Noch ein kleiner Schubs für **{0}**, falls der erste untergegangen ist. Bist du heute dazu gekommen?</value>
+    <value>Noch ein Schubs, falls der erste untergegangen ist.</value>
   </data>
   <data name="reminder.routine" xml:space="preserve">
-    <value>Hey 👋 Zeit für deine Routine **{0}**. Heute noch offen:
-{1}
-
-Tipp bei allem, was du geschafft hast, auf Erledigt. Kein Druck 💙</value>
+    <value>Deine Routine. Heute noch offen:</value>
   </data>
   <data name="reminder.routine.second" xml:space="preserve">
-    <value>🔔 Noch ein kleiner Schubs für deine Routine **{0}**. Heute noch offen:
-{1}</value>
+    <value>Noch ein Schubs für deine Routine. Heute noch offen:</value>
   </data>
   <data name="reminder.routine.more" xml:space="preserve">
-    <value>und {0} weitere</value>
-  </data>
-  <data name="reminder.routine.done-button" xml:space="preserve">
-    <value>Erledigt: {0}</value>
+    <value>und {0} weitere, alle in `/today`</value>
   </data>
   <data name="push.reminder.first" xml:space="preserve">
     <value>Ein sanfter Schubs von Ember</value>
@@ -85,28 +73,19 @@ Tipp bei allem, was du geschafft hast, auf Erledigt. Kein Druck 💙</value>
     <value>Noch ein Schubs für deine Routine {0}, falls der erste untergegangen ist.</value>
   </data>
   <data name="push.logged" xml:space="preserve">
-    <value>Eingetragen. Gut gemacht. ✅</value>
+    <value>Eingetragen. Gut gemacht.</value>
   </data>
   <data name="push.nothing-left" xml:space="preserve">
     <value>Für heute ist nichts mehr offen.</value>
   </data>
   <data name="weekly.title" xml:space="preserve">
-    <value>🗓️ Deine Woche mit deinen Habits</value>
-  </data>
-  <data name="weekly.link" xml:space="preserve">
-    <value>[Deine Woche in der Ember-Web-App ansehen]({0})</value>
+    <value>Deine Woche</value>
   </data>
   <data name="list.more" xml:space="preserve">
     <value>und {0} weitere</value>
   </data>
-  <data name="weekly.overflow.title" xml:space="preserve">
-    <value>…und mehr</value>
-  </data>
-  <data name="weekly.overflow" xml:space="preserve">
-    <value>Dazu **{0}** weitere Habits. Alle siehst du mit `/habit list`.</value>
-  </data>
   <data name="weekly.goal" xml:space="preserve">
-    <value>{0} **{1}/{2}** · Wochenziel: **{3}**/Woche</value>
+    <value>**{0}/{1}** · Ziel: {2} pro Woche</value>
   </data>
   <data name="weekly.grace.one" xml:space="preserve">
     <value>_(+{0} Gnadentag)_</value>
@@ -115,13 +94,13 @@ Tipp bei allem, was du geschafft hast, auf Erledigt. Kein Druck 💙</value>
     <value>_(+{0} Gnadentage)_</value>
   </data>
   <data name="missedday.title" xml:space="preserve">
-    <value>💙 Ein sanfter Check-in</value>
+    <value>So stehen deine Habits</value>
   </data>
   <data name="missedday.open.one" xml:space="preserve">
-    <value>Gestern ist noch offen: magst du **{0}** eintragen?</value>
+    <value>Magst du **{0}** eintragen?</value>
   </data>
   <data name="missedday.open.many" xml:space="preserve">
-    <value>Gestern ist noch offen: magst du etwas davon eintragen?
+    <value>Magst du etwas davon eintragen?
 {0}</value>
   </data>
   <data name="missedday.weekly.one" xml:space="preserve">
@@ -197,5 +176,11 @@ Tipp bei allem, was du geschafft hast, auf Erledigt. Kein Druck 💙</value>
   </data>
   <data name="fireside.okay" xml:space="preserve">
     <value>Okay</value>
+  </data>
+  <data name="reminder.letgo" xml:space="preserve">
+    <value>Ein leiser Check-in. Falls heute etwas war, kannst du es mit `/today` notieren.</value>
+  </data>
+  <data name="missedday.title.open" xml:space="preserve">
+    <value>Gestern ist noch offen</value>
   </data>
 </root>

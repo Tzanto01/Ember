@@ -2,6 +2,7 @@ using Discord;
 using Discord.Interactions;
 using Discord.Net;
 using Discord.WebSocket;
+using Ember.Bot.Discord.Art;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
@@ -20,11 +21,13 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
 {
     private readonly HabitService _habits;
     private readonly UserSettingsService _settings;
+    private readonly DayMarks _marks;
 
-    public HabitSelectModule(HabitService habits, UserSettingsService settings)
+    public HabitSelectModule(HabitService habits, UserSettingsService settings, DayMarks marks)
     {
         _habits = habits;
         _settings = settings;
+        _marks = marks;
     }
 
     // ── habit:select:{action}:{part}: the picker's menus past its first 25 habits pick the same way ──
@@ -99,25 +102,26 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
         if (!HabitRef.TryParse(values[0], out var habitId)) { await BadIdAsync(t); return; }
 
         var habit = await _habits.GetHabitAsync(userId, habitId);
-        var grace = await _settings.GetGraceDaysAsync(userId);
-
         if (habit is null) { await NotFoundAsync(t); return; }
 
-        var today = await _settings.GetLocalTodayAsync(userId);
-        var embed = BuildShareEmbed(t, habit, grace, Context.User.Username, today, await _habits.GetLowDaysAsync(userId),
-            await _settings.GetShowStreaksAsync(userId), await _settings.GetTimeZoneAsync(userId));
+        var card = new ShareCard(t, _marks, await _settings.GetAsync(userId), await _settings.GetLocalTodayAsync(userId), await _habits.GetLowDaysAsync(userId))
+            .Build(habit, Context.User.Username);
         var component = (SocketMessageComponent)Context.Interaction;
 
         await component.DeferAsync();
         string reply;
         try
         {
-            await component.FollowupAsync(embed: embed);
+            await component.FollowupWithFilesAsync(card.Files, components: card.Components, allowedMentions: AllowedMentions.None);
             reply = t.Get("habit.share.posted");
         }
         catch (HttpException)
         {
             reply = t.Get("habit.share.failed");
+        }
+        finally
+        {
+            card.Release();
         }
 
         await component.ModifyOriginalResponseAsync(m =>
@@ -255,89 +259,4 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
             m.Content = HabitText.LetGoWebOnlyText(t);
             m.Components = new ComponentBuilder().Build();
         });
-
-    private static EmbedBuilder BuildShareEmbedBase(Texts t, Habit habit, int grace, string username, DateOnly today, IReadOnlySet<DateOnly> lowDays,
-        bool showStreaks, TimeZoneInfo tz)
-    {
-        if (habit.Kind == HabitKind.LetGo)
-        {
-            var stats = LetGoRules.StatsOn(habit, today, tz);
-            return new EmbedBuilder()
-                .WithColor(0xE8873A)
-                .WithTitle($"🌿 {habit.Name} _({HabitText.FrequencyLabel(t, habit)})_")
-                .WithDescription($"**{HabitText.DaysFreeText(t, stats.DaysFree)}**\n\n{t.Format("habit.letgo.share.stats", stats.LongestStretch, stats.FreeDaysThisMonth)}")
-                .WithFooter(t.Format("habit.share.footer", username))
-                .WithTimestamp(DateTimeOffset.UtcNow);
-        }
-
-        var from = today.AddDays(-29);
-        var periodic = HabitRules.IsPeriodic(habit);
-        var kept = HabitRules.KeptDays(habit, today, 30, periodic ? null : lowDays, tz);
-
-        var rows = new List<string>();
-        for (int row = 0; row < 3; row++)
-        {
-            var dots = new System.Text.StringBuilder();
-            for (int col = 0; col < 10; col++)
-            {
-                var d = from.AddDays(row * 10 + col);
-                dots.Append(kept.Contains(d) ? "🟩"
-                    : !HabitRules.IsScheduledOn(habit, d) ? "▫️"
-                    : HabitRules.IsOpen(d, today) ? "⬜"
-                    : periodic ? "▫️"
-                    : "⬛");
-            }
-            rows.Add(dots.ToString());
-        }
-        var grid = string.Join("\n", rows);
-
-        string titleLine, statsLine;
-
-        if (HabitRules.IsEveryWeek(habit))
-        {
-            var (_, _, done, target) = HabitRules.PeriodProgress(habit, today);
-            var total = habit.Logs.Count(l => l.Completed);
-            titleLine = t.Format("habit.share.weekly.title", done, target);
-            statsLine = t.Format("habit.share.weekly.stats", HabitRules.FlexibleStreak(habit, today, 28, lowDays: null, TimeZoneInfo.Utc), total);
-        }
-        else if (periodic)
-        {
-            titleLine = HabitText.PeriodProgressText(t, habit, today);
-            statsLine = t.Format("habit.share.period.stats", habit.Logs.Count(l => l.Completed));
-        }
-        else if (!showStreaks)
-        {
-            var last30 = HabitRules.FlexibleStreak(habit, today, 30, lowDays, tz);
-            titleLine = t.Format("habit.share.flexible.title", last30);
-            statsLine = t.Format("habit.share.flexible.stats", last30, habit.Logs.Count(l => l.Completed));
-        }
-        else
-        {
-            var (streak, graceUsed) = HabitRules.ConsecutiveStreak(habit, today, grace, lowDays);
-            var best = HabitRules.BestStreak(habit, today, grace, lowDays);
-            var last30 = HabitRules.FlexibleStreak(habit, today, 30, lowDays, tz);
-            var total = habit.Logs.Count(l => l.Completed);
-            var graceStr = graceUsed > 0 ? " " + t.Plural("habit.progress.grace", graceUsed) : "";
-            var fireCount = Math.Min(streak / 7 + 1, 5);
-            titleLine = $"{t.Format("habit.share.streak", streak)}{graceStr} {string.Concat(Enumerable.Repeat("🔥", fireCount))}";
-            statsLine = t.Format("habit.share.streak.stats", last30, best, total);
-        }
-
-        return new EmbedBuilder()
-            .WithColor(0xE8873A)
-            .WithTitle($"🔥 {habit.Name} _({HabitText.FrequencyLabel(t, habit)})_")
-            .WithDescription($"{titleLine}\n\n{grid}\n\n{statsLine}")
-            .WithFooter(t.Format("habit.share.footer", username))
-            .WithTimestamp(DateTimeOffset.UtcNow);
-    }
-
-    /// <summary>
-    /// The public share card. Its "last 30 days" counts the user's <paramref name="lowDays"/> as kept, like <c>/habit streak</c>, and its
-    /// grid shows them exactly like a kept day, so no viewer can tell them apart. A let-go habit's card shows days free, longest stretch and free days this month in <paramref name="tz"/>,
-    /// never a streak. A periodic habit's card shows its period's progress, never a streak, and its grid shows unlogged closed days as
-    /// rest days, not missed ones.
-    /// </summary>
-    internal static Embed BuildShareEmbed(Texts t, Habit habit, int grace, string username, DateOnly today, IReadOnlySet<DateOnly> lowDays,
-        bool showStreaks, TimeZoneInfo tz) =>
-        BuildShareEmbedBase(t, habit, grace, username, today, lowDays, showStreaks, tz).Build();
 }

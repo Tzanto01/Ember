@@ -3,6 +3,7 @@ using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Ember.Bot.Discord.Art;
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Jobs;
 using Ember.Bot.Modules;
 using Ember.Bot.Notifications;
@@ -169,17 +170,11 @@ public static class AppHost
     {
         public bool IsLoggedIn => true;
 
-        public Task<DeliveryOutcome> SendMessageAsync(
-            ulong userId,
-            string? text = null,
-            Embed? embed = null,
-            MessageComponent? components = null,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(DeliveryOutcome.UserNotFound);
-
-        public Task<SentDm> SendTrackedMessageAsync(ulong userId, string text, MessageComponent components,
-            CancellationToken cancellationToken = default)
-            => Task.FromResult(new SentDm(DeliveryOutcome.UserNotFound));
+        public Task<SentDm> SendAsync(ulong userId, Card card, CancellationToken cancellationToken = default)
+        {
+            card.Release();
+            return Task.FromResult(new SentDm(DeliveryOutcome.UserNotFound));
+        }
 
         public Task<bool> CloseMessageAsync(ulong channelId, ulong messageId, string line, CancellationToken cancellationToken = default)
             => Task.FromResult(false);

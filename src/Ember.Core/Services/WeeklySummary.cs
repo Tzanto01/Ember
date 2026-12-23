@@ -21,7 +21,7 @@ public static class WeeklySummary
         int Possible,
         int CurrentStreak,
         int GraceUsed,
-        string DotString);
+        IReadOnlyList<HabitDay> Days);
 
     /// <summary>A let-go habit in the recap: only its days free (<see cref="LetGoRules.StatsOn"/>), never slip counts.</summary>
     public sealed record LetGoSummary(Habit Habit, int DaysFree);
@@ -89,7 +89,7 @@ public static class WeeklySummary
             ? HabitRules.ConsecutiveStreak(habit, weekEnd.AddDays(1), graceDays, lowDays)
             : (0, 0);
 
-        return new HabitSummary(habit, done, possible, streak, graceUsed, BuildDotString(habit, from, weekEnd));
+        return new HabitSummary(habit, done, possible, streak, graceUsed, DaysOf(habit, from, weekEnd, tz, lowDays));
     }
 
     /// <summary>
@@ -116,22 +116,7 @@ public static class WeeklySummary
     /// <summary>The recap line of a let-go habit, "{name}: {n} days free", in <paramref name="t"/>; <paramref name="name"/> as the caller wants it shown.</summary>
     public static string LetGoLine(string name, int daysFree, Texts t) => t.Plural("weekly.letgo.days-free", daysFree, name);
 
-    /// <summary>
-    /// Builds a 7-dot string like ✅⬜✅🔸▫️✅✅ for the window, oldest→newest: ✅ done, 🔸 partial,
-    /// ▫️ offday (not scheduled, not done), ⬜ otherwise.
-    /// </summary>
-    public static string BuildDotString(Habit habit, DateOnly from, DateOnly to)
-    {
-        var parts = new List<string>();
-        for (var d = from; d <= to; d = d.AddDays(1))
-        {
-            var log = habit.Logs.FirstOrDefault(l => l.Date == d);
-            parts.Add(log?.Completed == true ? "✅"
-                : log is { Count: > 0 } ? "🔸"
-                : !HabitRules.IsScheduledOn(habit, d) ? "▫️"
-                : "⬜");
-        }
-
-        return string.Concat(parts);
-    }
+    /// <summary>Each day of the window as <see cref="HabitRules.DayOn"/> sees it on the day after, oldest first.</summary>
+    private static List<HabitDay> DaysOf(Habit habit, DateOnly from, DateOnly weekEnd, TimeZoneInfo tz, HashSet<DateOnly> lowDays)
+        => Enumerable.Range(0, WindowDays).Select(i => HabitRules.DayOn(habit, from.AddDays(i), weekEnd.AddDays(1), tz, lowDays)).ToList();
 }

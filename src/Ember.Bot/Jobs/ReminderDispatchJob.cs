@@ -322,7 +322,7 @@ public class ReminderDispatchJob : IJob
         {
             var recent = await reminders.CountCompletedBetweenAsync(habit.Id, today.AddDays(-7), today, cancellationToken);
             delivery = await DeliverAsync(targets, new Reminder(user.Id, discordId, habit.Id, habit.Name, recent, false, today, Second: true,
-                PushSubscriptionIds: pushIds, Language: user.Settings.Language),
+                PushSubscriptionIds: pushIds, Language: user.Settings.Language, Theme: user.Settings.Theme),
                 user, now, (SecondHabitKind, habit.Id, dueAt), cancellationToken);
         }
         if (discordHeld && delivery == Delivery.NotDelivered)
@@ -369,7 +369,7 @@ public class ReminderDispatchJob : IJob
         if (discordHeld) targets = targets.Where(c => c.Channel != ReminderChannels.Discord).ToList();
         var delivery = send
             ? await DeliverAsync(targets, new Reminder(user.Id, discordId, routine.Id, routine.Name, 0, false, today, pending, Second: true,
-                PushSubscriptionIds: pushIds, Language: user.Settings.Language),
+                PushSubscriptionIds: pushIds, Language: user.Settings.Language, Theme: user.Settings.Theme),
                 user, now, (SecondRoutineKind, routine.Id, dueAt), cancellationToken)
             : Delivery.NotDelivered;
         if (discordHeld && delivery == Delivery.NotDelivered)
@@ -429,7 +429,7 @@ public class ReminderDispatchJob : IJob
         if (send && letGo)
         {
             delivery = await DeliverAsync(targets, new Reminder(user.Id, discordId, habit.Id, habit.Name, 0, false, today,
-                PushSubscriptionIds: pushIds, Language: user.Settings.Language, LetGo: true), user, now, (HabitKind, habit.Id, dueAt), cancellationToken);
+                PushSubscriptionIds: pushIds, Language: user.Settings.Language, Theme: user.Settings.Theme, LetGo: true), user, now, (HabitKind, habit.Id, dueAt), cancellationToken);
         }
         else if (send)
         {
@@ -437,7 +437,7 @@ public class ReminderDispatchJob : IJob
             var recent = await reminders.CountCompletedBetweenAsync(habit.Id, weekAgo, today, cancellationToken);
             var snoozed = TimeZones.NextOccurrenceUtc(habit.ReminderTimes, tz, dueAt.AddTicks(-1)) != dueAt;
             var reminder = new Reminder(user.Id, discordId, habit.Id, habit.Name, recent, snoozed, today, PushSubscriptionIds: pushIds,
-                Language: user.Settings.Language);
+                Language: user.Settings.Language, Theme: user.Settings.Theme);
             delivery = await DeliverAsync(targets, reminder, user, now, (HabitKind, habit.Id, dueAt), cancellationToken);
             if (delivery == Delivery.Delivered && !snoozed && ReminderPolicy.SecondReminderAt(user.Settings.SecondReminderMinutes, tz, today, now) is { } second
                 && (TimeZones.NextOccurrenceUtc(habit.ReminderTimes, tz, now) is not { } next || next > second))
@@ -491,7 +491,7 @@ public class ReminderDispatchJob : IJob
         if (discordHeld) targets = targets.Where(c => c.Channel != ReminderChannels.Discord).ToList();
         var delivery = send
             ? await DeliverAsync(targets, new Reminder(user.Id, discordId, routine.Id, routine.Name, 0, false, today, pending,
-                PushSubscriptionIds: pushIds, Language: user.Settings.Language), user, now,
+                PushSubscriptionIds: pushIds, Language: user.Settings.Language, Theme: user.Settings.Theme), user, now,
                 (RoutineKind, routine.Id, dueAt), cancellationToken)
             : Delivery.NotDelivered;
         if (discordHeld && delivery == Delivery.NotDelivered)

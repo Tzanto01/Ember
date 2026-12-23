@@ -1,6 +1,7 @@
 using Discord;
 using Discord.Net;
 using Discord.WebSocket;
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Notifications;
 
 namespace Ember.Bot.Services;
@@ -16,19 +17,7 @@ public class DiscordDmSender : IDiscordDmSender
 
     public bool IsLoggedIn => _client.LoginState == LoginState.LoggedIn;
 
-    public async Task<DeliveryOutcome> SendMessageAsync(
-        ulong userId,
-        string? text = null,
-        Embed? embed = null,
-        MessageComponent? components = null,
-        CancellationToken cancellationToken = default)
-        => (await SendAsync(userId, text, embed, components)).Outcome;
-
-    public Task<SentDm> SendTrackedMessageAsync(ulong userId, string text, MessageComponent components,
-        CancellationToken cancellationToken = default)
-        => SendAsync(userId, text, null, components);
-
-    private async Task<SentDm> SendAsync(ulong userId, string? text, Embed? embed, MessageComponent? components)
+    public async Task<SentDm> SendAsync(ulong userId, Card card, CancellationToken cancellationToken = default)
     {
         var user = await _client.GetUserAsync(userId);
         if (user is null)
@@ -37,12 +26,18 @@ public class DiscordDmSender : IDiscordDmSender
         try
         {
             var dm = await user.CreateDMChannelAsync();
-            var message = await dm.SendMessageAsync(text, embed: embed, components: components);
+            var message = card.Files.Count == 0
+                ? await dm.SendMessageAsync(components: card.Components, allowedMentions: AllowedMentions.None)
+                : await dm.SendFilesAsync(card.Files, components: card.Components, allowedMentions: AllowedMentions.None);
             return new SentDm(DeliveryOutcome.Delivered, dm.Id, message.Id);
         }
         catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
         {
             return new SentDm(DeliveryOutcome.Undeliverable);
+        }
+        finally
+        {
+            card.Release();
         }
     }
 
@@ -54,11 +49,8 @@ public class DiscordDmSender : IDiscordDmSender
                 || await channel.GetMessageAsync(messageId) is not IUserMessage message)
                 return false;
 
-            await message.ModifyAsync(p =>
-            {
-                p.Content = $"{message.Content}\n{line}";
-                p.Components = new ComponentBuilder().Build();
-            });
+            var closed = SentMessage.Closed(message, line);
+            await message.ModifyAsync(p => closed.ApplyTo(p, message));
             return true;
         }
         catch (HttpException)

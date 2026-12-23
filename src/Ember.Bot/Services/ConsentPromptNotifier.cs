@@ -49,10 +49,9 @@ public class ConsentPromptNotifier
         try
         {
             var t = await BotTexts.ForAsync(habits, context.Interaction);
-            await context.Interaction.FollowupAsync(
-                embed: ConsentPrompt.PromptEmbed(t, scope.ServiceProvider.GetRequiredService<IConfiguration>()),
-                components: ConsentPrompt.PromptButtons(t, context.User.Id),
-                ephemeral: true);
+            var card = ConsentPrompt.Prompt(t, await CardColors.ForAsync(habits, context.User.Id),
+                scope.ServiceProvider.GetRequiredService<IConfiguration>(), context.User.Id);
+            await context.Interaction.FollowupAsync(components: card.Components, allowedMentions: AllowedMentions.None, ephemeral: true);
         }
         catch (Exception ex)
         {

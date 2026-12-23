@@ -7,7 +7,31 @@ namespace Ember.Bot.Discord.Messages;
 /// A finished card. <paramref name="Components"/> is the whole message: Discord takes no text or embed beside it. <paramref name="Files"/>
 /// are the pictures it shows and go with it. Send it with <see cref="AllowedMentions.None"/>, because its text would ping, unlike an embed's.
 /// </summary>
-internal sealed record Card(MessageComponent Components, IReadOnlyList<FileAttachment> Files);
+public sealed record Card(MessageComponent Components, IReadOnlyList<FileAttachment> Files)
+{
+    /// <summary>
+    /// Turns the message <paramref name="was"/> into this card. A message from before the cards gives up its text and embeds, which Discord
+    /// doesn't take beside one.
+    /// </summary>
+    internal void ApplyTo(MessageProperties message, IMessage was)
+    {
+        message.Components = Components;
+        message.Flags = MessageFlags.ComponentsV2;
+        message.AllowedMentions = AllowedMentions.None;
+        if (was.Flags?.HasFlag(MessageFlags.ComponentsV2) != true)
+        {
+            message.Content = null!;
+            message.Embeds = Array.Empty<Embed>();
+        }
+        if (Files.Count > 0) message.Attachments = new(Files);
+    }
+
+    /// <summary>Lets go of the pictures once the card is sent.</summary>
+    internal void Release()
+    {
+        foreach (var file in Files) file.Dispose();
+    }
+}
 
 /// <summary>
 /// Builds a message in Ember's look with Discord's layout components: one box with the edge colour from <see cref="CardColors"/>, a heading
@@ -21,6 +45,9 @@ internal sealed class EmberCard(Color edge)
 
     private readonly ContainerBuilder _box = new ContainerBuilder().WithAccentColor(edge);
     private readonly HashSet<string> _files = [];
+
+    /// <summary>A card with one text and, when there are any, buttons under it.</summary>
+    internal static Card Notice(Color edge, string text, params IEnumerable<ButtonBuilder> buttons) => new EmberCard(edge).Text(text).Buttons(buttons).Build();
 
     /// <summary>The card's title with an optional line under it, and the campfire beside them when <paramref name="fire"/> is given.</summary>
     internal EmberCard Heading(string title, string? line = null, FireState? fire = null)
@@ -63,10 +90,10 @@ internal sealed class EmberCard(Color edge)
         return this;
     }
 
-    /// <summary>A small, quiet line.</summary>
+    /// <summary>Small, quiet text.</summary>
     internal EmberCard Small(string text)
     {
-        _box.WithTextDisplay("-# " + text);
+        _box.WithTextDisplay("-# " + text.Replace("\n", "\n-# "));
         return this;
     }
 

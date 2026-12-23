@@ -83,8 +83,7 @@ public class FiresideNotifyTests
     private static Task RunJobAsync(IntegrationTestHost host)
         => ActivatorUtilities.CreateInstance<FiresideNotifyJob>(host.Host.Services).RunAsync();
 
-    private static IEnumerable<string?> ButtonIds(MessageComponent? components)
-        => components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Select(b => b.CustomId);
+    private static IEnumerable<string?> ButtonIds(MessageComponent? components) => components!.Buttons().Select(b => b.CustomId);
 
     private static Task<int> WarmthIdAsync(IntegrationTestHost host, long receiver)
         => host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Warmth.Where(w => w.ToUserId == TestUsers.Id(receiver)).Select(w => w.Id).SingleAsync());
@@ -108,8 +107,7 @@ public class FiresideNotifyTests
 
         var dm = host.Discord.Messages.Should().ContainSingle().Subject;
         dm.UserId.Should().Be(10UL);
-        dm.Embed!.Title.Should().Be("Thinking of you");
-        dm.Embed.Description.Should().Contain("Sam");
+        dm.Text.Should().Be("## Thinking of you\nSam sent you warmth");
         var receiverLink = await LinkIdAsync(host, 10, 20);
         ButtonIds(dm.Components).Should().Equal($"fireside:back:{receiverLink}", $"fireside:ok:{receiverLink}:{await WarmthIdAsync(host, 10)}");
         push.Endpoints.Should().Equal(Endpoint(10));
@@ -158,7 +156,7 @@ public class FiresideNotifyTests
         await RunJobAsync(host);
 
         var dm = host.Discord.Messages.Should().ContainSingle().Subject;
-        dm.Embed!.Description.Should().Contain("Visible");
+        dm.Text.Should().Contain("Visible");
         push.Endpoints.Should().Equal(Endpoint(10));
     }
 
@@ -175,7 +173,7 @@ public class FiresideNotifyTests
 
         await RunJobAsync(host);
 
-        host.Discord.Messages.Should().ContainSingle().Which.Embed!.Description.Should()
+        host.Discord.Messages.Should().ContainSingle().Which.Text.Should()
             .NotContain(markdown).And.NotContain("https://");
     }
 

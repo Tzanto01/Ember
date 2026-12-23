@@ -2,6 +2,7 @@ using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Ember.Bot;
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Modules;
 using Ember.Core.Data;
 using Ember.Core.Models;
@@ -17,6 +18,9 @@ public class FiresideModuleTests
 {
     private sealed class RecordingModule(HabitService habits, FiresideService fireside) : FiresideModule(habits, fireside)
     {
+        internal override IMessage Clicked { get; } = FakeInteraction.Message(
+            FiresideDm.Notice(BotTexts.English, CardColors.For(null), new FiresideNotice(Guid.Empty, 1, "Sam", "thinking"), 1).Components);
+
         public List<string?> Replies { get; } = [];
 
         protected override Task<IUserMessage> FollowupAsync(string? text = null, Embed[]? embeds = null, bool isTTS = false, bool ephemeral = false,
@@ -171,7 +175,7 @@ public class FiresideModuleTests
         });
         (await DismissedAsync()).Should().BeTrue();
 
-        eve.Edits.Concat(rae.Edits).Should().HaveCount(4).And.OnlyContain(c => c.IsSpecified && c.Value.Components.Count == 0);
+        eve.Edits.Concat(rae.Edits).Should().HaveCount(4).And.OnlyContain(c => !c.Value.Buttons().Any() && c.Value.AllText() == "## Thinking of you\nSam sent you warmth");
         eve.Replies.Concat(rae.Replies).Should().BeEmpty();
     }
 }

@@ -315,9 +315,9 @@ public class ConsentTests
     [Fact]
     public void Prompt_NamesEveryKindOfHealthDataEmberStores()
     {
-        var embed = ConsentPrompt.PromptEmbed(Ember.Bot.BotTexts.English, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        var prompt = ConsentPrompt.Prompt(Ember.Bot.BotTexts.English, CardColors.For(null), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), userId: 1);
 
-        embed.Description.Should().ContainEquivalentOf(
+        prompt.Components.AllText().Should().ContainEquivalentOf(
             "your habit names, check-ins, low days, day notes, habit notes, moods, slips with the reasons you give, pill box slot names and notes, and your \"What helps me\" list");
     }
 

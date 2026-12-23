@@ -34,7 +34,7 @@ public class BotRoutingTests
     private static readonly Texts English = BotTexts.English;
 
     private static IEnumerable<string> Ids(MessageComponent? components)
-        => components?.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).Where(c => c is not ButtonComponent { IsDisabled: true }).OfType<IInteractableComponent>().Select(c => c.CustomId)
+        => components?.Flatten().Where(c => c is not ButtonComponent { IsDisabled: true }).OfType<IInteractableComponent>().Select(c => c.CustomId)
            ?? [];
 
     private static bool Matches(string pattern, string id)
@@ -103,13 +103,15 @@ public class BotRoutingTests
         Add(await DriveAsync(host, (sp, r) => new RecordingOnboardingModule(sp, r), m => m.OnRegionSelectAsync("1", ["moon"])));
 
         var t = English;
+        var edge = CardColors.For(null);
+        var user = Guid.NewGuid();
         var days = Enumerable.Range(0, 3).Select(i => new HabitDay(Today.AddDays(-i), DayState.NotDone, null, 0)).ToList();
         var habit = await host.WithScopeAsync(async sp => await sp.GetRequiredService<HabitService>().GetHabitAsync(await TestUsers.UserIdAsync(sp, Owner), letGoId));
         var statics = new[]
         {
-            ConsentPrompt.PromptButtons(t, Owner), FrequencyMenu.Buttons(t, buildId), DmRetryNotice.RetryButton(t, Owner),
-            FiresideDm.NoticeButtons(t, 4, null), FiresideDm.NoticeButtons(t, 4, 9),
-            DiscordRemindersAsk.AskButtons(t, Owner), DiscordRemindersAsk.TurnOnButton(t, Owner),
+            ConsentPrompt.Prompt(t, edge, BotHandlers.NoConfig, Owner).Components, FrequencyMenu.Buttons(t, buildId), DmRetryNotice.Notice(t, edge, Owner).Components,
+            FiresideDm.Notice(t, edge, new FiresideNotice(user, 4, "Sam", null), null).Components, FiresideDm.Notice(t, edge, new FiresideNotice(user, 4, "Sam", "thinking"), 9).Components,
+            DiscordRemindersAsk.Ask(t, edge, Owner).Components, DiscordRemindersAsk.Answered(t, edge, Owner, yes: false).Components,
             HistoryModule.BuildGrid(t, Owner, buildId, days, new HashSet<DateOnly> { Today }),
             HistoryModule.BuildLetGoGrid(t, habit!, Today, TimeZoneInfo.Utc),
             LetGoButtons.Question(t, habit!, new LetGoDay(Today, LetGoDayState.Free, 0, MadeIt: false)),
@@ -121,7 +123,6 @@ public class BotRoutingTests
         var sender = new TestDiscordDmSender();
         var channel = new DiscordDmReminderChannel(sender, TimeProvider.System, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
             NullLogger<DiscordDmReminderChannel>.Instance);
-        var user = Guid.NewGuid();
         await channel.SendAsync(new Reminder(user, Owner, buildId, "Walk", 0, false, Today));
         await channel.SendAsync(new Reminder(user, Owner, buildId, "Walk", 0, true, Today, Second: true));
         await channel.SendAsync(new Reminder(user, Owner, letGoId, "Smoking", 0, false, Today, LetGo: true));

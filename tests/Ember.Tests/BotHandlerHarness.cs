@@ -3,6 +3,8 @@ using System.Runtime.CompilerServices;
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
+using Ember.Bot.Discord.Art;
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Modules;
 using Ember.Core.Services;
 using Microsoft.Extensions.Configuration;
@@ -17,9 +19,19 @@ internal sealed record BotReply(string? Text, Embed? Embed, MessageComponent? Co
 /// <summary>A file a handler attached to its answer, read while the handler's stream was still open.</summary>
 internal sealed record BotFile(string FileName, string Content);
 
-/// <summary>What a driven handler answered. Edits of the clicked message (<c>UpdateAsync</c>) go to Discord directly and are not recorded.</summary>
+/// <summary>
+/// What a driven handler answered. Cards the clicked message was turned into are recorded for the modules that take <see cref="Clicked"/>;
+/// other edits go to Discord directly.
+/// </summary>
 internal sealed class BotReplies
 {
+    /// <summary>The message whose button is used.</summary>
+    public IMessage? Clicked { get; init; }
+
+    /// <summary>The used button's custom id.</summary>
+    public string Tapped { get; init; } = "";
+
+    public List<Card> Updated { get; } = [];
     public List<BotReply> Sent { get; } = [];
     public List<BotFile> Files { get; } = [];
 }
@@ -70,10 +82,10 @@ internal static class BotHandlers
            && (trace.Contains("UpdateAsync", StringComparison.Ordinal) || trace.Contains("RespondAsync", StringComparison.Ordinal) || trace.Contains("FollowupAsync", StringComparison.Ordinal));
 
     public static IEnumerable<string?> ButtonIds(MessageComponent? components)
-        => components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Select(b => b.CustomId);
+        => components!.Buttons().Select(b => b.CustomId);
 
     public static IEnumerable<string?> ComponentIds(MessageComponent? components)
-        => components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<IInteractableComponent>().Select(c => c.CustomId);
+        => components!.Flatten().OfType<IInteractableComponent>().Select(c => c.CustomId);
 
     private static void Set(object target, string name, object value)
     {
@@ -90,7 +102,7 @@ internal static class BotHandlers
 internal sealed class RecordingHabitActionModule(IServiceProvider services, BotReplies replies)
     : HabitActionModule(services.GetRequiredService<HabitService>(), services.GetRequiredService<ConsentService>(), services.GetRequiredService<UserSettingsService>(), BotHandlers.NoConfig, NullLogger<HabitActionModule>.Instance)
 {
-    protected override Task SendWelcomeDmAsync(Embed embed) => Task.CompletedTask;
+    protected override Task SendWelcomeDmAsync(Card card) => Task.CompletedTask;
 
     protected override Task RespondAsync(string? text = null, Embed[]? embeds = null, bool isTTS = false, bool ephemeral = false,
         AllowedMentions? allowedMentions = null, RequestOptions? options = null, MessageComponent? components = null, Embed? embed = null,
@@ -194,6 +206,14 @@ internal sealed class RecordingHabitModule(IServiceProvider services, BotReplies
 internal sealed class RecordingReflectModule(IServiceProvider services, BotReplies replies)
     : ReflectDismissModule(services.GetRequiredService<HabitService>(), services.GetRequiredService<ConsentService>(), services.GetRequiredService<UserSettingsService>(), BotHandlers.NoConfig, NullLogger<ReflectDismissModule>.Instance)
 {
+    internal override IMessage Clicked => replies.Clicked!;
+
+    internal override Task UpdateAsync(Card card)
+    {
+        replies.Updated.Add(card);
+        return Task.CompletedTask;
+    }
+
     protected override Task RespondAsync(string? text = null, Embed[]? embeds = null, bool isTTS = false, bool ephemeral = false,
         AllowedMentions? allowedMentions = null, RequestOptions? options = null, MessageComponent? components = null, Embed? embed = null,
         PollProperties? poll = null, MessageFlags flags = MessageFlags.None)
@@ -217,6 +237,14 @@ internal sealed class RecordingHistoryModule(IServiceProvider services, BotRepli
 
 internal sealed class RecordingDiscordRemindersModule(HabitService habits, ReminderService reminders, BotReplies replies) : DiscordRemindersModule(habits, reminders)
 {
+    internal override IMessage Clicked => replies.Clicked!;
+
+    internal override Task UpdateAsync(Card card)
+    {
+        replies.Updated.Add(card);
+        return Task.CompletedTask;
+    }
+
     protected override Task RespondAsync(string? text = null, Embed[]? embeds = null, bool isTTS = false, bool ephemeral = false,
         AllowedMentions? allowedMentions = null, RequestOptions? options = null, MessageComponent? components = null, Embed? embed = null,
         PollProperties? poll = null, MessageFlags flags = MessageFlags.None)
@@ -240,8 +268,18 @@ internal sealed class RecordingReminderSetupModule(IServiceProvider services, Bo
 
 internal sealed class RecordingCheckInModule(IServiceProvider services, BotReplies replies)
     : CheckInButtonModule(services.GetRequiredService<HabitService>(), services.GetRequiredService<ConsentService>(), services.GetRequiredService<UserSettingsService>(), services.GetRequiredService<ReminderService>(), TimeProvider.System,
-        BotHandlers.NoConfig)
+        BotHandlers.NoConfig, services.GetRequiredService<DayMarks>())
 {
+    internal override IMessage Clicked => replies.Clicked!;
+
+    internal override Task UpdateAsync(Card card)
+    {
+        replies.Updated.Add(card);
+        return Task.CompletedTask;
+    }
+
+    internal override string TappedId => replies.Tapped;
+
     protected override Task RespondAsync(string? text = null, Embed[]? embeds = null, bool isTTS = false, bool ephemeral = false,
         AllowedMentions? allowedMentions = null, RequestOptions? options = null, MessageComponent? components = null, Embed? embed = null,
         PollProperties? poll = null, MessageFlags flags = MessageFlags.None)
@@ -266,6 +304,18 @@ internal sealed class RecordingDmRetryModule(HabitService habits, ReminderServic
         PollProperties? poll = null, MessageFlags flags = MessageFlags.None)
     {
         replies.Sent.Add(new BotReply(text, embed, components, ephemeral));
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingConsentModule(IServiceProvider services, BotReplies replies)
+    : ConsentModule(services.GetRequiredService<HabitService>(), services.GetRequiredService<ConsentService>(), services.GetRequiredService<UserSettingsService>())
+{
+    internal override IMessage Clicked => replies.Clicked!;
+
+    internal override Task UpdateAsync(Card card)
+    {
+        replies.Updated.Add(card);
         return Task.CompletedTask;
     }
 }

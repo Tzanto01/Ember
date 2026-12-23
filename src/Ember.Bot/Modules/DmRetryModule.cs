@@ -2,6 +2,7 @@ using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Ember.Bot.Discord.CustomIds;
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Notifications;
 using Ember.Bot.Services;
 using Ember.Core.Services;
@@ -12,7 +13,7 @@ namespace Ember.Bot.Modules;
 /// Lets a user whose DM reminders were paused (Discord refused the DMs) check that Ember can
 /// reach them again. Custom id: <see cref="DmRetryIds"/>.
 /// </summary>
-public class DmRetryModule : InteractionModuleBase<SocketInteractionContext>
+public class DmRetryModule : CardModule
 {
     private readonly HabitService _habits;
     private readonly ReminderService _reminders;
@@ -35,7 +36,8 @@ public class DmRetryModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var outcome = await _discord.SendMessageAsync(userId, t.Get("dmretry.check"));
+        var edge = SentMessage.EdgeOf(Clicked);
+        var outcome = (await _discord.SendAsync(userId, EmberCard.Notice(edge, t.Get("dmretry.check")))).Outcome;
 
         if (outcome != DeliveryOutcome.Delivered)
         {
@@ -44,10 +46,6 @@ public class DmRetryModule : InteractionModuleBase<SocketInteractionContext>
         }
 
         await _reminders.ResumeDmRemindersAsync(await _habits.FindDiscordUserAsync(userId));
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = t.Get("dmretry.worked");
-            m.Components = new ComponentBuilder().Build();
-        });
+        await UpdateAsync(EmberCard.Notice(edge, t.Get("dmretry.worked")));
     }
 }

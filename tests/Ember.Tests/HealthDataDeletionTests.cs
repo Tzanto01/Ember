@@ -87,8 +87,7 @@ public class HealthDataDeletionTests
                 await db.Users.Where(u => u.Id == userId).Select(u => u.Settings.GraceDaysPerWeek).SingleAsync());
         });
 
-    private static IEnumerable<string?> ButtonIds(MessageComponent? components)
-        => components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Select(b => b.CustomId);
+    private static IEnumerable<string?> ButtonIds(MessageComponent? components) => components!.Buttons().Select(b => b.CustomId);
 
     [DockerFact]
     public async Task Withdrawn_user_is_reminded_once_at_27_days_even_without_discord_reminders_and_deleted_at_30_days_keeping_account_and_routines()
@@ -108,7 +107,7 @@ public class HealthDataDeletionTests
         dm.UserId.Should().Be(10UL);
         dm.Text.Should().Contain("February 14, 2027").And.Contain("/export");
         ButtonIds(dm.Components).Should().Equal("consent:agree:10", "consent:decline:10");
-        dm.Embed!.Title.Should().Be(Ember.Bot.BotTexts.English.Get("consent.title"));
+        dm.Text.Should().StartWith("## Your data in Ember\nIn 3 days, on February 14, 2027,").And.Contain(Ember.Bot.BotTexts.English.Get("consent.body"));
         (await CountsAsync(host, 10)).Should().Be((1, 1, 1, 1, 1, 1, 1, 1, 2));
 
         time.Advance(TimeSpan.FromDays(3));

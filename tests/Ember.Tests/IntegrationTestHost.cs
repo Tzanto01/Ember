@@ -1,5 +1,6 @@
 using Discord;
 using Ember.Bot;
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Notifications;
 using Ember.Bot.Services;
 using Ember.Core.Data;
@@ -209,9 +210,10 @@ public sealed class IntegrationTestHost : IAsyncDisposable
     }
 }
 
-public sealed record SentDiscordDm(ulong UserId, string? Text, Embed? Embed, MessageComponent? Components, ulong MessageId = 0);
+/// <summary>A DM the bot sent: all <see cref="Text"/> of its card, heading first, and its components.</summary>
+public sealed record SentDiscordDm(ulong UserId, string Text, MessageComponent Components, ulong MessageId);
 
-/// <summary>An edit or delete of a sent DM: <see cref="Line"/> is the appended subtext of a close, null for a delete.</summary>
+/// <summary>An edit or delete of a sent DM: <see cref="Line"/> is the line a message closed with, null for a delete.</summary>
 public sealed record ChangedDiscordDm(ulong ChannelId, ulong MessageId, string? Line);
 
 public sealed class TestDiscordDmSender : IDiscordDmSender
@@ -242,15 +244,15 @@ public sealed class TestDiscordDmSender : IDiscordDmSender
     /// <summary>Whether deleting a message succeeds.</summary>
     public bool DeleteSucceeds { get; set; } = true;
 
-    public Task<SentDm> SendTrackedMessageAsync(ulong userId, string text, MessageComponent components,
-        CancellationToken cancellationToken = default)
+    public Task<SentDm> SendAsync(ulong userId, Card card, CancellationToken cancellationToken = default)
     {
         ulong messageId;
         lock (_gate)
         {
             messageId = _nextMessageId++;
-            _messages.Add(new SentDiscordDm(userId, text, null, components, messageId));
+            _messages.Add(new SentDiscordDm(userId, card.Components.AllText(), card.Components, messageId));
         }
+        card.Release();
 
         var outcome = Deliver(userId);
         return Task.FromResult(outcome == DeliveryOutcome.Delivered
@@ -291,21 +293,6 @@ public sealed class TestDiscordDmSender : IDiscordDmSender
 
     /// <summary>Decides each send's result per recipient; throw from it to simulate a transport error. Every attempt is recorded.</summary>
     public Func<ulong, DeliveryOutcome> Deliver { get; set; } = _ => DeliveryOutcome.Delivered;
-
-    public Task<DeliveryOutcome> SendMessageAsync(
-        ulong userId,
-        string? text = null,
-        Embed? embed = null,
-        MessageComponent? components = null,
-        CancellationToken cancellationToken = default)
-    {
-        lock (_gate)
-        {
-            _messages.Add(new SentDiscordDm(userId, text, embed, components));
-        }
-
-        return Task.FromResult(Deliver(userId));
-    }
 
     public void Clear()
     {

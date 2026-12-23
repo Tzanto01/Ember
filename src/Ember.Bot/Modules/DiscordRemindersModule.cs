@@ -13,7 +13,7 @@ namespace Ember.Bot.Modules;
 /// Custom ids: <see cref="DiscordReminderIds"/>.
 /// under every reminder DM. <c>/reminders off|on</c> sets the same answer from a command.
 /// </summary>
-public class DiscordRemindersModule : InteractionModuleBase<SocketInteractionContext>
+public class DiscordRemindersModule : CardModule
 {
     private readonly HabitService _habits;
     private readonly ReminderService _reminders;
@@ -64,12 +64,7 @@ public class DiscordRemindersModule : InteractionModuleBase<SocketInteractionCon
             return;
         }
 
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(m =>
-        {
-            m.Content = $"{component.Message.Content}\n\n{t.Get("discordreminders.command.off")}";
-            m.Components = DiscordRemindersAsk.AfterStop(component.Message.Components, t, Context.User.Id);
-        });
+        await UpdateAsync(DiscordRemindersAsk.AfterStop(Clicked, t, Context.User.Id));
     }
 
     private async Task AnswerAsync(string ownerIdStr, bool yes)
@@ -81,11 +76,7 @@ public class DiscordRemindersModule : InteractionModuleBase<SocketInteractionCon
             return;
         }
 
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = t.Get(yes ? "discordreminders.yes" : "discordreminders.no");
-            m.Components = yes ? new ComponentBuilder().Build() : DiscordRemindersAsk.TurnOnButton(t, Context.User.Id);
-        });
+        await UpdateAsync(DiscordRemindersAsk.Answered(t, SentMessage.EdgeOf(Clicked), Context.User.Id, yes));
     }
 }
 

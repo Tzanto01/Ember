@@ -92,8 +92,8 @@ public class BotLanguageTests
     }
 
     [DockerTheory]
-    [InlineData("de", "Eine kurze Frage 💙", "Ich stimme zu, ich bin mindestens 16")]
-    [InlineData("en-GB", "One quick question 💙", "I agree, I'm at least 16")]
+    [InlineData("de", "Eine kurze Frage", "Ich stimme zu, ich bin mindestens 16")]
+    [InlineData("en-GB", "One quick question", "I agree, I'm at least 16")]
     public async Task Consent_prompt_for_someone_Ember_does_not_know_yet_follows_their_Discord_locale(string locale, string title, string agree)
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);
@@ -104,9 +104,9 @@ public class BotLanguageTests
                 sp.GetRequiredService<ConsentService>()));
 
         var reply = ((FakeInteraction)(object)interaction).Responses.Single();
-        ((Embed)reply["embed"]!).Title.Should().Be(title);
-        ((MessageComponent)reply["components"]!).Components.OfType<ActionRowComponent>().SelectMany(r => r.Components)
-            .OfType<ButtonComponent>().First().Label.Should().Be(agree);
+        var card = (MessageComponent)reply["components"]!;
+        card.AllText().Should().StartWith($"## {title}\n");
+        card.Buttons().First().Label.Should().Be(agree);
         (await host.WithScopeAsync(sp => sp.GetRequiredService<EmberDbContext>().Users.CountAsync())).Should().Be(0);
     }
 

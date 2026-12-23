@@ -1,10 +1,12 @@
+using Discord;
 using Ember.Bot;
+using Ember.Bot.Discord.Art;
 using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
-using Ember.Bot.Modules;
 using Ember.Core.Localization;
 using Ember.Core.Models;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ember.Tests;
 
@@ -12,19 +14,24 @@ public class ShareCardTests
 {
     private static readonly Texts English = BotTexts.English;
 
+    /// <summary>The card's texts: heading, main line, days (none for a let-go habit), numbers and who shared it.</summary>
+    private static string[] Card(Habit habit, IReadOnlySet<DateOnly>? lowDays = null, bool showStreaks = true, string username = "nico")
+        => new ShareCard(English, new DayMarks(NullLogger<DayMarks>.Instance), new UserSettings { ShowStreaks = showStreaks, Timezone = "UTC", GraceDaysPerWeek = 1 },
+                HabitFactory.Today, lowDays ?? new HashSet<DateOnly>())
+            .Build(habit, username).Components.Flatten().OfType<TextDisplayComponent>().Select(t => t.Content).ToArray();
+
     [Fact]
     public void ShareCard_ShowsLowDaysExactlyLikeKeptDays_SoLowDaysStayPrivate()
     {
         var habit = HabitFactory.Make((2, true), (4, false));
         var lowDays = new HashSet<DateOnly> { HabitFactory.Today.AddDays(-3), HabitFactory.Today };
 
-        var description = HabitSelectModule.BuildShareEmbed(Ember.Bot.BotTexts.English, habit, 1, "nico", HabitFactory.Today, lowDays, showStreaks: true, TimeZoneInfo.Utc).Description;
-        var grid = description.Split("\n\n")[1];
+        var card = Card(habit, lowDays);
 
-        grid.Should().NotContain("🟥").And.NotContain("🌙");
-        grid.Replace("\n", "").Should().EndWith("⬛🟩🟩⬜🟩");
-        grid.Split("🟩").Length.Should().Be(4);
-        description.Should().Contain("Last 30 days: **3/30**");
+        card[2].Replace("\n", "").Should().EndWith("⚪🟠🟠⚪🟠");
+        card[2].Should().NotContain("🌙").And.Subject.Split("🟠").Should().HaveCount(4);
+        card[2].Split('\n').Should().HaveCount(3);
+        card[3].Should().Contain("Last 30 days: **3/30**");
     }
 
     [Theory]
@@ -35,8 +42,7 @@ public class ShareCardTests
         var habit = HabitFactory.Make((2, true), (4, false));
         var lowDays = new HashSet<DateOnly> { HabitFactory.Today.AddDays(-3), HabitFactory.Today };
 
-        HabitSelectModule.BuildShareEmbed(Ember.Bot.BotTexts.English, habit, 1, "nico", HabitFactory.Today, lowDays, showStreaks, TimeZoneInfo.Utc)
-            .Description.Should().Contain(expected);
+        string.Join('\n', Card(habit, lowDays, showStreaks)).Should().Contain(expected);
     }
 
     [Fact]
@@ -44,10 +50,10 @@ public class ShareCardTests
     {
         var habit = HabitFactory.Make((0, true), (1, true), (2, true));
 
-        var description = HabitSelectModule.BuildShareEmbed(Ember.Bot.BotTexts.English, habit, 1, "nico", HabitFactory.Today, new HashSet<DateOnly>(), showStreaks: true, TimeZoneInfo.Utc).Description;
+        var card = Card(habit);
 
-        description.Should().StartWith("**3-day streak** 🔥\n")
-            .And.EndWith("Last 30 days: **3/30** · Best ever: **3** · Total: **3**");
+        card[1].Should().Be("**3-day streak**");
+        card[3].Should().Be("Last 30 days: **3/30** · Best ever: **3** · Total: **3**");
     }
 
     [Fact]
@@ -55,11 +61,11 @@ public class ShareCardTests
     {
         var habit = HabitFactory.Make((0, true), (1, true), (2, true));
 
-        var description = HabitSelectModule.BuildShareEmbed(Ember.Bot.BotTexts.English, habit, 1, "nico", HabitFactory.Today, new HashSet<DateOnly>(), showStreaks: false, TimeZoneInfo.Utc).Description;
+        var card = Card(habit, showStreaks: false);
 
-        description.Should().StartWith("**3 of the last 30 days**\n")
-            .And.EndWith("Last 30 days: **3/30** · Total: **3**");
-        description.Should().NotContainAny("streak", "Best", "🔥");
+        card[1].Should().Be("**3 of the last 30 days**");
+        card[3].Should().Be("Last 30 days: **3/30** · Total: **3**");
+        string.Join('\n', card).Should().NotContainAny("streak", "Best");
     }
 
     /// <summary>Monthly, done on June 8 (Today is June 18).</summary>
@@ -99,30 +105,40 @@ public class ShareCardTests
     }
 
     [Fact]
-    public void ShareCard_OfAPeriodHabit_ShowsItsPeriod_UnloggedDaysAsRest_AndLowDaysNotAsKept()
+    public void ShareCard_OfAPeriodHabit_ShowsItsPeriod_AndLowDaysNotAsKept()
     {
         var lowDays = new HashSet<DateOnly> { HabitFactory.Today.AddDays(-3) };
 
-        var embed = HabitSelectModule.BuildShareEmbed(English, DoneMonthly(), 1, "nico", HabitFactory.Today, lowDays, showStreaks: true, TimeZoneInfo.Utc);
-        var parts = embed.Description.Split("\n\n");
+        var card = Card(DoneMonthly(), lowDays);
 
-        embed.Title.Should().Contain("_(once a month)_");
-        parts[0].Should().Be("This month: **1/1**");
-        parts[1].Should().NotContain("⬛").And.NotContain("🔥");
-        parts[1].Split("🟩").Length.Should().Be(2, "only the check-in is kept; a low day isn't for a period habit");
-        parts[2].Should().Be("Total: **1**");
+        card[0].Should().EndWith("\nonce a month");
+        card[1].Should().Be("This month: **1/1**");
+        card[2].Split("🟠").Should().HaveCount(2, "only the check-in is kept; a low day isn't for a period habit");
+        card[3].Should().Be("Total: **1**");
     }
 
     [Fact]
-    public void ShareCard_OfAWeeklyHabit_ShowsUnloggedClosedDaysAsRest_NotMissed()
+    public void ShareCard_ShowsNamesAsPlainText()
     {
-        var weekly = HabitFactory.Make(pausedUntilDaysAgo: null, FrequencyType.Weekly, weeklyTarget: 3, (5, true));
+        var habit = HabitFactory.Make((0, true));
+        habit.Name = "[Read](https://example.test)";
 
-        var grid = HabitSelectModule.BuildShareEmbed(English, weekly, 1, "nico", HabitFactory.Today, new HashSet<DateOnly>(), showStreaks: true, TimeZoneInfo.Utc)
-            .Description.Split("\n\n")[1];
+        var card = Card(habit, username: "*nico*");
 
-        grid.Should().NotContain("⬛");
-        grid.Replace("\n", "").Should().EndWith("🟩▫️▫️▫️⬜⬜");
+        card[0].Should().StartWith("## ").And.NotContain("https://");
+        card[4].Should().Be("-# Shared by \\*nico\\* with Ember");
+    }
+
+    [Fact]
+    public void ShareCard_OfALetGoHabit_ShowsItsFreeDays_WithoutADayByDayView()
+    {
+        var habit = HabitFactory.Make();
+        habit.Kind = HabitKind.LetGo;
+
+        var card = Card(habit);
+
+        card.Should().HaveCount(4);
+        card[1].Should().Contain("days without");
     }
 
     [Theory]

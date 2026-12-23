@@ -58,7 +58,7 @@ public class NotificationLanguageTests
         => ActivatorUtilities.CreateInstance<ReminderDispatchJob>(host.Host.Services).RunAsync();
 
     private static IEnumerable<string> ButtonLabels(SentDiscordDm dm)
-        => dm.Components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Select(b => b.Label);
+        => dm.Components.Buttons().Select(b => b.Label);
 
     [DockerFact]
     public async Task ScheduledReminder_ArrivesInEachUsersLanguage_WithTheHabitNameUntranslated()
@@ -70,14 +70,12 @@ public class NotificationLanguageTests
         await RunDispatchAsync(host);
 
         var english = host.Discord.Messages.Single(m => m.UserId == 10);
-        english.Text.Should().Be("Hey 👋 Checking in on **Read**. It's been a little while, and that's okay. Today's a fresh start " +
-            "whenever you're ready.\n\nDid you follow this habit today?");
-        ButtonLabels(english).Should().Equal("Done ✅", "Skip for today", "Snooze 1h ⏰", "Stop Discord reminders");
+        english.Text.Should().Be("## Read\nIt's been a little while, and that's okay. Today is open whenever you are.");
+        ButtonLabels(english).Should().Equal("Done", "Skip for today", "Snooze 1h", "Stop Discord reminders");
 
         var german = host.Discord.Messages.Single(m => m.UserId == 20);
-        german.Text.Should().Be("Hey 👋 Wie steht's mit **Lesen**? Ist ein Weilchen her, und das ist okay. Heute ist ein neuer Anfang, " +
-            "wann immer du so weit bist.\n\nHast du dieses Habit heute gemacht?");
-        ButtonLabels(german).Should().Equal("Erledigt ✅", "Heute auslassen", "1 Std. später ⏰", "Discord-Erinnerungen stoppen");
+        german.Text.Should().Be("## Lesen\nEs ist ein Weilchen her, und das ist okay. Heute ist offen, wann immer du magst.");
+        ButtonLabels(german).Should().Equal("Erledigt", "Heute auslassen", "1 Std. später", "Discord-Erinnerungen stoppen");
     }
 
     [DockerFact]
@@ -92,7 +90,7 @@ public class NotificationLanguageTests
 
         host.Discord.Messages.Should().HaveCount(2);
         host.Discord.Messages[^1].Text.Should()
-            .Be("🔔 Noch ein kleiner Schubs für **Lesen**, falls der erste untergegangen ist. Bist du heute dazu gekommen?");
+            .Be("## Lesen\nNoch ein Schubs, falls der erste untergegangen ist.");
     }
 
     [DockerFact]
@@ -116,12 +114,10 @@ public class NotificationLanguageTests
         await scheduler.TriggerJob(WeeklySummaryJob.Key);
         await host.WaitForDmCountAsync(1);
 
-        var embed = host.Discord.Messages.Single().Embed!;
-        embed.Title.Should().Be("🗓️ Deine Woche mit deinen Habits");
-        embed.Description.Should().Be("Diese Woche warst du für **2 Check-ins** da. Jeder einzelne zählt. 💪");
-        embed.Footer!.Value.Text.Should().Be("Kleine Schritte sind auch Schritte. Ganz ohne Eile.");
-        embed.Fields.Should().ContainSingle(f => f.Name == "Meditieren")
-            .Which.Value.Should().Be("⬜⬜⬜⬜✅⬜✅ **2/7** · Streak: **2** Tage _(+1 Gnadentag)_");
+        host.Discord.Messages.Single().Text.Should().Be("## Deine Woche"
+            + "\nDiese Woche warst du für **2 Check-ins** da. Jeder einzelne zählt. 💪"
+            + "\n**Meditieren**\n⚪⚪⚪⚪🟠⚪🟠\n-# **2/7** · Streak: **2** Tage _(+1 Gnadentag)_"
+            + "\n-# Kleine Schritte sind auch Schritte. Ganz ohne Eile.");
     }
 
     [DockerFact]

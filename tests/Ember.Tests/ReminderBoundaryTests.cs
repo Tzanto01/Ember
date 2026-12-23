@@ -314,7 +314,7 @@ public class ReminderBoundaryTests
         await host.RunJobAsync(MissedDayReflectionJob.Key);
 
         host.Discord.Messages.Select(m => m.UserId).Should().BeEquivalentTo([2001UL, 2004UL]);
-        host.Discord.Messages.Single(m => m.UserId == 2001).Embed!.Description.Should().StartWith("You're at 2/3 for **Swim** this week.");
+        host.Discord.Messages.Single(m => m.UserId == 2001).Text.Should().StartWith("## Where your habits stand\nYou're at 2/3 for **Swim** this week.");
     }
 
     [DockerFact]
@@ -356,7 +356,7 @@ public class ReminderBoundaryTests
 
         await host.RunJobAsync(MissedDayReflectionJob.Key);
 
-        host.Discord.Messages.Should().ContainSingle().Which.Embed!.Description.Should().Contain("Walk");
+        host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Walk");
     }
 
     [DockerFact]
@@ -391,6 +391,6 @@ public class ReminderBoundaryTests
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
         message.UserId.Should().Be(2301);
-        message.Embed!.Description.Should().Contain("Read").And.NotContain("Walk");
+        message.Text.Should().Contain("Read").And.NotContain("Walk");
     }
 }

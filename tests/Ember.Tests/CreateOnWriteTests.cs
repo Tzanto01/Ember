@@ -1,3 +1,4 @@
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Modules;
 using Ember.Core.Data;
 using Ember.Core.Localization;
@@ -26,7 +27,7 @@ public class CreateOnWriteTests
         Func<IServiceProvider, Task<TResult>> then, bool slash = false) where TModule : Discord.Interactions.IInteractionModuleBase
         => host.WithScopeAsync(async sp =>
         {
-            var module = BotHandlers.Attach(create(sp, new BotReplies()), Stranger, German, slash);
+            var module = BotHandlers.Attach(create(sp, new BotReplies { Clicked = FakeInteraction.Message(EmberCard.Notice(CardColors.For(null), "A question").Components) }), Stranger, German, slash);
             await BotHandlers.RunAsync(() => call(module));
             return await then(sp);
         });
@@ -99,7 +100,7 @@ public class CreateOnWriteTests
     {
         await using var host = await HostAsync();
 
-        await RunAsync(host, (sp, _) => new ConsentModule(sp.GetRequiredService<HabitService>(), sp.GetRequiredService<ConsentService>(), sp.GetRequiredService<UserSettingsService>()), m => m.OnAgreeAsync(Stranger.ToString()), NothingAsync);
+        await RunAsync(host, (sp, r) => new RecordingConsentModule(sp, r), m => m.OnAgreeAsync(Stranger.ToString()), NothingAsync);
 
         var user = await OnlyUserAsync(host);
         user.HealthDataConsentAt.Should().Be(Now.UtcDateTime);
