@@ -7,7 +7,7 @@ namespace Ember.Api.Hosting;
 internal sealed class ClientVersionSettings
 {
     /// <summary>
-    /// The lowest app version (see <see cref="AppVersion"/>) the API still answers on this platform: Android's
+    /// The lowest app version (see <see cref="AppVersion"/>, either shape) the API still answers on this platform: Android's
     /// <c>versionName</c>, or the web build's newest release-notes version. Unset or blank gates nothing; anything else that
     /// isn't a version stops the API from starting.
     /// </summary>
@@ -39,7 +39,7 @@ internal sealed class ClientVersionGate(RequestDelegate next, IOptionsMonitor<Cl
             services.AddOptions<ClientVersionSettings>(platform)
                 .Bind(configuration.GetSection(section))
                 .Validate(s => string.IsNullOrWhiteSpace(s.MinVersion) || ParseMinimum(s.MinVersion) is not null,
-                    $"{section}:MinVersion must be an app version such as 1.4.2 or 1.4.2-beta.1.")
+                    $"{section}:MinVersion must be an app version such as beta-1.4.2, 1.4.2 or 1.4.2-beta.1.")
                 .ValidateOnStart();
     }
 

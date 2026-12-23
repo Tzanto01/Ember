@@ -83,6 +83,7 @@ From the merged manifest of the `play` build (the `beta` sideload build adds `RE
 | Permission | Source | Why | Declaration |
 |---|---|---|---|
 | INTERNET | App manifest | Talk to the Ember API (account mode) | None |
+| CAMERA | App manifest (camera not required) | Scan the QR code that links a new device for Private mode. Runtime prompt, asked only when scanning starts. Frames are decoded on the device and never stored or sent. | Runtime prompt only |
 | POST_NOTIFICATIONS | Notifications plugin | Android 13+ runtime prompt. Asked when a phone reminder is turned on, and once on a new phone or after a reinstall when reminders already exist. | Runtime prompt only |
 | RECEIVE_BOOT_COMPLETED | Notifications plugin | Restore scheduled reminders after a reboot | None |
 | WAKE_LOCK | Notifications plugin | Declared by the plugin | None |
@@ -168,7 +169,7 @@ Two product flavors, both with the application ID `app.ember.habits`:
 
 The web bundle is the same in both flavors. It shows the Ko-fi tip link only on the web, so never in either Android build (`web/src/lib/tip-jar.ts`). Play's [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) says apps "may not lead users to a payment method other than Google Play's billing system", including through buttons and links. Its [FAQ](https://support.google.com/googleplay/android-developer/answer/10281818) exempts tips only when all of the money reaches the creator and nothing digital is unlocked, which leaves room for argument, so the Play build has no link.
 
-The build type `staging` (beta flavor only; `playStaging` is off) makes the **staging app**, which installs next to the beta app: application ID `app.ember.habits.staging`, label "Ember Staging", a blue launcher background, Discord sign-in back at the `app.ember.habits.staging` scheme (`src/staging/`), and the release signing config. It updates from its own lane, `{API base}/download/staging-app/latest.json`, never from the beta APKs on the staging server. Its `versionName` is `emberVersionName` plus `.stg.<versionCode>` (short, because the API reads versions up to 32 characters). Its Discord sign-in comes back only from a server with `Ember:StagingApp` on (`EMBER_STAGING_APP=true`). Its `versionCode` is the build's minutes since the Unix epoch (`-PemberVersionCode=$(( $(date +%s) / 60 ))`), so every staging build is above every earlier one and the beta codes don't matter.
+The build type `staging` (beta flavor only; `playStaging` is off) makes the **staging app**, which installs next to the beta app: application ID `app.ember.habits.staging`, label "Ember Staging", a blue launcher background, Discord sign-in back at the `app.ember.habits.staging` scheme (`src/staging/`), and the release signing config. It updates from its own lane, `{API base}/download/staging-app/latest.json`, never from the beta APKs on the staging server. Its `versionName` is `emberVersionName` plus `.stg.<versionCode>`, for example `beta-0.11.1.stg.29412000` (short, because the API reads versions up to 32 characters; the API orders it above `beta-0.11.1` and below `0.11.1`). Its Discord sign-in comes back only from a server with `Ember:StagingApp` on (`EMBER_STAGING_APP=true`). Its `versionCode` is the build's minutes since the Unix epoch (`-PemberVersionCode=$(( $(date +%s) / 60 ))`), so every staging build is above every earlier one and the beta codes don't matter.
 
 - Sideload: `./gradlew assembleBetaRelease`, APK in `app/build/outputs/apk/beta/release/`.
 - Staging app: build the web bundle with the staging origin as `VITE_API_BASE` and `VITE_WEB_ORIGIN`, then `./gradlew assembleBetaStaging -PemberVersionCode=$(( $(date +%s) / 60 ))`, APK in `app/build/outputs/apk/beta/staging/`.
@@ -180,7 +181,7 @@ The version and the upload key come from Gradle properties, never from the repo.
 | Property | Required for | Default |
 |---|---|---|
 | `emberVersionCode` | Every Play upload and beta APK; raise it each time | `16` |
-| `emberVersionName` | The version users see | `0.11.0-beta.1` |
+| `emberVersionName` | The version users see, `beta-<major>.<minor>.<patch>` since beta-0.11.1 (before: `0.11.0-beta.1`) | `beta-0.11.1` |
 | `emberUploadStoreFile` | Release builds: path to the upload keystore (absolute, or relative to `mobile/android/app`) | none |
 | `emberUploadStorePassword` | Release builds, unless `emberUploadStorePasswordFile` is set | none |
 | `emberUploadStorePasswordFile` | Optional: a file (outside the repo, readable only by you) whose content is the store password, so it stays off the command line | none |

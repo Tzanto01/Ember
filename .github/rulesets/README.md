@@ -10,7 +10,7 @@ Definitions for the repository rulesets, applied by the owner with `gh api`. Git
 
 ## Apply
 
-`staging.json` requires `version-gate` and `repo-tools`; both run on every pull request into `staging` from the files on `staging`.
+`staging.json` requires `version-gate` and `ci-passed`; both run on every pull request into `staging` from the workflow files of that pull request. `ci-passed` succeeds only when every other job of `ci.yml` succeeded, so a new CI job joins the gate through its `needs` list, not through this file.
 
 ```sh
 gh api -X POST repos/Tzanto01/Ember/rulesets --input .github/rulesets/main.json

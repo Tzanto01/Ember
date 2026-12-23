@@ -106,8 +106,8 @@ Back up the database before you deploy a build with a new migration.
 | `LOOKOUT_DB_USER`, `LOOKOUT_DB_PASSWORD` | `lookout-sender` only, optional. Its own PostgreSQL login for `emberdb`, `ember_lookout` on production. Set both. Without them the sender uses `DB_USER` and `DB_PASSWORD`. |
 | `LOOKOUT_DELETED_REFS_FILE` | `lookout-sender` only, optional. The deleted refs inside the container, `/deleted-refs/refs.jsonl` on production. Without it no ref is recorded, and the deletions can't be repeated in a restored Lookout store. Never unset it once it is on; if a sender ever ran without it, delete the file before the next start, so it says from when it is complete. See "Restoring Lookout's store" below. |
 | `LOOKOUT_DELETED_REFS_DIR` | Optional. Host directory mounted at `/deleted-refs` in `lookout-sender`. Defaults to `./lookout-deleted-refs`. Set it together with `LOOKOUT_DELETED_REFS_FILE` to a directory owned by uid 1000 with mode 700, outside Lookout's own folder and never under `~/backups`. |
-| `ANDROID_MIN_VERSION` | `api` only, optional. The lowest Android app version (`versionName`, for example `0.11.0` or `0.11.0-beta.2`) the API still answers. Older apps show a "Please update Ember" screen and keep everything on the phone. Unset, no app is asked to update. A value that isn't a version stops the API from starting. |
-| `WEB_MIN_VERSION` | `api` only, optional. The lowest web build (the newest version in `web/public/release-notes.json`, for example `0.10.0-beta.6`) the API still answers. A browser whose service worker still runs an older build shows "A new version of Ember is ready" with a reload button, and keeps its queued edits. Raise it with a release that breaks older bundles. Unset, no web build is asked to reload. A value that isn't a version stops the API from starting. |
+| `ANDROID_MIN_VERSION` | `api` only, optional. The lowest Android app version (`versionName`, for example `beta-0.11.1`, `0.11.0` or `0.11.0-beta.2`) the API still answers. Older apps show a "Please update Ember" screen and keep everything on the phone. Unset, no app is asked to update. A value that isn't a version stops the API from starting. |
+| `WEB_MIN_VERSION` | `api` only, optional. The lowest web build (the newest version in `web/public/release-notes.json`, for example `beta-0.11.1` or `0.10.0-beta.6`) the API still answers. A browser whose service worker still runs an older build shows "A new version of Ember is ready" with a reload button, and keeps its queued edits. Raise it with a release that breaks older bundles. Unset, no web build is asked to reload. A value that isn't a version stops the API from starting. |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | `api` only. Discord OAuth application for signing in with Discord and linking it, on the web and in the Android app. |
 | `VITE_PUBLIC_ORIGIN` | Optional build argument for the `api` image. Your public origin, for example `https://example.com`. It adds a canonical link and a sitemap to the web build. |
 
@@ -182,6 +182,8 @@ Code layout:
 - `src/`: the .NET projects. `Ember.Core` (shared logic and the database model), `Ember.Bot` (the Discord bot) and `Ember.Api` (the HTTP API).
 - `web/`: the React web app. `mobile/android`: the Android project. `tests/`: the .NET test projects. `docs/`: API contract and legal status. `design/`: theme and layout notes.
 
+Checks (from the repository root): `scripts/check.sh` runs what CI runs. Each CI job calls it with its own name, so a stage that passes locally ran the same commands: `build-and-test`, `migration-order`, `repo-tools`, `web`, `web-build`, `android` and `e2e`. Without arguments it runs every stage in that order, stops at the first failure and ends with a summary per stage. `scripts/check.sh web e2e` runs only those stages, and arguments after `--` go to Playwright (`scripts/check.sh e2e -- routines.spec.ts`). Outside CI it runs under `nice -n 15` with at most 2 workers and waits while another test run is active on the machine. `build-and-test` and `e2e` need Docker and fail when it is unreachable. The `android` stage finds the SDK through `ANDROID_HOME`, `local.properties` or `~/Android/Sdk`.
+
 .NET (from the repository root):
 
 ```bash
@@ -189,7 +191,7 @@ dotnet build
 dotnet test
 ```
 
-`Ember.slnx` is the solution, including the ops dashboard projects under `ops/`. The tests that touch a database run on PostgreSQL, like production, and need Docker. Without Docker they are skipped locally (set `CI=true` to force them to run), except the ops tests, which always need Docker.
+`Ember.slnx` is the solution, including the ops dashboard projects under `ops/`. The tests that touch a database run on PostgreSQL, like production, and need Docker. Without Docker, a plain `dotnet test` skips them locally (set `CI=true` to force them to run), except the ops tests, which always need Docker; `scripts/check.sh` never skips them.
 
 Web (from `web/`, using Bun 1.4.5):
 
@@ -199,7 +201,7 @@ Web (from `web/`, using Bun 1.4.5):
 | Dev server on port 4200 | `bun --bun run dev` |
 | Unit tests | `bun --bun run test` |
 | Lint (ESLint, config `eslint.config.js`) | `bun --bun run lint` |
-| Local check before pushing: API types, typecheck, lint and unit tests | `bun --bun run check` |
+| Quick check while working: API types, typecheck, lint and unit tests (before pushing, run `scripts/check.sh`) | `bun --bun run check` |
 | Regenerate the API types (`src/lib/api-schema.gen.ts`) after the API build changed `docs/contracts/openapi.json` | `bun --bun run api:types` |
 | Production build (output `dist/ember-web/browser`) | `bun --bun run build` |
 | Mobile build (output `dist/ember-mobile/browser`) | `bun --bun run build:mobile` |
@@ -213,11 +215,18 @@ Android tests and lint (from `mobile/android`, after the same two `web/` steps; 
 
 The HTTP API is described in [docs/contracts/api-v1.md](docs/contracts/api-v1.md); its request and response shapes are in [docs/contracts/openapi.json](docs/contracts/openapi.json), which every build of `src/Ember.Api` rewrites. CI fails when either generated file is stale.
 
-CI (`.github/workflows/ci.yml`) runs on every push. For .NET it restores, checks for vulnerable packages, builds and runs the tests, the ops suite included. For the web it runs the unit tests and both builds. An Android job runs the JVM unit tests, and an end-to-end job runs the tests below and uploads the Playwright report, traces and test host log when they fail.
+CI (`.github/workflows/ci.yml`) runs every job on every pull request and on each push to `staging` and `main`; a branch without a pull request runs it by hand (`gh workflow run ci.yml --ref <branch>`). Its last job, `ci-passed`, succeeds only when every other job did. Every other job sets up its tools and runs `scripts/check.sh <job>`; a new check goes into the script's stage, never into the workflow alone. For .NET it restores, checks for vulnerable packages, builds and runs the tests, the ops suite included. For the web it runs the unit tests and both builds. An Android job runs the JVM unit tests, and an end-to-end job runs the tests below and uploads the Playwright report, traces and test host log when they fail. The `migration-order` job fails when a new migration's id sorts before the newest one on the pull request's base (on a push, the branch before the push).
+
+When `staging` moved on under an open pull request, bring the branch up to date. `gh pr update-branch <pr>` is enough while it merges cleanly and nothing below needs settling; otherwise run `git fetch origin && git merge origin/staging` in your checkout, so `origin/staging` there is current, and settle these files:
+
+- Migrations, when `staging` gained a migration and yours now sorts before it (`migration-order` fails) or `src/Ember.Core/Data/Migrations/EmberDbContextModelSnapshot.cs` conflicts: copy any hand-written code out of your migration (`migrationBuilder.Sql(...)`, edits to `Up` or `Down`), take `staging`'s snapshot (`git checkout origin/staging -- src/Ember.Core/Data/Migrations/EmberDbContextModelSnapshot.cs`), delete your migration's two files and, once the solution builds, create it again: `dotnet ef migrations add <Name> --project src/Ember.Core --startup-project src/Ember.Bot`. Put the hand-written code back, check the generated diff, and update tests that name the old migration id. Don't use `dotnet ef migrations remove`: it removes the newest migration, which may be the other one. With several migrations, fold them into one when they may ship together; if they must stay apart (expand, then contract), recreate them one at a time, each with only its own model changes in place.
+- `docs/contracts/api-v1.md`: keep the other change's version entry, give yours the next number and check it still holds next to the other change.
+- `docs/contracts/openapi.json` and `web/src/lib/api-schema.gen.ts`: build `src/Ember.Api` and run `bun --bun run api:types` instead of merging them by hand.
+- `web/src/lib/guide/guide-fingerprints.json`: stamps of different answers merge on their own. It conflicts when both pull requests changed what one answer describes, or one added or removed the entry next to it. Keep every entry from both sides (for an answer both changed, either stamp) with the commas JSON needs, then re-read that answer against both changes and run `bun run guide:stamp <entry id>` from `web/`; the guide test names any entry still out of date.
 
 ### End-to-end tests
 
-Playwright journeys in `web/e2e` run against `tests/Ember.Api.TestHost`: the real API with a throwaway PostgreSQL container (needs Docker), a fake Discord and an in-memory outbox. The test host serves the built web app on the same origin:
+Playwright journeys in `web/e2e` run against `tests/Ember.Api.TestHost`: the real API with a throwaway PostgreSQL container (needs Docker), a fake Discord and an in-memory outbox. `scripts/check.sh e2e` does all of the steps below and stops the host afterwards. By hand, the test host serves the built web app on the same origin:
 
 ```bash
 # from web/

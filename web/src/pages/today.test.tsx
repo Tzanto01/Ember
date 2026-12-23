@@ -945,6 +945,31 @@ describe('TodayPage let-go habits', () => {
     expect(screen.getAllByText(/That's everything for today\./).length).toBeGreaterThan(0);
   });
 
+  it('folds the Letting go section from its heading and keeps it folded on this device', async () => {
+    renderToday();
+    await answerLoad(f, [doneHabit, letGoHabit]);
+
+    const toggle = await screen.findByRole('button', { name: 'Letting go' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'I slipped: Coffee' })).toBeVisible();
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'I slipped: Coffee' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try instead' })).toBeNull();
+
+    cleanup();
+    renderToday();
+    await answerLoad(f, [doneHabit, letGoHabit]);
+    const again = await screen.findByRole('button', { name: 'Letting go' });
+    expect(again).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'I slipped: Coffee' })).toBeNull();
+
+    await userEvent.click(again);
+    expect(screen.getByRole('button', { name: 'I slipped: Coffee' })).toBeVisible();
+    expect(localStorage.getItem('ember.letGoFolded')).toBeNull();
+  });
+
   it('opens the Try instead ideas from the let-go section only when asked', async () => {
     renderToday();
     await answerLoad(f, [doneHabit, letGoHabit]);

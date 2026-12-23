@@ -25,14 +25,21 @@ public static class ReminderDestinations
     public static string Phone(int phoneId) => PhonePrefix + phoneId.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// The server targets of an item with <paramref name="exclusions"/>: Discord when the user has a Discord login, answered yes
-    /// (<see cref="User.DiscordReminders"/>), DM reminders aren't paused and <see cref="Discord"/> isn't excluded; and each enabled
+    /// The server targets of an item with <paramref name="exclusions"/>: Discord when <see cref="RemindsOnDiscord"/>; and each enabled
     /// push subscription whose id isn't excluded, by id. Needs <see cref="User.Logins"/> and <see cref="User.PushSubscriptions"/> loaded.
     /// </summary>
     public static ReminderTargets Resolve(User user, IReadOnlyCollection<string> exclusions)
         => new(
-            user.DiscordId() is not null && user.DiscordReminders == true && user.DmRemindersPausedAt is null && !exclusions.Contains(Discord),
+            RemindsOnDiscord(user, exclusions),
             user.PushSubscriptions.Where(s => s.Enabled && !exclusions.Contains(Browser(s.Id))).Select(s => s.Id).Order().ToList());
+
+    /// <summary>
+    /// Whether an item with <paramref name="exclusions"/> reminds in Discord DMs: the user has a Discord login, answered yes
+    /// (<see cref="User.DiscordReminders"/>), DM reminders aren't paused and <see cref="Discord"/> isn't excluded. Needs
+    /// <see cref="User.Logins"/> loaded.
+    /// </summary>
+    public static bool RemindsOnDiscord(User user, IReadOnlyCollection<string> exclusions)
+        => user.DiscordId() is not null && user.DiscordReminders == true && user.DmRemindersPausedAt is null && !exclusions.Contains(Discord);
 
     /// <summary>
     /// The ids of the user's current destinations: Discord when linked, each push subscription and each phone. Needs

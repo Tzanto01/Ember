@@ -11,10 +11,11 @@ import {
   cardDisclosureClass,
 } from '@/components/today/card-disclosure';
 import { doneCardClass, NoteMark } from '@/components/today/habit-row';
+import { SectionToggle } from '@/components/today/section-toggle';
 import { formatDate } from '@/lib/local-date';
 import type { LetGoHabit } from '@/lib/models';
 import { habitQueryKey, historyKey, type TodayData, todayKey } from '@/lib/query-keys';
-import { foldedLetGo, rememberLetGoFolded } from '@/lib/theme';
+import { foldedLetGo, letGoOpen, rememberLetGoFolded, rememberLetGoOpen } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { daysFreeText } from './letgo-text';
 import { MadeItButton, MadeItFeedback, useMadeIt } from './made-it';
@@ -157,7 +158,8 @@ function LetGoRow({ habit, extras }: { habit: LetGoHabit; extras?: LetGoRowExtra
 
 /**
  * Today's "Letting go" section: one row per let-go habit (in the given order) with its days free, "Made it today" on a free day and "I slipped".
- * Renders nothing without any. `listProps` and `extras` let Today rearrange the rows.
+ * Its heading folds the rows and "Try instead"; this device remembers a fold. Renders nothing without any. `listProps`
+ * and `extras` let Today rearrange the rows.
  */
 export function LetGoSection({
   habits,
@@ -169,31 +171,43 @@ export function LetGoSection({
   extras?: (habit: LetGoHabit) => LetGoRowExtras;
 }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(letGoOpen);
   const [ideasOpen, setIdeasOpen] = useState(false);
   if (!habits.length) return null;
   return (
     <section aria-labelledby="letgo-heading" className="flex flex-col gap-3">
       <h2 id="letgo-heading" className="text-[1.25rem]">
-        {t('letgo.section.heading')}
-      </h2>
-      <ul role="list" className="flex flex-col gap-3" {...listProps}>
-        {habits.map((habit) => (
-          <LetGoRow key={habit.id} habit={habit} extras={extras?.(habit)} />
-        ))}
-      </ul>
-      <div className="flex flex-col gap-2">
-        <Button
-          variant="link"
-          className="self-start px-0"
-          aria-expanded={ideasOpen}
-          aria-controls="try-instead-list"
-          onClick={() => setIdeasOpen(!ideasOpen)}
+        <SectionToggle
+          open={open}
+          controls="letgo-body"
+          onToggle={() => {
+            rememberLetGoOpen(!open);
+            setOpen(!open);
+          }}
         >
-          {t('letgo.tryInstead.heading')}
-          <ChevronDown aria-hidden className={ideasOpen ? 'rotate-180' : undefined} />
-        </Button>
-        <div id="try-instead-list" hidden={!ideasOpen}>
-          {ideasOpen && <TryInstead heading={false} />}
+          {t('letgo.section.heading')}
+        </SectionToggle>
+      </h2>
+      <div id="letgo-body" hidden={!open} className="flex flex-col gap-3">
+        <ul role="list" className="flex flex-col gap-3" {...listProps}>
+          {habits.map((habit) => (
+            <LetGoRow key={habit.id} habit={habit} extras={extras?.(habit)} />
+          ))}
+        </ul>
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="link"
+            className="self-start px-0"
+            aria-expanded={ideasOpen}
+            aria-controls="try-instead-list"
+            onClick={() => setIdeasOpen(!ideasOpen)}
+          >
+            {t('letgo.tryInstead.heading')}
+            <ChevronDown aria-hidden className={ideasOpen ? 'rotate-180' : undefined} />
+          </Button>
+          <div id="try-instead-list" hidden={!ideasOpen}>
+            {ideasOpen && <TryInstead heading={false} />}
+          </div>
         </div>
       </div>
     </section>

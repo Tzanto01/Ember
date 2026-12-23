@@ -7,6 +7,8 @@ name: Version gate
 # It runs on pull_request: pull_request_target would take this file from main and is blocked
 # in public repositories without an Actions event policy. A fork can therefore edit the gate
 # in its own pull request; agents merge only pull requests by trusted authors.
+# Milestone and labels arrive after the opened event (gh pr create sets them in later calls),
+# so on opened and reopened the gate waits up to a minute for them before it fails.
 
 on:
   pull_request:
@@ -31,6 +33,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_ACTION: ${{ github.event.action }}
+          SETTLE_TRIES: 6
+          SETTLE_SECONDS: 10
           TRUSTED_AUTHORS: Tzanto01 nw-agents
           RELEASE_NOTES: web/public/release-notes.json
         run: |
@@ -60,10 +65,12 @@ jobs:
 
           files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
           touches_version=false
+          touches_notes=false
           only_release_files=true
           while IFS= read -r f; do
             [ -n "$f" ] || continue
             [ "$f" = VERSION ] && touches_version=true
+            [ "$f" = "$RELEASE_NOTES" ] && touches_notes=true
             [ "$f" = VERSION ] || [ "$f" = "$RELEASE_NOTES" ] || only_release_files=false
           done <<<"$files"
 
@@ -71,16 +78,34 @@ jobs:
             pass "release bump $head_ref by $author touches only VERSION and release notes"
           fi
           $touches_version && fail "only a chore/release-* pull request by a trusted author that touches nothing but VERSION and $RELEASE_NOTES may change VERSION"
-
-          issue=$(gh api "repos/$REPO/issues/$PR_NUMBER")
-          milestone=$(jq -r '.milestone.title // ""' <<<"$issue")
-          [ -n "$milestone" ] || fail "no milestone; set the milestone $version (VERSION on staging)"
-          [ "$milestone" = "$version" ] || fail "milestone is $milestone, but staging collects $version; set the milestone $version"
+          $touches_notes && fail "put the release note in this pull request's description under ## Release note; only a chore/release-* pull request by a trusted author that touches nothing but VERSION and $RELEASE_NOTES may edit $RELEASE_NOTES"
 
           frozen=$(gh api --paginate "repos/$REPO/issues?labels=release&state=all&per_page=100" \
             | jq -r --arg title "Release $version" '.[] | select(.pull_request == null and .title == $title) | select(any(.labels[]; .name == "frozen")) | .number')
+
+          read_issue() {
+            local read
+            read=$(gh api "repos/$REPO/issues/$PR_NUMBER") || return 1
+            issue=$read
+            milestone=$(jq -r '.milestone.title // ""' <<<"$issue")
+          }
+          labelled_bug() { jq -e 'any(.labels[]; .name == "bug")' <<<"$issue" >/dev/null; }
+          settled() { [ -n "$milestone" ] && { [ -z "$frozen" ] || labelled_bug; }; }
+
+          read_issue
+          if [ "${EVENT_ACTION:-}" = opened ] || [ "${EVENT_ACTION:-}" = reopened ]; then
+            for _ in $(seq "$SETTLE_TRIES"); do
+              settled && break
+              sleep "$SETTLE_SECONDS"
+              read_issue || true
+            done
+          fi
+
+          [ -n "$milestone" ] || fail "no milestone; set the milestone $version (VERSION on staging)"
+          [ "$milestone" = "$version" ] || fail "milestone is $milestone, but staging collects $version; set the milestone $version"
+
           if [ -n "$frozen" ]; then
-            jq -e 'any(.labels[]; .name == "bug")' <<<"$issue" >/dev/null \
+            labelled_bug \
               || fail "$version is frozen (release issue #$(head -n1 <<<"$frozen") is labelled frozen); only pull requests labelled bug may enter staging"
             pass "milestone $version, frozen, labelled bug"
           fi

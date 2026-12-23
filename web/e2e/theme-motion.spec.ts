@@ -205,6 +205,7 @@ test.describe('sheets on a narrow tablet at 200% text', () => {
     await createWebUser(page);
     await markTipSeen(page, 'streaks');
     await markTipSeen(page, 'routines');
+    await markTipSeen(page, 'private-journal');
     await page.route('**/api/fireside', (route) =>
       route.request().method() === 'GET' ? route.fulfill({ json: fireside }) : route.fallback(),
     );
@@ -291,6 +292,7 @@ test.describe('idle motion', () => {
     await createWebUser(page);
     await markTipSeen(page, 'streaks');
     await markTipSeen(page, 'routines');
+    await markTipSeen(page, 'private-journal');
     await page.route('**/api/fireside', (route) =>
       route.request().method() === 'GET' ? route.fulfill({ json: fireside }) : route.fallback(),
     );

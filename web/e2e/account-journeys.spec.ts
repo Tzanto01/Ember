@@ -168,8 +168,8 @@ test('no-account mode moves its journal into a new account as a private journal 
   await expect(page).toHaveURL(/\/keep-data/);
   await page.getByLabel('Turn on Private mode (recommended)').check();
   await page.getByLabel('Also use a passphrase').check();
-  await page.getByLabel('Passphrase', { exact: true }).fill('synthetic harbour lantern');
-  await page.getByLabel('Type it again').fill('synthetic harbour lantern');
+  await page.getByLabel('Passphrase', { exact: true }).fill('synthetic harbour lantern quiver orbit meadow');
+  await page.getByLabel('Type it again').fill('synthetic harbour lantern quiver orbit meadow');
   await page.getByLabel('Your login password').fill(SECRET);
   await page.getByLabel('Remember on this device').check();
   await page.getByRole('button', { name: 'Move my data' }).click();

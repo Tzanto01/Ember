@@ -219,7 +219,7 @@ describe('UpgradeService', () => {
   const calls = (route: string) =>
     mock.all.filter((c) => `${c.method} ${new URL(c.url, 'http://ember.test').pathname}` === route);
   const secret = {
-    passphrase: 'synthetic harbour lantern',
+    passphrase: 'synthetic harbour lantern quiver orbit meadow',
     remember: false,
     password: 'synthetic-pw',
   };

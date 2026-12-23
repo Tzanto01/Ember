@@ -19,10 +19,11 @@ import {
   RemovePassphraseForm,
   UnlockForm,
 } from './journal-forms';
+import { SendLinkPanel } from './journal-link';
 
 type Flow =
   { step: 'enabling' } | { step: 'recovery'; code: string } | { step: 'new-passphrase' } | null;
-type Panel = 'change' | 'add' | 'remove' | 'disable' | 'discard' | null;
+type Panel = 'change' | 'add' | 'remove' | 'disable' | 'discard' | 'link' | null;
 
 const readable = [
   'journalSettings.readable.identity',
@@ -34,9 +35,10 @@ const readable = [
 /**
  * Settings body for Private mode (contract "Private mode v1.43"), following `journal.state`: turn it on (an optional
  * passphrase, then the one-time recovery code), unlock this device (passphrase or recovery code, then an optional new
- * passphrase), "lost both", add, change or stop using a passphrase, lock this device, decrypted export (web) and
- * turning it off (after one last question whose safe answer keeps it private), including finishing a switch-off that is
- * under way (`journal.turningOff`). Secrets stay in the forms' state and go when they close.
+ * passphrase, or another device by QR code), "lost both", add, change or stop using a passphrase, link a new device by
+ * QR code, lock this device, decrypted export (web) and turning it off (after one last question whose safe answer keeps
+ * it private), including finishing a switch-off that is under way (`journal.turningOff`). Secrets stay in the forms'
+ * state and go when they close.
  */
 export function JournalSettings({ me }: { me: Me }) {
   const { t } = useTranslation();
@@ -245,6 +247,8 @@ export function JournalSettings({ me }: { me: Me }) {
             onDone={() => announce(t(panel === 'change' ? 'journalSettings.passphraseChanged' : 'journalSettings.passphraseAdded'))}
             onCancel={() => open(null)}
           />
+        ) : panel === 'link' ? (
+          <SendLinkPanel onDone={announce} onCancel={() => open(null)} />
         ) : panel === 'remove' ? (
           <RemovePassphraseForm me={me} onDone={() => announce(t('journalSettings.passphraseRemoved'))} onCancel={() => open(null)} />
         ) : panel === 'disable' ? (
@@ -281,6 +285,9 @@ export function JournalSettings({ me }: { me: Me }) {
                   {t('journalSettings.removePassphrase.open')}
                 </Button>
               )}
+              <Button type="button" variant="secondary" onClick={() => open('link')}>
+                {t('journalSettings.linkSend.open')}
+              </Button>
               <BusyButton
                 type="button"
                 variant="secondary"
