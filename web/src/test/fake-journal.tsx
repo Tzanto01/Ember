@@ -22,6 +22,7 @@ export function fakeJournal({
     changed: new Store(0),
     turningOff: new Store(false),
     remembered: new Store(false),
+    canLink: new Store(false),
     notes: vi.fn(async (from?: string, to?: string) => ({
       notes: notes.filter((n) => (!from || n.date >= from) && (!to || n.date <= to)),
       hidden: 0,
@@ -55,6 +56,8 @@ export function fakeJournal({
     disable: unused(),
     discard: unused(),
     exportDecrypted: unused(),
+    receiveLink: unused(),
+    sendLink: unused(),
     forget: unused(),
   } satisfies JournalApi;
   return fake;

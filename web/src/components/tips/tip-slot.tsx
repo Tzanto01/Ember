@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { env } from '@/lib/env';
 import type { Habit, Me, Routine, TipId } from '@/lib/models';
 import { asApiError, problemToMessage } from '@/lib/problem';
-import { anyNoteKey, type TodayData, todayKey } from '@/lib/query-keys';
+import { type TodayData, todayKey } from '@/lib/query-keys';
 import { api, auth, localMode } from '@/lib/services';
 import { Store, useStore } from '@/lib/store';
 import { useCalmMode } from '@/lib/theme';
@@ -106,12 +106,6 @@ function useTip(
     me.localToday > firstDay &&
     (memory!.wait === null || me.localToday > memory!.wait);
 
-  const notes = useQuery({
-    queryKey: anyNoteKey,
-    queryFn: async () => (await api.listDayNotes()).length > 0,
-    enabled: !!seen && later && account && plainJournal && !seen.includes('private-journal'),
-    staleTime: fiveMinutes,
-  });
   const days = useQuery({
     queryKey: ['tips', 'check-in-days', me?.localToday],
     queryFn: async () => (await api.dayStats()).filter((d) => d.showedUp).length,
@@ -168,7 +162,6 @@ function useTip(
     activeHabits: habits.filter((h) => !h.pausedToday).length,
     routines: routines === undefined || routines === null ? null : routines.length,
     checkInDays: habits.length === 0 || days.isError ? 0 : (days.data ?? null),
-    hasNote: notes.isError ? false : (notes.data ?? null),
     pictureOffer: offer !== null,
   });
   return { tip, offer };

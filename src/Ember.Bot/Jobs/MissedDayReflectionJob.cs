@@ -17,6 +17,8 @@ namespace Ember.Bot.Jobs;
 /// still open (see <see cref="HabitRules.OpenDays"/> and <see cref="HabitRules.IsOpenDaily"/>), or weekly, every-few-weeks or monthly
 /// habits are below target near their period's end and weren't done yesterday (<see cref="HabitRules.PeriodCatchUp"/>), and sends a low-pressure DM with
 /// "Log yesterday" (only when a daily habit is open), "It was a low day" and dismiss buttons.
+/// It follows the reminder destinations: only habits that remind in Discord DMs count
+/// (<see cref="ReminderDestinations.RemindsOnDiscord"/>), so a user whose reminders all go elsewhere gets no reflection.
 ///
 /// Scheduling: a sweep every 15 minutes picks the users whose local time is in the first
 /// quarter hour of <see cref="LocalSendHour"/>, so half- and quarter-hour timezones get it at :00 too;
@@ -79,9 +81,9 @@ public class MissedDayReflectionJob : IJob
         {
             try
             {
-                // Only Discord users get the reflection DM; a web-only user has nowhere to receive it yet.
+                // Only users whose reminders may go to Discord DMs get the reflection DM.
                 if (user.DiscordId() is not { } discordId
-                    || user.DmRemindersPausedAt is not null
+                    || !ReminderDestinations.RemindsOnDiscord(user, [])
                     || !await accounts.UserExistsAsync(user.Id, context.CancellationToken))
                     continue;
 
@@ -103,7 +105,7 @@ public class MissedDayReflectionJob : IJob
         var periodic = new List<(Habit Habit, string Progress)>();
         var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
 
-        foreach (var habit in user.Habits)
+        foreach (var habit in user.Habits.Where(h => ReminderDestinations.RemindsOnDiscord(user, h.ReminderExclusions)))
         {
             if (!HabitRules.IsPeriodic(habit))
             {

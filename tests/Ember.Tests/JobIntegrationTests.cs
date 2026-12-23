@@ -2,6 +2,7 @@ using Ember.Bot.Jobs;
 using Ember.Bot.Services;
 using Ember.Core.Data;
 using Ember.Core.Models;
+using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -201,7 +202,7 @@ public class JobIntegrationTests
             var db = sp.GetRequiredService<EmberDbContext>();
             var yesterday = DateOnly.FromDateTime(ReflectionHourUtc.UtcDateTime).AddDays(-1);
 
-            var eligibleUser = new User { Id = TestUsers.Id(1001), Logins = TestUsers.Discord(1001), Settings = new() { Timezone = "UTC" } };
+            var eligibleUser = new User { Id = TestUsers.Id(1001), Logins = TestUsers.Discord(1001), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             eligibleUser.Habits.Add(new Habit
             {
                 Name = "Stretch",
@@ -209,7 +210,7 @@ public class JobIntegrationTests
                 Logs = []
             });
 
-            var pausedUser = new User { Id = TestUsers.Id(1002), Logins = TestUsers.Discord(1002), Settings = new() { Timezone = "UTC" } };
+            var pausedUser = new User { Id = TestUsers.Id(1002), Logins = TestUsers.Discord(1002), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             pausedUser.Habits.Add(new Habit
             {
                 Name = "Walk",
@@ -217,14 +218,14 @@ public class JobIntegrationTests
                 PausedUntil = yesterday
             });
 
-            var newUser = new User { Id = TestUsers.Id(1003), Logins = TestUsers.Discord(1003), Settings = new() { Timezone = "UTC" } };
+            var newUser = new User { Id = TestUsers.Id(1003), Logins = TestUsers.Discord(1003), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             newUser.Habits.Add(new Habit
             {
                 Name = "Journal",
                 CreatedAt = ReflectionHourUtc.UtcDateTime,
             });
 
-            var lowDayUser = new User { Id = TestUsers.Id(1004), Logins = TestUsers.Discord(1004), Settings = new() { Timezone = "UTC" } };
+            var lowDayUser = new User { Id = TestUsers.Id(1004), Logins = TestUsers.Discord(1004), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             lowDayUser.Habits.Add(new Habit { Name = "Read", CreatedAt = ReflectionHourUtc.UtcDateTime.AddDays(-5) });
             lowDayUser.DayMarks.Add(new DayMark { Date = yesterday, Kind = DayMarkKind.LowDay });
 
@@ -252,10 +253,10 @@ public class JobIntegrationTests
             var db = sp.GetRequiredService<EmberDbContext>();
             var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-            var utcUser = new User { Id = TestUsers.Id(1101), Logins = TestUsers.Discord(1101), Settings = new() { Timezone = "UTC" } };
+            var utcUser = new User { Id = TestUsers.Id(1101), Logins = TestUsers.Discord(1101), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             utcUser.Habits.Add(new Habit { Name = "Walk", CreatedAt = created });
 
-            var tokyoUser = new User { Id = TestUsers.Id(1102), Logins = TestUsers.Discord(1102), Settings = new() { Timezone = "Asia/Tokyo" } };
+            var tokyoUser = new User { Id = TestUsers.Id(1102), Logins = TestUsers.Discord(1102), DiscordReminders = true, Settings = new() { Timezone = "Asia/Tokyo" } };
             tokyoUser.Habits.Add(new Habit { Name = "Stretch", CreatedAt = created });
 
             db.Users.AddRange(utcUser, tokyoUser);
@@ -277,7 +278,7 @@ public class JobIntegrationTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(1201), Logins = TestUsers.Discord(1201), Settings = new() { Timezone = "UTC" } };
+            var user = new User { Id = TestUsers.Id(1201), Logins = TestUsers.Discord(1201), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             var habit = new Habit
             {
                 Name = "Swim",
@@ -310,11 +311,11 @@ public class JobIntegrationTests
         {
             var db = sp.GetRequiredService<EmberDbContext>();
             var created = new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc);
-            var doneEarly = new User { Id = TestUsers.Id(1251), Logins = TestUsers.Discord(1251), Settings = new() { Timezone = "UTC" } };
+            var doneEarly = new User { Id = TestUsers.Id(1251), Logins = TestUsers.Discord(1251), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             var haircut = new Habit { Name = "Haircut", FrequencyType = FrequencyType.Monthly, CreatedAt = created };
             haircut.Logs.Add(new HabitLog { Date = new DateOnly(2026, 1, 8), Count = 1, Completed = true });
             doneEarly.Habits.Add(haircut);
-            var notDone = new User { Id = TestUsers.Id(1252), Logins = TestUsers.Discord(1252), Settings = new() { Timezone = "UTC" } };
+            var notDone = new User { Id = TestUsers.Id(1252), Logins = TestUsers.Discord(1252), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             notDone.Habits.Add(new Habit { Name = "Plants", FrequencyType = FrequencyType.Monthly, CreatedAt = created });
             db.Users.AddRange(doneEarly, notDone);
             await db.SaveChangesAsync();
@@ -343,9 +344,9 @@ public class JobIntegrationTests
             {
                 Name = name, FrequencyType = FrequencyType.Weekly, PeriodWeeks = 2, PeriodAnchor = new DateOnly(2026, 1, 19), CreatedAt = created,
             };
-            var single = new User { Id = TestUsers.Id(1261), Logins = TestUsers.Discord(1261), Settings = new() { Timezone = "UTC" } };
+            var single = new User { Id = TestUsers.Id(1261), Logins = TestUsers.Discord(1261), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             single.Habits.Add(EveryTwoWeeks("Sheets"));
-            var mixed = new User { Id = TestUsers.Id(1262), Logins = TestUsers.Discord(1262), Settings = new() { Timezone = "UTC" } };
+            var mixed = new User { Id = TestUsers.Id(1262), Logins = TestUsers.Discord(1262), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             mixed.Habits.Add(EveryTwoWeeks("Sheets"));
             mixed.Habits.Add(new Habit { Name = "Plants", FrequencyType = FrequencyType.Monthly, CreatedAt = created });
             db.Users.AddRange(single, mixed);
@@ -373,13 +374,13 @@ public class JobIntegrationTests
             var db = sp.GetRequiredService<EmberDbContext>();
             var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-            var weeklyUser = new User { Id = TestUsers.Id(1301), Logins = TestUsers.Discord(1301), Settings = new() { Timezone = "Australia/Brisbane" } };
+            var weeklyUser = new User { Id = TestUsers.Id(1301), Logins = TestUsers.Discord(1301), DiscordReminders = true, Settings = new() { Timezone = "Australia/Brisbane" } };
             var weekly = new Habit { Name = "Swim", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3, CreatedAt = created };
             weekly.Logs.Add(new HabitLog { Date = new DateOnly(2026, 1, 15), Completed = true });
             weeklyUser.Habits.Add(weekly);
 
             // Processed after the weekly user, so its DM proves the run reached the end.
-            var dailyUser = new User { Id = TestUsers.Id(1302), Logins = TestUsers.Discord(1302), Settings = new() { Timezone = "Australia/Brisbane" } };
+            var dailyUser = new User { Id = TestUsers.Id(1302), Logins = TestUsers.Discord(1302), DiscordReminders = true, Settings = new() { Timezone = "Australia/Brisbane" } };
             dailyUser.Habits.Add(new Habit { Name = "Stretch", CreatedAt = created });
 
             db.Users.AddRange(weeklyUser, dailyUser);
@@ -402,7 +403,7 @@ public class JobIntegrationTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(1401), Logins = TestUsers.Discord(1401), Settings = new() { Timezone = "Pacific/Auckland" } };
+            var user = new User { Id = TestUsers.Id(1401), Logins = TestUsers.Discord(1401), DiscordReminders = true, Settings = new() { Timezone = "Pacific/Auckland" } };
             var habit = new Habit { Name = "Stretch", CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
             habit.Logs.Add(new HabitLog { Date = new DateOnly(2026, 1, 12), Completed = true });
             user.Habits.Add(habit);
@@ -422,7 +423,7 @@ public class JobIntegrationTests
         await host.WithScopeAsync(async sp =>
         {
             var db = sp.GetRequiredService<EmberDbContext>();
-            var user = new User { Id = TestUsers.Id(1501), Logins = TestUsers.Discord(1501), Settings = new() { Timezone = "UTC" } };
+            var user = new User { Id = TestUsers.Id(1501), Logins = TestUsers.Discord(1501), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             user.Habits.Add(new Habit { Name = "Stretch", CreatedAt = ReflectionHourUtc.UtcDateTime.AddDays(-5) });
             db.Users.Add(user);
             await db.SaveChangesAsync();
@@ -445,11 +446,11 @@ public class JobIntegrationTests
             var db = sp.GetRequiredService<EmberDbContext>();
             var created = ReflectionHourUtc.UtcDateTime.AddDays(-5);
 
-            var paused = new User { Id = TestUsers.Id(1601), Logins = TestUsers.Discord(1601), Settings = new() { Timezone = "UTC" }, DmRemindersPausedAt = created };
+            var paused = new User { Id = TestUsers.Id(1601), Logins = TestUsers.Discord(1601), DiscordReminders = true, Settings = new() { Timezone = "UTC" }, DmRemindersPausedAt = created };
             paused.Habits.Add(new Habit { Name = "Stretch", CreatedAt = created });
 
             // Processed after the paused user, so its DM proves the run reached the end.
-            var reachable = new User { Id = TestUsers.Id(1602), Logins = TestUsers.Discord(1602), Settings = new() { Timezone = "UTC" } };
+            var reachable = new User { Id = TestUsers.Id(1602), Logins = TestUsers.Discord(1602), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             reachable.Habits.Add(new Habit { Name = "Walk", CreatedAt = created });
 
             db.Users.AddRange(paused, reachable);
@@ -459,6 +460,61 @@ public class JobIntegrationTests
         await host.RunJobAsync(MissedDayReflectionJob.Key);
 
         host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(1602);
+    }
+
+    [DockerFact]
+    public async Task MissedDayReflectionJob_SkipsUsersWhoDidNotAnswerYesToDiscordReminders()
+    {
+        await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(ReflectionHourUtc));
+        await host.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<EmberDbContext>();
+            var created = ReflectionHourUtc.UtcDateTime.AddDays(-5);
+
+            var unanswered = new User { Id = TestUsers.Id(1611), Logins = TestUsers.Discord(1611), DiscordReminders = null, Settings = new() { Timezone = "UTC" } };
+            unanswered.Habits.Add(new Habit { Name = "Stretch", CreatedAt = created });
+
+            var declined = new User { Id = TestUsers.Id(1612), Logins = TestUsers.Discord(1612), DiscordReminders = false, Settings = new() { Timezone = "UTC" } };
+            declined.Habits.Add(new Habit { Name = "Read", CreatedAt = created });
+
+            // Processed after the others, so its DM proves the run reached the end.
+            var opted = new User { Id = TestUsers.Id(1613), Logins = TestUsers.Discord(1613), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
+            opted.Habits.Add(new Habit { Name = "Walk", CreatedAt = created });
+
+            db.Users.AddRange(unanswered, declined, opted);
+            await db.SaveChangesAsync();
+        });
+
+        await host.RunJobAsync(MissedDayReflectionJob.Key);
+
+        host.Discord.Messages.Should().ContainSingle().Which.UserId.Should().Be(1613);
+    }
+
+    [DockerFact]
+    public async Task MissedDayReflectionJob_CountsOnlyHabitsThatRemindOnDiscord()
+    {
+        await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(ReflectionHourUtc));
+        await host.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<EmberDbContext>();
+            var created = ReflectionHourUtc.UtcDateTime.AddDays(-5);
+
+            var mixed = new User { Id = TestUsers.Id(1621), Logins = TestUsers.Discord(1621), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
+            mixed.Habits.Add(new Habit { Name = "Stretch", CreatedAt = created });
+            mixed.Habits.Add(new Habit { Name = "Meditate", CreatedAt = created, ReminderExclusions = [ReminderDestinations.Discord] });
+
+            var phoneOnly = new User { Id = TestUsers.Id(1622), Logins = TestUsers.Discord(1622), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
+            phoneOnly.Habits.Add(new Habit { Name = "Journal", CreatedAt = created, ReminderExclusions = [ReminderDestinations.Discord] });
+
+            db.Users.AddRange(mixed, phoneOnly);
+            await db.SaveChangesAsync();
+        });
+
+        await host.RunJobAsync(MissedDayReflectionJob.Key);
+
+        var message = host.Discord.Messages.Should().ContainSingle().Subject;
+        message.UserId.Should().Be(1621);
+        message.Embed!.Description.Should().Contain("Stretch").And.NotContain("Meditate");
     }
 
     [DockerFact]
@@ -584,12 +640,12 @@ public class JobIntegrationTests
             var db = sp.GetRequiredService<EmberDbContext>();
             var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-            var weeklyUser = new User { Id = TestUsers.Id(1701), Logins = TestUsers.Discord(1701), Settings = new() { Timezone = "UTC" } };
+            var weeklyUser = new User { Id = TestUsers.Id(1701), Logins = TestUsers.Discord(1701), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             var weekly = new Habit { Name = "Swim", FrequencyType = FrequencyType.Weekly, WeeklyTarget = 3, CreatedAt = created };
             weekly.Logs.Add(new HabitLog { Date = new DateOnly(2026, 1, 17), Completed = true });
             weeklyUser.Habits.Add(weekly);
 
-            var dailyUser = new User { Id = TestUsers.Id(1702), Logins = TestUsers.Discord(1702), Settings = new() { Timezone = "UTC" } };
+            var dailyUser = new User { Id = TestUsers.Id(1702), Logins = TestUsers.Discord(1702), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             dailyUser.Habits.Add(new Habit { Name = "Stretch", CreatedAt = created });
 
             db.Users.AddRange(weeklyUser, dailyUser);
@@ -611,10 +667,10 @@ public class JobIntegrationTests
             var db = sp.GetRequiredService<EmberDbContext>();
             var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-            var kolkata = new User { Id = TestUsers.Id(1801), Logins = TestUsers.Discord(1801), Settings = new() { Timezone = "Asia/Kolkata" } };
+            var kolkata = new User { Id = TestUsers.Id(1801), Logins = TestUsers.Discord(1801), DiscordReminders = true, Settings = new() { Timezone = "Asia/Kolkata" } };
             kolkata.Habits.Add(new Habit { Name = "Stretch", CreatedAt = created });
 
-            var karachi = new User { Id = TestUsers.Id(1802), Logins = TestUsers.Discord(1802), Settings = new() { Timezone = "Asia/Karachi" } };
+            var karachi = new User { Id = TestUsers.Id(1802), Logins = TestUsers.Discord(1802), DiscordReminders = true, Settings = new() { Timezone = "Asia/Karachi" } };
             karachi.Habits.Add(new Habit { Name = "Walk", CreatedAt = created });
 
             db.Users.AddRange(kolkata, karachi);
@@ -632,7 +688,7 @@ public class JobIntegrationTests
         await using var host = await IntegrationTestHost.CreateAsync(start: false, time: new FakeTimeProvider(ReflectionHourUtc));
         await host.WithScopeAsync(async sp =>
         {
-            var user = new User { Id = TestUsers.Id(1901), Logins = TestUsers.Discord(1901), Settings = new() { Timezone = "UTC" } };
+            var user = new User { Id = TestUsers.Id(1901), Logins = TestUsers.Discord(1901), DiscordReminders = true, Settings = new() { Timezone = "UTC" } };
             var habit = new Habit { Name = "Stretch", CreatedAt = new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc) };
             habit.Logs.Add(new HabitLog { Date = new DateOnly(2025, 12, 20), Completed = true });
             habit.Logs.Add(new HabitLog { Date = new DateOnly(2026, 1, 12), Completed = true });

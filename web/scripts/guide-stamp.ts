@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { fingerprint, fingerprintsFile } from '../src/lib/guide/fingerprint';
+import { fingerprint, fingerprintsFile, formatStamps } from '../src/lib/guide/fingerprint';
 import { guides } from '../src/lib/guide/registry';
 
 const entries = Object.values(guides).flatMap((guide) => guide.entries);
@@ -21,5 +21,5 @@ const stamps = Object.fromEntries(
     .map((entry) => [entry.id, all || ids.includes(entry.id) ? fingerprint(entry.covers) : old[entry.id]] as const)
     .filter(([, stamp]) => stamp !== undefined),
 );
-writeFileSync(fingerprintsFile, `${JSON.stringify(stamps, null, 2)}\n`);
+writeFileSync(fingerprintsFile, formatStamps(stamps));
 console.log(`Stamped ${all ? entries.length : ids.length} guide entries in ${fingerprintsFile}`);

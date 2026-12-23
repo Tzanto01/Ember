@@ -168,6 +168,7 @@ test.describe('Today layout: the first habit near the top', () => {
     await createWebUser(page);
     await markTipSeen(page, 'streaks');
     await markTipSeen(page, 'routines');
+    await markTipSeen(page, 'private-journal');
     await page.route('**/api/fireside', (route) =>
       route.request().method() === 'GET' ? route.fulfill({ json: fireside }) : route.fallback(),
     );
