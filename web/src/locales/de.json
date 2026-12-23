@@ -392,6 +392,7 @@
   "about.privacy.text": "Mit einem Konto sind deine Habits im Web, in der Android-App und in Discord auf demselben Stand. Ohne Konto bleiben deine Daten nur auf diesem Gerät.",
   "about.beta": "Ember ist noch in der Beta und kein medizinischer Dienst. Im Notfall ruf die 112 an.",
   "about.voice": "Stimmen der Anleitung: Die englischen Audios wurden mit Kokoro-82M von hexgrad erstellt (Apache-Lizenz 2.0). Die deutschen Audios wurden mit der Piper-Stimme „thorsten-medium“ auf Basis des Thorsten-Voice-Datensatzes erstellt (CC0). Beide Stimmen sind computergeneriert.",
+  "about.wordLists": "Wortlisten für die Passphrasen-Prüfung, aufbereitet von den zxcvbn-ts-Paketen: häufige Wörter aus <subtitles>OpenSubtitles</subtitles> 2024 über <opus>OPUS</opus> (<odc>ODC-BY 1.0</odc>) und die <eff>Passphrasen-Wortliste der Electronic Frontier Foundation</eff> (<cc>CC BY 4.0</cc>).",
   "about.site": "Zur Ember-Website",
   "about.newTab": "(öffnet sich in einem neuen Tab)",
   "tipJar.link": "Kaffee ausgeben",
