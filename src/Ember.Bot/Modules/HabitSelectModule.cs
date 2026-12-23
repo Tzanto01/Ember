@@ -104,15 +104,16 @@ public class HabitSelectModule : InteractionModuleBase<SocketInteractionContext>
         var habit = await _habits.GetHabitAsync(userId, habitId);
         if (habit is null) { await NotFoundAsync(t); return; }
 
-        var card = new ShareCard(t, _marks, await _settings.GetAsync(userId), await _settings.GetLocalTodayAsync(userId), await _habits.GetLowDaysAsync(userId))
-            .Build(habit, Context.User.Username);
         var component = (SocketMessageComponent)Context.Interaction;
+        var card = new ShareCard(t, _marks, await _settings.GetAsync(userId), await _settings.GetLocalTodayAsync(userId), await _habits.GetLowDaysAsync(userId))
+            .Build(habit, Context.User.Username, picture: component.Permissions.AttachFiles);
 
         await component.DeferAsync();
         string reply;
         try
         {
-            await component.FollowupWithFilesAsync(card.Files, components: card.Components, allowedMentions: AllowedMentions.None);
+            if (card.Files.Count == 0) await component.FollowupAsync(components: card.Components, allowedMentions: AllowedMentions.None);
+            else await component.FollowupWithFilesAsync(card.Files, components: card.Components, allowedMentions: AllowedMentions.None);
             reply = t.Get("habit.share.posted");
         }
         catch (HttpException)

@@ -18,7 +18,7 @@ public class ShareCardTests
     private static string[] Card(Habit habit, IReadOnlySet<DateOnly>? lowDays = null, bool showStreaks = true, string username = "nico")
         => new ShareCard(English, new DayMarks(NullLogger<DayMarks>.Instance), new UserSettings { ShowStreaks = showStreaks, Timezone = "UTC", GraceDaysPerWeek = 1 },
                 HabitFactory.Today, lowDays ?? new HashSet<DateOnly>())
-            .Build(habit, username).Components.Flatten().OfType<TextDisplayComponent>().Select(t => t.Content).ToArray();
+            .Build(habit, username, picture: true).Components.Flatten().OfType<TextDisplayComponent>().Select(t => t.Content).ToArray();
 
     [Fact]
     public void ShareCard_ShowsLowDaysExactlyLikeKeptDays_SoLowDaysStayPrivate()

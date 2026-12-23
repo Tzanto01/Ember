@@ -19,10 +19,11 @@ internal sealed class ShareCard(Texts t, DayMarks marks, UserSettings settings, 
 
     private readonly TimeZoneInfo _tz = TimeZones.Find(settings.Timezone) ?? TimeZoneInfo.Utc;
 
-    internal Card Build(Habit habit, string username)
+    /// <summary>The card, with the campfire when <paramref name="picture"/>: not every channel takes files.</summary>
+    internal Card Build(Habit habit, string username, bool picture)
     {
         var (title, stats) = Lines(habit);
-        var card = new EmberCard(CardColors.For(settings.Theme)).Heading(habit.Name, HabitText.FrequencyLabel(t, habit), FireState.Kindled).Text(title);
+        var card = new EmberCard(CardColors.For(settings.Theme)).Heading(habit.Name, HabitText.FrequencyLabel(t, habit), picture ? FireState.Kindled : null).Text(title);
         if (habit.Kind != HabitKind.LetGo) card.Text(string.Join('\n', DaysOf(habit).Chunk(DaysPerLine).Select(marks.Row)));
         return card.Text(stats).Small(t.Format("habit.share.footer", EmberCard.Plain(username))).Build();
     }

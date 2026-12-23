@@ -71,6 +71,23 @@ public class ReminderCardTests
         => CheckInButtonModule.RoutineAfterDone(FakeInteraction.Message(Habit().Components), Done(1), done: true).Should().BeNull();
 
     [Fact]
+    public void The_last_row_of_a_routine_with_more_open_habits_than_rows_doesnt_close_it()
+    {
+        var card = Routine(ReminderDm.MaxRoutineRows + 1);
+        for (var i = 1; i <= ReminderDm.MaxRoutineRows; i++)
+            card = CheckInButtonModule.RoutineAfterDone(FakeInteraction.Message(card.Components), Done(i), done: true)!;
+
+        Ids(card).Should().Equal(Stop);
+        card.Components.AllText().Should().Contain("and 1 more, all in `/today`");
+    }
+
+    [Theory]
+    [InlineData("# Big", "\\# Big")]
+    [InlineData("- item", "\\- item")]
+    [InlineData("two\n# lines", "two # lines")]
+    public void A_name_cannot_start_a_heading_or_a_list(string name, string shown) => EmberCard.Plain(name).Should().Be(shown);
+
+    [Fact]
     public void A_closed_reminder_is_the_habits_name_and_a_small_line_in_the_same_colour()
     {
         var closed = SentMessage.Closed(FakeInteraction.Message(Habit("Read *daily*", "tidepool").Components), "Logged for today.\nKeep going.");

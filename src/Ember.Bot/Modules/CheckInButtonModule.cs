@@ -158,12 +158,12 @@ public class CheckInButtonModule : CardModule
     internal virtual string TappedId => ((SocketMessageComponent)Context.Interaction).Data.CustomId;
 
     /// <summary>
-    /// For a routine reminder (more than one Done button): the message after <paramref name="tappedId"/> was used. Once its habit is done
-    /// the button is gone and <paramref name="mark"/> stands before the name, and the other habits can still be logged. Null for a
-    /// reminder with one habit left.
+    /// For a routine reminder: the message after <paramref name="tappedId"/> was used. Once its habit is done
+    /// the button is gone and <paramref name="mark"/> stands before the name, and the other habits can still be logged. Null once the last
+    /// habit was used, unless more are open than the reminder lists (<see cref="ReminderDm.LeavesHabitsOut"/>).
     /// </summary>
     internal static Card? RoutineAfterDone(IMessage reminder, string tappedId, bool done, string? mark = null)
-        => SentMessage.Buttons(reminder.Components).Count(b => CheckInIds.DoneHabitId(b.CustomId) is not null) < 2
+        => SentMessage.Buttons(reminder.Components).Count(b => CheckInIds.DoneHabitId(b.CustomId) is not null) < 2 && !ReminderDm.LeavesHabitsOut(reminder)
             ? null
             : SentMessage.Edited(reminder, b => done && b.CustomId == tappedId ? null : b.ToBuilder(), mark);
 

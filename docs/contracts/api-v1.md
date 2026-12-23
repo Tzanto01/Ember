@@ -473,7 +473,7 @@ v1.10 (2026-11-11, Nico: "Done action on reminders outside Discord", including o
 ### Web push payload
 
 - A single-habit reminder (first or second, not a routine) adds a "Done" action and a one-time token; the rest of the payload is unchanged and the title stays `Ember`:
-  `{ "notification": { "title": "Ember", "body": "<text>", "actions": [{ "action": "done", "title": "Done ✅" }], "data": { "onActionClick": { "default": { "operation": "navigateLastFocusedOrOpen", "url": "/today" } }, "doneToken": "<token>" } } }`. A routine reminder has neither `actions` nor `doneToken`. *(Superseded in v1.14, see "Reminder destinations v1.14".)*
+  `{ "notification": { "title": "Ember", "body": "<text>", "actions": [{ "action": "done", "title": "Done" }], "data": { "onActionClick": { "default": { "operation": "navigateLastFocusedOrOpen", "url": "/today" } }, "doneToken": "<token>" } } }`. A routine reminder has neither `actions` nor `doneToken`. *(Superseded in v1.14, see "Reminder destinations v1.14".)*
 - The service worker shows the action. Tapping the notification itself still opens `/today`. Tapping "Done" posts `{ token }` to `POST /api/reminders/done` without cookies and without opening the app; on 204 it shows a notification titled `Ember` with the body `Logged. Nice work. ✅` (no habit name); on any other answer or a network failure it opens `/today`.
 
 ### Tokens

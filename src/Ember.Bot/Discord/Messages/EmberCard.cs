@@ -43,6 +43,9 @@ internal sealed class EmberCard(Color edge)
     /// <summary>The habit rows of one page. They leave room for a heading with the campfire, two dividers, a small line and at most seven buttons.</summary>
     internal const int RowsPerPage = 8;
 
+    /// <summary>Discord's markdown for a small line.</summary>
+    internal const string SmallMark = "-# ";
+
     private readonly ContainerBuilder _box = new ContainerBuilder().WithAccentColor(edge);
     private readonly HashSet<string> _files = [];
 
@@ -93,7 +96,7 @@ internal sealed class EmberCard(Color edge)
     /// <summary>Small, quiet text.</summary>
     internal EmberCard Small(string text)
     {
-        _box.WithTextDisplay("-# " + text.Replace("\n", "\n-# "));
+        _box.WithTextDisplay(SmallMark + text.Replace("\n", "\n" + SmallMark));
         return this;
     }
 
@@ -128,8 +131,12 @@ internal sealed class EmberCard(Color edge)
     }
 
     private static string RowText(string name, string? detail, string? mark)
-        => $"{(mark is null ? "" : mark + " ")}**{Plain(name)}**{(detail is null ? "" : "\n-# " + detail)}";
+        => $"{(mark is null ? "" : mark + " ")}**{Plain(name)}**{(detail is null ? "" : "\n" + SmallMark + detail)}";
 
-    /// <summary>The text on one line and without markdown; a line break would let it start a heading.</summary>
-    internal static string Plain(string text) => Format.Sanitize(text.ReplaceLineEndings(" "));
+    /// <summary>The text on one line and without markdown. A line break, or a "#" or "-" at the start, would make it a heading or a list.</summary>
+    internal static string Plain(string text)
+    {
+        var plain = Format.Sanitize(text.ReplaceLineEndings(" "));
+        return plain.StartsWith('#') || plain.StartsWith('-') ? "\\" + plain : plain;
+    }
 }

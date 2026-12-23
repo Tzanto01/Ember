@@ -38,6 +38,10 @@ internal static class ReminderDm
         return card.Buttons(DiscordRemindersAsk.StopButton(t, discordUserId)).Build();
     }
 
+    /// <summary>Whether the routine reminder <paramref name="message"/> says that more habits are open than it has rows for.</summary>
+    internal static bool LeavesHabitsOut(IMessage message) => message.Components.OfType<ContainerComponent>()
+        .SelectMany(c => c.Components).OfType<TextDisplayComponent>().Any(t => t.Content.StartsWith(EmberCard.SmallMark, StringComparison.Ordinal));
+
     /// <summary>Label of the reminder's Skip button; calm, with no red mark.</summary>
     public static string SkipLabel(Texts t) => t.Get("reminder.skip");
 
