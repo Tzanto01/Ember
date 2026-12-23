@@ -9,12 +9,14 @@ import './fire.css';
 
 /**
  * One flare of the flame. A new value plays it once: `n` counts flares, `burst` sends three sparks from the tip (only
- * when the fire enters `full`), `grow` raises the flame from its base (when it had no flame before).
+ * when the fire enters `full`), `grow` raises the flame from its base (when it had no flame before). It starts after
+ * `delayMs`, so it can wait for what lights it.
  */
 export interface Flare {
   n: number;
   burst: boolean;
   grow: boolean;
+  delayMs?: number;
 }
 
 const burst: readonly (readonly [x: number, y: number])[] = [
@@ -79,17 +81,18 @@ export function Campfire({ state, flare, glow = true, detail = 'full', className
   useEffect(() => {
     if (!flare || window.matchMedia?.('(forced-colors: active)').matches) return;
     const duration = themeSeconds('--ember-dur-slow', 0.42);
+    const delay = (flare.delayMs ?? 0) / 1000;
     void animate(
       '.fire-flame',
       { scale: [flare.grow ? 0 : 1, 1.1, 1] },
-      { duration, ease: 'easeOut' },
+      { duration, delay, ease: 'easeOut' },
     );
     if (!flare.burst) return;
     burst.forEach(([x, y], i) => {
       void animate(
         `.fire-burst circle:nth-child(${String(i + 1)})`,
         { opacity: [1, 1, 0], x: [0, x], y: [0, y] },
-        { duration: duration * 2.4, delay: duration * 0.4 + i * 0.07, ease: 'easeOut' },
+        { duration: duration * 2.4, delay: delay + duration * 0.4 + i * 0.07, ease: 'easeOut' },
       );
     });
   }, [flare, animate]);

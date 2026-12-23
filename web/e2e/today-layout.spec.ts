@@ -270,6 +270,32 @@ test.describe('Today layout: header and ember', () => {
   }
 });
 
+test.describe('Today layout: the sky behind the header', () => {
+  test('on a phone it reaches the top edge without a brand bar, and gives way to the bar while a change waits to sync', async ({
+    page,
+    context,
+  }) => {
+    await createWebUser(page);
+    await createHabit(page, 'Water');
+    await page.goto('/today');
+    const brand = page.getByRole('banner').getByRole('link', { name: 'Ember' });
+    await expect(firstRow(page)).toBeVisible();
+    await expect(brand).toBeHidden();
+    const sky = await box(header(page));
+    expect(sky.x).toBe(0);
+    expect(sky.y).toBe(0);
+    expect(sky.width).toBe(412);
+    await expect(page.getByRole('button', { name: 'How this works' })).toBeVisible();
+
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Check in Water for today' }).click();
+    await expect(page.getByText(/saved on this device/)).toBeVisible();
+    await expect(brand).toBeVisible();
+    const bar = await box(page.getByRole('banner'));
+    expect((await box(header(page))).y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  });
+});
+
 test.describe('Today layout: streak pill and heading in a routine', () => {
   const pill = (row: Locator): Locator => row.locator('span:has(> svg.lucide-flame)').first();
 
@@ -313,7 +339,7 @@ test.describe('Today layout: streak pill and heading in a routine', () => {
         );
         expect(heading.width).toBeGreaterThanOrEqual(floor);
         const actions = row.getByRole('link').or(row.locator('button:not([aria-pressed])'));
-        await expect(actions).toHaveCount(3);
+        await expect(actions).toHaveCount(2);
         for (const action of await actions.all()) {
           await expect(action).toBeVisible();
           expect(overlaps(heading, await box(action)), 'an action sits on the heading').toBe(false);
@@ -395,6 +421,23 @@ test.describe('Today layout: a check-in leaves the row height alone', () => {
       () => expect(check(row)).toHaveAccessibleName(/2\/3 done/),
     );
     expect.soft(back, 'Water back at 2 of 3').toBeCloseTo(before, 0);
+  });
+
+  test('a multi-count habit in a routine keeps its height with a long streak beside its count', async ({ page }) => {
+    const data = routineData();
+    await openLocalToday(page, { ...data, logs: data.logs.slice(0, -1) });
+    await openRoutine(page);
+    const row = habitRow(page, 'Morning stretches');
+    const before = (await box(row)).height;
+    for (const done of [1, 2, 3]) {
+      const height = await heightAfter(
+        page,
+        row,
+        () => check(row).click(),
+        () => expect(check(row)).toHaveAccessibleName(new RegExp(`${done}/3 done`)),
+      );
+      expect.soft(height, `Morning stretches at ${done} of 3`).toBeCloseTo(before, 0);
+    }
   });
 
   test('a weekly habit keeps its height through a check-in', async ({ page }) => {
@@ -483,7 +526,7 @@ test.describe('Today layout: folding a let-go card', () => {
       const parts = {
         heading: card.getByRole('heading', { name, exact: true }),
         status: card.locator('[id^="letgo-status-"]'),
-        pencil: card.getByRole('link'),
+        menu: card.getByRole('button', { name: /^(Options for|Optionen für)/ }),
         chevron: card.locator('svg.lucide-chevron-down'),
       };
       const actions = card.locator('[id^="letgo-actions-"]');
@@ -531,11 +574,9 @@ test.describe('Today layout: folding a let-go card', () => {
       const after = await offsets();
       after.forEach((offset, i) => expect(offset).toBeCloseTo(before[i]!, 0));
       expect(folded.height).toBeLessThanOrEqual(unfolded.height - 40);
-      for (const control of [parts.pencil, card.getByRole('button', { name: /^(Options for|Optionen für)/ })]) {
-        const target = await box(control);
-        expect(target.width).toBeGreaterThanOrEqual(44);
-        expect(target.height).toBeGreaterThanOrEqual(44);
-      }
+      const target = await box(parts.menu);
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
       for (const part of [parts.status, parts.chevron]) {
         const b = await box(part);
         expect(b.x).toBeGreaterThanOrEqual(folded.x);

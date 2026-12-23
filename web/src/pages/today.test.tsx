@@ -105,14 +105,13 @@ describe('TodayPage', () => {
     localMode.mode.set('account');
   });
 
-  it('keeps both ember summaries and the weekly card in calm mode', async () => {
+  it("keeps the header's words outside what calm mode hides", async () => {
     renderToday();
     await answerLoad(f, [habit]);
     await checkButton();
 
-    const summaries = screen.getAllByText('Nothing checked in yet today');
-    expect(summaries.length).toBeGreaterThan(0);
-    for (const summary of summaries) expect(summary.closest('[data-calm-hide]')).toBeNull();
+    const summary = screen.getByText('Nothing checked in yet today');
+    expect(summary.closest('[data-calm-hide]')).toBeNull();
   });
 
   it('looks up low days for the local day reloaded from the server, not the stale cached one', async () => {
@@ -599,7 +598,8 @@ describe('TodayPage', () => {
       'H3 Read',
       'H2 How was today?',
     ]);
-    expect(screen.getByRole('link', { name: 'Edit Morning routine' })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('button', { name: 'Options for Morning routine' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toHaveAttribute(
       'href',
       `/routines/${uid(5)}/edit`,
     );
@@ -1199,7 +1199,7 @@ describe('TodayPage folding a let-go card', () => {
     localMode.mode.set('account');
   });
 
-  it('opens by default, folds its actions away from its name and keeps Edit and the menu, with focus on the name', async () => {
+  it('opens by default, folds its actions away from its name and keeps the menu, with focus on the name', async () => {
     renderToday();
     await answerLoad(f, [letGoHabit]);
     const name = await screen.findByRole('button', coffeeName);
@@ -1212,7 +1212,6 @@ describe('TodayPage folding a let-go card', () => {
     expect(document.getElementById(name.getAttribute('aria-controls')!)).not.toBeVisible();
     expect(madeItButton()).toBeNull();
     expect(slipButton()).toBeNull();
-    expect(screen.getByRole('link', { name: 'Edit Coffee' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Options for Coffee' })).toBeInTheDocument();
     expect(name).toHaveFocus();
 

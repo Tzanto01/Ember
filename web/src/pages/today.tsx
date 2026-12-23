@@ -20,7 +20,8 @@ import { LetGoSection } from '@/components/letgo/letgo-section';
 import { DeviceNotices } from '@/components/local/device-notices';
 import { LiveRegion } from '@/components/live-region';
 import { MomentDoor } from '@/components/moment/moment-door';
-import { PageHeader } from '@/components/page-header';
+import { useDayPhase } from '@/components/scene/day-phase';
+import { DayScene } from '@/components/scene/day-scene';
 import { routineTitle } from '@/components/routines/routine-title';
 import { TipSlot } from '@/components/tips/tip-slot';
 import { checkButtonId } from '@/components/today/check-button';
@@ -33,7 +34,8 @@ import { ListMenu, RowMenu, rowMenuButton } from '@/components/today/row-menu';
 import { useReorder } from '@/components/today/use-reorder';
 import { HearthIllustration } from '@/components/today/hearth-illustration';
 import { readReward, type RewardKeyword } from '@/components/today/reward';
-import { EmberLine, TodaysEmber, useEmberFire } from '@/components/today/todays-ember';
+import { flareRestMs, flySpark } from '@/components/today/spark-flight';
+import { EmberLine, useEmberFire } from '@/components/today/todays-ember';
 import { WhatsNewCard } from '@/components/today/whats-new-card';
 import { Button } from '@/components/ui/button';
 import { Card, cardVariants } from '@/components/ui/card';
@@ -46,6 +48,7 @@ import { sameSlots, slotsOf } from '@/lib/day-slots';
 import { highlightMs } from '@/lib/guide/highlight';
 import { clampCount } from '@/lib/habit-visuals/progress';
 import { addDays, formatDate } from '@/lib/local-date';
+import { useTopSky } from '@/lib/native/status-bar';
 import { pulse } from '@/lib/moment/voice';
 import {
   buildHabits,
@@ -197,6 +200,7 @@ export default function TodayPage() {
   const noted = useNotedHabits(today, !!data);
   const [noteOpen, setNoteOpen] = useState(false);
   const playing = useRef(new Set<string>());
+  const lastCheckIn = useRef<string | null>(null);
   const pendingNote = useRef<Habit | null>(null);
   const noteOffer = useRef(0);
   const orderSeq = useRef(0);
@@ -283,11 +287,13 @@ export default function TodayPage() {
   };
   const rewardEnded = (id: string) => {
     setReward(id, null);
-    const pending = pendingNote.current;
-    if (pending?.id !== id) return;
-    pendingNote.current = null;
-    if (!offersNoteNow(pending)) return;
-    openNote(pending, true);
+    if (pendingNote.current?.id !== id) return;
+    setTimeout(() => {
+      const pending = pendingNote.current;
+      if (pending?.id !== id) return;
+      pendingNote.current = null;
+      if (offersNoteNow(pending)) openNote(pending, true);
+    }, flareRestMs);
   };
   /** A check-in that finishes `habit`'s day offers a note while the account's switch and the habit's own are on. */
   const offersNoteNow = (habit: Habit) => !!auth.me.get()?.offerHabitNote && offersNote(habit);
@@ -333,6 +339,10 @@ export default function TodayPage() {
     setProblem(null);
     setOfferOffFor(null);
     setReward(habit.id, checkIn && !restore ? readReward(reduceMotion) : null);
+    if (checkIn && !restore) {
+      lastCheckIn.current = habit.id;
+      if (!calm) pulse();
+    }
     if (!checkIn) dropPendingNote(habit.id);
     const offeredBefore = noteOffer.current;
     const offer = checkIn && reaches && !restore ? ++noteOffer.current : null;
@@ -550,6 +560,14 @@ export default function TodayPage() {
     !!data?.habits.some((h) => h.reminderTime);
   const ember = { count: checkedInCount, lowDay, allDone, stepping: rewards.size > 0 };
   const headerFire = useEmberFire(ember);
+  const phase = useDayPhase();
+  const scene = useRef<HTMLElement>(null);
+  useTopSky(scene, phase);
+  useEffect(() => {
+    const check = headerFire.flare && lastCheckIn.current && document.getElementById(checkButtonId(lastCheckIn.current));
+    const fire = scene.current?.querySelector('[data-fire-state]');
+    if (check && fire) flySpark(check, fire);
+  }, [headerFire.flare]);
   const hasHabits = !!data && data.habits.length > 0;
   const planDate = today ?? data?.habits[0]?.today.date ?? data?.letGo[0]?.today.date ?? '';
   const plan = data
@@ -671,7 +689,6 @@ export default function TodayPage() {
           <RoutineRow
             routineId={routine.id}
             name={routine.name}
-            title={title}
             habits={item.habits}
             date={planDate}
             lowDay={lowDay}
@@ -679,7 +696,12 @@ export default function TodayPage() {
             onToggle={() => toggleRoutine(routine.id, !open, item.habits)}
             controls={membersId}
             menu={
-              <RowMenu name={title} move={sectionMove(0, keys, item.key, title)} onNote={null} />
+              <RowMenu
+                name={title}
+                editTo={`/routines/${routine.id}/edit`}
+                move={sectionMove(0, keys, item.key, title)}
+                onNote={null}
+              />
             }
           />
           <ul
@@ -705,6 +727,7 @@ export default function TodayPage() {
                   <RowMenu
                     habitId={habit.id}
                     name={habit.name}
+                    editTo={`/habits/${habit.id}/edit`}
                     move={{
                       up: ids.indexOf(id) > 0,
                       down: ids.indexOf(id) < ids.length - 1,
@@ -723,10 +746,7 @@ export default function TodayPage() {
 
   const top = (
     <>
-      <div className="flex flex-col gap-3">
-        <MomentDoor variant="today" />
-        <FiresideToday />
-      </div>
+      <FiresideToday />
       <LiveRegion message={announcement} />
       {problem && (
         <Notice tone="notice" heading={problem.heading}>
@@ -782,7 +802,7 @@ export default function TodayPage() {
               {[1, 2, 3].map((i) => (
                 <Skeleton
                   key={i}
-                  className="h-[calc(100px+var(--spacing)*6+var(--border-width)*2)] rounded-xl"
+                  className="h-[calc(76px+var(--border-width)*2)] rounded-xl"
                 />
               ))}
             </div>
@@ -887,6 +907,7 @@ export default function TodayPage() {
                         <RowMenu
                           habitId={item.habit.id}
                           name={item.habit.name}
+                          editTo={`/habits/${item.habit.id}/edit`}
                           move={sectionMove(0, sections[0], key, item.habit.name)}
                           onNote={() => openNote(item.habit)}
                         />
@@ -915,6 +936,7 @@ export default function TodayPage() {
                     <RowMenu
                       habitId={habit.id}
                       name={habit.name}
+                      editTo={`/habits/${habit.id}/edit`}
                       move={sectionMove(1, sections[1], key, habit.name)}
                       onNote={() => openNote(habit)}
                     />
@@ -954,6 +976,7 @@ export default function TodayPage() {
                       <RowMenu
                         habitId={item.habit.id}
                         name={item.habit.name}
+                        editTo={`/habits/${item.habit.id}/edit`}
                         move={null}
                         onNote={() => openNote(item.habit)}
                       />
@@ -1032,9 +1055,6 @@ export default function TodayPage() {
           </div>
         </div>
         <div className="flex flex-col gap-6">
-          <Card className="hidden lg:flex">
-            <TodaysEmber {...ember} />
-          </Card>
           {showWeekly && data.weekly && (
             <section aria-labelledby="weekly-heading" className={cardVariants()}>
               <h2 id="weekly-heading" className="text-[1.375rem]">
@@ -1057,35 +1077,38 @@ export default function TodayPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t('today.title')}
-        lede={
-          today ? (
-            <>
-              <span className="sm:whitespace-nowrap">
-                {formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}
-              </span>
-              {(hasHabits || query.isPending) && (
-                <span
-                  aria-hidden={hasHabits ? undefined : true}
-                  className="block min-h-[2.75em] text-[0.875rem] leading-snug lg:hidden"
-                >
-                  {hasHabits && <EmberLine {...ember} />}
-                </span>
-              )}
-            </>
-          ) : undefined
-        }
-        aside={
-          hasHabits ? (
-            <Campfire
-              state={headerFire.state}
-              flare={headerFire.flare}
-              className="size-[64px] shrink-0 lg:hidden"
-            />
-          ) : undefined
-        }
-      />
+      <DayScene
+        as="header"
+        ref={scene}
+        variant="today"
+        phase={phase}
+        fire={hasHabits ? <Campfire state={headerFire.state} flare={headerFire.flare} /> : undefined}
+      >
+        <h1
+          tabIndex={-1}
+          className="text-[2rem] [overflow-wrap:anywhere] focus:outline-none md:text-[2.75rem]"
+        >
+          {t('today.title')}
+        </h1>
+        {today && (
+          <p className="font-medium text-(--scene-soft)">
+            <span className="sm:whitespace-nowrap">
+              {formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}
+            </span>
+          </p>
+        )}
+        {(hasHabits || query.isPending) && (
+          <p
+            aria-hidden={hasHabits ? undefined : true}
+            className="min-h-[2.75em] text-[0.9375rem] leading-snug text-(--scene-soft)"
+          >
+            {hasHabits && <EmberLine {...ember} />}
+          </p>
+        )}
+        <div className="mt-auto pt-1">
+          <MomentDoor variant="today" />
+        </div>
+      </DayScene>
       {body}
     </div>
   );

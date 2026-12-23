@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createHabit, createWebUser } from './support/accounts';
+import { openEdit } from './support/today';
 
 test('a routine groups its habits on Today in order, overrides their reminder, and ungroups on delete', async ({ page }) => {
   await createWebUser(page);
@@ -7,7 +8,7 @@ test('a routine groups its habits on Today in order, overrides their reminder, a
   await createHabit(page, 'Journal');
 
   await page.goto('/today');
-  await page.getByRole('link', { name: 'Edit Stretch' }).click();
+  await openEdit(page, 'Stretch');
   await page.getByLabel('Reminder time').fill('08:00');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
@@ -34,7 +35,7 @@ test('a routine groups its habits on Today in order, overrides their reminder, a
   await group.getByRole('button', { name: 'Check in Journal for today' }).click();
   await expect(toggle).toHaveAccessibleDescription('1 of 2 done');
 
-  await page.getByRole('link', { name: 'Edit Morning routine' }).first().click();
+  await openEdit(page, 'Morning routine');
   await page.getByRole('button', { name: 'Move Stretch up' }).click();
   await page.getByLabel('Reminder time').fill('07:30');
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -45,7 +46,7 @@ test('a routine groups its habits on Today in order, overrides their reminder, a
   await page.reload();
   await expect(group.getByRole('heading', { level: 4 })).toHaveText(['Stretch', 'Journal']);
 
-  await page.getByRole('link', { name: 'Edit Stretch' }).click();
+  await openEdit(page, 'Stretch');
   await expect(page.getByLabel('Reminder time')).toHaveValue('08:00');
   await expect(
     page.getByText('Your Morning routine reminds you at 7:30 AM instead, while this habit is part of it.'),
@@ -65,7 +66,7 @@ test('a routine groups its habits on Today in order, overrides their reminder, a
   await expect(page.getByRole('heading', { name: 'Morning' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 4 })).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Edit Stretch' }).click();
+  await openEdit(page, 'Stretch');
   await expect(page.getByText(/reminds you at/)).toHaveCount(0);
   await expect(page.getByLabel('Reminder time')).toHaveValue('08:00');
 });

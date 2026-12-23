@@ -3,12 +3,12 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * The classes a Today card needs to fold: a positioned two-column grid (content, then the 56 px chevron column aligned
- * with habit cards' check button) for the name button's whole-card overlay, and a hover tint while that overlay is
+ * The classes a Today card needs to fold: a positioned grid (the name over its status line, the card's menu, then the 56 px
+ * chevron column aligned with habit cards' check button) for the name button's whole-card overlay, and a hover tint while that overlay is
  * hovered. Pair with `CardDisclosureName` and `CardDisclosureChevron`.
  */
 export const cardDisclosureClass = cn(
-  'relative isolate grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-3 gap-y-0 py-3 md:py-3',
+  'relative isolate grid grid-cols-[minmax(0,1fr)_auto_56px] items-center gap-x-1 gap-y-0.5 py-2.5 ps-4 pe-3 md:py-2.5 md:ps-5 md:pe-4',
   '[@media(hover:hover)]:has-[h3>[aria-controls]:hover]:bg-[color-mix(in_oklch,var(--accent)_45%,var(--card))]',
 );
 
@@ -46,12 +46,12 @@ export function CardDisclosureName({
   );
 }
 
-/** The decorative chevron in the card's second column, turned up while the card is open. */
+/** The decorative chevron in the card's last column, turned up while the card is open. */
 export function CardDisclosureChevron({ open }: { open: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none flex size-[56px] items-center justify-center text-muted-foreground"
+      className="pointer-events-none col-start-3 row-span-2 row-start-1 flex size-[56px] items-center justify-center text-muted-foreground"
     >
       <ChevronDown
         className={cn(

@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test';
  * it scrolls with the page (not yet stuck, or pushed up by the end of its container) it is measured as page content.
  * Not reported as sideways overflow: content inside a scroll container (it scrolls), and a box whose only overflow is
  * a pseudo-element (no child box or line of text leaves it, e.g. the History day-run connector).
- * Not reported as a clipped graphic: the shells' decorative background scene (`.ember-scene`), which bleeds past the
+ * Not reported as a clipped graphic: the shells' decorative background scene (`.ember-scene`, `.scene-backdrop`), which bleeds past the
  * viewport by design.
  * Not measured at all: content that is not rendered, such as the inside of a closed `<details>` (the browser keeps
  * its boxes, but `checkVisibility()` is false), `display: none` or `content-visibility: hidden`.
@@ -318,7 +318,7 @@ function reviewMeasure(): string[] {
   ).filter(
     (element) =>
       !(element instanceof SVGElement && element.ownerSVGElement) &&
-      !element.closest('.ember-scene') &&
+      !element.closest('.ember-scene, .scene-backdrop') &&
       !hiddenTree(element) &&
       visible(element),
   );

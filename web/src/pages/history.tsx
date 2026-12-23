@@ -311,7 +311,7 @@ export default function HistoryPage() {
     const monthError =
       daysQuery.isError && !daysQuery.data && !daysQuery.isFetching ? asApiError(daysQuery.error) : null;
     content = (
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start 2xl:grid-cols-[38rem_minmax(0,1fr)] 2xl:gap-8">
         <div className="flex min-w-0 flex-col gap-6 max-lg:contents">
           {picker}
           <MonthCalendar

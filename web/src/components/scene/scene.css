@@ -1,0 +1,325 @@
+/* The day scene: one landscape at four times of day. Themes set the sky and land colours, this file sets the text
+   colours that are readable on them (checked by design/contrast.mjs) and where things stand in each variant. */
+.day-scene {
+  --land-height: 232px;
+  --fire-size: 116px;
+  position: relative;
+  isolation: isolate;
+  color: var(--scene-ink);
+}
+
+[data-phase='dawn'] {
+  --scene-ink: oklch(0.27 0.05 310);
+  --scene-soft: oklch(0.36 0.05 310);
+  --sky-1: var(--dawn-sky-1);
+  --sky-2: var(--dawn-sky-2);
+  --sky-3: var(--dawn-sky-3);
+  --land-1: var(--dawn-land-1);
+  --land-2: var(--dawn-land-2);
+  --land-3: var(--dawn-land-3);
+  --orb: oklch(0.97 0.07 85);
+  --orb-x: 54%;
+  --orb-y: 46%;
+}
+
+[data-phase='day'] {
+  --scene-ink: oklch(0.27 0.04 250);
+  --scene-soft: oklch(0.36 0.04 250);
+  --sky-1: var(--day-sky-1);
+  --sky-2: var(--day-sky-2);
+  --sky-3: var(--day-sky-3);
+  --land-1: var(--day-land-1);
+  --land-2: var(--day-land-2);
+  --land-3: var(--day-land-3);
+  --orb: oklch(0.985 0.06 95);
+  --orb-x: 68%;
+  --orb-y: 14%;
+}
+
+[data-phase='dusk'] {
+  --scene-ink: oklch(0.985 0.01 80);
+  --scene-soft: oklch(0.955 0.02 70);
+  --sky-1: var(--dusk-sky-1);
+  --sky-2: var(--dusk-sky-2);
+  --sky-3: var(--dusk-sky-3);
+  --land-1: var(--dusk-land-1);
+  --land-2: var(--dusk-land-2);
+  --land-3: var(--dusk-land-3);
+  --orb: oklch(0.88 0.13 70);
+  --orb-x: 58%;
+  --orb-y: 44%;
+}
+
+[data-phase='night'] {
+  --scene-ink: oklch(0.97 0.01 80);
+  --scene-soft: oklch(0.86 0.03 300);
+  --sky-1: var(--night-sky-1);
+  --sky-2: var(--night-sky-2);
+  --sky-3: var(--night-sky-3);
+  --land-1: var(--night-land-1);
+  --land-2: var(--night-land-2);
+  --land-3: var(--night-land-3);
+  --orb: oklch(0.93 0.04 90);
+  --orb-x: 62%;
+  --orb-y: 15%;
+}
+
+.scene-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(var(--sky-1), var(--sky-2) var(--sky-mid, 58%), var(--sky-3) var(--sky-low, 88%));
+}
+
+.scene-land {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: var(--land-height);
+}
+
+.scene-stars {
+  display: none;
+  fill: oklch(0.97 0.03 90);
+}
+.day-scene:is([data-phase='dusk'], [data-phase='night']) .scene-stars {
+  display: block;
+}
+.day-scene[data-phase='dusk'] .scene-stars {
+  opacity: 0.5;
+}
+
+.scene-far {
+  fill: var(--land-1);
+  transform: translateY(var(--far-drop, 14px));
+}
+.scene-middle {
+  fill: var(--land-2);
+  transform: translateY(var(--middle-drop, 0px));
+}
+.scene-near {
+  fill: var(--land-3);
+  transform: translateY(var(--near-drop, 0px));
+}
+
+.scene-orb {
+  position: absolute;
+  left: max(var(--orb-x), 14rem);
+  top: var(--orb-y);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--orb);
+}
+.scene-orb::before {
+  content: '';
+  position: absolute;
+  inset: -110px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--orb) 50%, transparent),
+    color-mix(in oklab, var(--orb) 14%, transparent) 50%,
+    transparent
+  );
+}
+.day-scene[data-phase='night'] .scene-orb {
+  width: 30px;
+  height: 30px;
+  background: none;
+  box-shadow: inset -8px -3px 0 0 var(--orb);
+}
+.day-scene[data-phase='night'] .scene-orb::before {
+  opacity: 0.18;
+}
+
+.scene-fire {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  z-index: -1;
+}
+.scene-fire > svg {
+  display: block;
+  width: var(--fire-size);
+  height: var(--fire-size);
+}
+.scene-fire::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -45% -60% -25%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--flame) 50%, transparent),
+    color-mix(in oklab, var(--flame) 16%, transparent) 50%,
+    transparent
+  );
+}
+.day-scene[data-phase='day'] .scene-fire::before {
+  opacity: 0.5;
+}
+.scene-fire:has([data-fire-state='banked'])::before {
+  opacity: 0.35;
+}
+
+/* Text and focus rings that stand on the sky, or on a strip of the near ground below the scene. */
+.scene-text {
+  --foreground: var(--scene-ink);
+  --muted-foreground: var(--scene-soft);
+  --primary: var(--scene-ink);
+  color: var(--scene-ink);
+}
+.scene-ground {
+  background: var(--land-3);
+}
+.scene-ground-text {
+  --foreground: oklch(0.98 0.01 80);
+  --muted-foreground: oklch(0.98 0.01 80);
+  --primary: oklch(0.98 0.01 80);
+  color: var(--foreground);
+}
+:is(.scene-text, .scene-controls) {
+  --ring: var(--scene-ink);
+}
+.scene-ground-text {
+  --ring: var(--foreground);
+}
+
+.day-scene[data-variant='today'] {
+  min-height: 232px;
+  overflow: clip;
+  border-radius: 24px;
+}
+/* No stars behind the words. */
+.day-scene[data-variant='today'] .scene-stars {
+  mask-image: linear-gradient(to right, transparent var(--words, 56%), black calc(var(--words, 56%) + 8%));
+}
+.day-scene[data-variant='today'] > .scene-content {
+  display: flex;
+  min-height: inherit;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 18px 16px 16px;
+}
+
+.day-scene[data-variant='panel'] {
+  --fire-size: 200px;
+  --land-height: min(60%, 26rem);
+  --orb-x: 62%;
+  --orb-y: 46%;
+  overflow: clip;
+  border-radius: 28px;
+}
+.day-scene[data-variant='panel'] > .scene-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 40px;
+}
+.day-scene[data-variant='panel'] .scene-fire {
+  right: 50%;
+  bottom: 34px;
+  transform: translateX(50%);
+}
+
+.day-scene[data-variant='page'] {
+  --sky-mid: 76%;
+  --sky-low: 98%;
+  --fire-size: 128px;
+  --land-height: 15rem;
+  overflow-x: clip;
+}
+.day-scene[data-variant='page'] .scene-orb {
+  display: none;
+}
+.day-scene[data-variant='page'] .scene-fire {
+  right: 50%;
+  bottom: 1rem;
+  transform: translateX(50%);
+}
+
+.day-scene[data-variant='moment'] {
+  --land-height: 16rem;
+  --orb-x: 74%;
+  --orb-y: 40%;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+.day-scene[data-variant='moment'] .scene-fire {
+  right: 50%;
+  bottom: calc(2.5rem + env(safe-area-inset-bottom));
+  transform: translateX(50%);
+}
+.day-scene[data-variant='moment'] .scene-fire::before {
+  content: none;
+}
+
+/* Too narrow for the fire beside the longest "I need a moment": it stands further back, above it. */
+@media (max-width: 379.98px) {
+  .day-scene[data-variant='today'] {
+    --fire-size: 92px;
+  }
+  .day-scene[data-variant='today'] .scene-fire {
+    bottom: 58px;
+  }
+}
+
+@media (min-width: 48rem) {
+  .day-scene[data-variant='today'] {
+    --words: 34%;
+    --fire-size: 148px;
+    --far-drop: 52px;
+    --middle-drop: 34px;
+    --near-drop: 12px;
+  }
+  .day-scene[data-variant='today'] > .scene-content {
+    padding: 28px 32px;
+  }
+  .day-scene[data-variant='today'] .scene-fire {
+    right: 9%;
+  }
+  .day-scene[data-variant='page'] {
+    --fire-size: 220px;
+    --land-height: min(40vh, 32rem);
+  }
+  .day-scene[data-variant='page'] .scene-orb {
+    display: block;
+  }
+  .day-scene[data-variant='page'] .scene-fire {
+    right: 16%;
+    bottom: 1.5rem;
+    transform: none;
+  }
+  .day-scene[data-variant='moment'] {
+    --land-height: 46vh;
+  }
+}
+
+:root[data-calm] .scene-backdrop {
+  filter: saturate(0.6);
+}
+
+@media (forced-colors: active) {
+  .scene-backdrop,
+  .scene-fire::before {
+    display: none;
+  }
+}
+
+@media print {
+  .scene-backdrop,
+  .scene-fire {
+    display: none;
+  }
+  .day-scene {
+    color: inherit;
+  }
+}

@@ -26,6 +26,9 @@ export const OTHER_TOKENS = [
   'ember-font-display', 'ember-heading-weight', 'ember-heading-tracking', 'ember-dur-fast',
   'ember-dur', 'ember-dur-slow', 'ember-ease', 'ember-reward',
 ];
+const PHASES = ['dawn', 'day', 'dusk', 'night'];
+/** The scene's sky (three gradient stops, top to horizon) and land (three hill layers, far to near) per time of day. */
+export const SCENE_TOKENS = PHASES.flatMap((phase) => ['sky', 'land'].flatMap((part) => [1, 2, 3].map((n) => `${phase}-${part}-${n}`)));
 const REWARDS = ['glow', 'fill', 'rise', 'none'];
 
 /** [foreground, background, kind] with kind 'text' (4.5:1) or 'ui' (3:1), from the contract. */
@@ -67,6 +70,12 @@ export const PAIRS = [
   ['chart-2', 'card', 'ui'],
   ['chart-3', 'card', 'ui'],
 ];
+/** The scene's text colours, set by the app in `scene.css`, on the sky stops its text can reach. */
+const SCENE_PAIRS = PHASES.flatMap((phase) =>
+  (phase === 'dawn' || phase === 'day' ? [1, 2, 3] : [1, 2]).flatMap((n) =>
+    ['scene-ink', 'scene-soft'].map((ink) => [`${phase}-${ink}`, `${phase}-sky-${n}`, 'text']),
+  ),
+);
 const MIN = { text: 4.5, ui: 3 };
 
 function block(css, selector) {
@@ -86,6 +95,16 @@ export function parseTheme(css) {
   const light = block(css, /^:root\[data-theme="[\w-]+"\]$/);
   const dark = { ...light, ...block(css, /^:root\[data-theme="[\w-]+"\]\.dark$/) };
   return { light, dark };
+}
+
+function sceneInks() {
+  const css = readFileSync(resolve(here, '../web/src/components/scene/scene.css'), 'utf8');
+  return Object.fromEntries(
+    PHASES.flatMap((phase) => {
+      const vars = block(css, new RegExp(`^\\[data-phase='${phase}'\\]$`));
+      return ['scene-ink', 'scene-soft'].map((ink) => [`${phase}-${ink}`, vars[ink]]);
+    }),
+  );
 }
 
 const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -159,8 +178,8 @@ export function checkTheme(theme) {
   const problems = [];
   for (const mode of ['light', 'dark']) {
     const vars = theme[mode];
-    for (const t of [...COLOR_TOKENS, ...OTHER_TOKENS]) if (!(t in vars)) problems.push(`${mode}: missing --${t}`);
-    for (const t of COLOR_TOKENS) {
+    for (const t of [...COLOR_TOKENS, ...SCENE_TOKENS, ...OTHER_TOKENS]) if (!(t in vars)) problems.push(`${mode}: missing --${t}`);
+    for (const t of [...COLOR_TOKENS, ...SCENE_TOKENS]) {
       if (!(t in vars)) continue;
       try {
         if (isRedOrPink(vars[t])) problems.push(`${mode}: --${t} ${vars[t]} reads as red or pink`);
@@ -170,10 +189,11 @@ export function checkTheme(theme) {
     }
     if (vars['ember-reward'] && !REWARDS.includes(vars['ember-reward'])) problems.push(`${mode}: --ember-reward must be one of ${REWARDS.join(', ')}`);
   }
-  const rows = PAIRS.map(([fg, bg, kind]) => {
+  const inks = sceneInks();
+  const rows = [...PAIRS, ...SCENE_PAIRS].map(([fg, bg, kind]) => {
     const r = {};
     for (const mode of ['light', 'dark']) {
-      const vars = theme[mode];
+      const vars = { ...theme[mode], ...inks };
       try {
         r[mode] = ratio(vars[fg], vars[bg]);
       } catch {

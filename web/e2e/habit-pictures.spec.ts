@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, test, type Page } from '@playwright/test';
 import { createWebUser, setAccountLanguage } from './support/accounts';
+import { openEdit } from './support/today';
 
 async function createBottleHabit(page: Page): Promise<void> {
   await page.goto('/habits/new');
@@ -123,7 +124,7 @@ test('a pill box slot with its own reminder time keeps it, fits narrow screens a
   await expect(page).toHaveURL(/\/today$/);
 
   await page.reload();
-  await page.getByRole('link', { name: 'Edit Take vitamins' }).first().click();
+  await openEdit(page, 'Take vitamins');
   await expect(slots.getByLabel('Time for 1st slot')).toHaveValue('');
   await expect(slots.getByLabel('Time for 2nd slot')).toHaveValue('20:00');
   await page.setViewportSize({ width: 768, height: 1000 });
