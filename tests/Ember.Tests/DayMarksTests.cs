@@ -7,7 +7,7 @@ namespace Ember.Tests;
 
 public class DayMarksTests
 {
-    private readonly DayMarks _marks = new(NullLogger<DayMarks>.Instance);
+    private DayMarks _marks = new(NullLogger<DayMarks>.Instance);
     private readonly List<Emote> _owned = [];
     private readonly List<string> _uploaded = [];
 
@@ -18,9 +18,13 @@ public class DayMarksTests
         _uploaded.Should().HaveCount(Enum.GetValues<DayMark>().Length);
         _marks.Row([DayMark.Done, DayMark.Open]).Should().MatchRegex(@"^<:ember_done:\d+><:ember_open:\d+>$");
 
+        var row = _marks.Row(Enum.GetValues<DayMark>());
+
         _uploaded.Clear();
+        _marks = new DayMarks(NullLogger<DayMarks>.Instance);
         await SyncAsync();
         _uploaded.Should().BeEmpty();
+        _marks.Row(Enum.GetValues<DayMark>()).Should().Be(row);
     }
 
     [Fact]

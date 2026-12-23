@@ -16,7 +16,7 @@ internal sealed record Card(MessageComponent Components, IReadOnlyList<FileAttac
 /// </summary>
 internal sealed class EmberCard(Color edge)
 {
-    /// <summary>The habit rows of one page: with a heading, two dividers, a footer line and two rows of buttons they stay within Discord's 40.</summary>
+    /// <summary>The habit rows of one page. They leave room for a heading with the campfire, two dividers, a small line and at most seven buttons.</summary>
     internal const int RowsPerPage = 8;
 
     private readonly ContainerBuilder _box = new ContainerBuilder().WithAccentColor(edge);
@@ -25,7 +25,7 @@ internal sealed class EmberCard(Color edge)
     /// <summary>The card's title with an optional line under it, and the campfire beside them when <paramref name="fire"/> is given.</summary>
     internal EmberCard Heading(string title, string? line = null, FireState? fire = null)
     {
-        var text = "## " + Format.Sanitize(title) + (line is null ? "" : "\n" + line);
+        var text = "## " + Plain(title) + (line is null ? "" : "\n" + line);
         if (fire is not { } state)
         {
             _box.WithTextDisplay(text);
@@ -90,5 +90,8 @@ internal sealed class EmberCard(Color edge)
     internal Card Build() => new(new ComponentBuilderV2([_box]).Build(), [.. _fires.Select(BotArt.Fire)]);
 
     private static string RowText(string name, string? detail, string? mark)
-        => $"{(mark is null ? "" : mark + " ")}**{Format.Sanitize(name)}**{(detail is null ? "" : "\n-# " + detail)}";
+        => $"{(mark is null ? "" : mark + " ")}**{Plain(name)}**{(detail is null ? "" : "\n-# " + detail)}";
+
+    /// <summary>The text on one line and without markdown; a line break would let it start a heading.</summary>
+    private static string Plain(string text) => Format.Sanitize(text.ReplaceLineEndings(" "));
 }

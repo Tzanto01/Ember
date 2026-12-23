@@ -4,6 +4,7 @@
  * Discord is dark for most people and the rings still read on its light theme. Run `bun run bot:art` after changing either.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { JSDOM } from 'jsdom';
 import type { ReactElement } from 'react';
@@ -15,7 +16,7 @@ const { window } = new JSDOM('', { url: 'http://localhost' });
 Object.assign(globalThis, { window, document: window.document, localStorage: window.localStorage });
 const { Campfire } = await import('@/components/fire/campfire');
 
-const out = new URL('../../src/Ember.Bot/Discord/Art/', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../../src/Ember.Bot/Discord/Art/', import.meta.url));
 const css = ['../src/themes/hearthlight.css', '../src/components/fire/fire.css']
   .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
   .join('\n');
@@ -71,19 +72,21 @@ const fires: FireState[] = ['embers', 'kindled', 'full', 'banked'];
 const browser = await chromium.launch();
 const page = await browser.newPage({ reducedMotion: 'reduce' });
 
-async function render(file: string, size: number, content: ReactElement) {
+/** Draws `content` in a square picture, `inset` pixels from its edges for art that reaches past its view box. */
+async function render(file: string, size: number, content: ReactElement, inset = 0) {
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
     `<html class="dark" data-theme="hearthlight"><style>${css}
       html, body { margin: 0; background: transparent }
-      svg { display: block; width: ${String(size)}px; height: ${String(size)}px }
+      body { padding: ${String(inset)}px }
+      svg { display: block; overflow: visible; width: ${String(size - 2 * inset)}px; height: ${String(size - 2 * inset)}px }
     </style><body>${renderToStaticMarkup(content)}</body></html>`,
   );
   writeFileSync(out + file, await page.screenshot({ omitBackground: true }));
 }
 
 mkdirSync(out, { recursive: true });
-for (const state of fires) await render(`fire-${state}.png`, 256, <Campfire state={state} />);
+for (const state of fires) await render(`fire-${state}.png`, 256, <Campfire state={state} />, 32);
 for (const [name, mark] of Object.entries(marks))
   await render(`ember_${name}.png`, 128, <svg viewBox="0 0 24 24">{mark}</svg>);
 await browser.close();

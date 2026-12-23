@@ -37,10 +37,10 @@ public class EmberCardTests
     [Fact]
     public void A_name_cannot_style_the_card()
     {
-        var card = new EmberCard(CardColors.For(null)).Row("**loud** _name_", null).Build();
+        var card = new EmberCard(CardColors.For(null)).Row("**loud**\n# _name_", null).Build();
 
         Flatten(card.Components.Components).OfType<TextDisplayComponent>().Single().Content
-            .Should().Be(@"**\*\*loud\*\* \_name\_**");
+            .Should().Be(@"**\*\*loud\*\* # \_name\_**");
     }
 
     [Fact]
