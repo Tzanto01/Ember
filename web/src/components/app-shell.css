@@ -54,6 +54,10 @@
       padding-top: env(safe-area-inset-top);
       border-radius: 0 0 28px 28px;
     }
+    /* Below "Sign in", not behind it. */
+    &[data-local] .day-scene[data-variant='today']:is([data-phase='day'], [data-phase='night']) {
+      --orb-y: 34%;
+    }
     & > .app-status-strip {
       display: block;
       position: fixed;

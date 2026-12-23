@@ -324,6 +324,7 @@
   }
   .day-scene[data-variant='moment'] {
     --land-height: 46vh;
+    --orb-x: max(74%, 50% + 24rem);
   }
 }
 
