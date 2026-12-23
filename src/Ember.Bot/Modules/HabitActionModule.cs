@@ -502,18 +502,37 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
         var userId = await _habits.ResolveOrCreateDiscordUserAsync(Context.User.Id, Languages.FromLocale(Context.Interaction.UserLocale));
         await _settings.UpdateAsync(userId, new SettingsChange(ShowStreaks: state == "on"));
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var (pages, toggle) = await StatsReply.RenderAsync(t, _habits, _settings, userId);
-
-        await ((SocketMessageComponent)Context.Interaction)
-            .UpdateAsync(m =>
-            {
-                m.Content = pages.Count == 0 ? t.Get("habit.stats.none") : null;
-                m.Embeds = pages.Take(1).ToArray();
-                m.Components = pages.Count == 0 ? new ComponentBuilder().Build() : toggle;
-            });
-        foreach (var page in pages.Skip(1))
-            await FollowupAsync(embed: page, ephemeral: true);
+        await ShowPageAsync(await StatsReply.RenderAsync(t, _habits, _settings, userId), t.Get("habit.stats.none"));
     }
+
+    // ── habit:list:page:{page} and habit:stats:page:{page} ────────────────────
+
+    [ComponentInteraction(HabitIds.ListPagePattern)]
+    public async Task OnListPageAsync(string pageStr)
+    {
+        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
+        if (!int.TryParse(pageStr, out var page)) { await BadIdAsync(t); return; }
+        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
+        await ShowPageAsync(await ListReply.RenderAsync(t, _habits, _settings, userId, page), t.Get("habit.none.start-both"));
+    }
+
+    [ComponentInteraction(HabitIds.StatsPagePattern)]
+    public async Task OnStatsPageAsync(string pageStr)
+    {
+        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
+        if (!int.TryParse(pageStr, out var page)) { await BadIdAsync(t); return; }
+        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
+        await ShowPageAsync(await StatsReply.RenderAsync(t, _habits, _settings, userId, page), t.Get("habit.stats.none"));
+    }
+
+    /// <summary>Replaces the clicked reply with <paramref name="reply"/>, or with <paramref name="none"/> once there are no habits left to show.</summary>
+    private Task ShowPageAsync((Embed Page, MessageComponent Components)? reply, string none)
+        => ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
+        {
+            m.Content = reply is null ? none : null;
+            m.Embeds = reply is { } r ? new[] { r.Page } : Array.Empty<Embed>();
+            m.Components = reply?.Components ?? new ComponentBuilder().Build();
+        });
 
     // ── tip:streaks:{on|off} ──────────────────────────────────────────────────
 

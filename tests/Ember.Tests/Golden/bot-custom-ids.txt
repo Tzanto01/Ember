@@ -28,6 +28,17 @@ component habit:select:pause -> habit:select:pause
 component habit:select:frequency -> habit:select:frequency
 component habit:select:history -> habit:select:history
 component habit:template:select -> habit:template:select
+component habit:select:checkin:2 -> habit:select:checkin:*
+component habit:select:share:2 -> habit:select:share:*
+component habit:select:delete:3 -> habit:select:delete:*
+component habit:select:edit:2 -> habit:select:edit:*
+component habit:select:pause:2 -> habit:select:pause:*
+component habit:select:frequency:2 -> habit:select:frequency:*
+component habit:select:history:4 -> habit:select:history:*
+component habit:list:page:0 -> habit:list:page:*
+component habit:list:page:12 -> habit:list:page:*
+component habit:stats:page:0 -> habit:stats:page:*
+component habit:stats:page:16 -> habit:stats:page:*
 component habit:grace:0 -> habit:grace:*
 component habit:grace:3 -> habit:grace:*
 component habit:streaks:on -> habit:streaks:*
@@ -60,6 +71,7 @@ component privacy:withdraw:cancel:345 -> privacy:withdraw:cancel:*
 component reflect:dismiss:345 -> reflect:dismiss:*
 component reflect:log:345:20270115 -> reflect:log:*:*
 component reflect:pick:345:20270115 -> reflect:pick:*:*
+component reflect:more:345:20270115:2 -> reflect:more:*:*:*
 component reflect:low:345:20270115 -> reflect:low:*:*
 component reminder:set:24faaf7c-70cc-880c-9d80-7647849df79a -> reminder:set:*
 component reminder:time:24faaf7c-70cc-880c-9d80-7647849df79a -> reminder:time:*

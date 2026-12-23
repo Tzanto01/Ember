@@ -1,6 +1,6 @@
 /** Core limits the local backend enforces like the API. */
 export const limits = {
-  habits: 25,
+  habits: 100,
   routines: 10,
   activeMoods: 20,
   habitName: 100,

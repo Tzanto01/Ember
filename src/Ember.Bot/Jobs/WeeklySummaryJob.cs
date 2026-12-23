@@ -100,35 +100,53 @@ public class WeeklySummaryJob : IJob
         }
 
         var t = BotTexts.For(user.Settings.Language);
+        await _discord.SendMessageAsync(discordId, embed: SummaryEmbed(t, summary, user.Settings.ShowStreaks, weekEnd, WebLinks.Origin(_config)));
+    }
+
+    /// <summary>Room kept free for a closing "and N more" line, more than any such line needs.</summary>
+    private const int OverflowReserve = 200;
+
+    /// <summary>
+    /// The recap of the week ending <paramref name="weekEnd"/>: the tone line, the web link when <paramref name="origin"/> is set, a
+    /// days-free line per let-go habit, and a field per habit once anything was done. Discord refuses an embed past
+    /// <see cref="EmbedBuilder.MaxFieldCount"/> fields, <see cref="EmbedBuilder.MaxDescriptionLength"/> description characters or
+    /// <see cref="EmbedBuilder.MaxEmbedLength"/> characters in all, and the user would silently get no DM; what does not fit is
+    /// counted in an "and N more" line instead.
+    /// </summary>
+    internal static Embed SummaryEmbed(Texts t, WeeklySummary.UserSummary summary, bool showStreaks, DateOnly weekEnd, string? origin)
+    {
         var (headline, footer) = WeeklySummary.ToneLines(summary.TotalDone, summary.TotalPossible, t);
 
-        if (WebLinks.Origin(_config) is { } origin)
+        if (origin is not null)
             headline += "\n\n" + t.Format("weekly.link", $"{origin}/today");
 
         if (summary.LetGo.Count > 0)
-            headline += "\n\n" + string.Join("\n", summary.LetGo.Select(l => "🌿 " + WeeklySummary.LetGoLine(l.Habit.Name, l.DaysFree, t)));
+            headline += "\n\n" + LineBudget.Join(t, summary.LetGo.Select(l => "🌿 " + WeeklySummary.LetGoLine(l.Habit.Name, l.DaysFree, t)).ToList(),
+                EmbedBuilder.MaxDescriptionLength - headline.Length - 2, prefix: "🌿 ");
 
         var embed = new EmbedBuilder()
             .WithColor(0xE8873A)
             .WithTitle(t.Get("weekly.title"))
-            .WithDescription(headline);
+            .WithDescription(headline)
+            .WithFooter(footer);
 
-        // Discord caps embeds at EmbedBuilder.MaxFieldCount (25) fields; exceeding it
-        // throws and the user would silently get no DM. Reserve the last slot for an
-        // overflow line when a user has more habits than fit.
         var habits = summary.TotalDone == 0 ? [] : summary.Habits;
-        var overflow = habits.Count > EmbedBuilder.MaxFieldCount
-            ? habits.Count - (EmbedBuilder.MaxFieldCount - 1)
-            : 0;
+        var shown = 0;
+        foreach (var h in habits)
+        {
+            var line = FormatHabitLine(t, h, showStreaks, weekEnd);
+            var last = shown == habits.Count - 1;
+            if (embed.Fields.Count >= EmbedBuilder.MaxFieldCount - (last ? 0 : 1)
+                || embed.Length + h.Habit.Name.Length + line.Length > EmbedBuilder.MaxEmbedLength - (last ? 0 : OverflowReserve))
+                break;
+            embed.AddField(h.Habit.Name, line, inline: false);
+            shown++;
+        }
 
-        foreach (var h in habits.Take(overflow > 0 ? EmbedBuilder.MaxFieldCount - 1 : habits.Count))
-            embed.AddField(h.Habit.Name, FormatHabitLine(t, h, user.Settings.ShowStreaks, weekEnd), inline: false);
+        if (shown < habits.Count)
+            embed.AddField(t.Get("weekly.overflow.title"), t.Format("weekly.overflow", habits.Count - shown), inline: false);
 
-        if (overflow > 0)
-            embed.AddField(t.Get("weekly.overflow.title"), t.Format("weekly.overflow", overflow), inline: false);
-
-        embed.WithFooter(footer);
-        await _discord.SendMessageAsync(discordId, embed: embed.Build());
+        return embed.Build();
     }
 
     /// <summary>
