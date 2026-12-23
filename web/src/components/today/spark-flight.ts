@@ -3,9 +3,6 @@ import './spark-flight.css';
 /** How long a check-in's spark takes to the campfire. */
 export const sparkFlightMs = 560;
 
-/** How long the fire's flare stays the thing to watch after a check-in's reward ended. */
-export const flareRestMs = 700;
-
 const centre = (element: Element) => {
   const { left, top, width, height } = element.getBoundingClientRect();
   return { x: left + width / 2, y: top + height / 2 };

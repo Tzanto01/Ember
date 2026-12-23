@@ -22,7 +22,7 @@ import { useArrival } from '@/hooks/use-arrival';
 import { env } from '@/lib/env';
 import { helpsAvailable } from '@/lib/helps/helps';
 import { formatDate } from '@/lib/local-date';
-import { topSky, useStatusBarIcons } from '@/lib/native/status-bar';
+import { topSky, useOverlaid, useStatusBarIcons } from '@/lib/native/status-bar';
 import { publishHeight } from '@/lib/publish-height';
 import { auth, deviceSync, helps, journal, localMode, offlineQueue } from '@/lib/services';
 import { useStore } from '@/lib/store';
@@ -109,7 +109,9 @@ export function AppShell() {
   const phase = useDayPhase();
   const instant = useReduceMotion();
   const sky = useStore(topSky);
-  useStatusBarIcons(sky);
+  const statusStrip = useRef<HTMLDivElement>(null);
+  const overlaid = useOverlaid(statusStrip);
+  useStatusBarIcons(overlaid ? sky : null);
 
   useEffect(() => {
     if (local || !userId || !helpsAvailable(journalState, turningOff)) return;
@@ -134,7 +136,7 @@ export function AppShell() {
       className="app-shell relative isolate flex min-h-dvh flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0 print:min-h-0 print:pb-0"
     >
       <AmbientScene app />
-      <div aria-hidden="true" hidden={sky !== null} className="app-status-strip" />
+      <div ref={statusStrip} aria-hidden="true" data-clear={sky !== null || undefined} className="app-status-strip" />
       <header className="app-header sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)] print:hidden">
         <div className={cn('mx-auto flex min-h-[56px] items-center gap-4', measure, inline)}>
           <div className="app-brand flex items-center gap-2">

@@ -27,6 +27,10 @@
       inset-inline: 0;
       border: 0;
       background: none;
+      pointer-events: none;
+    }
+    & > .app-header :is(nav, a, button) {
+      pointer-events: auto;
     }
     & .app-brand {
       visibility: hidden;
@@ -45,7 +49,7 @@
       padding-top: env(safe-area-inset-top);
       border-radius: 0 0 28px 28px;
     }
-    & > .app-status-strip:not([hidden]) {
+    & > .app-status-strip {
       display: block;
       position: fixed;
       z-index: 9;
@@ -53,11 +57,23 @@
       height: env(safe-area-inset-top);
       background: var(--background);
     }
+    & > .app-status-strip[data-clear] {
+      background: none;
+    }
     &:is([data-sky='dusk'], [data-sky='night']) > .app-header button {
       color: oklch(0.985 0.01 80);
     }
     &:is([data-sky='dawn'], [data-sky='day']) > .app-header button {
       color: oklch(0.27 0.05 290);
+    }
+    @media (hover: hover) {
+      &[data-sky] > .app-header button:hover {
+        color: var(--accent-foreground);
+      }
+    }
+    &[data-sky] > .app-header button:focus-visible {
+      outline-color: var(--scene-ring);
+      box-shadow: 0 0 0 7px var(--scene-ring-edge);
     }
   }
 }

@@ -49,7 +49,7 @@ export interface HabitRowProps {
   showStreaks: boolean;
   /** Rings the card briefly, after a reminder tap opened Today on this habit. */
   highlight?: boolean;
-  /** The row's "⋯" menu, next to Edit. */
+  /** The row's "⋯" menu. */
   menu?: ReactNode;
   /** Today has a note on this habit: a small note mark ends the meta line. */
   noted?: boolean;

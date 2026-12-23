@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { confirmEmail, createWebUser, localToday, setAccountLanguage, signUp, SECRET, uniqueEmail } from './support/accounts';
 import { enableRememberedJournal, reflectionTrigger, saveMomentReflection, signUpAndConfirmLocalized } from './support/extras';
 import { languages, translator } from './support/locales';
+import { openEdit } from './support/today';
 
 const sizes = [
   { width: 320, height: 800 },
@@ -275,7 +276,7 @@ for (const { code, locale, strings } of languages) {
 
       await page.getByRole('button', { name: routineName, exact: true }).click();
       await check(page, '/today (routine open)', code, found);
-      await page.getByRole('link', { name: tr('today.edit', { name: longHabit }) }).first().click();
+      await openEdit(page, longHabit, tr);
       await expect(page.getByLabel(tr('habitFields.name'), { exact: true })).toHaveValue(longHabit);
       await check(page, '/habits/:id/edit', code, found);
       await page.getByLabel(tr('habitFields.name'), { exact: true }).fill(`${longHabit}!`);

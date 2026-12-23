@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 import type { DayPhase } from '@/components/scene/day-phase';
 import { env } from '../env';
 import { Store } from '../store';
@@ -21,6 +21,19 @@ export function useTopSky(scene: RefObject<HTMLElement | null>, phase: DayPhase)
       topSky.set(null);
     };
   }, [scene, phase]);
+}
+
+/** Whether the shell's header lies over the page: only then is its status bar `strip` laid out (`app-shell.css`). */
+export function useOverlaid(strip: RefObject<HTMLElement | null>): boolean {
+  const [overlaid, setOverlaid] = useState(false);
+  useEffect(() => {
+    const target = strip.current;
+    if (!target || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setOverlaid(target.offsetHeight > 0));
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [strip]);
+  return overlaid;
 }
 
 /** Android app only: light status bar icons over a dusk or night sky and in the dark scheme, dark ones otherwise. */

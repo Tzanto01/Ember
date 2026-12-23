@@ -186,6 +186,15 @@
 :is(.scene-text, .scene-controls) {
   --ring: var(--scene-ink);
 }
+/* Over Today's scene sky, hills and ground lie close together, so the ring is light with a dark edge on both sides. */
+:root {
+  --scene-ring: oklch(0.985 0.01 80);
+  --scene-ring-edge: oklch(0.27 0.05 290);
+}
+.day-scene[data-variant='today'] :is(a, button):focus-visible {
+  outline-color: var(--scene-ring);
+  box-shadow: 0 0 0 7px var(--scene-ring-edge);
+}
 .scene-ground-text {
   --ring: var(--foreground);
 }

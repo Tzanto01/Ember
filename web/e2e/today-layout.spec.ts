@@ -294,6 +294,20 @@ test.describe('Today layout: the sky behind the header', () => {
     const bar = await box(page.getByRole('banner'));
     expect((await box(header(page))).y).toBeGreaterThanOrEqual(bar.y + bar.height);
   });
+
+  test('in the Android app the header without a bar leaves what is under it to tap', async ({ page }) => {
+    await openLocalToday(page);
+    await page.goto('/routines');
+    await page.locator('.app-shell').evaluate((shell) => shell.toggleAttribute('data-native', true));
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Ember' })).toBeHidden();
+
+    const back = await box(page.getByRole('main').getByRole('link').first());
+    expect(back.y).toBeLessThan(56);
+    await page.mouse.click(back.x + 20, back.y + 6);
+    await expect(page).toHaveURL(/\/today$/);
+    await page.getByRole('button', { name: 'How this works' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
 });
 
 test.describe('Today layout: streak pill and heading in a routine', () => {

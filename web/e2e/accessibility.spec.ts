@@ -4,6 +4,7 @@ import { createHabit, createWebUser, localToday, setAccountLanguage, xsrfHeaders
 import { enableRememberedJournal, reflectionTrigger, saveMomentReflection, signUpAndConfirmLocalized } from './support/extras';
 import { languages, translator } from './support/locales';
 import { localData, seedHabit, seedLocalMode, visualNow } from './support/visual';
+import { openEdit } from './support/today';
 
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const viewports = [
@@ -218,7 +219,7 @@ for (const { code, locale, strings } of languages) {
             await morning.click();
             await expect(morning).toHaveAttribute('aria-expanded', 'true');
             await scan(page, '/today (routine open)', found);
-            await page.getByRole('link', { name: tr('today.edit', { name: 'Stretch' }) }).first().click();
+            await openEdit(page, 'Stretch', tr);
             await expect(page.getByLabel(tr('habitFields.name'), { exact: true })).toHaveValue('Stretch');
             await scan(page, 'habit edit', found);
 

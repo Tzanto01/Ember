@@ -2562,12 +2562,14 @@ describe('TodayPage note offer after the reward', () => {
     f = mockFetch();
     auth.setMe(me);
     document.documentElement.style.setProperty('--ember-reward', 'glow');
+    document.documentElement.style.setProperty('--ember-dur-slow', '20ms');
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     auth.clearSession();
     document.documentElement.style.removeProperty('--ember-reward');
+    document.documentElement.style.removeProperty('--ember-dur-slow');
   });
 
   it('waits for the check-in reward to end before opening the sheet', async () => {
@@ -2582,13 +2584,15 @@ describe('TodayPage note offer after the reward', () => {
     expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
   });
 
-  it('opens the sheet when the save returns if the reward already ended', async () => {
+  it("opens the sheet once the campfire's flare is over when the save returns after the reward", async () => {
     await load([habit]);
 
     await userEvent.click(await checkButton());
     rewardEnds(await checkButton());
     noDialog();
     (await f.next('PUT', day)).respond(200, doneHabit);
+    expect(await screen.findByText('Walk: checked in for today.')).toBeInTheDocument();
+    noDialog();
 
     expect(await screen.findByRole('dialog', { name: 'Walk' })).toBeInTheDocument();
   });

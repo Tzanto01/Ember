@@ -69,9 +69,9 @@ test.describe('on a short phone screen', () => {
     for (let press = 0; press < 40 && !reachedTop; press++) {
       await page.keyboard.press('Shift+Tab');
       const name = await focusedName();
-      if (!/^(Edit|Options for) /.test(name)) continue;
+      if (!name.startsWith('Options for ')) continue;
       await expect.poll(focusedTopBelowHeader, { message: `${name} is hidden under the header` }).toBe(true);
-      reachedTop = name === 'Edit Stretch' || name === 'Options for Stretch';
+      reachedTop = name === 'Options for Stretch';
     }
     expect(reachedTop).toBe(true);
 

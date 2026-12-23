@@ -19,6 +19,12 @@ export interface Flare {
   delayMs?: number;
 }
 
+/** How long `flare` takes from the moment it is asked for, its burst included. */
+export function flareMs({ burst: sparks, delayMs = 0 }: Flare): number {
+  const duration = themeSeconds('--ember-dur-slow', 0.42);
+  return delayMs + 1000 * (sparks ? duration * 2.8 + 0.14 : duration);
+}
+
 const burst: readonly (readonly [x: number, y: number])[] = [
   [-6, -16],
   [1, -21],

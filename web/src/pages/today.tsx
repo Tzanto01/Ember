@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ListOrdered, Moon, Plus } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { TapLink } from '@/components/auth/busy-button';
 import { EmptyState } from '@/components/empty-state';
-import { Campfire } from '@/components/fire/campfire';
+import { Campfire, flareMs } from '@/components/fire/campfire';
 import { useReminderReach, useReminderSettingsHash } from '@/components/habits/reminder-reach';
 import { FiresideToday } from '@/components/fireside/fireside-today';
 import { showsPicture } from '@/components/habit-visuals/pictures/habit-picture';
@@ -34,7 +34,7 @@ import { ListMenu, RowMenu, rowMenuButton } from '@/components/today/row-menu';
 import { useReorder } from '@/components/today/use-reorder';
 import { HearthIllustration } from '@/components/today/hearth-illustration';
 import { readReward, type RewardKeyword } from '@/components/today/reward';
-import { flareRestMs, flySpark } from '@/components/today/spark-flight';
+import { flySpark } from '@/components/today/spark-flight';
 import { EmberLine, useEmberFire } from '@/components/today/todays-ember';
 import { WhatsNewCard } from '@/components/today/whats-new-card';
 import { Button } from '@/components/ui/button';
@@ -203,6 +203,8 @@ export default function TodayPage() {
   const lastCheckIn = useRef<string | null>(null);
   const pendingNote = useRef<Habit | null>(null);
   const noteOffer = useRef(0);
+  /** Runs while the campfire flares. */
+  const flaring = useRef<ReturnType<typeof setTimeout>>(undefined);
   const orderSeq = useRef(0);
   const orderChain = useRef<Promise<unknown>>(Promise.resolve());
   const ordersSaving = useRef(0);
@@ -287,13 +289,14 @@ export default function TodayPage() {
   };
   const rewardEnded = (id: string) => {
     setReward(id, null);
-    if (pendingNote.current?.id !== id) return;
-    setTimeout(() => {
-      const pending = pendingNote.current;
-      if (pending?.id !== id) return;
-      pendingNote.current = null;
-      if (offersNoteNow(pending)) openNote(pending, true);
-    }, flareRestMs);
+    offerPendingNote(id);
+  };
+  /** Opens the note that waits for `id`'s check-in, once its reward has ended and the campfire's flare is over. */
+  const offerPendingNote = (id: string) => {
+    const pending = pendingNote.current;
+    if (pending?.id !== id || playing.current.has(id) || flaring.current) return;
+    pendingNote.current = null;
+    if (offersNoteNow(pending)) openNote(pending, true);
   };
   /** A check-in that finishes `habit`'s day offers a note while the account's switch and the habit's own are on. */
   const offersNoteNow = (habit: Habit) => !!auth.me.get()?.offerHabitNote && offersNote(habit);
@@ -361,8 +364,8 @@ export default function TodayPage() {
             : await api.clearDay(habit.id, habit.today.date);
       updateHabit(habit.id, () => updated);
       if (offer === noteOffer.current && offersNoteNow(updated)) {
-        pendingNote.current = playing.current.has(habit.id) ? habit : null;
-        if (!pendingNote.current) openNote(habit, true);
+        pendingNote.current = habit;
+        offerPendingNote(habit.id);
       }
       const pillChange =
         habit.picture === 'pills' && showsPicture(habit)
@@ -563,8 +566,15 @@ export default function TodayPage() {
   const phase = useDayPhase();
   const scene = useRef<HTMLElement>(null);
   useTopSky(scene, phase);
+  const flareOver = useEffectEvent(() => {
+    flaring.current = undefined;
+    if (pendingNote.current) offerPendingNote(pendingNote.current.id);
+  });
   useEffect(() => {
-    const check = headerFire.flare && lastCheckIn.current && document.getElementById(checkButtonId(lastCheckIn.current));
+    if (!headerFire.flare) return;
+    clearTimeout(flaring.current);
+    flaring.current = setTimeout(() => flareOver(), flareMs(headerFire.flare));
+    const check = lastCheckIn.current && document.getElementById(checkButtonId(lastCheckIn.current));
     const fire = scene.current?.querySelector('[data-fire-state]');
     if (check && fire) flySpark(check, fire);
   }, [headerFire.flare]);

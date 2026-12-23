@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 /** The scene's four times of day. */
 export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
@@ -12,17 +12,26 @@ export function dayPhase(hour: number): DayPhase {
 
 const now = () => dayPhase(new Date().getHours());
 
-/** The device's current time of day, checked each minute and when the page is shown again. */
-export function useDayPhase(): DayPhase {
-  const [phase, setPhase] = useState(now);
-  useEffect(() => {
-    const sync = () => setPhase(now());
-    const timer = setInterval(sync, 60_000);
-    document.addEventListener('visibilitychange', sync);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', sync);
-    };
-  }, []);
-  return phase;
+const watchers = new Set<() => void>();
+let timer: ReturnType<typeof setInterval> | undefined;
+const notify = () => {
+  for (const watcher of [...watchers]) watcher();
+};
+
+/** One clock for every scene on the page, so they all change together. */
+function watchPhase(watcher: () => void): () => void {
+  if (watchers.size === 0) {
+    timer = setInterval(notify, 60_000);
+    document.addEventListener('visibilitychange', notify);
+  }
+  watchers.add(watcher);
+  return () => {
+    watchers.delete(watcher);
+    if (watchers.size > 0) return;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', notify);
+  };
 }
+
+/** The device's current time of day, checked each minute and when the page is shown again. */
+export const useDayPhase = (): DayPhase => useSyncExternalStore(watchPhase, now);
