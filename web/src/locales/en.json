@@ -1474,6 +1474,7 @@
   "settings.card.appUpdates": "App updates",
   "settings.card.androidApp": "Android app",
   "settings.androidApp.text": "Ember is also on Android, with a home screen widget and an “I need a moment” shortcut.",
+  "settings.androidApp.summary": "Get Ember on your Android phone",
   "settings.androidApp.install": "How to install it",
   "settings.appUpdates.installed": "Installed: Ember Beta {{version}}",
   "settings.appUpdates.check": "Check for updates",

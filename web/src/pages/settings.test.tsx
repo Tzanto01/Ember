@@ -270,7 +270,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     expect(within(rail.getByRole('list', { name: 'Support' })).getAllByRole('link').map((link) => link.textContent)).toEqual(
       ['Feedback & about'],
     );
-    expect(rail.getAllByRole('link').at(-1)).toHaveTextContent('Help right now');
+    expect(rail.getAllByRole('link').slice(-2).map((link) => link.textContent)).toEqual(['Help right now', 'Android app']);
     expectLegalPagesAfter(screen.getByRole('navigation', { name: 'Settings' }));
     expect(rail.getByRole('link', { name: 'Account & sign-in' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('region', { name: 'Account' })).toBeInTheDocument();
@@ -300,6 +300,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     ['/settings/support', "Send feedback, what's new, app version"],
     ['/settings/help', 'Crisis lines, any time of day'],
   ];
+  const androidApp = ['/settings/support#android-app', 'Get Ember on your Android phone'];
 
   it.each([
     ['without an account on the web', 'local', false, [
@@ -312,6 +313,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       ['/settings/appearance', 'Light or dark, theme, calm mode'],
       ['/settings/support', "Send feedback, what's new, app version"],
       ['/settings/help', 'Crisis lines, any time of day'],
+      androidApp,
     ]],
     ['without an account in the Android app', 'local', true, [
       ['/settings/account', 'Backups and an account of your own'],
@@ -324,9 +326,9 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       ['/settings/support', "Send feedback, what's new, app version"],
       ['/settings/help', 'Crisis lines, any time of day'],
     ]],
-    ['signed in on the web', 'account', false, signedIn],
+    ['signed in on the web', 'account', false, [...signedIn, androidApp]],
     ['signed in in the beta Android app', 'account', true, signedIn],
-  ] as const)('lists the groups %s with their summaries, Help right now last and apart', async (_, mode, native, expected) => {
+  ] as const)('lists the groups %s with their summaries, Help right now apart and the Android app below it on the web', async (_, mode, native, expected) => {
     localMode.mode.set(mode);
     if (native) {
       exactAlarms.beta = true;
@@ -342,7 +344,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
       const summary = expected[index][1].replace(/[.*+?^${}()|[\]\\]/g, (char) => `\\${char}`);
       expect(link).toHaveAccessibleName(new RegExp(`${summary}$`));
     });
-    const help = links.at(-1) as HTMLElement;
+    const help = links.find((link) => link.getAttribute('href') === '/settings/help') as HTMLElement;
     expect(help.closest('ul')).not.toHaveAccessibleName();
     expectLegalPagesAfter(nav);
   });
@@ -398,7 +400,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     const slugs = within(screen.getByRole('navigation', { name: 'Settings groups' }))
       .getAllByRole('link')
       .map((link) => link.getAttribute('href')?.replace('/settings/', ''));
-    expect(slugs).toEqual(Object.keys(expected));
+    expect(slugs).toEqual([...Object.keys(expected), ...(native ? [] : ['support#android-app'])]);
 
     const shown: Record<string, string[]> = {};
     for (const slug of Object.keys(expected)) {
@@ -477,6 +479,16 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
     const report = await within(dialog).findByRole('region', { name: 'The report' });
     expect(JSON.parse(report.textContent ?? '')).toMatchObject({ platform: 'web', launches: [], exits: [] });
     expect(dialog).toHaveTextContent("This page also sends a random number with it, only so Ember can limit uploads.");
+  });
+
+  it('opens the Android app card from its entry below Help right now', async () => {
+    const user = userEvent.setup();
+    const { router } = await openSettings('/settings');
+
+    await user.click(screen.getByRole('link', { name: /^Android app/ }));
+
+    expect(router.state.location.pathname).toBe('/settings/support');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Android app' })).toHaveFocus());
   });
 
   it('offers the published Android APK on the web, with its version and the way to the install steps', async () => {
