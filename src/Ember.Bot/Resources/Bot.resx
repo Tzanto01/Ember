@@ -656,6 +656,12 @@ Reminders are off while it's paused. Rest well. 💙</value>
     <value>A calm companion for hard moments and gentle days.
 Habits are one part of it: no guilt, no pressure.</value>
   </data>
+  <data name="help.moment.title" xml:space="preserve">
+    <value>In a hard moment</value>
+  </data>
+  <data name="help.moment.body" xml:space="preserve">
+    <value>`/moment`: breathe, ground yourself or find someone to talk to</value>
+  </data>
   <data name="help.start.title" xml:space="preserve">
     <value>Getting started</value>
   </data>
@@ -1560,5 +1566,77 @@ Works once, for 30 minutes.</value>
   </data>
   <data name="date.full" xml:space="preserve">
     <value>MMMM d, yyyy</value>
+  </data>
+  <data name="moment.title" xml:space="preserve">
+    <value>You're here.</value>
+  </data>
+  <data name="moment.lede" xml:space="preserve">
+    <value>That's enough for now.</value>
+  </data>
+  <data name="moment.breathe" xml:space="preserve">
+    <value>Breathe with me</value>
+  </data>
+  <data name="moment.breathe.alt" xml:space="preserve">
+    <value>A circle that slowly grows for {0} seconds and shrinks for {1}</value>
+  </data>
+  <data name="moment.breathe.follow" xml:space="preserve">
+    <value>Breathe in while the circle grows and out while it shrinks. Do {0} rounds, or as many as you like.</value>
+  </data>
+  <data name="moment.breathe.count" xml:space="preserve">
+    <value>Count along in your head. Do {0} rounds, or as many as you like.</value>
+  </data>
+  <data name="moment.step" xml:space="preserve">
+    <value>Step {0} of {1}</value>
+  </data>
+  <data name="moment.next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="moment.back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="moment.finish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="moment.open-app" xml:space="preserve">
+    <value>Open in Ember</value>
+  </data>
+  <data name="moment.nothing-saved" xml:space="preserve">
+    <value>Ember saves nothing from this. Discord sees what you tap.</value>
+  </data>
+  <data name="moment.help" xml:space="preserve">
+    <value>Urgent help</value>
+  </data>
+  <data name="moment.help.lede" xml:space="preserve">
+    <value>If things feel like too much, you don't have to get through it alone. Call one of these numbers.</value>
+  </data>
+  <data name="moment.help.where" xml:space="preserve">
+    <value>Where are you?</value>
+  </data>
+  <data name="moment.help.notice" xml:space="preserve">
+    <value>Ember isn't a crisis service and doesn't read what you write.</value>
+  </data>
+  <data name="moment.region.DE" xml:space="preserve">
+    <value>Germany</value>
+  </data>
+  <data name="moment.region.AT" xml:space="preserve">
+    <value>Austria</value>
+  </data>
+  <data name="moment.region.CH" xml:space="preserve">
+    <value>Switzerland</value>
+  </data>
+  <data name="moment.region.GB" xml:space="preserve">
+    <value>United Kingdom</value>
+  </data>
+  <data name="moment.region.IE" xml:space="preserve">
+    <value>Ireland</value>
+  </data>
+  <data name="moment.region.US" xml:space="preserve">
+    <value>United States</value>
+  </data>
+  <data name="moment.region.EU" xml:space="preserve">
+    <value>Elsewhere in the EU</value>
+  </data>
+  <data name="moment.region.INTL" xml:space="preserve">
+    <value>Somewhere else</value>
   </data>
 </root>

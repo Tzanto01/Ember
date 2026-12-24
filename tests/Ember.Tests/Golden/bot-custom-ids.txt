@@ -60,6 +60,11 @@ component history:low:345:24faaf7c-70cc-880c-9d80-7647849df79a -> history:low:*:
 component letgo:slip:24faaf7c-70cc-880c-9d80-7647849df79a -> letgo:slip:*
 component letgo:madeit:24faaf7c-70cc-880c-9d80-7647849df79a -> letgo:madeit:*
 component letgo:madeit-undo:24faaf7c-70cc-880c-9d80-7647849df79a:20270115 -> letgo:madeit-undo:*:*
+component moment:go:home -> moment:go:*
+component moment:go:breathe -> moment:go:*
+component moment:go:5 -> moment:go:*
+component moment:help:5 -> moment:help:*
+component moment:region:5 -> moment:region:*
 component onboard:timezone:24faaf7c-70cc-880c-9d80-7647849df79a -> onboard:timezone:*
 component onboard:region:24faaf7c-70cc-880c-9d80-7647849df79a -> onboard:region:*
 component onboard:tz:24faaf7c-70cc-880c-9d80-7647849df79a -> onboard:tz:*

@@ -45,6 +45,7 @@ public class BotCustomIdsGoldenTests
         HabitActionIds.Pause(Habit, "resume"), HabitActionIds.Daily(Habit),
         HistoryIds.Day(Owner, Habit, Day), HistoryIds.Low(Owner, Habit),
         LetGoIds.Slip(Habit), LetGoIds.MadeIt(Habit), LetGoIds.UndoMadeIt(Habit, Day),
+        MomentIds.Go(MomentIds.Home), MomentIds.Go(MomentIds.Breathe), MomentIds.Go("5"), MomentIds.Help("5"), MomentIds.Region("5"),
         OnboardingIds.Timezone(Habit), OnboardingIds.Region(Habit.ToString()), OnboardingIds.TimezoneSelect(Habit.ToString()),
         PrivacyIds.DeleteStart(Owner), PrivacyIds.DeleteConfirm(Owner), PrivacyIds.DeleteCancel(Owner),
         PrivacyIds.WithdrawConfirm(Owner), PrivacyIds.WithdrawCancel(Owner),

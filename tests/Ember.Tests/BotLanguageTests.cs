@@ -75,8 +75,8 @@ public class BotLanguageTests
     private static readonly IConfiguration NoConfig = new ConfigurationBuilder().Build();
 
     [DockerTheory]
-    [InlineData("de", "en-US", "Ember: alle Befehle", "Erste Schritte")]
-    [InlineData("en", "de", "Ember: Command Guide", "Getting started")]
+    [InlineData("de", "en-US", "Ember: alle Befehle", "In einem schweren Moment")]
+    [InlineData("en", "de", "Ember: Command Guide", "In a hard moment")]
     public async Task Help_follows_the_account_language_over_the_Discord_locale(string accountLanguage, string locale, string title, string firstSection)
     {
         await using var host = await IntegrationTestHost.CreateAsync(start: false);

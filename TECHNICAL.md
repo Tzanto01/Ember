@@ -45,6 +45,7 @@ Most commands open a menu or buttons. Three take an option: `/export`, `/timezon
 | Command | What it does |
 |---|---|
 | `/help` | See all commands in one place |
+| `/moment` | Breathe along with a slow circle, go through 5-4-3-2-1 or find a crisis line for your country, in a message only you can see. Works without an account; Ember stores nothing from it |
 | `/link` | Open the web app (Sign in with Discord uses the same account), or link Discord to an email account and optionally move your habits there |
 | `/feedback` | Tell the Ember team what would make Ember better: a title, a description and up to 5 pictures (JPEG, PNG or WebP, 10 MB together), with your Ember account or anonymously (up to 5 per hour) |
 

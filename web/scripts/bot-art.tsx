@@ -1,15 +1,18 @@
 /**
  * Renders the Discord bot's pictures into `src/Ember.Bot/Discord/Art`: the campfire's four states from the app's own
- * <Campfire>, and the day marks the bot uploads as its application's emoji. Both use Hearthlight's dark tokens, because
- * Discord is dark for most people and the rings still read on its light theme. Run `bun run bot:art` after changing either.
+ * <Campfire>, the day marks the bot uploads as its application's emoji, and the circle of the app's breathing player at
+ * the pace of its slow breathing. All use Hearthlight's dark tokens, because Discord is dark for most people and the
+ * rings still read on its light theme. Run `bun run bot:art` after changing one of them.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { GIFEncoder } from 'gifenc';
 import { JSDOM } from 'jsdom';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { FireState } from '@/components/fire/fire-state';
+import practices from '@/content/practices.en.json';
 
 // <Campfire>'s imports read the page and its device settings while loading, so give them an empty page first.
 const { window } = new JSDOM('', { url: 'http://localhost' });
@@ -85,9 +88,49 @@ async function render(file: string, size: number, content: ReactElement, inset =
   writeFileSync(out + file, await page.screenshot({ omitBackground: true }));
 }
 
+/** A design token as the browser's red, green and blue. */
+const rgb = (token: string) =>
+  page.evaluate((name) => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name);
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, token);
+
+/** The breathing circle as a loop: a frame every 80 ms, coloured by each pixel's distance from the circle's edge. */
+async function breathing(file: string) {
+  const { inhale = 0, exhale = 0 } = practices
+    .find((practice) => practice.id === 'paced-breathing')!
+    .steps.find((step) => step.kind === 'breath')!;
+  const [width, height, radius, line, frameMs, shades] = [360, 200, 88, 3, 80, 8];
+  const back = await rgb('--card');
+  const edge = await rgb('--primary');
+  const mix = (share: number) => back.map((part, i) => Math.round(part + (edge[i]! - part) * share));
+  // Shades of the edge over the background, then over the inside, which is the app's 22% tint.
+  const palette = [0, 0.22].flatMap((from) =>
+    Array.from({ length: shades + 1 }, (_, i) => mix(from + ((1 - from) * i) / shades)),
+  );
+  const cover = (distance: number) => Math.round(Math.min(1, Math.max(0, distance + 0.5)) * shades);
+  const gif = GIFEncoder();
+  const frames = ((inhale + exhale) * 1000) / frameMs;
+  for (let frame = 0; frame < frames; frame++) {
+    const second = (frame * frameMs) / 1000;
+    const phase = second < inhale ? second / inhale : 1 - (second - inhale) / exhale;
+    const r = radius * (0.6 + 0.4 * (0.5 - Math.cos(Math.PI * phase) / 2));
+    const pixels = Uint8Array.from({ length: width * height }, (_, i) => {
+      const distance = Math.hypot((i % width) - (width - 1) / 2, Math.floor(i / width) - (height - 1) / 2);
+      return distance > r - line / 2 ? cover(r - distance) : shades + 1 + cover(distance - (r - line));
+    });
+    gif.writeFrame(pixels, width, height, { palette: frame === 0 ? palette : undefined, delay: frameMs });
+  }
+  gif.finish();
+  writeFileSync(out + file, gif.bytes());
+}
+
 mkdirSync(out, { recursive: true });
 for (const state of fires) await render(`fire-${state}.png`, 256, <Campfire state={state} />, 32);
 for (const [name, mark] of Object.entries(marks))
   await render(`ember_${name}.png`, 128, <svg viewBox="0 0 24 24">{mark}</svg>);
+await breathing('breathing.gif');
 await browser.close();
-process.stdout.write(`Rendered ${String(fires.length)} fires and ${String(Object.keys(marks).length)} day marks into ${out}\n`);
+process.stdout.write(`Rendered ${String(fires.length)} fires, ${String(Object.keys(marks).length)} day marks and the breathing circle into ${out}\n`);

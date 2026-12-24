@@ -23,6 +23,7 @@ slash /habit
   template: SubCommand
 slash /help
 slash /link
+slash /moment
 slash /privacy
   delete: SubCommand
   withdraw: SubCommand
@@ -86,6 +87,9 @@ component history:low:*:*
 component letgo:madeit-undo:*:*
 component letgo:madeit:*
 component letgo:slip:*
+component moment:go:*
+component moment:help:*
+component moment:region:*
 component onboard:region:*
 component onboard:timezone:*
 component onboard:tz:*

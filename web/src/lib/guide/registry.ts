@@ -368,7 +368,7 @@ export const guides: Record<GuideScreen, Guide> = {
         id: 'help-region',
         questionKey: 'guide.help.region.q',
         answerKey: 'guide.help.region.a',
-        covers: ['web/src/lib/moment/region.ts', crisisLines],
+        covers: ['web/src/lib/moment/region.ts', 'web/src/content/crisis-zones.json', crisisLines],
       },
       {
         id: 'help-calls',

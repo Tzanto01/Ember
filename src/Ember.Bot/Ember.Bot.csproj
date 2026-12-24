@@ -14,7 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Discord\Art\*.png" />
+    <EmbeddedResource Include="Discord\Art\*.png;Discord\Art\*.gif" />
+    <!-- The app's own exercises and crisis lines, so a correction there reaches the bot. WithCulture keeps ".de" from becoming a satellite assembly. -->
+    <EmbeddedResource Include="..\..\web\src\content\practices.en.json" LogicalName="Ember.Bot.Content.%(Filename).json" WithCulture="false" />
+    <EmbeddedResource Include="..\..\web\src\content\practices.de.json" LogicalName="Ember.Bot.Content.%(Filename).json" WithCulture="false" />
+    <EmbeddedResource Include="..\..\web\src\content\crisis-lines.en.json" LogicalName="Ember.Bot.Content.%(Filename).json" WithCulture="false" />
+    <EmbeddedResource Include="..\..\web\src\content\crisis-lines.de.json" LogicalName="Ember.Bot.Content.%(Filename).json" WithCulture="false" />
+    <EmbeddedResource Include="..\..\web\src\content\crisis-zones.json" LogicalName="Ember.Bot.Content.%(Filename).json" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup>
