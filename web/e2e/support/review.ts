@@ -12,8 +12,9 @@ import type { Page } from '@playwright/test';
  * it scrolls with the page (not yet stuck, or pushed up by the end of its container) it is measured as page content.
  * Not reported as sideways overflow: content inside a scroll container (it scrolls), and a box whose only overflow is
  * a pseudo-element (no child box or line of text leaves it, e.g. the History day-run connector).
- * Not reported as a clipped graphic: the shells' decorative background scene (`.ember-scene`, `.scene-backdrop`), which bleeds past the
- * viewport by design.
+ * Not reported as a clipped graphic: the shells' decorative background scene (`.ember-scene`, `.scene-backdrop`), which
+ * bleeds past the viewport by design. Not reported as overflow or clipped text: Today's sky (`.day-scene`), which reaches
+ * through the page's padding to the edge of a phone and cuts its fire's glow; the words on it are measured on their own.
  * Not measured at all: content that is not rendered, such as the inside of a closed `<details>` (the browser keeps
  * its boxes, but `checkVisibility()` is false), `display: none` or `content-visibility: hidden`.
  *
@@ -149,7 +150,7 @@ function reviewMeasure(): string[] {
   for (const element of all) {
     if (hiddenTree(element) || element.closest('svg, [aria-hidden="true"]')) continue;
     if (['INPUT', 'TEXTAREA', 'SELECT', 'OPTION'].includes(element.tagName)) continue;
-    if (!element.textContent?.trim() || !visible(element)) continue;
+    if (!element.textContent?.trim() || !visible(element) || element.matches('.day-scene')) continue;
     const style = getComputedStyle(element);
     const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip';
     const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip';
@@ -389,7 +390,7 @@ function sidewaysMeasure(): string[] {
     if (element.closest('svg, [aria-hidden="true"], [hidden], .sr-only')) continue;
     if (!element.textContent?.trim()) continue;
     if (['INPUT', 'TEXTAREA', 'SELECT', 'OPTION'].includes(element.tagName)) continue;
-    if (!element.checkVisibility()) continue;
+    if (!element.checkVisibility() || element.matches('.day-scene')) continue;
     const style = getComputedStyle(element);
     if (style.visibility === 'hidden' || style.display === 'contents') continue;
     const box = element.getBoundingClientRect();
@@ -403,7 +404,9 @@ function sidewaysMeasure(): string[] {
     });
     if (
       spilling.length > 0 &&
-      spilling.every((child) => ['absolute', 'fixed'].includes(getComputedStyle(child).position))
+      spilling.every(
+        (child) => child.matches('.day-scene') || ['absolute', 'fixed'].includes(getComputedStyle(child).position),
+      )
     )
       continue;
     let scroller = false;

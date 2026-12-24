@@ -264,6 +264,7 @@
   position: fixed;
   inset: 0;
   z-index: -1;
+  pointer-events: none;
 }
 .day-scene[data-variant='moment'] .scene-fire {
   right: 50%;
