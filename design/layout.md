@@ -4,6 +4,13 @@ The shared layout and information architecture for every screen. Team `react` bu
 
 Sources: the Angular app (`web/src/app/**`), `web/DESIGN.md` (tone, day states), the e2e specs (`web/e2e/**`), `docs/contracts/api-v1.md` v1.3 (no API change needed: every number below comes from `Habit.stats`, `GET /api/habits/{id}/days` or `GET /api/stats/weekly`).
 
+Changed since, and what counts now where the sections below differ:
+
+- **/today header:** the campfire landscape at the current time of day spans the page behind the `h1`, the date and the check-in line; the campfire stands in it and there is no separate "Today's ember" card. On phones the shell header lies over the sky; in the Android app it is left out.
+- **/today rows:** one compact row per habit. Edit is the first entry of the row's ⋯ menu, not a pencil button.
+- **/history:** short lede "Tap any day to fill it in or change it."; from 1536 px the calendar's cells are 70 px; stat values are 24 px in the display font.
+- **Start page, sign-in panel, /moment:** the same landscape.
+
 Rules that apply everywhere:
 
 - Copy is the current Angular copy unless this file says "new". Gentle, second person, short. New strings are marked **new**.

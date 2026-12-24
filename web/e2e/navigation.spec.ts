@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createHabit, createWebUser } from './support/accounts';
+import { openEdit } from './support/today';
 
 test('every sub page leads back up to its parent, and the main nav lights the parent tab and reaches the others', async ({
   page,
@@ -17,7 +18,7 @@ test('every sub page leads back up to its parent, and the main nav lights the pa
   await back('Back to Today');
   await expect(page).toHaveURL(/\/today$/);
 
-  await page.getByRole('link', { name: 'Edit Stretch' }).click();
+  await openEdit(page, 'Stretch');
   await expect(title('Edit habit')).toBeVisible();
   await back('Back to Today');
   await expect(page).toHaveURL(/\/today$/);

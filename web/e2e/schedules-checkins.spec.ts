@@ -9,6 +9,7 @@ import {
   uniqueDiscordId,
 } from './support/accounts';
 import { editDay, expectDayState } from './support/history';
+import { openEdit } from './support/today';
 
 const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -114,7 +115,7 @@ test('a monthly habit counts one check-in for the month, keeps it over a reload,
   await expect(card(page, 'Water plants').getByText('Done today')).toBeVisible();
   await expect(card(page, 'Water plants').getByText('1 of 1 this month')).toBeVisible();
 
-  await card(page, 'Water plants').getByRole('link', { name: /^Edit / }).click();
+  await openEdit(page, 'Water plants');
   await expect(page.getByRole('radio', { name: 'Once a month' })).toBeChecked();
   await expect(page.getByLabel('Times a day')).toHaveCount(0);
 
@@ -128,7 +129,7 @@ test('an every-few-weeks habit shows its weeks on Today and keeps them in the ed
   await createScheduledHabit(page, 'Clean the fridge', { often: 'Every few weeks', weeks: 3 });
 
   await expect(card(page, 'Clean the fridge').getByText('0 of 1 these 3 weeks')).toBeVisible();
-  await card(page, 'Clean the fridge').getByRole('link', { name: /^Edit / }).click();
+  await openEdit(page, 'Clean the fridge');
   await expect(page.getByRole('radio', { name: 'Every few weeks' })).toBeChecked();
   await expect(page.getByLabel('Once every')).toHaveValue('3');
   await expect(page.getByLabel('Times per week')).toHaveCount(0);
@@ -149,7 +150,7 @@ test('raising the target keeps a past done day done', async ({ page }) => {
   await editDay(page, yesterday, 'Done', 'done');
 
   await page.goto('/today');
-  await page.getByRole('link', { name: /^Edit / }).first().click();
+  await openEdit(page, /^Options for /);
   await page.getByLabel('Times a day').selectOption('3');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();

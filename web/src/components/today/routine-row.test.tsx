@@ -17,7 +17,6 @@ function show(habits: Habit[]) {
       <RoutineRow
         routineId="r1"
         name="Morning"
-        title="Morning routine"
         habits={habits}
         date={habit.today.date}
         lowDay

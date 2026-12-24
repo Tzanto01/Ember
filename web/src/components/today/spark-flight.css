@@ -1,0 +1,14 @@
+.spark-flight {
+  position: fixed;
+  z-index: 30;
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--flame-core);
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--flame) 75%, transparent),
+    0 0 18px 6px color-mix(in oklab, var(--flame) 55%, transparent);
+  pointer-events: none;
+}

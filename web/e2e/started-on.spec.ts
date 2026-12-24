@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { addDays, createWebUser, localToday } from './support/accounts';
 import { editDay, expectDayState } from './support/history';
+import { openEdit } from './support/today';
 
 test('a habit started ten days ago takes a check-in before it was made, and keeps its start before that check-in', async ({
   page,
@@ -26,7 +27,7 @@ test('a habit started ten days ago takes a check-in before it was made, and keep
   await expectDayState(page, backfilled, 'done');
 
   await page.goto('/today');
-  await page.getByRole('link', { name: 'Edit Read' }).click();
+  await openEdit(page, 'Read');
   await expect(page.getByLabel('Started on')).toHaveValue(started);
   await page.getByLabel('Started on').fill(addDays(backfilled, 1));
   await page.getByRole('button', { name: 'Save changes' }).click();

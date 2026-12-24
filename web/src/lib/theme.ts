@@ -19,7 +19,7 @@ export const themes = [
     id: 'hearthlight',
     name: 'Hearthlight',
     description: 'themes.hearthlight',
-    colors: { light: '#fbf5ec', dark: '#1c1410' },
+    colors: { light: '#faf7f1', dark: '#16111c' },
     notification: '#F69835',
   },
   {

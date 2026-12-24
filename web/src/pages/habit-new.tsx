@@ -44,6 +44,7 @@ import { habitReturnPath, type RoutineFormReturn } from '@/lib/routine-draft';
 import { Skeleton } from '@/components/ui/skeleton';
 import { env } from '@/lib/env';
 import { formatTime } from '@/lib/local-date';
+import { hasTemplateIcon, TemplateIcon } from '@/components/habits/template-icon';
 import { limits } from '@/lib/local/limits';
 import { splitTemplateName, templateDescription, templateName } from '@/lib/local/templates';
 import type { HabitKind, HabitTemplate, NewHabit } from '@/lib/models';
@@ -61,12 +62,16 @@ const backToRoutine = (addedHabitId?: string): RoutineFormReturn => ({
   ...(addedHabitId && { addedHabitId }),
 });
 
-/** A template's name with its leading emoji hidden from screen readers. */
+/** A template's drawing and name, or its name's own emoji for a template without a drawing. */
 function TemplateTitle({ template }: { template: HabitTemplate }) {
   const { emoji, text } = splitTemplateName(templateName(template));
   return (
-    <span className="font-display text-[1.125rem]">
-      {emoji && <span aria-hidden="true">{emoji} </span>}
+    <span className="flex items-center gap-2.5 font-display text-[1.125rem] font-bold">
+      {hasTemplateIcon(template.key) ? (
+        <TemplateIcon templateKey={template.key} />
+      ) : (
+        emoji && <span aria-hidden="true">{emoji}</span>
+      )}
       {text}
     </span>
   );

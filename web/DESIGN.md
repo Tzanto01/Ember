@@ -1,6 +1,6 @@
 # Ember web design
 
-Status: the original Hearth direction, kept for its rationale (tone, day states, QA list). The app now ships four selectable themes, Hearthlight by default; their tokens live in `src/themes/<id>.css` and `design/README.md` describes them.
+Status: the original Hearth direction, kept for its rationale (tone, day states, QA list). "The scene" and "Two colours with a meaning" describe the current look. The app now ships four selectable themes, Hearthlight by default; their tokens live in `src/themes/<id>.css` and `design/README.md` describes them.
 
 ## Direction
 
@@ -13,6 +13,14 @@ Directions considered:
 3. **Studio**: crisp white, black type, a single orange dot. Clean, but cold, and close to every productivity tool.
 
 Deliberately avoided: Discord blurple, cool dark-gray chat layouts, red of any kind, streak "fire" walls, missed-day counters.
+
+## The scene
+
+One picture carries the app: a campfire in front of hills and pines, under the sky of the current time of day (`components/scene/day-scene.tsx`, phases in `day-phase.ts`). It is Today's header, the backdrop of the start page, the sign-in panel and "I need a moment", and the head of the Android widget. Other screens stay plain, so the scene keeps its place. Every theme paints its own sky and land; words on it use the phase's ink and stay clear of the sun, the moon and the fire.
+
+## Two colours with a meaning
+
+The theme's accent (orange in Hearthlight) is for doing: check-ins, primary buttons, done days. Dusk violet (`--lowday`, `--lowday-foreground`) is for resting and for help: low days and the door to "I need a moment". Nothing else takes either colour for decoration.
 
 ## Palette
 
@@ -65,12 +73,12 @@ There is no red, pink or "danger" token. Problems use the honey-coloured notice 
 - Each theme sets `--ember-dur-fast` (press, hover), `--ember-dur` (state change, sheets), `--ember-dur-slow` (the check-in reward) and `--ember-ease` in `src/themes/<id>.css`; Hearthlight's are 120, 220 and 420 ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`, Marigold's the quickest (90, 160, 300 ms).
 - Buttons scale to 0.98 when pressed.
 - Page arrival: when the first path segment changes (each tab switch), the page's blocks rise 8 px and fade in over a fixed 300 ms, each next block 30 ms later, capped at 120 ms from the fifth; `data-arrive` comes off after 600 ms.
-- A check-in may play one reward of the theme's kind (`--ember-reward`) at `--ember-dur-slow`, and may flare Today's campfire once. No confetti, no shaking.
+- A check-in may play one reward of the theme's kind (`--ember-reward`) at `--ember-dur-slow`, and may flare Today's campfire once: a spark flies from the check to the fire in 560 ms, the fire flares when it lands, and a note sheet waits until that is over. No confetti, no shaking.
 - `prefers-reduced-motion: reduce` cuts every CSS animation and transition to an instant, and each Motion animation checks it in its component. Calm mode stops every CSS animation and transition and every Motion animation (`MotionGlobalConfig.skipAnimations`), and drops the reward. Legal pages set `data-motion='off'`, which stops their scene and every decorative loop inside.
 
 ## Idle motion
 
-At rest, after its first 20 seconds, a screen moves only in its background scene (glows, in light mode two clouds, on wide screens, sparks and, in dark mode, stars; every cycle about 7 s or slower, paused while the page is hidden, except on `/moment`, where the hearth's glow and halo swell at the breathing tempo), in a campfire (Today's, and the hearth on `/moment` and on the empty Today and Routines screens): its coals' glow (opacity) and, on an embers or banked day, the fire's light breathing by a few percent of size, and in the small decorative illustrations of the not-found, sign-up, History and Year screens (a flicker, a twinkle, a coal glow). Logos, icons, buttons and cards never loop; a spinner turns only while something loads. A check-in may flare the fire once. Anything else that wants to loop needs a line in this section first.
+At rest, after its first 20 seconds, a screen moves only in its background (a glow behind the top of the page, stars in dark mode, two clouds in light mode; every cycle about 7 s or slower, paused while the page is hidden, except on `/moment`, where the fire's glow and halo swell at the breathing tempo; the campfire landscape itself stands still), in a campfire (Today's, and the hearth on `/moment` and on the empty Today and Routines screens): its coals' glow (opacity) and, on an embers or banked day, the fire's light breathing by a few percent of size, and in the small decorative illustrations of the not-found, sign-up, History and Year screens (a flicker, a twinkle, a coal glow). Logos, icons, buttons and cards never loop; a spinner turns only while something loads. A check-in may flare the fire once. Anything else that wants to loop needs a line in this section first.
 
 - The campfire's tongues and sparks run a finite number of cycles, about 20 s, and end on their resting shape; a new tongue (kindled to full) runs its own 20 s. No timer does this, only CSS iteration counts.
 

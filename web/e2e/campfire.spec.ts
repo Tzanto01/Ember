@@ -18,7 +18,6 @@ async function openToday(page: Page): Promise<void> {
   await settled(page);
 }
 
-/** Today mounts two embers (one per layout); only one is visible. */
 const fire = (page: Page): Locator => page.locator('[data-fire-state]:visible');
 const emberText = (page: Page, text: string): Locator =>
   page.locator('p:visible', { hasText: text });
@@ -94,6 +93,48 @@ test.describe('Today campfire', () => {
   });
 });
 
+test.describe('The check-in spark', () => {
+  /** Counts the sparks put on the page from now on. */
+  const countSparks = (page: Page) =>
+    page.evaluate(() => {
+      const seen = { sparks: 0 };
+      new MutationObserver((records) => {
+        for (const { addedNodes } of records)
+          for (const node of addedNodes)
+            if (node instanceof Element && node.matches('.spark-flight')) seen.sparks++;
+      }).observe(document.body, { childList: true });
+      Object.assign(window, { sparksSeen: seen });
+    });
+  const sparksSeen = (page: Page) =>
+    page.evaluate(() => (window as unknown as { sparksSeen: { sparks: number } }).sparksSeen.sparks);
+
+  test.describe('without a motion preference', () => {
+    test.use({ reducedMotion: 'no-preference' });
+
+    test('flies once per check-in, not for taking one back, and leaves nothing behind', async ({ page }) => {
+      await openToday(page);
+      await countSparks(page);
+      await checkIn(page, habits[0]!);
+      await expect.poll(() => sparksSeen(page)).toBe(1);
+      await expect(page.locator('.spark-flight')).toHaveCount(0);
+
+      await checkButton(page, habits[0]!).click();
+      await expect(checkButton(page, habits[0]!)).toHaveAttribute('aria-pressed', 'false');
+      await checkIn(page, habits[1]!);
+      await expect.poll(() => sparksSeen(page)).toBe(2);
+      await expect(page.locator('.spark-flight')).toHaveCount(0);
+    });
+  });
+
+  test('stays away with reduced motion', async ({ page }) => {
+    await openToday(page);
+    await countSparks(page);
+    await checkIn(page, habits[0]!);
+    await expect(fire(page)).toHaveAttribute('data-fire-state', 'kindled');
+    expect(await sparksSeen(page)).toBe(0);
+  });
+});
+
 test.describe('Campfire motion', () => {
   const animationNames = (page: Page): Promise<string[]> =>
     fire(page).evaluate((root) =>
@@ -126,7 +167,7 @@ test.describe('Campfire motion', () => {
     });
     await checkIn(page, habits[habits.length - 1]);
     await expect(fire(page)).toHaveAttribute('data-fire-state', 'full');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(900);
     return fire(page).evaluate((root) => ({
       styleWrites: (window as unknown as { fireSeen: { styleWrites: number } }).fireSeen
         .styleWrites,

@@ -13,6 +13,7 @@ import {
 import { enableRememberedJournal } from './support/extras';
 import { findOutboxLink } from './support/outbox';
 import { finishRecoveryStep, openSettingsGroup, saveTodayNote, signOut } from './support/security';
+import { openEdit } from './support/today';
 
 test('password reset: new password signs in, old one fails', async ({ page }) => {
   const email = await createWebUser(page);
@@ -58,7 +59,7 @@ test('habit edit, delete, pause until a date and resume', async ({ page }) => {
   await createHabit(page, 'Stretch');
   await createHabit(page, 'Read');
 
-  await page.getByRole('link', { name: 'Edit Stretch' }).click();
+  await openEdit(page, 'Stretch');
   await page.getByLabel('Name', { exact: true }).fill('Stretch more');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved.').first()).toBeVisible();
@@ -66,7 +67,7 @@ test('habit edit, delete, pause until a date and resume', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Stretch more', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Stretch', exact: true })).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Edit Read' }).click();
+  await openEdit(page, 'Read');
   await page.getByLabel('Pause until').fill(addDays(await localToday(page), 3));
   await page.getByRole('button', { name: 'Pause habit' }).click();
   await expect(
@@ -80,14 +81,14 @@ test('habit edit, delete, pause until a date and resume', async ({ page }) => {
   await expect(page.locator('#not-today-list').getByRole('button', { name: 'Check in Read for today' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Check in Stretch more for today' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Edit Read' }).click();
+  await openEdit(page, 'Read');
   await page.getByRole('button', { name: 'Resume now' }).click();
   await expect(page.getByText('Welcome back. This habit is active again.')).toBeVisible();
   await page.goto('/today');
   await expect(page.getByRole('button', { name: 'Check in Read for today' })).toBeVisible();
   await expect(page.getByText(/^Paused/)).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Edit Stretch more' }).click();
+  await openEdit(page, 'Stretch more');
   await page.getByRole('button', { name: 'Delete habit' }).click();
   await page.getByRole('button', { name: 'Yes, delete it' }).click();
   await expect(page).toHaveURL(/\/today$/);
