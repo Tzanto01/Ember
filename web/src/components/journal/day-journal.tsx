@@ -21,7 +21,8 @@ import { auth, offlineQueue } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { useJournal } from './journal-context';
-import { moodChoices } from './moods';
+import { MoodIcon } from './mood-icon';
+import { isBuiltinMood, moodChoices } from './moods';
 
 /** Longest journal text after trimming (contract "Journal for the day"). */
 export const maxJournalText = 2000;
@@ -297,6 +298,7 @@ export function DayJournal({ date, className }: { date: LocalDateString; classNa
                 value={choice.key}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-[length:max(1px,var(--border-width))] border-input bg-card px-3 text-base text-card-foreground transition-[color,background-color,border-color,scale] duration-[var(--ember-dur-fast)] ease-ember hover:bg-accent active:scale-[0.97] data-[state=checked]:border-primary data-[state=checked]:bg-accent data-[state=checked]:font-semibold data-[state=checked]:text-accent-foreground"
               >
+                {isBuiltinMood(choice.key) && <MoodIcon mood={choice.key} />}
                 {choice.emoji && <span aria-hidden="true">{choice.emoji}</span>}
                 <span>{choice.label}</span>
                 {choice.archived && <span className="text-[0.875rem] font-normal text-muted-foreground">{t('journal.archived')}</span>}

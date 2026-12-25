@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { CalendarDays, Flame, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,18 +11,24 @@ import { useNavWithFireside } from '@/components/fireside/fireside-nav';
 import { FlameMark } from '@/components/flame-mark';
 import { Guide } from '@/components/guide/guide';
 import { LiveNoticeBanner } from '@/components/live-notice';
+import { useReduceMotion } from '@/components/moment/use-reduce-motion';
 import { NativeConfirmation } from '@/components/native-confirmation';
 import { PolicyUpdateNotice } from '@/components/policy-update-notice';
+import { useDayPhase } from '@/components/scene/day-phase';
 import { TimerNotice } from '@/components/timer-notice';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { useArrival } from '@/hooks/use-arrival';
+import { useSteadyPage } from '@/hooks/use-steady-page';
+import { env } from '@/lib/env';
 import { helpsAvailable } from '@/lib/helps/helps';
 import { formatDate } from '@/lib/local-date';
+import { topSky, useOverlaid, useStatusBarIcons } from '@/lib/native/status-bar';
 import { publishHeight } from '@/lib/publish-height';
 import { auth, deviceSync, helps, journal, localMode, offlineQueue } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import './app-shell.css';
 
 const nav = [
   { to: '/today', label: 'nav.today', icon: Flame, under: ['/today', '/routines', '/habits'] },
@@ -80,11 +87,14 @@ const publishNoticeHeight = publishHeight('--shell-notice');
  * and "Sign out" from `lg` (narrower, it is under Settings, Account & sign-in), or "Sign in" in no-account mode, then the screen's guide; the privacy policy
  * update, ended-timer, offline-queue and dropped-edit notices above the page. No footer: the legal pages are linked from Settings. The
  * page's bottom padding grows with the toast stack (`--toast-stack`), so the end of a page stays clear of it.
+ * On phones Today's sky runs up behind the header, and the Android app has no brand bar: there the header is only its
+ * buttons, over the page (`app-shell.css`), unless a notice needs the space above the page.
  * Loads "What helps me" into memory while the account's list is available: Private mode off, or on and unlocked.
  */
 export function AppShell() {
   const { t } = useTranslation();
   const pending = useStore(offlineQueue.pending);
+  useSteadyPage(offlineQueue.pending, pending > 0);
   const dropped = useStore(deviceSync.dropped);
   const droppedNotes = useStore(offlineQueue.droppedNotes);
   const local = useStore(localMode.mode) === 'local';
@@ -98,6 +108,12 @@ export function AppShell() {
   const { pathname } = useLocation();
   const arriving = useArrival(pathname);
   const navItems = useNavWithFireside(nav);
+  const phase = useDayPhase();
+  const instant = useReduceMotion();
+  const sky = useStore(topSky);
+  const statusStrip = useRef<HTMLDivElement>(null);
+  const overlaid = useOverlaid(statusStrip);
+  useStatusBarIcons(overlaid ? sky : null);
 
   useEffect(() => {
     if (local || !userId || !helpsAvailable(journalState, turningOff)) return;
@@ -115,11 +131,17 @@ export function AppShell() {
   }
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0 print:min-h-0 print:pb-0">
+    <div
+      data-sky={pathname === '/today' ? phase : undefined}
+      data-native={env.native || undefined}
+      data-local={local || undefined}
+      className="app-shell relative isolate flex min-h-dvh flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0 print:min-h-0 print:pb-0"
+    >
       <AmbientScene app />
-      <header className="sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)] print:hidden">
+      <div ref={statusStrip} aria-hidden="true" data-clear={sky !== null || undefined} className="app-status-strip" />
+      <header className="app-header sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)] print:hidden">
         <div className={cn('mx-auto flex min-h-[56px] items-center gap-4', measure, inline)}>
-          <div className="flex items-center gap-2">
+          <div className="app-brand flex items-center gap-2">
             <Link
               to="/today"
               className="inline-flex min-h-[44px] items-center gap-2 font-display text-[1.125rem] font-bold text-foreground no-underline"
@@ -129,7 +151,8 @@ export function AppShell() {
             </Link>
             <BetaBadge />
           </div>
-          <nav
+          <motion.nav
+            layoutRoot
             aria-label={t('nav.main')}
             className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:static md:gap-1 md:border-0 md:bg-transparent md:p-0"
           >
@@ -144,15 +167,24 @@ export function AppShell() {
                     'flex min-h-[64px] flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-medium text-muted-foreground no-underline max-md:focus-visible:-outline-offset-3',
                     'md:min-h-[44px] md:flex-none md:flex-row md:gap-2 md:rounded-full md:px-4 md:text-base md:hover:bg-accent md:hover:text-accent-foreground',
                     active &&
-                      'font-semibold text-primary shadow-[inset_0_3px_0_var(--primary)] md:bg-secondary md:text-secondary-foreground md:shadow-none md:hover:bg-secondary md:hover:text-secondary-foreground',
+                      'font-semibold text-primary md:bg-[color-mix(in_oklab,var(--flame)_22%,var(--card))] md:text-secondary-foreground md:hover:bg-[color-mix(in_oklab,var(--flame)_22%,var(--card))] md:hover:text-secondary-foreground',
                   )}
                 >
-                  <Icon aria-hidden className="size-[22px] md:size-[18px]" />
+                  <span className="relative grid h-[32px] w-[60px] place-items-center md:contents">
+                    {active && (
+                      <motion.span
+                        layoutId="tab-pill"
+                        transition={instant ? { duration: 0 } : { type: 'spring', stiffness: 480, damping: 38 }}
+                        className="absolute inset-0 rounded-full bg-[color-mix(in_oklab,var(--flame)_30%,var(--card))] md:hidden"
+                      />
+                    )}
+                    <Icon aria-hidden className="relative size-[22px] md:size-[18px]" />
+                  </span>
                   <span>{t(label)}</span>
                 </Link>
               );
             })}
-          </nav>
+          </motion.nav>
           <div className="ml-auto flex items-center gap-1">
             {local ? (
               <AccountButton to="/login" variant="ghost" onFailed={() => setUpgradeFailed(true)}>
@@ -172,7 +204,7 @@ export function AppShell() {
           </div>
         </div>
         {pending > 0 && (
-          <div ref={publishNoticeHeight} className={cn('mx-auto pb-2', measure, inline)}>
+          <div ref={publishNoticeHeight} data-shell-pending className={cn('mx-auto pb-2', measure, inline)}>
             <Notice tone="info">
               {t('shell.pending', { count: pending })}
             </Notice>
@@ -185,7 +217,7 @@ export function AppShell() {
         data-arrive={arriving ? 'blocks' : undefined}
         className={cn('mx-auto flex w-full flex-1 flex-col gap-6 pt-6 pb-[max(1.5rem,calc(var(--toast-stack,-3rem)+3rem))] focus:outline-none md:pt-10 md:pb-[max(2.5rem,calc(var(--toast-stack,-4rem)+4rem))] print:p-0', measure, inline)}
       >
-        <div className="contents print:hidden">
+        <div data-shell-notices className="contents print:hidden">
         <LiveNoticeBanner />
         <PolicyUpdateNotice />
         <TimerNotice />

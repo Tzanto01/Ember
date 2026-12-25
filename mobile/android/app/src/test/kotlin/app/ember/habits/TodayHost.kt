@@ -98,6 +98,10 @@ class TodayHost {
         return sized(lastRemoteViews(), SizeF(width, height))
     }
 
+    /** What the bitmaps of the last render take, all sizes together. */
+    fun bitmapBytes(): Long =
+        (RemoteViews::class.java.getMethod("estimateMemoryUsage").invoke(lastRemoteViews()) as Number).toLong()
+
     private fun lastRemoteViews(): RemoteViews {
         val infos = ShadowAppWidgetManager::class.java.getDeclaredField("widgetInfos").apply { isAccessible = true }
         val info = (infos.get(shadow) as Map<*, *>)[id]!!

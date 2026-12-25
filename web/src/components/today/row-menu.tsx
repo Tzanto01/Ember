@@ -1,7 +1,8 @@
-import { ArrowDown, ArrowUp, Ellipsis, NotebookPen, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ellipsis, NotebookPen, Pencil, Undo2 } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -57,17 +58,25 @@ export interface RowMenuProps {
   habitId?: string;
   /** What the menu is for, in its accessible name ("Options for Walk"). */
   name: string;
+  /** The page that edits it. */
+  editTo: string;
   /** Null leaves Move up and Move down out (rows that can't be rearranged). */
   move: { up: boolean; down: boolean; onMove: (by: -1 | 1) => void } | null;
   /** Null leaves "Note" out (routine headings). */
   onNote: (() => void) | null;
 }
 
-/** The "⋯" menu of a Today row or routine heading: Move up, Move down (the keyboard and screen-reader way to rearrange) and Note. */
-export function RowMenu({ habitId, name, move, onNote }: RowMenuProps) {
+/** The "⋯" menu of a Today row or routine heading: Edit, Move up, Move down (the keyboard and screen-reader way to rearrange) and Note. */
+export function RowMenu({ habitId, name, editTo, move, onNote }: RowMenuProps) {
   const { t } = useTranslation();
   return (
     <Menu habitId={habitId} label={t('today.menu.row', { name })}>
+      <DropdownMenu.Item asChild className={itemClass}>
+        <Link to={editTo} className="text-inherit no-underline">
+          <Pencil aria-hidden />
+          {t('today.menu.edit')}
+        </Link>
+      </DropdownMenu.Item>
       {move && (
         <>
           <DropdownMenu.Item

@@ -17,6 +17,7 @@ import { languages, translator } from './support/locales';
 import { capture, reviewFull, reviewShots, reviewVerdict } from './support/review';
 import { freshTotp, newPassphrase } from './support/security';
 import { markTipSeen, nextDay } from './support/tips';
+import { openEdit } from './support/today';
 
 const longHabit = 'Wasser trinken und Donaudampfschifffahrtsgesellschaft';
 const longRoutine = 'Morgenroutine mit Donaudampfschifffahrtsdehnen';
@@ -196,7 +197,7 @@ for (const { code, strings } of languages) {
       await snap("What's new card");
       await page.getByRole('button', { name: tr('whatsNew.card.dismiss') }).click();
 
-      await page.getByRole('link', { name: tr('today.edit', { name: 'Pause' }) }).click();
+      await openEdit(page, 'Pause', tr);
       const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
       await page.getByLabel(tr('habitEdit.pauseUntil')).fill(addDays(today, 5));
       await page.getByRole('button', { name: tr('habitEdit.pauseHabit') }).click();
@@ -337,10 +338,7 @@ for (const { code, strings } of languages) {
       await expect(page).toHaveURL(/\/today$/);
       await makeHabit(page, 'Stretch');
 
-      await page
-        .getByRole('link', { name: tr('today.edit', { name: longHabit }) })
-        .first()
-        .click();
+      await openEdit(page, longHabit, tr);
       await expect(name).toHaveValue(longHabit);
       await snap('/habits/:id/edit', 'normal, with pause controls');
       await name.fill(`${longHabit}!`);
@@ -523,9 +521,7 @@ for (const { code, strings } of languages) {
       await snap('/history', 'month, one habit');
 
       await go(page, '/today', tr('today.title'));
-      await page
-        .getByRole('link', { name: tr('today.edit', { name: seeded?.label ?? longHabit }) })
-        .click();
+      await openEdit(page, seeded?.label ?? longHabit, tr);
       await page.getByLabel(tr('habitEdit.pauseUntil')).fill(addDays(today, 3));
       await page.getByRole('button', { name: tr('habitEdit.pauseHabit') }).click();
       await expect(page.getByRole('button', { name: tr('habitEdit.resume') })).toBeVisible();

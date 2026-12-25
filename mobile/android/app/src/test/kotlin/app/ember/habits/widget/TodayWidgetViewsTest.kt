@@ -1,9 +1,12 @@
 package app.ember.habits.widget
 
 import android.content.Intent
+import android.graphics.Rect
 import android.view.View
+import android.view.ViewGroup
 import android.widget.CompoundButton
 import android.widget.ImageView
+import android.widget.TextView
 import app.ember.habits.AppLanguage
 import app.ember.habits.MainActivity
 import app.ember.habits.R
@@ -14,6 +17,9 @@ import app.ember.habits.names
 import app.ember.habits.shows
 import app.ember.habits.text
 import app.ember.habits.uuid
+import java.util.Calendar
+import java.util.SimpleTimeZone
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -185,15 +191,97 @@ class TodayWidgetViewsTest {
 
     @Test
     fun theFlameFlickersOnlyOnceTheAppTurnedMotionOn() {
-        host.today(host.habit(1, "Water"))
+        host.today(host.habit(1, "Water", "done", 1), host.habit(2, "Walk"))
         val still = host.view(250f, 296f)
         assertTrue(still.shows(R.id.widget_flame))
-        assertEquals(0, still.findViewById<android.view.ViewGroup>(R.id.widget_flicker_box).childCount)
+        assertEquals(0, still.findViewById<ViewGroup>(R.id.widget_flicker_box).childCount)
 
         WidgetStore.setStyle(host.context, "hearthlight", true, "system")
         val moving = host.view(250f, 296f)
         assertFalse(moving.shows(R.id.widget_flame))
-        assertEquals(1, moving.findViewById<android.view.ViewGroup>(R.id.widget_flicker_box).childCount)
+        assertEquals(1, moving.findViewById<ViewGroup>(R.id.widget_flicker_box).childCount)
+    }
+
+    @Test
+    fun theFireIsCoalsUntilACheckInAndBiggerWhenAllIsDone() {
+        WidgetStore.setStyle(host.context, "hearthlight", true, "system")
+        host.today(host.habit(1, "Water"), host.habit(2, "Walk"))
+        val coals = host.view(250f, 296f)
+        assertFalse(coals.shows(R.id.widget_flame))
+        assertEquals(0, coals.findViewById<ViewGroup>(R.id.widget_flicker_box).childCount)
+        assertEquals("Open Today", coals.findViewById<View>(R.id.widget_flame_box).contentDescription)
+        assertEquals(TodayWidget.ACTION_OPEN_TODAY, coals.tap(R.id.widget_flame_box).action)
+
+        WidgetStore.setStyle(host.context, "hearthlight", false, "system")
+        host.today(host.habit(1, "Water", "partial", 1, 2), host.habit(2, "Walk"))
+        val burning = host.view(250f, 296f)
+        assertTrue(burning.shows(R.id.widget_flame))
+        assertFalse(burning.shows(R.id.widget_flame_full))
+
+        host.today(host.habit(1, "Water", "done", 1))
+        val full = host.view(250f, 296f)
+        assertTrue(full.shows(R.id.widget_flame) && full.shows(R.id.widget_flame_full))
+    }
+
+    @Test
+    fun theHeaderTextFollowsTheDevicesTimeOfDay() {
+        host.today(host.habit(1, "Water"))
+        val device = TimeZone.getDefault()
+        try {
+            for (hour in listOf(6, 12, 18, 23)) {
+                val offset = hour - Calendar.getInstance(TimeZone.getTimeZone("UTC")).get(Calendar.HOUR_OF_DAY)
+                TimeZone.setDefault(SimpleTimeZone(offset * 60 * 60 * 1000, "Device"))
+                val title = host.view(250f, 296f).findViewById<TextView>(R.id.widget_title)
+                assertEquals("$hour", DayPhase.at(hour).ink, title.currentTextColor)
+            }
+        } finally {
+            TimeZone.setDefault(device)
+        }
+    }
+
+    @Test
+    fun everyListedRowFitsUnderTheSceneAtEverySize() {
+        for (count in 1..8) {
+            host.today(*(1L..count).map { host.habit(it, "Habit $it") }.toTypedArray())
+            for ((width, height) in WidgetPlan.SIZES.map { it[0] to it[1] }) {
+                val view = host.view(width, height)
+                view.measure(exactly(width), exactly(height))
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+                val at = "$count habits at ${width}x$height"
+                val plan = WidgetPlan.of(width, height, List(count) { "open" }, 0)
+                val scene = view.findViewById<View>(R.id.widget_scene)
+                assertEquals(at, WidgetPlan.band(height, plan), scene.height)
+                if (plan.layout == WidgetPlan.SINGLE) continue
+                val rows = view.all(R.id.widget_row)
+                assertEquals(at, plan.shown, rows.size)
+                for (row in rows) {
+                    assertTrue(at, row.height >= WidgetPlan.ROW_DP)
+                    assertTrue(at, view.bottomOf(row) <= height)
+                }
+                if (view.shows(R.id.widget_more)) {
+                    assertTrue(at, view.bottomOf(view.findViewById(R.id.widget_more)) <= height)
+                }
+            }
+        }
+    }
+
+    private fun exactly(size: Float) = View.MeasureSpec.makeMeasureSpec(size.toInt(), View.MeasureSpec.EXACTLY)
+
+    private fun View.bottomOf(child: View): Int {
+        val bounds = Rect(0, 0, child.width, child.height)
+        (this as ViewGroup).offsetDescendantRectToMyCoords(child, bounds)
+        return bounds.bottom
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h480dp-xxhdpi")
+    fun allSizesTogetherStayWellUnderTheRemoteViewsBitmapLimit() {
+        host.today(*(1L..5L).map { host.habit(it, "Habit $it") }.toTypedArray())
+        host.view(250f, 296f)
+
+        val screen = host.context.resources.displayMetrics
+        val limit = screen.widthPixels * screen.heightPixels * 4 * 1.5
+        assertTrue(host.bitmapBytes() in 1..(limit / 3).toLong())
     }
 
     @Test

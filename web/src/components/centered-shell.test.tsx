@@ -84,7 +84,7 @@ describe('CenteredShell arrival', () => {
 
   it('puts the moment flow by a campfire that calm mode hides', () => {
     renderShell('/moment');
-    expect(document.querySelector('.ember-scene [data-calm-hide] svg')).not.toBeNull();
+    expect(document.querySelector('.day-scene [data-calm-hide] [data-fire-state]')).not.toBeNull();
   });
 });
 

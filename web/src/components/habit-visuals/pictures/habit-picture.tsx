@@ -27,7 +27,7 @@ export function showsPicture(habit: Habit): boolean {
 
 /**
  * A habit's picture on its Today row, or nothing when {@link showsPicture} says no. It sits under the row and, from
- * `sm`, beside the check button unless the row also has a timer or it is the pill box, which always takes the full row
+ * `sm`, before its menu unless the row also has a timer or it is the pill box, which always takes the full row
  * width. Taps ask `onSetCount` for an absolute count.
  */
 export function HabitPictureControl({
@@ -46,6 +46,7 @@ export function HabitPictureControl({
   const Picture = habit.picture && pictures[habit.picture];
   if (!showsPicture(habit) || !Picture) return null;
   const beside = habit.timerMinutes == null && habit.picture !== 'pills';
+  const small = habit.picture === 'bottle' || habit.picture === 'kindling' || habit.timesPerDay <= 2;
   const count =
     habit.today.state === 'done'
       ? habit.timesPerDay
@@ -53,11 +54,11 @@ export function HabitPictureControl({
   return (
     <div
       data-picture={habit.picture}
-      data-picture-beside={beside ? '' : undefined}
+      data-picture-beside={beside ? (small ? 'small' : '') : undefined}
       className={cn(
         'col-span-full flex min-w-0 pt-2',
         beside &&
-          'sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:max-w-[18rem] sm:justify-end sm:pt-0',
+          'sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:max-w-[18rem] sm:justify-end sm:pt-0',
       )}
     >
       <Picture

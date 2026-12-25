@@ -2,7 +2,8 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useReduceMotion } from '@/components/moment/use-reduce-motion';
-import { TodaysEmber } from '@/components/today/todays-ember';
+import { Campfire } from '@/components/fire/campfire';
+import { DayScene } from '@/components/scene/day-scene';
 import { WhatsNewCard } from '@/components/today/whats-new-card';
 import { applyCalm } from '@/lib/theme';
 import { renderPage } from '@/test/test-utils';
@@ -20,9 +21,14 @@ describe('calm mode', () => {
     expect(css).toMatch(/:root\[data-calm\] \*,[\s\S]*?animation[\s\S]*?\}/);
   });
 
-  it("hides the ember summary's flame in calm mode but keeps its line of text", () => {
-    const { container } = render(<TodaysEmber count={2} lowDay={false} stepping={false} />);
-    expect(container.querySelector('svg')).toHaveAttribute('data-calm-hide');
+  it("hides the day scene's fire in calm mode but keeps its landscape and words", () => {
+    const { container } = render(
+      <DayScene variant="today" phase="dusk" fire={<Campfire state="kindled" />}>
+        <p>2 checked in today</p>
+      </DayScene>,
+    );
+    expect(container.querySelector('[data-fire-state]')!.closest('[data-calm-hide]')).not.toBeNull();
+    expect(container.querySelector('.scene-land')!.closest('[data-calm-hide]')).toBeNull();
     expect(screen.getByText('2 checked in today').closest('[data-calm-hide]')).toBeNull();
   });
 

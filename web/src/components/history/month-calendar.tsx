@@ -86,12 +86,12 @@ export function MonthCalendar({
         <table
           aria-label={title}
           aria-busy={loading || undefined}
-          className="isolate w-full max-w-[424px] table-fixed sm:mx-auto [border-collapse:separate] [border-spacing:4px] [--day-gap:4px] aria-busy:opacity-60 min-[360px]:max-[379px]:[border-spacing:3px] min-[360px]:max-[379px]:[--day-gap:3px] max-[359px]:[border-spacing:2px] max-[359px]:[--day-gap:2px] md:mx-auto md:w-auto"
+          className="isolate w-full max-w-[424px] table-fixed sm:mx-auto [border-collapse:separate] [border-spacing:4px] [--day-gap:4px] aria-busy:opacity-60 min-[360px]:max-[379px]:[border-spacing:3px] min-[360px]:max-[379px]:[--day-gap:3px] max-[359px]:[border-spacing:2px] max-[359px]:[--day-gap:2px] md:mx-auto md:w-auto 2xl:max-w-none 2xl:[&_td>*]:size-[70px] 2xl:[&_td>*]:max-w-none 2xl:[&_td>*]:text-[17px]"
         >
           <thead>
             <tr>
               {shortDays.map((short, i) => (
-                <th key={short + String(i)} scope="col" className="pb-1 text-[14px] font-medium text-muted-foreground md:w-[56px]">
+                <th key={short + String(i)} scope="col" className="pb-1 text-[14px] font-medium text-muted-foreground md:w-[56px] 2xl:w-[70px]">
                   <span aria-hidden="true">{short}</span>
                   <span className="sr-only">{longDays[i]}</span>
                 </th>

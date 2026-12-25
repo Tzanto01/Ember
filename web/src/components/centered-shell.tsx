@@ -3,12 +3,17 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { AmbientScene } from '@/components/ambient-scene';
 import { BetaBadge } from '@/components/beta-badge';
 import { DayCell, joinsRun } from '@/components/day-cell';
+import { Campfire } from '@/components/fire/campfire';
 import { FlameMark } from '@/components/flame-mark';
+import { MomentFire } from '@/components/moment/moment-fire';
+import { useDayPhase } from '@/components/scene/day-phase';
+import { DayScene } from '@/components/scene/day-scene';
 import { LegalLinks } from '@/components/legal-links';
 import { Card } from '@/components/ui/card';
 import { pitch } from '@/content/pitch';
 import { useArrival } from '@/hooks/use-arrival';
 import type { DayState } from '@/lib/models';
+import { useStatusBarIcons } from '@/lib/native/status-bar';
 import { cn } from '@/lib/utils';
 
 const sampleWeek: DayState[] = ['done', 'done', 'lowday', 'done', 'pending'];
@@ -26,16 +31,23 @@ export function CenteredShell({ variant = 'page' }: { variant?: 'auth' | 'page' 
   const arriving = useArrival(pathname);
   const still = pathname.startsWith('/legal/');
   const moment = /^\/moment\/?$/.test(pathname);
+  const phase = useDayPhase();
+  useStatusBarIcons(moment ? 'dusk' : null);
   return (
     <div
       data-motion={still ? 'off' : undefined}
       className="relative isolate flex min-h-dvh flex-col bg-[radial-gradient(60rem_30rem_at_50%_-10rem,var(--notice),transparent_70%)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
-      <AmbientScene variant={still ? 'still' : moment ? 'moment' : 'full'} />
+      {moment ? (
+        <DayScene variant="moment" phase="dusk" fire={<MomentFire />} />
+      ) : (
+        <AmbientScene variant={still ? 'still' : 'full'} />
+      )}
       <header
         data-motion={moment ? 'off' : undefined}
         className={cn(
           'flex items-center justify-center gap-2 px-4 pt-4',
+          moment && 'scene-ground-text',
           auth && 'lg:mx-auto lg:w-full lg:max-w-[72rem] lg:justify-start lg:px-6',
         )}
       >
@@ -55,12 +67,14 @@ export function CenteredShell({ variant = 'page' }: { variant?: 'auth' | 'page' 
         )}
       >
         {auth && (
-          <div
-            aria-hidden="true"
-            className="hidden flex-col items-start justify-center gap-6 rounded-xl bg-secondary p-10 text-secondary-foreground lg:col-span-5 lg:flex"
+          <DayScene
+            decorative
+            variant="panel"
+            phase={phase}
+            fire={<Campfire state="full" glow={false} />}
+            className="hidden lg:sticky lg:top-6 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-7.5rem)]"
           >
-            <FlameMark className="size-[96px]" />
-            <p className="font-display text-[1.75rem] leading-tight">{pitch.hero}</p>
+            <p className="font-display text-[2.25rem] leading-[1.1] font-extrabold">{pitch.hero}</p>
             <div className="flex [--day-gap:8px] gap-[8px]">
               {sampleWeek.map((state, i) => (
                 <DayCell
@@ -71,7 +85,7 @@ export function CenteredShell({ variant = 'page' }: { variant?: 'auth' | 'page' 
                 />
               ))}
             </div>
-          </div>
+          </DayScene>
         )}
         <main
           id="main"

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createWebUser } from './support/accounts';
+import { openEdit } from './support/today';
 
 interface Targets {
   discord: boolean;
@@ -69,7 +70,7 @@ test('a browser switched off in Settings is disabled on the habit, and exclusion
   expect(browserA).toBeDefined();
   expect(browserB).toBeDefined();
 
-  await page.getByRole('link', { name: `Edit ${habit}` }).click();
+  await openEdit(page, habit);
   await expect(page).toHaveURL(/\/habits\/([0-9a-f-]{36})/);
   const habitId = /\/habits\/([0-9a-f-]{36})/.exec(page.url())![1]!;
   const edit = page.url();

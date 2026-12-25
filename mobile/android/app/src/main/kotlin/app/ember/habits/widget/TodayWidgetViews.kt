@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import app.ember.habits.AppLanguage
 import app.ember.habits.MainActivity
@@ -23,17 +24,19 @@ import org.json.JSONObject
 
 /**
  * The "Today in Ember" widget's RemoteViews: the snapshot laid out for each size by [WidgetPlan], in the language and
- * style (theme, colour scheme, motion) the app last set. Until the app sets a style the widget is Hearthlight, follows
- * the system scheme and stands still.
+ * style (theme, colour scheme, motion) the app last set. Its header is the scene at the device's time of day
+ * ([SceneBand]) with a campfire that follows the day's progress. Until the app sets a style the widget is Hearthlight,
+ * follows the system scheme and stands still.
  */
 internal object TodayWidgetViews {
 
     private const val DEFAULT_WIDTH = 250f
     private const val DEFAULT_HEIGHT = 392f
+    private const val OPEN_DOT_ALPHA = 0x80
 
     /**
      * What every size of one render shares: language, key, unsaved rows, colors (with night ones on 31+, or none to
-     * keep the layouts' own day and night resource colors) and motion.
+     * keep the layouts' own day and night resource colors), motion, and the scene with its text color.
      */
     private class Look(
         val text: Context,
@@ -43,6 +46,8 @@ internal object TodayWidgetViews {
         val night: IntArray?,
         val resources: Boolean,
         val motion: Boolean,
+        val scene: SceneBand,
+        val ink: Int,
     )
 
     /** Draws [snapshot], today's or null when there is none, into the widgets [ids]. */
@@ -69,7 +74,10 @@ internal object TodayWidgetViews {
         }
         val night = if (dayAndNight) WidgetPalette.of(theme, true) else null
         val scale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        return Look(text, keyed, unsaved, colors, night, resources, WidgetPlan.motion(prefs.all, scale))
+        val motion = WidgetPlan.motion(prefs.all, scale)
+        val phase = DayPhase.now()
+        val scene = SceneBand(theme, phase, context.resources.displayMetrics)
+        return Look(text, keyed, unsaved, colors, night, resources, motion, scene, phase.ink)
     }
 
     /**
@@ -99,18 +107,11 @@ internal object TodayWidgetViews {
         views.setContentDescription(R.id.widget_flame_box, text.getString(R.string.widget_flame_description))
         tint(views, R.id.widget_fill, "setColorFilter", look, WidgetPalette.BACKGROUND)
         tint(views, R.id.widget_border, "setColorFilter", look, WidgetPalette.BORDER)
-        tint(views, R.id.widget_title, "setTextColor", look, WidgetPalette.TEXT)
-        tint(views, R.id.widget_count, "setTextColor", look, WidgetPalette.ACCENT)
-        tint(views, R.id.widget_dots_done, "setTextColor", look, WidgetPalette.ACCENT)
-        tint(views, R.id.widget_dots_open, "setTextColor", look, WidgetPalette.BORDER)
+        for (id in intArrayOf(R.id.widget_title, R.id.widget_count, R.id.widget_dots_done)) views.setTextColor(id, look.ink)
+        views.setTextColor(R.id.widget_dots_open, ColorUtils.setAlphaComponent(look.ink, OPEN_DOT_ALPHA))
         tint(views, R.id.widget_empty, "setTextColor", look, WidgetPalette.MUTED)
         tint(views, R.id.widget_single_name, "setTextColor", look, WidgetPalette.TEXT)
         tint(views, R.id.widget_more, "setTextColor", look, WidgetPalette.MUTED)
-        views.setViewVisibility(R.id.widget_flame, if (look.motion) View.GONE else View.VISIBLE)
-        views.removeAllViews(R.id.widget_flicker_box)
-        if (look.motion) {
-            views.addView(R.id.widget_flicker_box, RemoteViews(context.packageName, R.layout.widget_today_flicker))
-        }
 
         val habits = snapshot?.optJSONArray("habits") ?: JSONArray()
         val states = ArrayList<String>()
@@ -127,9 +128,19 @@ internal object TodayWidgetViews {
         val single = plan.layout == WidgetPlan.SINGLE
         val empty = snapshot == null || states.isEmpty() && more == 0
 
+        val band = WidgetPlan.band(height, plan).toFloat()
+        views.setImageViewBitmap(R.id.widget_scene, look.scene.bitmap(width, band))
+        val fire = WidgetPlan.fire(done, states, plan.allDone)
+        val flame = fire != WidgetPlan.EMBERS
+        views.setViewVisibility(R.id.widget_flame, if (flame && !look.motion) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_flame_full, if (fire == WidgetPlan.FULL) View.VISIBLE else View.GONE)
+        views.removeAllViews(R.id.widget_flicker_box)
+        if (flame && look.motion) {
+            views.addView(R.id.widget_flicker_box, RemoteViews(context.packageName, R.layout.widget_today_flicker))
+        }
+
         views.setTextViewText(R.id.widget_title, text.getString(R.string.widget_today))
         views.setViewVisibility(R.id.widget_title, if (single) View.GONE else View.VISIBLE)
-        views.setViewVisibility(R.id.widget_header_space, if (single) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_count, if (total > 0) View.VISIBLE else View.GONE)
         views.setTextViewText(R.id.widget_count, text.getString(R.string.widget_state_partial, done, total))
         val dots = WidgetPlan.dots(plan.layout, width, total)

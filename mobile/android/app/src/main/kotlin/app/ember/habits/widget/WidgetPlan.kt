@@ -23,8 +23,18 @@ internal data class WidgetPlan(
         const val TALL = 2
 
         const val MAX_ROWS = 7
+        /** The scene band at the top and the padding below the rows. */
         const val CHROME_DP = 56
         const val ROW_DP = 48
+        const val BAND_DP = 44
+        /** The band's height where the content leaves room for it ([band]). */
+        const val HIGH_BAND_DP = 88
+        /** What one big circle over a two-line name takes, more than any message for a day without rows. */
+        const val SOLO_DP = 108
+        /** The fire's states ([fire]): coals, a flame, and a bigger one with side tongues. */
+        const val EMBERS = 0
+        const val BURNING = 1
+        const val FULL = 2
         /** From here on a widget is three columns or more on real launchers (two are about 186 dp). */
         const val WIDE_DP = 250
         /** From here on a widget is three rows or more on real launchers (two stay below about 240 dp). */
@@ -81,6 +91,21 @@ internal data class WidgetPlan(
             val start = firstOpen(states)
             val shown = min(rows, n - start)
             return WidgetPlan(layout, start, shown, if (shown == 0) more else 0, allDone)
+        }
+
+        /** The scene band's height at [height]: high only where [plan]'s rows, or its one circle or message, still fit. */
+        fun band(height: Float, plan: WidgetPlan): Int {
+            val slots = plan.shown + if (plan.more > 0) 1 else 0
+            val content = if (plan.layout == SINGLE || plan.allDone || slots == 0) SOLO_DP else slots * ROW_DP
+            val high = height >= HIGH_BAND_DP + content + CHROME_DP - BAND_DP
+            return if (high) HIGH_BAND_DP else BAND_DP
+        }
+
+        /** The fire for the day: [EMBERS] until something is checked in, [FULL] once that is everything. */
+        fun fire(done: Int, states: List<String?>, allDone: Boolean) = when {
+            done == 0 && "partial" !in states -> EMBERS
+            allDone -> FULL
+            else -> BURNING
         }
 
         fun checkIn(state: String?) = state == "open" || state == "partial"

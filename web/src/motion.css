@@ -1,7 +1,7 @@
-/* Quiet motion: page arrival (`main[data-arrive]`), the shells' ambient scene (static landscape, breathing glows,
-   twinkling stars, drifting clouds, rising sparks; on /moment a still sky and a campfire whose glow and halo swell at
-   the paced-breathing tempo, fading out while `[data-breath='running']` is on the page), the flicker, twinkle and coal
-   glow of the small decorative illustrations, and the Moment door's still halo.
+/* Quiet motion: page arrival (`main[data-arrive]`), the shells' ambient scene (static landscape, a breathing glow,
+   twinkling stars, drifting clouds), the /moment campfire's glow and halo, which swell at the paced-breathing tempo and
+   fade out while `[data-breath='running']` is on the page, and the flicker, twinkle and coal glow of the small decorative
+   illustrations.
    Transform and opacity only, every animation under `prefers-reduced-motion: no-preference`; calm mode (calm.css) and
    `data-motion='off'` stop all of it, forced colours hide the scene. Calm mode keeps the landscape, softer.
    Tunable: `--scene-glow-alpha` (light and `.dark`) and `--scene-haze-alpha` (light only) on `.ember-scene`. */
@@ -9,7 +9,7 @@
 .ember-scene {
   --scene-measure: 72rem;
   --scene-band: max(0px, (100vw - var(--scene-measure)) / 2);
-  --scene-glow-alpha: 22%;
+  --scene-glow-alpha: 10%;
   --scene-haze-alpha: 14%;
   --scene-land-opacity: 1;
   --scene-land-height: clamp(10rem, 24vh, 20rem);
@@ -34,17 +34,6 @@
 
 :root[data-calm] .ember-scene--still {
   --scene-land-opacity: 0.45;
-}
-
-.ember-scene--moment {
-  --scene-land-opacity: 0.5;
-  --scene-land-height: clamp(13rem, 32vh, 26rem);
-  --camp-size: 5.5rem;
-  --camp-lift: calc(var(--scene-land-height) * 0.25);
-}
-
-:root[data-calm] .ember-scene--moment {
-  --scene-land-opacity: 0.4;
 }
 
 @media (min-width: 96rem) {
@@ -131,8 +120,7 @@
   transform: translateX(64vw);
 }
 
-.ember-sky,
-.ember-rise {
+.ember-sky {
   display: none;
 }
 
@@ -165,52 +153,14 @@
   );
 }
 
-.ember-glow--side {
-  --w: max(26rem, var(--scene-band) * 1.6);
-  top: 6%;
-  left: calc(var(--scene-band) / 2);
-  width: var(--w);
-  height: 80%;
-  margin-left: calc(var(--w) / -2);
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklch, var(--flame) calc(var(--scene-glow-alpha) * 1.6), transparent),
-    transparent
-  );
-}
-
-.ember-glow--right {
-  left: auto;
-  right: calc(var(--scene-band) / 2);
-  margin-left: 0;
-  margin-right: calc(var(--w) / -2);
-}
-
-.ember-rise {
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--flame-core);
-  box-shadow: 0 0 6px 1px color-mix(in oklch, var(--flame) 70%, transparent);
-  opacity: 0;
-}
-
-@media (max-width: 79.99rem) {
-  .ember-glow--side {
-    display: none;
-  }
-}
-
 @media (min-width: 90rem) {
-  .ember-sky,
-  .ember-rise {
+  .ember-sky {
     display: block;
   }
 }
 
 @media (min-width: 96rem) and (max-width: 103.99rem) {
-  .ember-scene--app :is(.ember-sky, .ember-rise) {
+  .ember-scene--app .ember-sky {
     display: none;
   }
 }
@@ -230,28 +180,20 @@
   .ember-scene--app :is(.ember-land, .ember-haze) {
     bottom: calc(64px + env(safe-area-inset-bottom));
   }
-  .ember-scene.ember-scene--moment {
-    --scene-glow-alpha: 11%;
-    --scene-land-height: 12rem;
-    --camp-size: 4.5rem;
-    --camp-lift: 7.25rem;
-  }
 }
 
 .ember-camp {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--camp-lift) + env(safe-area-inset-bottom));
+  --camp-size: 8rem;
+  --camp-glow-alpha: 22%;
+  position: relative;
   width: var(--camp-size);
   height: var(--camp-size);
-  margin-left: calc(var(--camp-size) / -2);
 }
 
 .ember-camp > svg {
   position: relative;
   width: 100%;
   height: 100%;
-  opacity: 0.9;
 }
 
 .ember-camp-swell {
@@ -276,8 +218,8 @@
 .ember-camp-rest {
   background: radial-gradient(
     closest-side,
-    color-mix(in oklch, var(--flame-core) calc(var(--scene-glow-alpha) * 1.4), transparent),
-    color-mix(in oklch, var(--flame) var(--scene-glow-alpha), transparent) 45%,
+    color-mix(in oklch, var(--flame-core) calc(var(--camp-glow-alpha) * 1.4), transparent),
+    color-mix(in oklch, var(--flame) var(--camp-glow-alpha), transparent) 45%,
     transparent
   );
 }
@@ -287,8 +229,8 @@
   opacity: 0.55;
   background: radial-gradient(
     closest-side,
-    color-mix(in oklch, var(--flame-core) var(--scene-glow-alpha), transparent),
-    color-mix(in oklch, var(--flame) calc(var(--scene-glow-alpha) * 0.7), transparent) 50%,
+    color-mix(in oklch, var(--flame-core) var(--camp-glow-alpha), transparent),
+    color-mix(in oklch, var(--flame) calc(var(--camp-glow-alpha) * 0.7), transparent) 50%,
     transparent
   );
 }
@@ -299,7 +241,7 @@
   background: radial-gradient(
     closest-side,
     transparent 50%,
-    color-mix(in oklch, var(--flame) calc(var(--scene-glow-alpha) * 0.6), transparent) 78%,
+    color-mix(in oklch, var(--flame) calc(var(--camp-glow-alpha) * 0.4), transparent) 78%,
     transparent
   );
 }
@@ -312,18 +254,6 @@
 .ember-twinkle {
   transform-box: fill-box;
   transform-origin: 50% 50%;
-}
-
-.ember-halo::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklch, var(--flame) 45%, transparent),
-    transparent
-  );
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -347,15 +277,6 @@
   .ember-glow {
     animation: ember-scene-glow 10s ease-in-out -2s infinite alternate;
   }
-  .ember-glow--side {
-    animation-duration: 11.5s;
-    animation-delay: -4s;
-  }
-  .ember-glow--right {
-    animation-duration: 8.5s;
-    animation-delay: -7s;
-  }
-
   .ember-star--twinkle {
     animation: ember-star 10s ease-in-out infinite alternate;
   }
@@ -366,14 +287,6 @@
   .ember-cloud--late {
     animation-duration: 115s;
     animation-delay: -18s;
-  }
-
-  .ember-rise {
-    animation: ember-scene-rise 8s ease-out infinite;
-  }
-
-  .ember-scene--moment .ember-cloud {
-    animation: none;
   }
 
   .ember-camp-swell {
@@ -407,8 +320,8 @@
   animation: none !important;
 }
 
-.ember-scene:not(.ember-scene--moment)[data-hidden] *,
-.ember-scene:not(.ember-scene--moment)[data-hidden] *::before {
+.ember-scene[data-hidden] *,
+.ember-scene[data-hidden] *::before {
   animation-play-state: paused !important;
 }
 
@@ -417,8 +330,7 @@
 }
 
 @media (forced-colors: active) {
-  .ember-scene,
-  .ember-halo {
+  .ember-scene {
     display: none;
   }
   :is(.ember-flicker, .ember-twinkle, .ember-coal) {
@@ -459,23 +371,6 @@
   }
   to {
     transform: translateX(100vw);
-  }
-}
-
-@keyframes ember-scene-rise {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0);
-  }
-  12% {
-    opacity: 0.9;
-  }
-  70% {
-    opacity: 0.45;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--drift), -9rem);
   }
 }
 

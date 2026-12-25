@@ -1,0 +1,88 @@
+/* Phones: the header as buttons only, lying over the page, on Today (its sky runs up to the top edge) and everywhere in
+   the Android app. With a notice above the page, or queued changes in the header, it is the usual bar again. */
+.app-shell {
+  --shell-inline: 8px;
+}
+@media (min-width: 360px) {
+  .app-shell {
+    --shell-inline: 12px;
+  }
+}
+@media (min-width: 380px) {
+  .app-shell {
+    --shell-inline: 16px;
+  }
+}
+
+.app-status-strip {
+  display: none;
+}
+
+/* Reduced motion turns every change into a tiny transition; the switch to a bar has to be there at once (`useSteadyPage`). */
+.app-shell :is(.app-header, main, .page-header, .day-scene) {
+  transition-property: none;
+}
+
+@media (max-width: 47.99rem) {
+  .app-shell:is([data-sky], [data-native]):not(
+      :has([data-shell-pending], [data-shell-notices] > :not(.sr-only))
+    ) {
+    & > .app-header {
+      position: absolute;
+      inset-inline: 0;
+      border: 0;
+      background: none;
+      pointer-events: none;
+    }
+    & > .app-header :is(nav, a, button) {
+      pointer-events: auto;
+    }
+    & .app-brand {
+      visibility: hidden;
+    }
+    & > main {
+      padding-top: calc(16px + env(safe-area-inset-top));
+    }
+    & .page-header {
+      padding-inline-end: 52px;
+    }
+    &[data-local] .page-header {
+      padding-inline-end: 9rem;
+    }
+    & .day-scene[data-variant='today'] {
+      margin: calc(-16px - env(safe-area-inset-top)) calc(-1 * var(--shell-inline)) 0;
+      padding-top: env(safe-area-inset-top);
+      border-radius: 0 0 28px 28px;
+    }
+    /* Below "Sign in", not behind it. */
+    &[data-local] .day-scene[data-variant='today']:is([data-phase='day'], [data-phase='night']) {
+      --orb-y: 34%;
+    }
+    & > .app-status-strip {
+      display: block;
+      position: fixed;
+      z-index: 9;
+      inset: 0 0 auto;
+      height: env(safe-area-inset-top);
+      background: var(--background);
+    }
+    & > .app-status-strip[data-clear] {
+      background: none;
+    }
+    &:is([data-sky='dusk'], [data-sky='night']) > .app-header button {
+      color: oklch(0.985 0.01 80);
+    }
+    &:is([data-sky='dawn'], [data-sky='day']) > .app-header button {
+      color: oklch(0.27 0.05 290);
+    }
+    @media (hover: hover) {
+      &[data-sky] > .app-header button[aria-haspopup='dialog']:hover {
+        color: var(--accent-foreground);
+      }
+    }
+    &[data-sky] > .app-header button:focus-visible {
+      outline-color: var(--scene-ring);
+      box-shadow: 0 0 0 7px var(--scene-ring-edge);
+    }
+  }
+}

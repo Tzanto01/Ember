@@ -7,11 +7,9 @@ import {
   Moon,
   NotebookPen,
   Pause,
-  Pencil,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { DayCell } from '@/components/day-cell';
 import { HabitPictureControl } from '@/components/habit-visuals/pictures/habit-picture';
 import type { PillChange } from '@/components/habit-visuals/pictures/shared';
@@ -51,7 +49,7 @@ export interface HabitRowProps {
   showStreaks: boolean;
   /** Rings the card briefly, after a reminder tap opened Today on this habit. */
   highlight?: boolean;
-  /** The row's "⋯" menu, next to Edit. */
+  /** The row's "⋯" menu. */
   menu?: ReactNode;
   /** Today has a note on this habit: a small note mark ends the meta line. */
   noted?: boolean;
@@ -74,12 +72,18 @@ export interface HabitRowProps {
 /** The DOM id of a habit's Today row. */
 export const habitRowId = (habitId: string) => `habit-row-${habitId}`;
 
-/**
- * The look of a done Today card (habit or routine): a faint done tint and a straight accent bar on its leading edge, kept
- * clear of the rounded corners. The card does not clip, so the check button's glow reward can reach past it.
- */
+/** The look of a done Today card (habit or routine): warm, as if lit by the fire, and flat. */
 export const doneCardClass =
-  'bg-[color-mix(in_oklch,var(--done)_8%,var(--card))] after:pointer-events-none after:absolute after:top-[var(--radius-xl)] after:bottom-[var(--radius-xl)] after:left-0 after:w-[3px] after:rounded-e-full after:bg-done';
+  'bg-[color-mix(in_oklab,var(--flame)_15%,var(--card))] shadow-none';
+
+/** The name on a Today card: the first line of its first column. */
+export const rowNameClass = 'min-w-0 text-[1.0625rem] leading-[1.25] font-bold break-words';
+
+/**
+ * Words the check button already shows (its tick, "2/3"): on phones for screen readers only, so a check-in never wraps
+ * the meta line onto a second one.
+ */
+const saidByCheckClass = 'max-sm:sr-only';
 
 /** The small note icon on a Today card whose habit has a note today, named for screen readers. */
 export function NoteMark() {
@@ -132,7 +136,7 @@ function Progress({
   const streak = showStreaks ? (habit.stats.streak ?? 0) : 0;
   if (streak === 0) return <span>{habitCadence(habit)}</span>;
   return (
-    <Badge>
+    <Badge className="bg-transparent px-0 font-semibold text-primary">
       <Flame aria-hidden />
       <span className="inline-flex">
         <Trans
@@ -147,12 +151,12 @@ function Progress({
 }
 
 /**
- * One Today habit card in two rows: the name with the Edit icon link and menu across the top, then the meta line beside
- * the CheckButton (or a static day slot when not checkable), with the {@link TimerControl} and the habit's
- * {@link HabitPictureControl} under them or, from `sm`, between the meta line and the check button. Multi-count habits
- * show "2 of 3 today" and a "take one off" button once started (its slot is kept before that); a rest day and a today
- * the user marked not done say so, a low day reads "Resting" with a moon until the habit is done, and a Not for today
- * row always says why it is there. A note mark ends the meta line when today has a note.
+ * One Today habit card in one row: the name over the meta line, then the menu and the CheckButton (or a static day slot
+ * when not checkable). The {@link TimerControl} and the habit's {@link HabitPictureControl} sit under them or, from
+ * `sm`, before the menu. Multi-count habits show "2 of 3 today" and a "take one off" button once started (its slot is
+ * kept before that); a rest day and a today the user marked not done say so, a low day reads "Resting" with a moon until
+ * the habit is done, and a Not for today row always says why it is there. A note mark ends the meta line when today has
+ * a note.
  */
 export function HabitRow({
   habit,
@@ -230,13 +234,13 @@ export function HabitRow({
     meta = (
       <>
         {done ? (
-          <span>{t('today.doneToday')}</span>
+          <span className={saidByCheckClass}>{t('today.doneToday')}</span>
         ) : habit.today.skipped ? (
           <span>{t('today.markedNotDone')}</span>
         ) : (
           multi &&
           count > 0 && (
-            <span className="font-medium text-foreground">
+            <span className={cn('font-medium text-foreground', saidByCheckClass)}>
               {t('today.countToday', { n: count, target })}
             </span>
           )
@@ -250,7 +254,7 @@ export function HabitRow({
     <li id={habitRowId(habit.id)} data-reorder-key={reorderKey} className={className}>
       <Card
         className={cn(
-          'relative isolate grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-3 gap-y-0 py-3 sm:has-[[data-timer]]:grid-cols-[minmax(0,1fr)_auto_56px] sm:has-[[data-picture-beside]]:grid-cols-[minmax(0,1fr)_auto_56px] md:py-3',
+          'relative isolate grid grid-cols-[minmax(0,1fr)_auto_auto_56px] items-center gap-x-1 gap-y-0 py-2.5 ps-4 pe-3 md:py-2.5 md:ps-5 md:pe-4',
           done && doneCardClass,
           reward === 'fill' && 'ember-row-fill',
           highlight && highlightRing,
@@ -263,57 +267,49 @@ export function HabitRow({
             className="absolute top-1/2 left-1 size-[16px] -translate-y-1/2 text-muted-foreground"
           />
         )}
-        <div className="col-span-full flex items-center gap-2">
-          <Heading className="min-w-0 flex-1 text-[1.125rem] leading-[1.2] break-words">
-            {habit.name}
-          </Heading>
-          <div className="flex shrink-0">
-            {multi &&
-              onUndoOne &&
-              (count > 0 ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground"
-                  aria-label={t('today.undoOne', { name: habit.name })}
-                  aria-disabled={busy || undefined}
-                  onClick={onUndoOne}
-                >
-                  <Minus aria-hidden />
-                </Button>
-              ) : (
-                <span aria-hidden="true" className="size-[44px]" />
-              ))}
-            <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-              <Link
-                to={`/habits/${habit.id}/edit`}
-                aria-label={t('today.edit', { name: habit.name })}
-              >
-                <Pencil aria-hidden />
-              </Link>
-            </Button>
-            {menu}
-          </div>
+        <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5">
+          <Heading className={rowNameClass}>{habit.name}</Heading>
+          <p className="flex min-h-[24px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
+            {meta}
+            {noted && <NoteMark />}
+          </p>
         </div>
-        <p className="flex min-h-[26px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]">
-          {meta}
-          {noted && <NoteMark />}
-        </p>
-        {checkable ? (
-          <CheckButton
-            id={checkButtonId(habit.id)}
-            habitName={habit.name}
-            pressed={done}
-            busy={busy}
-            reward={reward}
-            onToggle={onToggle}
-            onRewardEnd={onRewardEnd}
-            count={count}
-            target={multi ? target : 1}
-          />
-        ) : (
-          <DayCell state={paused ? 'paused' : 'beforestart'} size="slot" />
-        )}
+        <div className="col-start-3 row-start-1 flex shrink-0">
+          {multi &&
+            onUndoOne &&
+            (count > 0 ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground"
+                aria-label={t('today.undoOne', { name: habit.name })}
+                aria-disabled={busy || undefined}
+                onClick={onUndoOne}
+              >
+                <Minus aria-hidden />
+              </Button>
+            ) : (
+              <span aria-hidden="true" className="size-[44px]" />
+            ))}
+          {menu}
+        </div>
+        <div className="col-start-4 row-start-1">
+          {checkable ? (
+            <CheckButton
+              id={checkButtonId(habit.id)}
+              habitName={habit.name}
+              pressed={done}
+              busy={busy}
+              reward={reward}
+              onToggle={onToggle}
+              onRewardEnd={onRewardEnd}
+              count={count}
+              target={multi ? target : 1}
+            />
+          ) : (
+            <DayCell state={paused ? 'paused' : 'beforestart'} size="slot" />
+          )}
+        </div>
         <TimerControl habit={habit} startable={!paused && !notStarted} onAnnounce={onAnnounce} />
         {onSetCount && (
           <HabitPictureControl
