@@ -70,3 +70,32 @@
   transform-box: fill-box;
   transform-origin: 50% 50%;
 }
+
+/* On a phone wide enough for it, a small picture stands in the habit's row and only its words go below. */
+@media (min-width: 380px) and (max-width: 39.99rem) {
+  [data-picture-beside='small'] {
+    display: contents;
+
+    & > div {
+      display: contents;
+    }
+    & > div > button:first-child {
+      grid-area: 1 / 2;
+      padding: 0;
+    }
+    & > div > button:first-child svg {
+      height: 48px;
+    }
+    & > div > p {
+      grid-column: 1 / 3;
+    }
+    & > div > p + button {
+      grid-column: 3 / 5;
+      justify-self: end;
+    }
+    & > div > [role='group'] {
+      grid-column: 1 / -1;
+      padding-top: 8px;
+    }
+  }
+}

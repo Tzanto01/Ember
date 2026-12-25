@@ -55,6 +55,34 @@
   --ember-dur-slow: 480ms;
   --ember-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ember-reward: rise;
+
+  --dawn-sky-1: oklch(0.87 0.045 265);
+  --dawn-sky-2: oklch(0.91 0.035 225);
+  --dawn-sky-3: oklch(0.95 0.05 85);
+  --dawn-land-1: oklch(0.8 0.05 235);
+  --dawn-land-2: oklch(0.66 0.065 220);
+  --dawn-land-3: oklch(0.44 0.065 220);
+
+  --day-sky-1: oklch(0.87 0.055 225);
+  --day-sky-2: oklch(0.93 0.035 205);
+  --day-sky-3: oklch(0.965 0.025 190);
+  --day-land-1: oklch(0.82 0.055 205);
+  --day-land-2: oklch(0.69 0.075 200);
+  --day-land-3: oklch(0.45 0.07 210);
+
+  --dusk-sky-1: oklch(0.33 0.07 262);
+  --dusk-sky-2: oklch(0.47 0.08 275);
+  --dusk-sky-3: oklch(0.79 0.1 70);
+  --dusk-land-1: oklch(0.42 0.075 245);
+  --dusk-land-2: oklch(0.33 0.06 235);
+  --dusk-land-3: oklch(0.24 0.04 238);
+
+  --night-sky-1: oklch(0.18 0.04 250);
+  --night-sky-2: oklch(0.25 0.055 240);
+  --night-sky-3: oklch(0.36 0.06 215);
+  --night-land-1: oklch(0.29 0.05 225);
+  --night-land-2: oklch(0.23 0.04 232);
+  --night-land-3: oklch(0.17 0.026 238);
 }
 
 :root[data-theme="tidepool"].dark,

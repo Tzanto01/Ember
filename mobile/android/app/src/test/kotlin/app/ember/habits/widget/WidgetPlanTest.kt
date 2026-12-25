@@ -132,6 +132,28 @@ class WidgetPlanTest {
     }
 
     @Test
+    fun theFireBurnsOnceSomethingIsCheckedInAndIsFullWhenAllIsDone() {
+        assertEquals(WidgetPlan.EMBERS, WidgetPlan.fire(0, listOf("open", "rest"), false))
+        assertEquals(WidgetPlan.BURNING, WidgetPlan.fire(0, listOf("open", "partial"), false))
+        assertEquals(WidgetPlan.BURNING, WidgetPlan.fire(1, listOf("done", "open"), false))
+        assertEquals(WidgetPlan.FULL, WidgetPlan.fire(1, listOf("done", "rest"), true))
+        assertEquals(WidgetPlan.EMBERS, WidgetPlan.fire(0, listOf("rest"), true))
+        assertEquals(WidgetPlan.EMBERS, WidgetPlan.fire(0, emptyList(), false))
+    }
+
+    @Test
+    fun theSceneIsHighOnlyWhereTheRowsLeaveItRoom() {
+        fun band(height: Float, habits: Int) =
+            WidgetPlan.band(height, WidgetPlan.of(250f, height, List(habits) { "open" }, 0))
+        assertEquals(WidgetPlan.HIGH_BAND_DP, band(296f, 4))
+        assertEquals(WidgetPlan.BAND_DP, band(296f, 5))
+        assertEquals(WidgetPlan.BAND_DP, band(296f, 9))
+        assertEquals(WidgetPlan.BAND_DP, band(110f, 1))
+        assertEquals(WidgetPlan.HIGH_BAND_DP, band(200f, 1))
+        assertEquals(WidgetPlan.BAND_DP, band(110f, 0))
+    }
+
+    @Test
     fun headerDotsOnlyWhenTheyFitBesideFlameAndCount() {
         assertFalse(WidgetPlan.dots(WidgetPlan.SINGLE, 110f, 3))
         assertTrue(WidgetPlan.dots(WidgetPlan.SINGLE, 170f, 5))

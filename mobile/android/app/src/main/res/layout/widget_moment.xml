@@ -3,7 +3,7 @@
     android:id="@+id/widget_moment_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
+    android:background="@drawable/moment_background"
     android:contentDescription="@string/moment_label"
     android:gravity="center"
     android:orientation="vertical"
@@ -25,6 +25,6 @@
         android:importantForAccessibility="no"
         android:maxLines="2"
         android:text="@string/moment_label"
-        android:textColor="@color/ember_widget_text"
+        android:textColor="@color/ember_moment_text"
         android:textSize="12sp" />
 </LinearLayout>

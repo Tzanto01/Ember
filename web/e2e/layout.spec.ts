@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { confirmEmail, createWebUser, localToday, setAccountLanguage, signUp, SECRET, uniqueEmail } from './support/accounts';
 import { enableRememberedJournal, reflectionTrigger, saveMomentReflection, signUpAndConfirmLocalized } from './support/extras';
 import { languages, translator } from './support/locales';
+import { openEdit } from './support/today';
 
 const sizes = [
   { width: 320, height: 800 },
@@ -23,6 +24,8 @@ const settingsGroups = ['account', 'language', 'privacy', 'reminders', 'habits',
  * - ellipsised text that keeps its full text in `title` or `aria-label`;
  * - boxes whose only overflowing children are absolutely positioned (out of flow: decoration, or a label such as the
  *   month picker card's month name); such a child is still measured on its own, and the page-scroll check sees it leave the page;
+ * - Today's sky (`.day-scene`), which reaches through the page's padding to the edge of a phone and holds its fire's
+ *   glow; the words on it are still measured on their own;
  * - `html` and `body`, which the page-scroll check already covers.
  */
 function measure(): { pageScrolls: boolean; offenders: string[] } {
@@ -42,6 +45,7 @@ function measure(): { pageScrolls: boolean; offenders: string[] } {
     if (!element.textContent?.trim()) continue;
     if (['INPUT', 'TEXTAREA', 'SELECT', 'OPTION'].includes(element.tagName)) continue;
     if (element.getClientRects().length === 0) continue;
+    if (element.matches('.day-scene')) continue;
     const style = getComputedStyle(element);
     if (style.visibility === 'hidden' || style.display === 'contents') continue;
     const box = element.getBoundingClientRect();
@@ -54,7 +58,7 @@ function measure(): { pageScrolls: boolean; offenders: string[] } {
       return rect.right > box.right + 1 || rect.left < box.left - 1;
     });
     const outOfFlow = (child: Element) => ['absolute', 'fixed'].includes(getComputedStyle(child).position);
-    if (spilling.length > 0 && spilling.every(outOfFlow)) continue;
+    if (spilling.length > 0 && spilling.every((child) => outOfFlow(child) || child.matches('.day-scene'))) continue;
     const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
     const widest = Array.from(element.querySelectorAll('*')).reduce<Element | null>(
       (best, node) =>
@@ -275,7 +279,7 @@ for (const { code, locale, strings } of languages) {
 
       await page.getByRole('button', { name: routineName, exact: true }).click();
       await check(page, '/today (routine open)', code, found);
-      await page.getByRole('link', { name: tr('today.edit', { name: longHabit }) }).first().click();
+      await openEdit(page, longHabit, tr);
       await expect(page.getByLabel(tr('habitFields.name'), { exact: true })).toHaveValue(longHabit);
       await check(page, '/habits/:id/edit', code, found);
       await page.getByLabel(tr('habitFields.name'), { exact: true }).fill(`${longHabit}!`);

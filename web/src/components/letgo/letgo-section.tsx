@@ -1,8 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Feather, Pause, Pencil } from 'lucide-react';
+import { ChevronDown, Feather, Pause } from 'lucide-react';
 import { type HTMLAttributes, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -10,7 +9,7 @@ import {
   CardDisclosureName,
   cardDisclosureClass,
 } from '@/components/today/card-disclosure';
-import { doneCardClass, NoteMark } from '@/components/today/habit-row';
+import { doneCardClass, NoteMark, rowNameClass } from '@/components/today/habit-row';
 import { SectionToggle } from '@/components/today/section-toggle';
 import { formatDate } from '@/lib/local-date';
 import type { LetGoHabit } from '@/lib/models';
@@ -62,42 +61,34 @@ function LetGoRow({ habit, extras }: { habit: LetGoHabit; extras?: LetGoRowExtra
   return (
     <li data-reorder-key={extras?.reorderKey} className={extras?.className}>
       <Card className={cn(cardDisclosureClass, done && doneCardClass)}>
-        <div className="col-span-full flex items-center gap-2">
-          <h3 className="min-w-0 flex-1 text-[1.125rem] leading-[1.2] break-words">
-            {foldable ? (
-              <CardDisclosureName
-                open={open}
-                controls={actionsId}
-                describedBy={statusId}
-                onToggle={() => {
-                  rememberLetGoFolded(habit.id, open);
-                  setOpen(!open);
-                }}
-              >
-                {habit.name}
-              </CardDisclosureName>
-            ) : (
-              habit.name
-            )}
-          </h3>
-          <div className="relative z-10 flex shrink-0">
-            <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-              <Link
-                to={`/habits/${habit.id}/edit`}
-                aria-label={t('today.edit', { name: habit.name })}
-              >
-                <Pencil aria-hidden />
-              </Link>
-            </Button>
-            {extras?.menu}
-          </div>
+        <h3 className={rowNameClass}>
+          {foldable ? (
+            <CardDisclosureName
+              open={open}
+              controls={actionsId}
+              describedBy={statusId}
+              onToggle={() => {
+                rememberLetGoFolded(habit.id, open);
+                setOpen(!open);
+              }}
+            >
+              {habit.name}
+            </CardDisclosureName>
+          ) : (
+            habit.name
+          )}
+        </h3>
+        <div
+          className={cn(
+            'relative z-10 col-start-2 row-span-2 row-start-1',
+            !foldable && 'col-span-2 justify-self-end',
+          )}
+        >
+          {extras?.menu}
         </div>
         <p
           id={statusId}
-          className={cn(
-            'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]',
-            !foldable && 'col-span-full',
-          )}
+          className="flex min-h-[24px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]"
         >
           {paused ? (
             <span className="inline-flex items-start gap-1.5">

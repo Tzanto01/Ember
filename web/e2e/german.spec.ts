@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createWebUser } from './support/accounts';
+import { languages, translator } from './support/locales';
+import { openEdit } from './support/today';
 
 test.describe('signed out with a German browser', () => {
   test.use({ locale: 'de-DE' });
@@ -85,7 +87,7 @@ test('a signed-in user switches to German in Settings and back to English', asyn
   await checkIn.click();
   await expect(checkIn).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('link', { name: `${habit} bearbeiten` }).first().click();
+  await openEdit(page, habit, translator(languages[1].strings));
   await expect(page.getByRole('heading', { name: 'Habit bearbeiten', level: 1 })).toBeVisible();
   const name = page.getByLabel('Name', { exact: true });
   await expect(name).toHaveValue(habit);

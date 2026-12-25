@@ -55,6 +55,34 @@
   --ember-dur-slow: 300ms;
   --ember-ease: cubic-bezier(0.3, 0.9, 0.3, 1);
   --ember-reward: fill;
+
+  --dawn-sky-1: oklch(0.88 0.065 310);
+  --dawn-sky-2: oklch(0.92 0.07 72);
+  --dawn-sky-3: oklch(0.94 0.12 92);
+  --dawn-land-1: oklch(0.84 0.11 75);
+  --dawn-land-2: oklch(0.72 0.13 68);
+  --dawn-land-3: oklch(0.42 0.07 300);
+
+  --day-sky-1: oklch(0.86 0.075 225);
+  --day-sky-2: oklch(0.93 0.05 190);
+  --day-sky-3: oklch(0.95 0.1 95);
+  --day-land-1: oklch(0.88 0.13 100);
+  --day-land-2: oklch(0.74 0.13 130);
+  --day-land-3: oklch(0.46 0.09 150);
+
+  --dusk-sky-1: oklch(0.33 0.11 285);
+  --dusk-sky-2: oklch(0.48 0.13 310);
+  --dusk-sky-3: oklch(0.83 0.16 78);
+  --dusk-land-1: oklch(0.46 0.11 300);
+  --dusk-land-2: oklch(0.35 0.09 290);
+  --dusk-land-3: oklch(0.24 0.05 285);
+
+  --night-sky-1: oklch(0.18 0.05 280);
+  --night-sky-2: oklch(0.25 0.075 282);
+  --night-sky-3: oklch(0.36 0.08 290);
+  --night-land-1: oklch(0.3 0.07 285);
+  --night-land-2: oklch(0.235 0.05 285);
+  --night-land-3: oklch(0.17 0.02 70);
 }
 
 :root[data-theme="marigold"].dark,

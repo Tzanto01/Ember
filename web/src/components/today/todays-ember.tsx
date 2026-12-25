@@ -1,10 +1,10 @@
 import { Moon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Campfire, type Flare } from '@/components/fire/campfire';
+import type { Flare } from '@/components/fire/campfire';
 import { type FireState, fireState } from '@/components/fire/fire-state';
 import { useReduceMotion } from '@/components/moment/use-reduce-motion';
-import { cn } from '@/lib/utils';
+import { sparkFlightMs } from './spark-flight';
 
 export interface EmberLineProps {
   /** Habits checked in today. */
@@ -19,12 +19,6 @@ export interface EmberFireProps extends EmberLineProps {
   stepping: boolean;
 }
 
-export interface TodaysEmberProps extends EmberFireProps {
-  className?: string;
-}
-
-const line = 'relative top-[5.5px] text-[0.875rem] leading-snug';
-
 interface Seen {
   count: number;
   allDone: boolean;
@@ -35,7 +29,7 @@ interface Seen {
  * The campfire state Today's numbers give (embers, kindled, full, or banked on a quiet low day; see `fireState`) and its
  * flare: while `stepping`, each rise of `count` and the day turning all done flares the fire once, a quick second
  * check-in too; a tap that changes neither (2 of 3 on a habit already counted) doesn't. No flare under reduced motion or
- * calm. Each caller tracks its own flare.
+ * calm. The flare waits for the check-in's spark to reach the fire (`flySpark`).
  */
 export function useEmberFire({ count, lowDay, allDone = false, stepping }: EmberFireProps): {
   state: FireState;
@@ -52,7 +46,12 @@ export function useEmberFire({ count, lowDay, allDone = false, stepping }: Ember
       allDone,
       flare:
         stepping && !reduce && rose
-          ? { n: (seen.flare?.n ?? 0) + 1, burst: state === 'full' && was !== 'full', grow: seen.count === 0 }
+          ? {
+              n: (seen.flare?.n ?? 0) + 1,
+              burst: state === 'full' && was !== 'full',
+              grow: seen.count === 0,
+              delayMs: sparkFlightMs,
+            }
           : seen.flare,
     });
   }
@@ -80,17 +79,4 @@ export function EmberLine({ count, lowDay, allDone = false }: EmberLineProps) {
       </span>
     );
   return <span className="block">{t('today.ember.none')}</span>;
-}
-
-/** The Today's ember summary: the campfire from {@link useEmberFire} beside the {@link EmberLine}. */
-export function TodaysEmber({ count, lowDay, allDone = false, stepping, className }: TodaysEmberProps) {
-  const { state, flare } = useEmberFire({ count, lowDay, allDone, stepping });
-  return (
-    <div className={cn('flex items-center gap-3', className)}>
-      <Campfire state={state} flare={flare} className="size-[64px] shrink-0" />
-      <p className={line}>
-        <EmberLine count={count} lowDay={lowDay} allDone={allDone} />
-      </p>
-    </div>
-  );
 }

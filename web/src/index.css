@@ -71,10 +71,24 @@
   :root {
     color-scheme: light;
     --scrim: color-mix(in oklch, var(--foreground) 35%, transparent);
+    --art-line: oklch(0.36 0.05 310);
+    --art-dusk: oklch(0.78 0.06 290);
+    --art-rain: oklch(0.58 0.11 285);
+    --art-mist: oklch(0.88 0.015 300);
+    --art-pale: oklch(0.98 0.012 80);
+    --art-water: oklch(0.76 0.09 230);
+    --art-leaf: oklch(0.74 0.09 150);
   }
   :root.dark {
     color-scheme: dark;
     --scrim: oklch(0 0 0 / 0.55);
+    --art-line: oklch(0.9 0.02 300);
+    --art-dusk: oklch(0.5 0.08 290);
+    --art-rain: oklch(0.78 0.09 285);
+    --art-mist: oklch(0.45 0.03 300);
+    --art-pale: oklch(0.36 0.03 300);
+    --art-water: oklch(0.52 0.09 235);
+    --art-leaf: oklch(0.5 0.08 150);
   }
   *,
   ::before,
@@ -141,11 +155,18 @@
 }
 
 .boot-splash {
+  position: relative;
   display: grid;
   min-height: 100dvh;
   place-content: center;
   justify-items: center;
-  gap: 12px;
   font-family: var(--ember-font-sans, system-ui, sans-serif);
   color: var(--muted-foreground, #6b5a4c);
+}
+
+/* The word hangs below the flame, so the flame alone is centred, where the Android launch screen shows it. */
+.boot-splash > span {
+  position: absolute;
+  inset: calc(50% + 40px) 0 auto;
+  text-align: center;
 }

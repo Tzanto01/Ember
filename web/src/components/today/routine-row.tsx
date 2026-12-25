@@ -1,22 +1,18 @@
-import { Moon, Pencil } from 'lucide-react';
+import { Moon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { DayCell } from '@/components/day-cell';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { Habit, LocalDateString } from '@/lib/models';
 import { reachedTarget } from '@/lib/device-store';
 import { memberSettled, scheduledOn } from '@/lib/native/reminder-plan';
 import { cn } from '@/lib/utils';
 import { CardDisclosureChevron, CardDisclosureName, cardDisclosureClass } from './card-disclosure';
-import { doneCardClass } from './habit-row';
+import { doneCardClass, rowNameClass } from './habit-row';
 
 export interface RoutineRowProps {
   routineId: string;
   name: string;
-  /** "{name} routine", for the Edit link's label. */
-  title: string;
   /** The members For today lists, in routine order. */
   habits: readonly Habit[];
   date: LocalDateString;
@@ -25,7 +21,7 @@ export interface RoutineRowProps {
   onToggle: () => void;
   /** The id of the list of members this row opens. */
   controls: string;
-  /** The row's "⋯" menu, next to Edit. */
+  /** The row's "⋯" menu. */
   menu: ReactNode;
 }
 
@@ -45,13 +41,12 @@ function memberSettledOnLowDay(habit: Habit, date: LocalDateString): boolean {
 /**
  * A routine's row on Today: its name as a disclosure button over the whole card, the members settled out of those for
  * today (as `HabitRules.IsRoutineDone` counts them, so skipped and not due members count), Done today once all are, or
- * on a low day the moon with Resting until every member is done, skipped or not due, then Done today, with Edit and the
- * menu.
+ * on a low day the moon with Resting until every member is done, skipped or not due, then Done today, with its menu.
+ * The pips fill from the front, whichever members are settled.
  */
 export function RoutineRow({
   routineId,
   name,
-  title,
   habits,
   date,
   lowDay,
@@ -82,12 +77,8 @@ export function RoutineRow({
     meta = (
       <span className="inline-flex items-center gap-2">
         <span aria-hidden="true" className="inline-flex gap-1">
-          {habits.map((habit) => (
-            <DayCell
-              key={habit.id}
-              state={memberSettled(habit, date) ? 'done' : 'notdone'}
-              size="pip"
-            />
+          {habits.map((habit, i) => (
+            <DayCell key={habit.id} state={i < settled ? 'done' : 'notdone'} size="pip" />
           ))}
         </span>
         <span aria-hidden="true" className="font-medium text-foreground tabular-nums">
@@ -102,35 +93,20 @@ export function RoutineRow({
 
   return (
     <Card className={cn(cardDisclosureClass, done && doneCardClass)}>
-      <div className="col-span-full flex items-center gap-2">
-        <h3
-          id={routineHeadingId(routineId)}
-          className="min-w-0 flex-1 text-[1.125rem] leading-[1.2] break-words"
+      <h3 id={routineHeadingId(routineId)} className={rowNameClass}>
+        <CardDisclosureName
+          open={open}
+          controls={controls}
+          describedBy={progressId}
+          onToggle={onToggle}
         >
-          <CardDisclosureName
-            open={open}
-            controls={controls}
-            describedBy={progressId}
-            onToggle={onToggle}
-          >
-            {name}
-          </CardDisclosureName>
-        </h3>
-        <div className="relative z-10 flex shrink-0">
-          <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-            <Link
-              to={`/routines/${routineId}/edit`}
-              aria-label={t('today.edit', { name: title })}
-            >
-              <Pencil aria-hidden />
-            </Link>
-          </Button>
-          {menu}
-        </div>
-      </div>
+          {name}
+        </CardDisclosureName>
+      </h3>
+      <div className="relative z-10 col-start-2 row-span-2 row-start-1">{menu}</div>
       <p
         id={progressId}
-        className="flex min-h-[26px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]"
+        className="flex min-h-[24px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.875rem] text-muted-foreground [overflow-wrap:anywhere]"
       >
         {meta}
       </p>

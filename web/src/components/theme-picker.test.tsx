@@ -7,8 +7,8 @@ describe('ThemePicker', () => {
   beforeEach(() => {
     document.documentElement.dataset['theme'] = 'hearthlight';
     document.head.innerHTML =
-      '<meta name="theme-color" content="#fbf5ec" media="(prefers-color-scheme: light)">' +
-      '<meta name="theme-color" content="#1c1410" media="(prefers-color-scheme: dark)">';
+      '<meta name="theme-color" content="#faf7f1" media="(prefers-color-scheme: light)">' +
+      '<meta name="theme-color" content="#16111c" media="(prefers-color-scheme: dark)">';
   });
 
   afterEach(() => {
