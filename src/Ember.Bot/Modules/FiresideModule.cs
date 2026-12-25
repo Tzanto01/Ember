@@ -1,166 +1,124 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Messages;
 using Ember.Core.Localization;
 using Ember.Core.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Ember.Bot.Modules;
 
 /// <summary>
-/// Fireside in Discord: <c>/fireside code</c>, <c>/fireside join</c>, <c>/fireside send</c> and the buttons of the Fireside DMs.
-/// Turning Fireside on and choosing the name happen in the app or on the web. Custom IDs carry the clicking user's own link id, never a
-/// user id: fireside:to (friend select, link id values), fireside:msg:{linkId} (message select), fireside:back:{linkId} ("Send some
-/// back") and fireside:ok:{linkId}[:{warmthId}] ("Okay", always removes the buttons and dismisses the clicking user's own warmth {warmthId}). Every other handler checks that the link belongs to the clicking
-/// user's account and otherwise answers <c>fireside.unavailable</c>. Handlers that read the database defer first. Every name is escaped with <see cref="Format.Sanitize"/>.
+/// <c>/fireside</c> and the buttons of the Fireside DMs (<see cref="FiresideCard"/>, <see cref="FiresideIds"/>). Turning Fireside on and
+/// choosing the name happen in the app. A link id in a button counts only when it is one of the clicking user's own.
 /// </summary>
-[Group("fireside", "Send and get warmth from friends at your fireside")]
-public class FiresideModule : CardModule
+public class FiresideModule(IServiceProvider services) : HabitCardModule(services)
 {
-    private readonly HabitService _habits;
-    private readonly FiresideService _fireside;
+    private readonly FiresideService _fireside = services.GetRequiredService<FiresideService>();
 
-    public FiresideModule(HabitService habits, FiresideService fireside)
+    [SlashCommand("fireside", "Send and get warmth from friends at your fireside")]
+    public async Task FiresideAsync()
     {
-        _habits = habits;
-        _fireside = fireside;
+        var (t, userId) = await UserAsync();
+        await SendAsync(await HomeAsync(t, userId));
     }
 
-    private static MessageComponent MessageMenu(Texts t, int linkId)
+    [ComponentInteraction(FiresideIds.Home)]
+    public async Task OnHomeAsync()
     {
-        var menu = new SelectMenuBuilder()
-            .WithCustomId(FiresideIds.Message(linkId))
-            .WithPlaceholder(t.Get("fireside.pick-message.placeholder"));
-        foreach (var message in FiresideService.Messages)
-            menu.AddOption(t.Get("fireside.message." + message), message);
-        return new ComponentBuilder().WithSelectMenu(menu).Build();
+        var (t, userId) = await UserAsync();
+        await UpdateAsync(await HomeAsync(t, userId));
     }
 
-    [SlashCommand("code", "Get a code a friend can use to join your fireside")]
-    public async Task CodeAsync()
+    [ComponentInteraction(FiresideIds.Code)]
+    public async Task OnCodeAsync()
     {
-        await DeferAsync(ephemeral: true);
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
+        var (t, userId) = await UserAsync();
         var code = userId == Guid.Empty ? null : await _fireside.CreateCodeAsync(userId);
-        await FollowupAsync(code is null ? t.Get("fireside.off") : t.Format("fireside.code", FiresideService.DisplayCode(code.Code)), ephemeral: true);
+        await UpdateAsync(await HomeAsync(t, userId, code is null ? null : t.Format("fireside.code", FiresideService.DisplayCode(code.Code))));
     }
 
-    [SlashCommand("join", "Join a friend's fireside with their code")]
-    public async Task JoinAsync([Summary("code", "The code you got")] string code)
+    [ComponentInteraction(FiresideIds.Join)]
+    public async Task OnJoinAsync() => await RespondWithModalAsync(JoinForm((await UserAsync()).Texts));
+
+    /// <summary>The <see cref="FiresideJoinModal"/> form with its labels in the user's language.</summary>
+    internal static Modal JoinForm(Texts t) => new ModalBuilder()
+        .WithTitle(t.Get("fireside.join.modal.title"))
+        .WithCustomId(FiresideIds.JoinModal)
+        .AddTextInput(t.Get("fireside.join.modal.label"), "fireside_code", TextInputStyle.Short,
+            minLength: 1, maxLength: FiresideService.MaxCodeInputLength, required: true)
+        .Build();
+
+    [ModalInteraction(FiresideIds.JoinModal)]
+    public async Task OnJoinSubmittedAsync(FiresideJoinModal form)
     {
-        await DeferAsync(ephemeral: true);
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
+        var (t, userId) = await UserAsync();
         if (userId == Guid.Empty)
         {
-            await FollowupAsync(t.Get("fireside.off"), ephemeral: true);
+            await UpdateAsync(await HomeAsync(t, userId));
             return;
         }
 
-        var (result, friend, _) = await _fireside.JoinAsync(userId, code);
-        await FollowupAsync(result switch
+        var (result, friend, _) = await _fireside.JoinAsync(userId, form.Code);
+        await UpdateAsync(await HomeAsync(t, userId, result switch
         {
-            FiresideJoinResult.Joined when friend is not null => t.Format("fireside.joined", Format.Sanitize(friend.Name)),
+            FiresideJoinResult.Joined when friend is not null => t.Format("fireside.joined", EmberCard.Plain(friend.Name)),
             FiresideJoinResult.Off => t.Get("fireside.off"),
             FiresideJoinResult.Full => t.Get("fireside.full"),
             FiresideJoinResult.RateLimited => t.Get("fireside.too-many"),
             _ => t.Get("fireside.invalid-code"),
-        }, ephemeral: true);
+        }));
     }
 
-    [SlashCommand("send", "Send warmth to a friend")]
-    public async Task SendAsync()
+    [ComponentInteraction(FiresideIds.To)]
+    public async Task OnPickFriendAsync(string[] values)
     {
-        await DeferAsync(ephemeral: true);
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
-        if (userId == Guid.Empty || await _fireside.GetStateAsync(userId) is not { Enabled: true } state)
-        {
-            await FollowupAsync(t.Get("fireside.off"), ephemeral: true);
-            return;
-        }
-        if (state.Friends.Count == 0)
-        {
-            await FollowupAsync(t.Get("fireside.no-friends"), ephemeral: true);
-            return;
-        }
-
-        var menu = new SelectMenuBuilder()
-            .WithCustomId(FiresideIds.To)
-            .WithPlaceholder(t.Get("fireside.pick-friend.placeholder"));
-        foreach (var friend in state.Friends.Take(FiresideService.MaxFriends))
-            menu.AddOption(friend.Name.Length is > 0 and <= 100 ? friend.Name : "…", friend.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        await FollowupAsync(t.Get("fireside.pick-friend"), components: new ComponentBuilder().WithSelectMenu(menu).Build(), ephemeral: true);
+        var (t, userId) = await UserAsync();
+        await UpdateAsync(await OwnLinkAsync(userId, values.FirstOrDefault()) is { } linkId
+            ? FiresideCard.Messages(t, await EdgeAsync(), linkId)
+            : await HomeAsync(t, userId, t.Get("fireside.unavailable")));
     }
 
-    [ComponentInteraction(FiresideIds.To, ignoreGroupNames: true)]
-    public async Task PickFriendAsync(string[] values)
+    [ComponentInteraction(FiresideIds.MessagePattern)]
+    public async Task OnPickMessageAsync(string link, string[] values)
     {
-        await DeferAsync();
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (await OwnLinkAsync(values.FirstOrDefault()) is not { } linkId)
-        {
-            await UpdateAsync(t.Get("fireside.unavailable"), new ComponentBuilder().Build());
-            return;
-        }
-        await UpdateAsync(t.Get("fireside.pick-message"), MessageMenu(t, linkId));
-    }
-
-    [ComponentInteraction(FiresideIds.MessagePattern, ignoreGroupNames: true)]
-    public async Task PickMessageAsync(string link, string[] values)
-    {
-        await DeferAsync();
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
+        var (t, userId) = await UserAsync();
         var result = int.TryParse(link, out var linkId) && userId != Guid.Empty
             ? await _fireside.SendWarmthAsync(userId, linkId, values.FirstOrDefault())
             : FiresideSendResult.NotFound;
-        await UpdateAsync(result switch
+        await UpdateAsync(await HomeAsync(t, userId, t.Get(result switch
         {
-            FiresideSendResult.Sent => t.Get("fireside.sent"),
-            FiresideSendResult.Limit => t.Get("fireside.limit"),
-            _ => t.Get("fireside.unavailable"),
-        }, new ComponentBuilder().Build());
+            FiresideSendResult.Sent => "fireside.sent",
+            FiresideSendResult.Limit => "fireside.limit",
+            _ => "fireside.unavailable",
+        })));
     }
 
-    [ComponentInteraction(FiresideIds.BackPattern, ignoreGroupNames: true)]
-    public async Task SendBackAsync(string link)
+    /// <summary>"Send some back" on a Fireside DM; the DM stays as it is.</summary>
+    [ComponentInteraction(FiresideIds.BackPattern)]
+    public async Task OnSendBackAsync(string link)
     {
-        await DeferAsync(ephemeral: true);
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (await OwnLinkAsync(link) is not { } linkId)
-        {
-            await FollowupAsync(t.Get("fireside.unavailable"), ephemeral: true);
-            return;
-        }
-        await FollowupAsync(t.Get("fireside.pick-message"), components: MessageMenu(t, linkId), ephemeral: true);
+        var (t, userId) = await UserAsync();
+        if (await OwnLinkAsync(userId, link) is { } linkId) await SendAsync(FiresideCard.Messages(t, await EdgeAsync(), linkId));
+        else await AnswerAsync(t.Get("fireside.unavailable"));
     }
 
-    [ComponentInteraction(FiresideIds.OkPattern, ignoreGroupNames: true)]
-    public async Task OkayAsync(string link)
+    /// <summary>"Okay" on a Fireside DM: the buttons go, and so does the user's own warmth named in the button.</summary>
+    [ComponentInteraction(FiresideIds.OkPattern)]
+    public async Task OnOkayAsync(string link)
     {
-        await DeferAsync();
         if (link.Split(':') is [_, var warmth] && int.TryParse(warmth, out var warmthId)
-            && await _habits.FindDiscordUserAsync(Context.User.Id) is var userId && userId != Guid.Empty)
+            && await Habits.FindDiscordUserAsync(Context.User.Id) is var userId && userId != Guid.Empty)
             await _fireside.DismissWarmthAsync(userId, warmthId);
-        var message = Clicked;
-        await ModifyOriginalResponseAsync(m => SentMessage.Edited(message, _ => null).ApplyTo(m, message));
+        await UpdateAsync(SentMessage.Edited(Clicked, _ => null));
     }
 
-    /// <summary>The link id when <paramref name="value"/> is one of the clicking user's own links, else null.</summary>
-    private async Task<int?> OwnLinkAsync(string? value)
-    {
-        if (!int.TryParse(value, out var linkId)) return null;
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
-        return userId != Guid.Empty && await _fireside.GetFriendAsync(userId, linkId) is not null ? linkId : null;
-    }
+    private Task<Color> EdgeAsync() => CardColors.ForAsync(Habits, Context.User.Id);
 
-    private async Task UpdateAsync(string text, MessageComponent components) =>
-        await ((SocketMessageComponent)Context.Interaction).ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = text;
-            m.Components = components;
-        });
+    private async Task<Card> HomeAsync(Texts t, Guid userId, string? news = null)
+        => FiresideCard.Home(t, await EdgeAsync(), userId == Guid.Empty ? null : await _fireside.GetStateAsync(userId), WebOrigin, news);
+
+    /// <summary>The link id when <paramref name="value"/> is one of the user's own links, else null.</summary>
+    private async Task<int?> OwnLinkAsync(Guid userId, string? value)
+        => userId != Guid.Empty && int.TryParse(value, out var linkId) && await _fireside.GetFriendAsync(userId, linkId) is not null ? linkId : null;
 }

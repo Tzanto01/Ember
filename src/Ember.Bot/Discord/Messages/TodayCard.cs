@@ -150,11 +150,7 @@ internal sealed class TodayCard(Texts t, DayMarks marks, UserSettings settings, 
             && !(IsDone(habit) && Rows.Contains(habit)))
             buttons.Add(ButtonBuilder.CreateSecondaryButton(
                 HabitText.Shortened(t.Format("today.undo-button.named", habit.Name), ButtonBuilder.MaxButtonLabelLength), TodayIds.Count(id, today, count, count - 1, page)));
-        if (pages > 1)
-        {
-            buttons.Add(ButtonBuilder.CreateSecondaryButton(t.Get("common.page.back"), TodayIds.Page(Math.Max(page - 1, 0))).WithDisabled(page == 0));
-            buttons.Add(ButtonBuilder.CreateSecondaryButton(t.Get("common.page.next"), TodayIds.Page(Math.Min(page + 1, pages - 1))).WithDisabled(page == pages - 1));
-        }
+        buttons.AddRange(PageButtons.For(t, page, pages, TodayIds.Page));
         if (habits.Count > 0)
             buttons.Add(ButtonBuilder.CreateSecondaryButton(t.Get(_lowDay ? "today.low-button.clear" : "today.low-button"), TodayIds.LowDay(today, !_lowDay, page)));
         buttons.Add(ButtonBuilder.CreateSecondaryButton(t.Get("moment.door"), MomentIds.Start));

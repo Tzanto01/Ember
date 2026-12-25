@@ -2,6 +2,7 @@ using System.Text;
 using Discord;
 using Discord.Interactions;
 using Ember.Bot.Discord.Formatting;
+using Ember.Bot.Discord.Messages;
 using Ember.Core.Document;
 using Ember.Core.Localization;
 using Ember.Core.Services;
@@ -50,40 +51,46 @@ public class ExportModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var (content, extension) = format == ExportFormat.Json
-            ? (Encoding.UTF8.GetBytes(document.ToJson()), "json")
-            : (DocumentCsv.Bytes(document), "csv");
-
-        using var stream = new MemoryStream(content);
-        var filename = $"ember-export-{DateTime.UtcNow:yyyy-MM-dd}.{extension}";
-        var attachment = new FileAttachment(stream, filename, t.Get("export.attachment"));
-
+        var edge = await CardColors.ForAsync(_habits, Context.User.Id);
+        var dm = ExportCard(t, edge, _config, document, format, t.Format("export.dm.intro", format.ToString().ToUpperInvariant()));
         try
         {
-            var dm = await Context.User.CreateDMChannelAsync();
-
-            var embed = new EmbedBuilder()
-                .WithColor(0xF4845F)
-                .WithTitle(t.Get("export.dm.title"))
-                .WithDescription(
-                    t.Format("export.dm.intro", extension.ToUpperInvariant()) + "\n\n" +
-                    t.Plural("export.dm.counts", document.Habits.Count, document.Logs.Count) + "\n\n" +
-                    FullExportLine(t, _config))
-                .WithFooter(t.Get("export.dm.footer"))
-                .WithTimestamp(DateTimeOffset.UtcNow)
-                .Build();
-
-            await dm.SendFileAsync(attachment, embed: embed);
-            await FollowupAsync(t.Get("export.sent"), ephemeral: true);
+            var channel = await Context.User.CreateDMChannelAsync();
+            await channel.SendFilesAsync(dm.Files, components: dm.Components, allowedMentions: AllowedMentions.None);
         }
         catch
         {
-            stream.Position = 0;
-            await FollowupWithFileAsync(
-                attachment,
-                text: t.Format("export.no-dm", FullExportLine(t, _config)),
-                ephemeral: true);
+            var here = ExportCard(t, edge, _config, document, format, t.Get("export.no-dm"));
+            try
+            {
+                await FollowupWithFilesAsync(here.Files, components: here.Components, allowedMentions: AllowedMentions.None, ephemeral: true);
+            }
+            finally
+            {
+                here.Release();
+            }
+            return;
         }
+        finally
+        {
+            dm.Release();
+        }
+        await FollowupAsync(t.Get("export.sent"), ephemeral: true);
+    }
+
+    /// <summary>The message with the file on it.</summary>
+    internal static Card ExportCard(Texts t, Color edge, IConfiguration config, DataDocument document, ExportFormat format, string intro)
+    {
+        var (content, extension) = format == ExportFormat.Json
+            ? (Encoding.UTF8.GetBytes(document.ToJson()), "json")
+            : (DocumentCsv.Bytes(document), "csv");
+        return new EmberCard(edge)
+            .Heading(t.Get("export.dm.title"), intro)
+            .Text(t.Plural("export.dm.counts", document.Habits.Count, document.Logs.Count))
+            .File(new FileAttachment(new MemoryStream(content), $"ember-export-{DateTime.UtcNow:yyyy-MM-dd}.{extension}", t.Get("export.attachment")))
+            .Text(FullExportLine(t, config))
+            .Small(t.Get("export.dm.footer"))
+            .Build();
     }
 
     /// <summary>Where the full export (with day notes, moods and account details) lives: the web app's settings.</summary>

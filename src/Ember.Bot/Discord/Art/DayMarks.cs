@@ -64,6 +64,9 @@ public sealed class DayMarks(ILogger<DayMarks> logger)
     /// <summary>The mark as message text.</summary>
     internal string Text(DayMark mark) => _uploaded.GetValueOrDefault(mark) ?? Known[mark].Fallback;
 
+    /// <summary>The mark on a button.</summary>
+    internal IEmote Emote(DayMark mark) => _uploaded.TryGetValue(mark, out var uploaded) ? global::Discord.Emote.Parse(uploaded) : new Emoji(Known[mark].Fallback);
+
     /// <summary>The marks of consecutive days in one line, oldest first.</summary>
     internal string Row(IEnumerable<DayMark> days) => string.Concat(days.Select(Text));
 

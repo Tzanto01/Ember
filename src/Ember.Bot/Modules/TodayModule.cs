@@ -17,23 +17,8 @@ namespace Ember.Bot.Modules;
 /// <c>/today</c>, the day at a glance with one tap per habit, and <c>/done</c>, which logs a habit by its name and answers with the same
 /// card. Every button turns the message into the card as it is afterwards.
 /// </summary>
-public class TodayModule : CardModule
+public class TodayModule(IServiceProvider services) : HabitCardModule(services)
 {
-    private readonly IServiceProvider _services;
-    private readonly HabitService _habits;
-    private readonly ConsentService _consent;
-    private readonly UserSettingsService _settings;
-    private readonly IConfiguration _config;
-
-    public TodayModule(IServiceProvider services)
-    {
-        _services = services;
-        _habits = services.GetRequiredService<HabitService>();
-        _consent = services.GetRequiredService<ConsentService>();
-        _settings = services.GetRequiredService<UserSettingsService>();
-        _config = services.GetRequiredService<IConfiguration>();
-    }
-
     [SlashCommand("today", "See your day and check things off with one tap")]
     public async Task TodayAsync()
     {
@@ -55,7 +40,7 @@ public class TodayModule : CardModule
         string? news;
         if (habit.Kind == HabitKind.LetGo)
         {
-            var result = await _habits.MarkMadeItAsync(userId, habit.Id, card.Today);
+            var result = await Habits.MarkMadeItAsync(userId, habit.Id, card.Today);
             if (result == MadeItResult.ConsentRequired) { await AskConsentAsync(); return; }
             news = t.Get(result == MadeItResult.Saved ? "habit.letgo.made-it.ack" : "habit.letgo.made-it.not-free");
         }
@@ -63,7 +48,7 @@ public class TodayModule : CardModule
         else
         {
             var count = card.CountOf(habit) + 1;
-            var result = await _habits.SetCountAsync(userId, habit.Id, card.Today, count, Context.Guild?.Id);
+            var result = await Habits.SetCountAsync(userId, habit.Id, card.Today, count, Context.Guild?.Id);
             if (result == DayEditResult.ConsentRequired) { await AskConsentAsync(); return; }
             news = result != DayEditResult.Saved ? t.Get("common.not-found")
                 : count == habit.TimesPerDay ? t.Format("today.done.finished", EmberCard.Plain(habit.Name))
@@ -84,11 +69,11 @@ public class TodayModule : CardModule
     [ComponentInteraction(TodayIds.CountPattern)]
     public Task OnCountAsync(string habitIdStr, string day, int from, int to, int page) => ChangeAsync(day, page, async (t, userId, today) =>
     {
-        if (!Guid.TryParse(habitIdStr, out var habitId) || await _habits.GetHabitAsync(userId, habitId) is not { } habit) return new(t.Get("common.not-found"));
+        if (!Guid.TryParse(habitIdStr, out var habitId) || await Habits.GetHabitAsync(userId, habitId) is not { } habit) return new(t.Get("common.not-found"));
         if (TodayCard.CountOn(habit, today) != from || to < 0 || to > habit.TimesPerDay) return new(Undo: habitId);
         var result = to == 0
-            ? await _habits.ClearDayAsync(userId, habitId, today)
-            : await _habits.SetCountAsync(userId, habitId, today, to, Context.Guild?.Id);
+            ? await Habits.ClearDayAsync(userId, habitId, today)
+            : await Habits.SetCountAsync(userId, habitId, today, to, Context.Guild?.Id);
         return result == DayEditResult.ConsentRequired ? null : new TodayNews(Undo: habitId);
     });
 
@@ -97,8 +82,8 @@ public class TodayModule : CardModule
     {
         if (!Guid.TryParse(habitIdStr, out var habitId)) return new(t.Get("common.not-found"));
         var result = TodayIds.IsOn(on)
-            ? await _habits.MarkMadeItAsync(userId, habitId, today)
-            : await _habits.RemoveMadeItAsync(userId, habitId, today);
+            ? await Habits.MarkMadeItAsync(userId, habitId, today)
+            : await Habits.RemoveMadeItAsync(userId, habitId, today);
         return result switch
         {
             MadeItResult.ConsentRequired => null,
@@ -112,10 +97,10 @@ public class TodayModule : CardModule
     public Task OnSlipAsync(string day, int page, string[] habitIds) => ChangeAsync(day, page, async (t, userId, today) =>
     {
         if (!Guid.TryParse(habitIds[0], out var habitId)) return new(t.Get("common.not-found"));
-        var result = await _habits.AddSlipAsync(userId, habitId, today);
+        var result = await Habits.AddSlipAsync(userId, habitId, today);
         if (result == SlipResult.ConsentRequired) return null;
-        if (result != SlipResult.Saved || await _habits.GetHabitAsync(userId, habitId) is not { } habit) return new(t.Get("common.not-found"));
-        return new(HabitText.SlipNotedText(t, LetGoRules.StatsOn(habit, today, await _settings.GetTimeZoneAsync(userId)).LongestStretch));
+        if (result != SlipResult.Saved || await Habits.GetHabitAsync(userId, habitId) is not { } habit) return new(t.Get("common.not-found"));
+        return new(HabitText.SlipNotedText(t, LetGoRules.StatsOn(habit, today, await Settings.GetTimeZoneAsync(userId)).LongestStretch));
     });
 
     [ComponentInteraction(TodayIds.LowDayPattern)]
@@ -123,10 +108,10 @@ public class TodayModule : CardModule
     {
         if (!TodayIds.IsOn(on))
         {
-            await _habits.ClearLowDayAsync(userId, today);
+            await Habits.ClearLowDayAsync(userId, today);
             return new(t.Get("today.low.cleared"));
         }
-        return await _habits.SetLowDayAsync(userId, today) == DayEditResult.ConsentRequired ? null : new(t.Get("today.low.marked"));
+        return await Habits.SetLowDayAsync(userId, today) == DayEditResult.ConsentRequired ? null : new(t.Get("today.low.marked"));
     });
 
     /// <summary>
@@ -136,7 +121,7 @@ public class TodayModule : CardModule
     private async Task ChangeAsync(string day, int page, Func<Texts, Guid, DateOnly, Task<TodayNews?>> change)
     {
         var (t, userId) = await UserAsync();
-        var today = await _settings.GetLocalTodayAsync(userId);
+        var today = await Settings.GetLocalTodayAsync(userId);
         TodayNews? news;
         if (!TodayIds.IsDay(day, today)) (page, news) = (0, new TodayNews(t.Get("today.new-day")));
         else news = await change(t, userId, today);
@@ -160,13 +145,7 @@ public class TodayModule : CardModule
     private static bool Matches(Habit habit, string typed) => CultureInfo.InvariantCulture.CompareInfo
         .IndexOf(habit.Name, typed, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
-    private async Task<(Texts Texts, Guid UserId)> UserAsync()
-        => (await BotTexts.ForAsync(_habits, Context.Interaction), await _habits.FindDiscordUserAsync(Context.User.Id));
-
-    private Task<TodayCard> LoadAsync(Texts t, Guid userId) => TodayCard.LoadAsync(t, _services, userId, WebLinks.Origin(_config));
-
-    /// <summary>Answers with the consent question and leaves the card as it is.</summary>
-    internal virtual Task AskConsentAsync() => ConsentPrompt.RespondAsync(Context, _config, _habits, _consent);
+    private Task<TodayCard> LoadAsync(Texts t, Guid userId) => TodayCard.LoadAsync(t, Services, userId, WebOrigin);
 
     /// <summary>Suggests the habits still open today whose name holds what was typed, in the card's order.</summary>
     public class OpenHabits : AutocompleteHandler

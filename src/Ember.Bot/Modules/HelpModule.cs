@@ -1,5 +1,7 @@
 using Discord;
 using Discord.Interactions;
+using Ember.Bot.Discord.CustomIds;
+using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
 using Ember.Core.Localization;
 using Ember.Core.Services;
@@ -7,47 +9,42 @@ using Microsoft.Extensions.Configuration;
 
 namespace Ember.Bot.Modules;
 
-public class HelpModule : InteractionModuleBase<SocketInteractionContext>
+/// <summary><c>/help</c>: every command in short sections.</summary>
+public class HelpModule(HabitService habits, IConfiguration config) : CardModule
 {
     private const string PrivacyPath = "/legal/privacy";
 
-    private readonly HabitService _habits;
-    private readonly IConfiguration _config;
-
-    public HelpModule(HabitService habits, IConfiguration config)
-    {
-        _habits = habits;
-        _config = config;
-    }
+    /// <summary>The sections in their order: <c>help.{section}.title</c> and <c>help.{section}.body</c>.</summary>
+    internal static readonly string[] Sections = ["moment", "day", "habits", "settings", "fireside", "app", "privacy"];
 
     [SlashCommand("help", "See everything Ember can do")]
     public async Task HelpAsync()
+        => await SendAsync(Help(await BotTexts.ForAsync(habits, Context.Interaction), await CardColors.ForAsync(habits, Context.User.Id), config));
+
+    /// <summary>The command guide with a way to <c>/moment</c>, to the app and, when a privacy policy is configured, to the legal pages.</summary>
+    internal static Card Help(Texts t, Color edge, IConfiguration config)
     {
-        await RespondAsync(embed: HelpEmbed(await BotTexts.ForAsync(_habits, Context.Interaction), _config), ephemeral: true);
+        var card = new EmberCard(edge).Heading(t.Get("help.title"), t.Get("help.description")).Divider();
+        foreach (var section in Sections) card.Text($"**{t.Get($"help.{section}.title")}**\n{t.Get($"help.{section}.body")}");
+
+        List<ButtonBuilder> buttons = [ButtonBuilder.CreateSecondaryButton(t.Get("moment.door"), MomentIds.Start)];
+        if (WebLinks.Origin(config) is { } origin) buttons.Add(ButtonBuilder.CreateLinkButton(t.Get("moment.open-app"), origin));
+        card.Buttons(buttons);
+
+        if (LegalLinks(t, config) is { } links) card.Small(links);
+        return card.Build();
     }
 
     /// <summary>
-    /// The command guide. With a configured privacy policy URL it ends with a link to it, plus an imprint link when that URL is
-    /// the web app's <c>/legal/privacy</c> page (the web app serves the imprint at <c>/legal/imprint</c>).
+    /// The configured privacy policy, plus the imprint when that is the web app's <c>/legal/privacy</c> page (the web app has the imprint
+    /// at <c>/legal/imprint</c>).
     /// </summary>
-    internal static Embed HelpEmbed(Texts t, IConfiguration config)
+    private static string? LegalLinks(Texts t, IConfiguration config)
     {
-        var embed = new EmbedBuilder()
-            .WithColor(0xE8873A)
-            .WithTitle(t.Get("help.title"))
-            .WithDescription(t.Get("help.description"));
-        foreach (var section in new[] { "moment", "start", "daily", "manage", "share", "web", "fireside", "privacy", "feedback" })
-            embed.AddField(t.Get($"help.{section}.title"), t.Get($"help.{section}.body"), inline: false);
-        embed.WithFooter(t.Get("help.footer"));
-
-        if (config[ConsentPrompt.PolicyUrlKey] is { Length: > 0 } url)
-        {
-            var links = t.Format("help.legal.privacy", url);
-            if (url.TrimEnd('/').EndsWith(PrivacyPath, StringComparison.OrdinalIgnoreCase))
-                links += " · " + t.Format("help.legal.imprint", $"{url.TrimEnd('/')[..^PrivacyPath.Length]}/legal/imprint");
-            embed.AddField(t.Get("help.legal.title"), links, inline: false);
-        }
-
-        return embed.Build();
+        if (config[ConsentPrompt.PolicyUrlKey] is not { Length: > 0 } url) return null;
+        var privacy = t.Format("help.legal.privacy", url);
+        return url.TrimEnd('/').EndsWith(PrivacyPath, StringComparison.OrdinalIgnoreCase)
+            ? $"{privacy} · {t.Format("help.legal.imprint", $"{url.TrimEnd('/')[..^PrivacyPath.Length]}/legal/imprint")}"
+            : privacy;
     }
 }

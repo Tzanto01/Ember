@@ -244,13 +244,13 @@ public class BotService : IHostedService
             if (result.Error == InteractionCommandError.UnknownCommand && interaction is not SocketAutocompleteInteraction)
             {
                 _logger.LogWarning("No handler for interaction {InteractionId} ({Type}).", interaction.Id, interaction.Type);
-                await ReplyWithErrorAsync(interaction, await GenericErrorMessageAsync(interaction), _logger);
+                await ReplyWithErrorAsync(interaction, await TextAsync(interaction, "error.outdated"), _logger);
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unhandled exception in interaction handler.");
-            await ReplyWithErrorAsync(interaction, await GenericErrorMessageAsync(interaction), _logger);
+            await ReplyWithErrorAsync(interaction, await TextAsync(interaction, "error.generic"), _logger);
         }
     }
 
@@ -263,23 +263,23 @@ public class BotService : IHostedService
 
         var msg = result.Error == InteractionCommandError.UnmetPrecondition
             ? result.ErrorReason
-            : await GenericErrorMessageAsync(ctx.Interaction);
+            : await TextAsync(ctx.Interaction, "error.generic");
 
         await ReplyWithErrorAsync(ctx.Interaction, msg, _logger);
     }
 
-    /// <summary>"Something went wrong on my side" in the user's language; by their Discord locale when the account can't be read.</summary>
-    private async Task<string> GenericErrorMessageAsync(IDiscordInteraction interaction)
+    /// <summary>The text <paramref name="key"/> in the user's language; by their Discord locale when the account can't be read.</summary>
+    private async Task<string> TextAsync(IDiscordInteraction interaction, string key)
     {
         try
         {
             using var scope = _services.CreateScope();
-            return (await BotTexts.ForAsync(scope.ServiceProvider.GetRequiredService<HabitService>(), interaction)).Get("error.generic");
+            return (await BotTexts.ForAsync(scope.ServiceProvider.GetRequiredService<HabitService>(), interaction)).Get(key);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not look up the language for interaction {InteractionId}.", interaction.Id);
-            return BotTexts.For(Languages.FromLocale(interaction.UserLocale)).Get("error.generic");
+            return BotTexts.For(Languages.FromLocale(interaction.UserLocale)).Get(key);
         }
     }
 

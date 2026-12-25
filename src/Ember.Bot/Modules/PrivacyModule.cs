@@ -1,8 +1,8 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Formatting;
+using Ember.Bot.Discord.Messages;
 using Ember.Core.Localization;
 using Ember.Core.Services;
 using Microsoft.Extensions.Configuration;
@@ -10,7 +10,7 @@ using Microsoft.Extensions.Configuration;
 namespace Ember.Bot.Modules;
 
 [Group("privacy", "Control your privacy settings")]
-public class PrivacyModule : InteractionModuleBase<SocketInteractionContext>
+public class PrivacyModule : CardModule
 {
     private readonly HabitService _habits;
     private readonly ConsentService _consent;
@@ -41,135 +41,72 @@ public class PrivacyModule : InteractionModuleBase<SocketInteractionContext>
     }
 
     [SlashCommand("delete", "Permanently delete all your Ember data")]
-    public Task DeleteAsync() => RespondWithDeleteConfirmationAsync();
+    public async Task DeleteAsync()
+    {
+        var userId = Context.User.Id;
+        var t = await TextsAsync();
+        if (await _accounts.IsProtectedAccountAsync(await _habits.FindDiscordUserAsync(userId)))
+            await AskAsync(WebAppDeleteText(t, _config));
+        else
+            await AskAsync(t.Get("privacy.delete.confirm"),
+                ButtonBuilder.CreateSecondaryButton(t.Get("privacy.delete.button"), PrivacyIds.DeleteConfirm(userId)),
+                ButtonBuilder.CreateSecondaryButton(t.Get("common.cancel"), PrivacyIds.DeleteCancel(userId)));
+    }
 
     [ComponentInteraction(PrivacyIds.DeleteStartPattern, ignoreGroupNames: true)]
     public async Task OnStartDeleteAsync(string ownerIdStr)
     {
-        if (!IsOwner(ownerIdStr, Context.User.Id))
-        {
-            await RespondAsync((await BotTexts.ForAsync(_habits, Context.Interaction)).Get("common.not-yours"), ephemeral: true);
-            return;
-        }
-
-        await RespondWithDeleteConfirmationAsync();
-    }
-
-    private async Task RespondWithDeleteConfirmationAsync()
-    {
-        var userId = Context.User.Id;
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (await _accounts.IsProtectedAccountAsync(await _habits.FindDiscordUserAsync(userId)))
-        {
-            await RespondAsync(WebAppDeleteText(t, _config), ephemeral: true);
-            return;
-        }
-
-        var buttons = new ComponentBuilder()
-            .WithButton(t.Get("privacy.delete.button"), PrivacyIds.DeleteConfirm(userId), ButtonStyle.Danger)
-            .WithButton(t.Get("common.cancel"), PrivacyIds.DeleteCancel(userId), ButtonStyle.Secondary)
-            .Build();
-
-        await RespondAsync(
-            t.Get("privacy.delete.confirm"),
-            components: buttons,
-            ephemeral: true);
+        if (await IsOwnerAsync(ownerIdStr)) await DeleteAsync();
     }
 
     [ComponentInteraction(PrivacyIds.DeleteConfirmPattern, ignoreGroupNames: true)]
     public async Task OnConfirmDeleteAsync(string ownerIdStr)
     {
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var outcome = await TryDeleteAsync(_habits, _accounts, ownerIdStr, Context.User.Id);
-        if (outcome == DeleteOutcome.NotYours)
-        {
-            await RespondAsync(t.Get("common.not-yours"), ephemeral: true);
-            return;
-        }
+        if (!await IsOwnerAsync(ownerIdStr)) return;
 
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = outcome == DeleteOutcome.Deleted ? t.Get("privacy.delete.done") : WebAppDeleteText(t, _config);
-            m.Components = new ComponentBuilder().Build();
-        });
+        var t = await TextsAsync();
+        var outcome = await TryDeleteAsync(_habits, _accounts, ownerIdStr, Context.User.Id);
+        await ShowAsync(outcome == DeleteOutcome.Deleted ? t.Get("privacy.delete.done") : WebAppDeleteText(t, _config));
     }
 
     [ComponentInteraction(PrivacyIds.DeleteCancelPattern, ignoreGroupNames: true)]
     public async Task OnCancelDeleteAsync(string ownerIdStr)
     {
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!IsOwner(ownerIdStr, Context.User.Id))
-        {
-            await RespondAsync(t.Get("common.not-yours"), ephemeral: true);
-            return;
-        }
-
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = t.Get("privacy.delete.cancelled");
-            m.Components = new ComponentBuilder().Build();
-        });
+        if (await IsOwnerAsync(ownerIdStr)) await ShowAsync((await TextsAsync()).Get("privacy.delete.cancelled"));
     }
 
     [SlashCommand("withdraw", "Withdraw your health-data consent: nothing new is saved, reminders stop")]
     public async Task WithdrawAsync()
     {
         var userId = Context.User.Id;
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var buttons = new ComponentBuilder()
-            .WithButton(t.Get("privacy.withdraw.button"), PrivacyIds.WithdrawConfirm(userId), ButtonStyle.Danger)
-            .WithButton(t.Get("common.cancel"), PrivacyIds.WithdrawCancel(userId), ButtonStyle.Secondary)
-            .Build();
-
-        await RespondAsync(t.Get("privacy.withdraw.confirm"), components: buttons, ephemeral: true);
+        var t = await TextsAsync();
+        await AskAsync(t.Get("privacy.withdraw.confirm"),
+            ButtonBuilder.CreateSecondaryButton(t.Get("privacy.withdraw.button"), PrivacyIds.WithdrawConfirm(userId)),
+            ButtonBuilder.CreateSecondaryButton(t.Get("common.cancel"), PrivacyIds.WithdrawCancel(userId)));
     }
 
     [ComponentInteraction(PrivacyIds.WithdrawConfirmPattern, ignoreGroupNames: true)]
     public async Task OnConfirmWithdrawAsync(string ownerIdStr)
     {
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!IsOwner(ownerIdStr, Context.User.Id))
-        {
-            await RespondAsync(t.Get("common.not-yours"), ephemeral: true);
-            return;
-        }
+        if (!await IsOwnerAsync(ownerIdStr)) return;
 
+        var t = await TextsAsync();
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
         if (!await _consent.WithdrawHealthDataConsentAsync(userId))
         {
-            await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-            {
-                m.Content = t.Get("privacy.withdraw.none");
-                m.Components = new ComponentBuilder().Build();
-            });
+            await ShowAsync(t.Get("privacy.withdraw.none"));
             return;
         }
 
         var deletesOn = (await _settings.GetLocalTodayAsync(userId)).AddDays(ConsentService.WithdrawnDataLifetime.Days);
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = t.Format("privacy.withdraw.done", deletesOn.ToString(t.Get("date.full"), t.Culture));
-            m.Components = new ComponentBuilder()
-                .WithButton(t.Get("consent.delete-button"), PrivacyIds.DeleteStart(Context.User.Id), ButtonStyle.Secondary)
-                .Build();
-        });
+        await ShowAsync(t.Format("privacy.withdraw.done", deletesOn.ToString(t.Get("date.full"), t.Culture)),
+            ButtonBuilder.CreateSecondaryButton(t.Get("consent.delete-button"), PrivacyIds.DeleteStart(Context.User.Id)));
     }
 
     [ComponentInteraction(PrivacyIds.WithdrawCancelPattern, ignoreGroupNames: true)]
     public async Task OnCancelWithdrawAsync(string ownerIdStr)
     {
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!IsOwner(ownerIdStr, Context.User.Id))
-        {
-            await RespondAsync(t.Get("common.not-yours"), ephemeral: true);
-            return;
-        }
-
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = t.Get("privacy.withdraw.cancelled");
-            m.Components = new ComponentBuilder().Build();
-        });
+        if (await IsOwnerAsync(ownerIdStr)) await ShowAsync((await TextsAsync()).Get("privacy.withdraw.cancelled"));
     }
 
     /// <summary>
@@ -189,6 +126,22 @@ public class PrivacyModule : InteractionModuleBase<SocketInteractionContext>
         => WebLinks.Origin(config) is { } origin
             ? t.Format("privacy.delete.web.link", origin)
             : t.Get("privacy.delete.web.app");
+
+    private Task<Texts> TextsAsync() => BotTexts.ForAsync(_habits, Context.Interaction);
+
+    private async Task AskAsync(string text, params ButtonBuilder[] buttons)
+        => await SendAsync(EmberCard.Notice(await CardColors.ForAsync(_habits, Context.User.Id), text, buttons));
+
+    private Task ShowAsync(string text, params ButtonBuilder[] buttons)
+        => UpdateAsync(EmberCard.Notice(SentMessage.EdgeOf(Clicked), text, buttons));
+
+    /// <summary>Whether the button belongs to the person who clicked it; answers them when it doesn't.</summary>
+    private async Task<bool> IsOwnerAsync(string ownerIdStr)
+    {
+        if (IsOwner(ownerIdStr, Context.User.Id)) return true;
+        await RespondAsync((await TextsAsync()).Get("common.not-yours"), ephemeral: true);
+        return false;
+    }
 
     private static bool IsOwner(string ownerIdStr, ulong clickerId)
         => ulong.TryParse(ownerIdStr, out var ownerId) && ownerId == clickerId;

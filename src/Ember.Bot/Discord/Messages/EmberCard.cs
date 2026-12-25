@@ -5,7 +5,7 @@ namespace Ember.Bot.Discord.Messages;
 
 /// <summary>
 /// A finished card. <paramref name="Components"/> is the whole message: Discord takes no text or embed beside it. <paramref name="Files"/>
-/// are the pictures it shows and go with it. Send it with <see cref="AllowedMentions.None"/>, because its text would ping, unlike an embed's.
+/// are the pictures and files it shows and go with it. Send it with <see cref="AllowedMentions.None"/>, because its text would ping, unlike an embed's.
 /// </summary>
 public sealed record Card(MessageComponent Components, IReadOnlyList<FileAttachment> Files)
 {
@@ -26,7 +26,7 @@ public sealed record Card(MessageComponent Components, IReadOnlyList<FileAttachm
         if (Files.Count > 0) message.Attachments = new(Files);
     }
 
-    /// <summary>Lets go of the pictures once the card is sent.</summary>
+    /// <summary>Lets go of the files once the card is sent.</summary>
     internal void Release()
     {
         foreach (var file in Files) file.Dispose();
@@ -48,6 +48,7 @@ internal sealed class EmberCard(Color edge)
 
     private readonly ContainerBuilder _box = new ContainerBuilder().WithAccentColor(edge);
     private readonly HashSet<string> _files = [];
+    private readonly List<FileAttachment> _attached = [];
 
     /// <summary>A card with one text and, when there are any, buttons under it.</summary>
     internal static Card Notice(Color edge, string text, params IEnumerable<ButtonBuilder> buttons) => new EmberCard(edge).Text(text).Buttons(buttons).Build();
@@ -107,6 +108,14 @@ internal sealed class EmberCard(Color edge)
         return this;
     }
 
+    /// <summary>A file to download.</summary>
+    internal EmberCard File(FileAttachment file)
+    {
+        _attached.Add(file);
+        _box.WithFile(new UnfurledMediaItemProperties($"attachment://{file.FileName}"));
+        return this;
+    }
+
     /// <summary>Buttons side by side, five in a row.</summary>
     internal EmberCard Buttons(params IEnumerable<ButtonBuilder> buttons)
     {
@@ -122,7 +131,7 @@ internal sealed class EmberCard(Color edge)
         return this;
     }
 
-    internal Card Build() => new(new ComponentBuilderV2([_box]).Build(), [.. _files.Select(BotArt.Attachment)]);
+    internal Card Build() => new(new ComponentBuilderV2([_box]).Build(), [.. _files.Select(BotArt.Attachment), .. _attached]);
 
     private UnfurledMediaItemProperties Media(string file)
     {
