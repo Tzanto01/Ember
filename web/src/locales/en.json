@@ -54,7 +54,7 @@
   "shell.okay": "Okay",
   "reminders.body": "A gentle nudge from Ember",
   "reminders.secondBody": "One more nudge, in case the first one got buried.",
-  "reminders.done": "Done ✅",
+  "reminders.done": "Done",
   "reminders.channelName": "Reminders",
   "reminders.channelDescription": "Gentle habit reminders",
   "timer.notify.body": "Your time is up.",

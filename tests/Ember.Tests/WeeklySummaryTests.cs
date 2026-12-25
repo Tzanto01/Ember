@@ -303,16 +303,16 @@ public class WeeklySummaryTests
         footer.Should().Be("Small steps are still steps. No rush.");
     }
 
-    // ---- Dot string ----
+    // ---- Days ----
 
     [Fact]
-    public void DotString_RendersWindowOldestToNewest()
+    public void Days_CoverTheWindowOldestToNewest()
     {
-        var habit = HabitFactory.Make((1, true), (3, true));
-        var from = WeekEnd.AddDays(-6);
+        var user = new User { Habits = [HabitFactory.Make((1, true), (3, true))] };
 
-        var dots = WeeklySummary.BuildDotString(habit, from, WeekEnd);
+        var days = WeeklySummary.Build(user, WeekEnd).Habits.Single().Days;
 
-        dots.Should().Be("⬜⬜⬜⬜✅⬜✅"); // today-3 at index 4, today-1 (newest) last
+        days.Select(d => d.Date).Should().Equal(Enumerable.Range(0, 7).Select(i => WeekEnd.AddDays(i - 6)));
+        days.Where(d => d.Completed == true).Select(d => d.Date).Should().Equal(WeekEnd.AddDays(-2), WeekEnd);
     }
 }

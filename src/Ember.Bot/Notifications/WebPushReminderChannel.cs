@@ -13,7 +13,7 @@ namespace Ember.Bot.Notifications;
 /// (<see cref="WebPushSender.HabitTag"/>, <see cref="WebPushSender.RoutineTag"/>) lets a later reminder or the clear push
 /// (<see cref="WebPushSender.SendClearAsync"/>) replace it. Delivered when at least one subscription accepted the
 /// message; a delivered reminder is remembered (<see cref="ReminderService.AddPushReminderAsync"/>) until its item is done or it expires.
-/// A single-habit reminder also carries a "Done ✅" action with a one-time token (<see cref="ReminderService.CreateReminderActionTokenAsync"/>)
+/// A single-habit reminder also carries a "Done" action with a one-time token (<see cref="ReminderService.CreateReminderActionTokenAsync"/>)
 /// that expires with the reminder (<see cref="ReminderExpiry.IsExpired"/>), sent only to subscriptions registered by a
 /// sign-in session that is still live; other subscriptions and routine reminders get the plain payload.
 /// A let-go habit's reminder (<see cref="Reminder.LetGo"/>) is the quiet check-in text (nameless unless the subscription opted in) with

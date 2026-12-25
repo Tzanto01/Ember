@@ -17,8 +17,8 @@ public class JobIntegrationTests
     private static readonly DateTimeOffset ReflectionHourUtc = new(2026, 1, 14, 10, 0, 0, TimeSpan.Zero);
 
     [DockerTheory]
-    [InlineData(true, "⬜⬜⬜⬜✅⬜✅ **2/7** · Streak: **2** days _(+1 flex)_")]
-    [InlineData(false, "⬜⬜⬜⬜✅⬜✅ **2/7**")]
+    [InlineData(true, "**2/7** · Streak: **2** days _(+1 flex)_")]
+    [InlineData(false, "**2/7**")]
     public async Task WeeklySummaryJob_Triggered_SendsSummaryWithCountStreakAndToneLine(bool showStreaks, string expectedLine)
     {
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc));
@@ -42,17 +42,14 @@ public class JobIntegrationTests
 
         var message = host.Discord.Messages.Single();
         message.UserId.Should().Be(55);
-        message.Embed.Should().NotBeNull();
-        message.Embed!.Title.Should().Be("🗓️ Your weekly habit summary");
+        message.Text.Should().StartWith("## Your week\n");
 
         // 2 of 7 possible check-ins → tone line for an under-half week, without a percentage.
-        message.Embed.Description.Should().Contain("**2 check-ins**").And.NotContain("%");
-        message.Embed.Footer!.Value.Text.Should().Be("Small steps are still steps. No rush.");
+        message.Text.Should().Contain("**2 check-ins**").And.NotContain("%").And.EndWith("\n-# Small steps are still steps. No rush.");
 
-        // Per-habit line: dot history (oldest→newest), count, and with streaks on the *current* streak —
+        // Per habit: its days (oldest to newest), then the count, and with streaks on the *current* streak —
         // logs at -1 and -3 with the default 1 grace day bridge to a streak of 2.
-        var field = message.Embed.Fields.Should().ContainSingle(f => f.Name == "Meditate").Subject;
-        field.Value.Should().Be(expectedLine);
+        message.Text.Should().Contain($"\n**Meditate**\n⚪⚪⚪⚪🟠⚪🟠\n-# {expectedLine}\n");
     }
 
     [DockerFact]
@@ -73,8 +70,7 @@ public class JobIntegrationTests
 
         await host.RunJobAsync(WeeklySummaryJob.Key);
 
-        var field = host.Discord.Messages.Single().Embed!.Fields.Should().ContainSingle(f => f.Name == "Haircut").Subject;
-        field.Value.Should().EndWith(" · This month: **1/1**").And.NotContain("Streak").And.NotContain("goal");
+        host.Discord.Messages.Single().Text.Should().Contain("\n-# This month: **1/1**\n").And.NotContain("Streak").And.NotContain("goal");
     }
 
     [DockerFact]
@@ -102,9 +98,8 @@ public class JobIntegrationTests
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
         message.UserId.Should().Be(56);
-        message.Embed!.Description.Should().Contain("**1 check-in**").And.Contain("🌿 Coffee: 3 days without")
-            .And.NotContain("7").And.NotContainEquivalentOf("slip");
-        message.Embed.Fields.Should().ContainSingle().Which.Name.Should().Be("Meditate");
+        message.Text.Should().Contain("**1 check-in**").And.Contain("🌿 Coffee: 3 days without")
+            .And.NotContain("7 days").And.NotContainEquivalentOf("slip").And.NotContain("**Coffee**");
     }
 
     [DockerFact]
@@ -147,18 +142,13 @@ public class JobIntegrationTests
 
         var message = host.Discord.Messages.Single(); // only the quiet-week user — 74 and 78 skipped
         message.UserId.Should().Be(77);
-        message.Embed.Should().NotBeNull();
-        message.Embed!.Description.Should().Contain("quiet week").And.Contain("that's okay");
-        message.Embed.Fields.Should().BeEmpty();
-        message.Embed.Footer!.Value.Text.Should().Be("No pressure. Progress happens at its own pace.");
+        message.Text.Should().Contain("quiet week").And.Contain("that's okay").And.NotContain("Journal")
+            .And.EndWith("\n-# No pressure. Progress happens at its own pace.");
     }
 
     [DockerFact]
-    public async Task WeeklySummaryJob_UserWithMoreHabitsThanEmbedFieldLimit_StillGetsDmWithOverflowLine()
+    public async Task WeeklySummaryJob_WithMoreHabitsThanFitWithTheirDays_ListsEachOnALine()
     {
-        // Discord embeds cap at 25 fields; without the overflow guard, AddField throws
-        // on the 26th habit and the per-user catch swallows it — the most-engaged users
-        // would silently get no summary at all.
         await using var host = await IntegrationTestHost.CreateAsync(time: new FakeTimeProvider(SundayMorningUtc));
 
         await host.WithScopeAsync(async sp =>
@@ -185,11 +175,8 @@ public class JobIntegrationTests
 
         var message = host.Discord.Messages.Single();
         message.UserId.Should().Be(90);
-        message.Embed.Should().NotBeNull();
-        message.Embed!.Fields.Length.Should().Be(25); // 24 habits + 1 overflow line
-
-        var overflowField = message.Embed.Fields[^1];
-        overflowField.Value.Should().Contain("**6** more habits"); // 30 - 24 shown
+        for (var i = 1; i <= 30; i++) message.Text.Should().Contain($"**Habit {i:00}** · **{(i == 1 ? 1 : 0)}/7**");
+        message.Text.Should().NotContain("⚪");
     }
 
     [DockerFact]
@@ -237,8 +224,7 @@ public class JobIntegrationTests
 
         host.Discord.Messages.Should().ContainSingle();
         host.Discord.Messages[0].UserId.Should().Be(1001);
-        host.Discord.Messages[0].Embed.Should().NotBeNull();
-        host.Discord.Messages[0].Embed!.Title.Should().Be("💙 A gentle check-in");
+        host.Discord.Messages[0].Text.Should().StartWith("## Yesterday is still open\n");
     }
 
     [DockerFact]
@@ -295,8 +281,8 @@ public class JobIntegrationTests
         await host.RunJobAsync(MissedDayReflectionJob.Key);
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
-        message.Embed!.Description.Should().StartWith("You're at 1/3 for **Swim** this week.\n\n");
-        message.Embed.Footer!.Value.Text.Should().Be("Mark a low day, or just move on.");
+        message.Text.Should().StartWith("## Where your habits stand\nYou're at 1/3 for **Swim** this week.\n\n")
+            .And.EndWith("\n-# Mark a low day, or just move on.");
         CustomIds(message).Should().NotContain(id => id.StartsWith("reflect:log:"));
     }
 
@@ -325,7 +311,7 @@ public class JobIntegrationTests
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
         message.UserId.Should().Be(1252);
-        message.Embed!.Description.Should().StartWith("You're at 0/1 for **Plants** this month.\n\n");
+        message.Text.Should().StartWith("## Where your habits stand\nYou're at 0/1 for **Plants** this month.\n\n");
         CustomIds(message).Should().NotContain(id => id.StartsWith("reflect:log:"));
     }
 
@@ -355,9 +341,9 @@ public class JobIntegrationTests
 
         await host.RunJobAsync(MissedDayReflectionJob.Key);
 
-        host.Discord.Messages.Single(m => m.UserId == 1261).Embed!.Description
-            .Should().StartWith("You're at 0/1 for **Sheets** in these 2 weeks.\n\n");
-        host.Discord.Messages.Single(m => m.UserId == 1262).Embed!.Description
+        host.Discord.Messages.Single(m => m.UserId == 1261).Text
+            .Should().StartWith("## Where your habits stand\nYou're at 0/1 for **Sheets** in these 2 weeks.\n\n");
+        host.Discord.Messages.Single(m => m.UserId == 1262).Text
             .Should().ContainAll("Where these habits stand:", "• **Sheets**: 0/1 in these 2 weeks", "• **Plants**: 0/1 this month")
             .And.NotContain("weekly habits");
     }
@@ -432,8 +418,7 @@ public class JobIntegrationTests
         await host.RunJobAsync(MissedDayReflectionJob.Key);
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
-        message.Embed!.Description.Should().Contain("Yesterday is still open");
-        (message.Embed.Description + message.Embed.Footer?.Text).Should().NotContainEquivalentOf("miss");
+        message.Text.Should().StartWith("## Yesterday is still open\nWant to log **Stretch**?").And.NotContainEquivalentOf("miss");
         CustomIds(message).Should().Equal("reflect:log:1501:20260113", "reflect:low:1501:20260113", "reflect:dismiss:1501");
     }
 
@@ -514,7 +499,7 @@ public class JobIntegrationTests
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
         message.UserId.Should().Be(1621);
-        message.Embed!.Description.Should().Contain("Stretch").And.NotContain("Meditate");
+        message.Text.Should().Contain("Stretch").And.NotContain("Meditate");
     }
 
     [DockerFact]
@@ -541,7 +526,7 @@ public class JobIntegrationTests
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
         message.UserId.Should().Be(82);
-        message.Embed!.Description.Should().EndWith("\n\n[See your week in the Ember web app](https://ember.example/today)");
+        message.Components.Buttons().Should().ContainSingle(b => b.Url == "https://ember.example/today");
     }
 
     [DockerFact]
@@ -594,15 +579,12 @@ public class JobIntegrationTests
 
         await host.RunJobAsync(WeeklySummaryJob.Key);
 
-        var embed = host.Discord.Messages.Should().ContainSingle().Subject.Embed!;
-        embed.Title.Should().Be("🗓️ Your weekly habit summary");
-        embed.Description.Should().Be("This week you showed up for **5 check-ins**. Every one of those counts. 💪"
-            + "\n\n[See your week in the Ember web app](https://ember.example/today)"
-            + "\n\n🌿 Coffee: 3 days without");
-        embed.Fields.Select(f => (f.Name, f.Value)).Should().Equal(
-            ("Stretch", "⬜⬜⬜✅✅✅✅ **4/7** · Streak: **4** days"),
-            ("Run", "⬜⬜⬜⬜⬜✅⬜ **1/3** · Weekly goal: **3**/wk"));
-        embed.Footer!.Value.Text.Should().Be("That's more than half of what you set out to do.");
+        host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Be("## Your week"
+            + "\nThis week you showed up for **5 check-ins**. Every one of those counts. 💪"
+            + "\n**Stretch**\n⚪⚪⚪🟠🟠🟠🟠\n-# **4/7** · Streak: **4** days"
+            + "\n**Run**\n⚪⚪⚪⚪⚪🟠⚪\n-# **1/3** · goal: 3 a week"
+            + "\n🌿 Coffee: 3 days without"
+            + "\n-# That's more than half of what you set out to do.");
     }
 
     [DockerFact]
@@ -704,6 +686,5 @@ public class JobIntegrationTests
     }
 
     private static IEnumerable<string> CustomIds(SentDiscordDm message) =>
-        message.Components!.Components.OfType<Discord.ActionRowComponent>()
-            .SelectMany(r => r.Components).OfType<Discord.ButtonComponent>().Select(b => b.CustomId);
+        message.Components.Buttons().Select(b => b.CustomId);
 }

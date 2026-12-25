@@ -78,8 +78,7 @@ public class RoutineReminderTests
         dm.UserId.Should().Be(DiscordUser);
         dm.Text.Should().Contain("Morning").And.Contain("Habit 1").And.Contain("Habit 2")
             .And.NotContain("Habit 3").And.NotContain("Habit 4");
-        dm.Components!.Components.OfType<ActionRowComponent>().SelectMany(row => row.Components)
-            .OfType<ButtonComponent>().Select(b => b.CustomId)
+        dm.Components.Buttons().Select(b => b.CustomId)
             .Should().Equal($"checkin:done:{TestIds.Habit(2)}:{Now.ToUnixTimeSeconds()}", $"checkin:done:{TestIds.Habit(1)}:{Now.ToUnixTimeSeconds()}", "discordreminders:stop:10");
         (await RoutineNextReminderAsync(host)).Should().Be(TomorrowNineBerlin);
 
@@ -125,7 +124,7 @@ public class RoutineReminderTests
 
         await RunJobAsync(host);
 
-        host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1").And.Contain("Did you follow this habit today?");
+        host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Habit 1");
     }
 
     [DockerFact]

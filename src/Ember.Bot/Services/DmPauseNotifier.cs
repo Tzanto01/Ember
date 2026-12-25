@@ -47,10 +47,8 @@ public class DmPauseNotifier
         try
         {
             var t = await BotTexts.ForAsync(habits, context.Interaction);
-            await context.Interaction.FollowupAsync(
-                DmRetryNotice.NoticeText(t),
-                components: DmRetryNotice.RetryButton(t, context.User.Id),
-                ephemeral: true);
+            var card = DmRetryNotice.Notice(t, await CardColors.ForAsync(habits, context.User.Id), context.User.Id);
+            await context.Interaction.FollowupAsync(components: card.Components, allowedMentions: AllowedMentions.None, ephemeral: true);
         }
         catch (Exception ex)
         {

@@ -28,6 +28,16 @@ public class FakeInteraction : DispatchProxy
         return Interaction<IModalInteraction>(userId, InteractionType.ModalSubmit, data, null);
     }
 
+    /// <summary>A message of the bot as Discord gives it back: a card, or with <paramref name="content"/> one from before the cards.</summary>
+    public static IMessage Message(MessageComponent components, string content = "", IEmbed? embed = null) => Proxy<IMessage>(new()
+    {
+        ["get_Components"] = components.Components,
+        ["get_Content"] = content,
+        ["get_Embeds"] = embed is null ? Array.Empty<IEmbed>() : new[] { embed },
+        ["get_Flags"] = content.Length == 0 && embed is null ? MessageFlags.ComponentsV2 : MessageFlags.None,
+        ["get_Id"] = 900UL,
+    });
+
     private static T Interaction<T>(ulong userId, InteractionType type, object data, ConcurrentQueue<FakeFollowup>? followups) where T : class
     {
         var interaction = Proxy<T>(new()

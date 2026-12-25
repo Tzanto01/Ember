@@ -368,7 +368,7 @@ public class WebPushReminderTests
         plain.AsObject().ContainsKey("actions").Should().BeFalse();
         plain["data"]!.AsObject().ContainsKey("doneToken").Should().BeFalse();
         done["title"]!.GetValue<string>().Should().Be("Ember");
-        done["actions"]!.ToJsonString().Should().Be(new JsonArray(new JsonObject { ["action"] = "done", ["title"] = "Done ✅" }).ToJsonString());
+        done["actions"]!.ToJsonString().Should().Be(new JsonArray(new JsonObject { ["action"] = "done", ["title"] = "Done" }).ToJsonString());
         done["data"]!["doneToken"]!.GetValue<string>().Should().Be("the-token");
         done["data"]!["onActionClick"]!.ToJsonString().Should().Be(plain["data"]!["onActionClick"]!.ToJsonString());
     }
@@ -528,7 +528,7 @@ public class WebPushReminderTests
 
         payload["clear"]!["tag"]!.GetValue<string>().Should().Be("routine-7");
         payload["notification"]!["title"]!.GetValue<string>().Should().Be("Ember");
-        payload["notification"]!["body"]!.GetValue<string>().Should().Be("Logged. Nice work. ✅");
+        payload["notification"]!["body"]!.GetValue<string>().Should().Be("Logged. Nice work.");
         payload["notification"]!["data"]!["onActionClick"]!["default"]!["url"]!.GetValue<string>().Should().Be("/today");
         JsonNode.Parse(WebPushSender.BuildPayload("x", tag: "habit-3"))!["notification"]!["tag"]!.GetValue<string>().Should().Be("habit-3");
     }

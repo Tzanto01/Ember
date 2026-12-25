@@ -20,26 +20,23 @@ public abstract class CardModule : InteractionModuleBase<SocketInteractionContex
         }
         finally
         {
-            foreach (var file in card.Files) file.Dispose();
+            card.Release();
         }
     }
+
+    /// <summary>The message whose button or menu was used.</summary>
+    internal virtual IMessage Clicked => ((SocketMessageComponent)Context.Interaction).Message;
 
     /// <summary>Turns the message whose button or menu was used into <paramref name="card"/>.</summary>
     internal virtual async Task UpdateAsync(Card card)
     {
         try
         {
-            await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-            {
-                m.Components = card.Components;
-                m.Flags = MessageFlags.ComponentsV2;
-                m.AllowedMentions = AllowedMentions.None;
-                if (card.Files.Count > 0) m.Attachments = new(card.Files);
-            });
+            await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m => card.ApplyTo(m, Clicked));
         }
         finally
         {
-            foreach (var file in card.Files) file.Dispose();
+            card.Release();
         }
     }
 }

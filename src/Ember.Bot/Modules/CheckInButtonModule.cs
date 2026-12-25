@@ -2,6 +2,7 @@ using System.Globalization;
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
+using Ember.Bot.Discord.Art;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
@@ -9,11 +10,12 @@ using Ember.Core.Localization;
 using Ember.Core.Rules;
 using Ember.Core.Services;
 using Microsoft.Extensions.Configuration;
+using DayMark = Ember.Bot.Discord.Art.DayMark;
 
 namespace Ember.Bot.Modules;
 
 /// <summary>
-/// Handles the "Done ✅", "Skip for today" and "Snooze 1h ⏰" button interactions sent in DM reminders.
+/// Handles the "Done", "Skip for today" and "Snooze 1h" button interactions sent in DM reminders.
 /// Custom ids: <see cref="CheckInIds"/>.
 /// Done and skip log the user's local day the reminder was sent on, until the reminder expires
 /// (<see cref="ReminderExpiry.IsExpired"/>); after that they close the message instead.
@@ -21,7 +23,7 @@ namespace Ember.Bot.Modules;
 /// the reminder was sent.
 /// A tap that removes a reminder's buttons forgets its <see cref="Core.Models.ReminderMessage"/>.
 /// </summary>
-public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContext>
+public class CheckInButtonModule : CardModule
 {
     private readonly HabitService _habits;
     private readonly ConsentService _consent;
@@ -29,9 +31,10 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
     private readonly ReminderService _reminders;
     private readonly TimeProvider _time;
     private readonly IConfiguration _config;
+    private readonly DayMarks _marks;
 
     public CheckInButtonModule(HabitService habits, ConsentService consent, UserSettingsService settings, ReminderService reminders, TimeProvider time,
-        IConfiguration config)
+        IConfiguration config, DayMarks marks)
     {
         _habits = habits;
         _consent = consent;
@@ -39,6 +42,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
         _reminders = reminders;
         _time = time;
         _config = config;
+        _marks = marks;
     }
 
     /// <summary>The user's local day at <paramref name="timestampStr"/> (unix seconds), or null when the timestamp is malformed.</summary>
@@ -59,7 +63,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
             || !ReminderExpiry.IsExpired(day, TimeZoneInfo.ConvertTime(time.GetUtcNow(), await settings.GetTimeZoneAsync(userId)).DateTime))
             return null;
 
-        var habitIds = components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>()
+        var habitIds = SentMessage.Buttons(components)
             .Select(b => CheckInIds.DoneHabitId(b.CustomId))
             .OfType<Guid>()
             .ToList();
@@ -100,16 +104,12 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
         }
 
         var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
-        var component = (SocketMessageComponent)Context.Interaction;
-        if (await ExpiredLineAsync(t, _habits, _settings, _time, userId, timestampStr, component.Message.Components) is { } line)
+        var message = Clicked;
+        if (await ExpiredLineAsync(t, _habits, _settings, _time, userId, timestampStr, message.Components) is { } line)
         {
-            await component.UpdateAsync(msg =>
-            {
-                msg.Content = $"{component.Message.Content}\n{line}";
-                msg.Components = new ComponentBuilder().Build();
-            });
+            await UpdateAsync(SentMessage.Closed(message, line));
             await FollowupAsync(t.Get("checkin.expired"), ephemeral: true);
-            await _reminders.DeleteReminderMessageByDiscordIdAsync(component.Message.Id);
+            await _reminders.DeleteReminderMessageByDiscordIdAsync(message.Id);
             return;
         }
 
@@ -128,12 +128,7 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
                 await RespondAsync(t.Get("checkin.button-error"), ephemeral: true);
                 return;
             default:
-                var others = RoutineButtonsAfterDone(component.Message.Components, component.Data.CustomId, done: true);
-                await component.UpdateAsync(msg =>
-                {
-                    if (others is null) msg.Content = $"{component.Message.Content}\n{ReminderDm.ClosedLine(t)}";
-                    msg.Components = others ?? new ComponentBuilder().Build();
-                });
+                await UpdateAsync(RoutineAfterDone(message, TappedId, done: true) ?? SentMessage.Closed(message, ReminderDm.ClosedLine(t)));
                 await FollowupAsync(t.Get("checkin.habit-gone"), ephemeral: true);
                 return;
         }
@@ -147,36 +142,30 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
         if (completed)
             text = HabitText.CheckInText(t, habit, day, text, isToday ? null : dayLabel);
 
-        if (completed && RoutineButtonsAfterDone(component.Message.Components, component.Data.CustomId,
-                habit?.Logs.Any(l => l.Date == day && l.Completed) == true) is { } remaining)
+        if (completed && RoutineAfterDone(message, TappedId, habit?.Logs.Any(l => l.Date == day && l.Completed) == true,
+                _marks.Text(DayMark.Done)) is { } remaining)
         {
-            await component.UpdateAsync(msg => msg.Components = remaining);
+            await UpdateAsync(remaining);
             await FollowupAsync(text, ephemeral: true);
             return;
         }
 
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = text;
-            msg.Components = new ComponentBuilder().Build();
-        });
-        await _reminders.DeleteReminderMessageByDiscordIdAsync(component.Message.Id);
+        await UpdateAsync(SentMessage.Closed(message, text));
+        await _reminders.DeleteReminderMessageByDiscordIdAsync(message.Id);
     }
+
+    /// <summary>The custom id of the button that was used.</summary>
+    internal virtual string TappedId => ((SocketMessageComponent)Context.Interaction).Data.CustomId;
 
     /// <summary>
-    /// For a routine reminder (more than one Done button): the message's buttons after <paramref name="tappedId"/> was used, without it
-    /// once its habit is done, so the other habits can still be logged. Null for a single-habit reminder.
+    /// For a routine reminder: the message after <paramref name="tappedId"/> was used. Once its habit is done
+    /// the button is gone and <paramref name="mark"/> stands before the name, and the other habits can still be logged. Null once the last
+    /// habit was used, unless more are open than the reminder lists (<see cref="ReminderDm.LeavesHabitsOut"/>).
     /// </summary>
-    internal static MessageComponent? RoutineButtonsAfterDone(IEnumerable<IMessageComponent> components, string tappedId, bool done)
-    {
-        var buttons = components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().ToList();
-        if (buttons.Count(b => b.CustomId?.StartsWith(CheckInIds.DonePrefix, StringComparison.Ordinal) == true) < 2) return null;
-
-        var builder = new ComponentBuilder();
-        var kept = buttons.Where(b => !done || b.CustomId != tappedId).ToList();
-        for (var i = 0; i < kept.Count; i++) builder.WithButton(kept[i].ToBuilder(), i / 5);
-        return builder.Build();
-    }
+    internal static Card? RoutineAfterDone(IMessage reminder, string tappedId, bool done, string? mark = null)
+        => SentMessage.Buttons(reminder.Components).Count(b => CheckInIds.DoneHabitId(b.CustomId) is not null) < 2 && !ReminderDm.LeavesHabitsOut(reminder)
+            ? null
+            : SentMessage.Edited(reminder, b => done && b.CustomId == tappedId ? null : b.ToBuilder(), mark);
 
     [ComponentInteraction(CheckInIds.DonePattern)]
     public async Task OnDoneAsync(string habitIdStr, string timestampStr) =>
@@ -203,12 +192,8 @@ public class CheckInButtonModule : InteractionModuleBase<SocketInteractionContex
             return;
         }
 
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = t.Get("checkin.snoozed");
-            msg.Components = new ComponentBuilder().Build();
-        });
-        await _reminders.DeleteReminderMessageByDiscordIdAsync(component.Message.Id);
+        var message = Clicked;
+        await UpdateAsync(SentMessage.Closed(message, t.Get("checkin.snoozed")));
+        await _reminders.DeleteReminderMessageByDiscordIdAsync(message.Id);
     }
 }

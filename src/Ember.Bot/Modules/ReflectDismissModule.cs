@@ -4,6 +4,7 @@ using Discord.Interactions;
 using Discord.WebSocket;
 using Ember.Bot.Discord;
 using Ember.Bot.Discord.CustomIds;
+using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
 using Ember.Core.Localization;
 using Ember.Core.Models;
@@ -20,8 +21,11 @@ namespace Ember.Bot.Modules;
 /// and the chooser selects reflect:pick:{userId}:{yyyyMMdd} and, past 25 open habits, reflect:more:{userId}:{yyyyMMdd}:{part}
 /// (habit id values), which replace the check-in's content when several habits are open, so picking closes the check-in itself.
 /// </summary>
-public class ReflectDismissModule : InteractionModuleBase<SocketInteractionContext>
+public class ReflectDismissModule : CardModule
 {
+    /// <summary>The most select menus of the chooser: 100 habits.</summary>
+    private const int MaxPickMenus = 4;
+
     private readonly HabitService _habits;
     private readonly ConsentService _consent;
     private readonly UserSettingsService _settings;
@@ -83,21 +87,21 @@ public class ReflectDismissModule : InteractionModuleBase<SocketInteractionConte
                 await RespondAsync(t.Get("common.not-found"), ephemeral: true);
                 return;
             }
-            await CloseAsync(t.Format("reflect.logged-one", open[0].Name, Label(t, date)));
+            await CloseAsync(t.Format("reflect.logged-one", EmberCard.Plain(open[0].Name), Label(t, date)));
             return;
         }
 
-        await ShowPickerAsync(t.Format("reflect.pick.question", Label(t, date)), Picker(t, Context.User.Id, dateStr, open));
+        await UpdateAsync(Picker(t, SentMessage.EdgeOf(Clicked), t.Format("reflect.pick.question", Label(t, date)), Context.User.Id, dateStr, open));
     }
 
     /// <summary>
-    /// The chooser of <paramref name="open"/> habits: one multi-select per 25 habits (<see cref="ReflectIds.Pick"/>, then
+    /// The chooser of <paramref name="open"/> habits under <paramref name="question"/>: one multi-select per 25 habits (<see cref="ReflectIds.Pick"/>, then
     /// <see cref="ReflectIds.PickMore"/>), numbered once there are several, and the low-day and move-on buttons on the row below.
     /// </summary>
-    internal static MessageComponent Picker(Texts t, ulong ownerId, string dateStr, IReadOnlyList<Habit> open)
+    internal static Card Picker(Texts t, Color edge, string question, ulong ownerId, string dateStr, IReadOnlyList<Habit> open)
     {
-        var builder = new ComponentBuilder();
-        var menus = open.Chunk(SelectMenuBuilder.MaxOptionCount).Take(ComponentBuilder.MaxActionRowCount - 1).ToList();
+        var card = new EmberCard(edge).Text(question);
+        var menus = open.Chunk(SelectMenuBuilder.MaxOptionCount).Take(MaxPickMenus).ToList();
         for (var part = 0; part < menus.Count; part++)
         {
             var from = part * SelectMenuBuilder.MaxOptionCount + 1;
@@ -108,14 +112,13 @@ public class ReflectDismissModule : InteractionModuleBase<SocketInteractionConte
                 .WithMinValues(1)
                 .WithMaxValues(menus[part].Length);
             foreach (var habit in menus[part])
-                menu.AddOption(habit.Name.Length > 100 ? habit.Name[..100] : habit.Name, habit.Id.ToString());
-            builder.WithSelectMenu(menu, row: part);
+                menu.AddOption(HabitText.Shortened(habit.Name, SelectMenuOptionBuilder.MaxSelectLabelLength), habit.Id.ToString());
+            card.Menu(menu);
         }
 
-        return builder
-            .WithButton(t.Get("reflect.low-button"), ReflectIds.Low(ownerId, dateStr), ButtonStyle.Secondary, new Emoji("🌙"), row: menus.Count)
-            .WithButton(t.Get("reflect.move-on"), ReflectIds.Dismiss(ownerId), ButtonStyle.Secondary, row: menus.Count)
-            .Build();
+        return card.Buttons(
+            ButtonBuilder.CreateSecondaryButton(t.Get("reflect.low-button"), ReflectIds.Low(ownerId, dateStr)),
+            ButtonBuilder.CreateSecondaryButton(t.Get("reflect.move-on"), ReflectIds.Dismiss(ownerId))).Build();
     }
 
     [ComponentInteraction(ReflectIds.PickMorePattern)]
@@ -150,7 +153,8 @@ public class ReflectDismissModule : InteractionModuleBase<SocketInteractionConte
         var loggedText = t.Plural("reflect.logged", logged, Label(t, date));
         if (severalMenus && await OpenHabitsAsync(_habits, _settings, userId, date) is { Count: > 0 } stillOpen)
         {
-            await ShowPickerAsync($"{loggedText}\n{t.Format("reflect.pick.more", Label(t, date))}", Picker(t, Context.User.Id, dateStr, stillOpen));
+            await UpdateAsync(Picker(t, SentMessage.EdgeOf(Clicked), $"{loggedText}\n{t.Format("reflect.pick.more", Label(t, date))}", Context.User.Id,
+                dateStr, stillOpen));
             return;
         }
 
@@ -184,21 +188,7 @@ public class ReflectDismissModule : InteractionModuleBase<SocketInteractionConte
         return (await habits.GetHabitsWithLogsOnAsync(userId, date)).Where(h => HabitRules.IsOpenDaily(h, date, tz)).ToList();
     }
 
-    private async Task ShowPickerAsync(string text, MessageComponent picker) =>
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = text;
-            m.Embed = null;
-            m.Components = picker;
-        });
-
-    private async Task CloseAsync(string text) =>
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = text;
-            m.Embed = null;
-            m.Components = new ComponentBuilder().Build();
-        });
+    private Task CloseAsync(string text) => UpdateAsync(EmberCard.Notice(SentMessage.EdgeOf(Clicked), text));
 
     private static string Label(Texts t, DateOnly date) => date.ToString(t.Get("date.long"), t.Culture);
 

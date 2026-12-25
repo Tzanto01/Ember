@@ -1,8 +1,5 @@
-using Discord;
-using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Messages;
 using Ember.Bot.Services;
-using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,9 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Ember.Bot.Notifications;
 
 /// <summary>
-/// Sends reminders as Discord DMs with Done / Skip / Snooze buttons; routine reminders list the pending habits with a Done button each.
-/// Every reminder DM also carries a Stop Discord reminders button. A let-go habit's reminder (<see cref="Reminder.LetGo"/>) is the quiet
-/// check-in text with only that button, and is not remembered.
+/// Sends reminders as Discord DMs (<see cref="ReminderDm.For"/>). A let-go habit's reminder (<see cref="Reminder.LetGo"/>) is not remembered.
 /// Every delivered reminder is remembered as a <see cref="ReminderMessage"/> until it is closed; a second reminder deletes the
 /// earlier messages of the same habit or routine and day (closing them when deleting fails).
 /// </summary>
@@ -38,84 +33,9 @@ public class DiscordDmReminderChannel : IReminderChannel
     public async Task<DeliveryOutcome> SendAsync(Reminder reminder, CancellationToken cancellationToken = default)
     {
         if (reminder.DiscordUserId is not { } discordUserId) return DeliveryOutcome.UserNotFound;
-        var (message, components) = reminder.LetGo
-            ? LetGoMessage(BotTexts.For(reminder.Language), reminder.ItemName, discordUserId)
-            : reminder.PendingHabits is { } pending
-            ? RoutineMessage(BotTexts.For(reminder.Language), reminder.ItemName, pending, reminder.Second, discordUserId)
-            : HabitMessage(reminder, discordUserId);
-
-        var sent = await _discord.SendTrackedMessageAsync(discordUserId, message, components, cancellationToken);
+        var sent = await _discord.SendAsync(discordUserId, ReminderDm.For(reminder, discordUserId, _time.GetUtcNow()), cancellationToken);
         if (sent.Outcome == DeliveryOutcome.Delivered && !reminder.LetGo) await TrackAsync(reminder, sent);
         return sent.Outcome;
-    }
-
-    private static (string, MessageComponent) LetGoMessage(Texts t, string name, ulong discordUserId)
-        => (t.Format("letgo.reminder", name), new ComponentBuilder().WithButton(DiscordRemindersAsk.StopButton(t, discordUserId)).Build());
-
-    private (string, MessageComponent) HabitMessage(Reminder reminder, ulong discordUserId)
-    {
-        var t = BotTexts.For(reminder.Language);
-        var name = reminder.ItemName;
-        string intro = t.Format(reminder.Snoozed
-            ? "reminder.intro.snoozed"
-            : reminder.RecentCompletions >= 4
-                ? "reminder.intro.great"
-                : reminder.RecentCompletions >= 1
-                    ? "reminder.intro.some"
-                    : "reminder.intro.fresh", name);
-
-        var message = reminder.Second
-            ? t.Format("reminder.second", name)
-            : t.Format("reminder.habit", intro);
-
-        var now = _time.GetUtcNow().ToUnixTimeSeconds();
-        var components = new ComponentBuilder()
-            .WithButton(t.Get("reminder.done"), CheckInIds.Done(reminder.ItemId, now), ButtonStyle.Success)
-            .WithButton(ReminderDm.SkipLabel(t), CheckInIds.Skip(reminder.ItemId, now), ButtonStyle.Secondary)
-            .WithButton(t.Get("reminder.snooze"), CheckInIds.Snooze(reminder.ItemId, now), ButtonStyle.Secondary)
-            .WithButton(DiscordRemindersAsk.StopButton(t, discordUserId), row: 1)
-            .Build();
-
-        return (message, components);
-    }
-
-    /// <summary>Discord allows 25 buttons per message, 5 per row.</summary>
-    private const int MaxButtons = 25;
-    private const int ButtonsPerRow = 5;
-    private const int MaxButtonLabel = 80;
-
-    /// <summary>Keeps the habit list well under Discord's 2000-character message limit.</summary>
-    private const int MaxListLength = 1500;
-
-    private (string, MessageComponent) RoutineMessage(Texts t, string routineName, IReadOnlyList<RoutineHabit> pending, bool second,
-        ulong discordUserId)
-    {
-        var lines = new List<string>();
-        var length = 0;
-        foreach (var line in pending.Take(MaxButtons - 1).Select(h => $"• {h.Name}"))
-        {
-            if (length + line.Length + 1 > MaxListLength) break;
-            lines.Add(line);
-            length += line.Length + 1;
-        }
-        if (lines.Count < pending.Count) lines.Add(t.Format("reminder.routine.more", pending.Count - lines.Count));
-        var list = string.Join("\n", lines);
-        var message = t.Format(second ? "reminder.routine.second" : "reminder.routine", routineName, list);
-
-        var now = _time.GetUtcNow().ToUnixTimeSeconds();
-        var components = new ComponentBuilder();
-        var count = 0;
-        foreach (var (habit, i) in pending.Take(MaxButtons - 1).Select((h, i) => (h, i)))
-        {
-            var label = t.Format("reminder.routine.done-button", habit.Name);
-            if (label.Length > MaxButtonLabel) label = label[..(MaxButtonLabel - 1)] + "…";
-            components.WithButton(label, CheckInIds.Done(habit.Id, now), ButtonStyle.Success, row: i / ButtonsPerRow);
-            count++;
-        }
-        components.WithButton(DiscordRemindersAsk.StopButton(t, discordUserId),
-            Math.Min((count + ButtonsPerRow - 1) / ButtonsPerRow, MaxButtons / ButtonsPerRow - 1));
-
-        return (message, components.Build());
     }
 
     /// <summary>Remembers the sent message; for a second reminder, deletes (or else closes) and forgets the earlier ones.</summary>

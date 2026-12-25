@@ -3,6 +3,7 @@ using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Ember.Bot.Discord;
+using Ember.Bot.Discord.Art;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
@@ -112,13 +113,9 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
         {
             try
             {
-                var dmEmbed = new EmbedBuilder()
-                    .WithColor(0xE8873A)
-                    .WithTitle(t.Get("habit.welcome.title"))
-                    .WithDescription(t.Format("habit.welcome.body", habit.Name))
-                    .WithFooter(t.Get("habit.welcome.footer"))
-                    .Build();
-                await SendWelcomeDmAsync(dmEmbed);
+                await SendWelcomeDmAsync(new EmberCard(await CardColors.ForAsync(_habits, Context.User.Id))
+                    .Heading(t.Get("habit.welcome.title"), t.Format("habit.welcome.body", EmberCard.Plain(habit.Name)), FireState.Kindled)
+                    .Build());
             }
             catch (Exception ex) when (DiscordFailures.IsRequestFailure(ex))
             {
@@ -555,10 +552,17 @@ public class HabitActionModule : InteractionModuleBase<SocketInteractionContext>
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     /// <summary>Sends the welcome DM for the user's first habit.</summary>
-    protected virtual async Task SendWelcomeDmAsync(Embed embed)
+    protected virtual async Task SendWelcomeDmAsync(Card card)
     {
-        var dm = await Context.User.CreateDMChannelAsync();
-        await dm.SendMessageAsync(embed: embed);
+        try
+        {
+            var dm = await Context.User.CreateDMChannelAsync();
+            await dm.SendFilesAsync(card.Files, components: card.Components, allowedMentions: AllowedMentions.None);
+        }
+        finally
+        {
+            card.Release();
+        }
     }
 
     private async Task BadIdAsync(Texts t) =>

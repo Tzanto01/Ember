@@ -45,9 +45,9 @@ public class DiscordReminderAskJob : IJob
             try
             {
                 await reminders.MarkDiscordRemindersAskedAsync(userId, cancellationToken);
-                var t = BotTexts.For(await settings.GetLanguageAsync(userId));
-                var outcome = await _discord.SendMessageAsync(discordUserId, DiscordRemindersAsk.AskText(t),
-                    components: DiscordRemindersAsk.AskButtons(t, discordUserId), cancellationToken: cancellationToken);
+                var account = await settings.GetAsync(userId);
+                var card = DiscordRemindersAsk.Ask(BotTexts.For(account.Language), CardColors.For(account.Theme), discordUserId);
+                var outcome = (await _discord.SendAsync(discordUserId, card, cancellationToken)).Outcome;
                 if (outcome != DeliveryOutcome.Delivered)
                     _logger.LogInformation("Could not ask user {UserId} about Discord reminders: {Outcome}.", userId, outcome);
             }

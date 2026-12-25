@@ -4,43 +4,30 @@ using Ember.Core.Localization;
 
 namespace Ember.Bot.Discord.Messages;
 
-/// <summary>The "may your reminders come here by Discord DM?" ask, its "Turn them on" and "Stop Discord reminders" buttons and the note that they are off (<see cref="DiscordReminderIds"/>).</summary>
+/// <summary>The "may your reminders come here by Discord DM?" ask, its answers, the "Stop Discord reminders" button and the note that they are off (<see cref="DiscordReminderIds"/>).</summary>
 internal static class DiscordRemindersAsk
 {
-    internal static string AskText(Texts t) => t.Get("discordreminders.ask");
+    internal static Card Ask(Texts t, Color edge, ulong userId) => EmberCard.Notice(edge, t.Get("discordreminders.ask"),
+        ButtonBuilder.CreateSuccessButton(t.Get("discordreminders.ask.yes"), DiscordReminderIds.Yes(userId)),
+        ButtonBuilder.CreateSecondaryButton(t.Get("discordreminders.ask.no"), DiscordReminderIds.No(userId)));
+
+    /// <summary>What the ask turns into: thanks after a yes, after a no the way back.</summary>
+    internal static Card Answered(Texts t, Color edge, ulong userId, bool yes) => yes
+        ? EmberCard.Notice(edge, t.Get("discordreminders.yes"))
+        : EmberCard.Notice(edge, t.Get("discordreminders.no"), TurnOn(t, userId));
 
     /// <summary>The note, on its own line, that a reminder set from Discord won't come by DM because the user said no.</summary>
     internal static string OffText(Texts t) => "\n" + t.Get("discordreminders.off");
 
-    internal static MessageComponent AskButtons(Texts t, ulong userId) => new ComponentBuilder()
-        .WithButton(t.Get("discordreminders.ask.yes"), DiscordReminderIds.Yes(userId), ButtonStyle.Primary)
-        .WithButton(t.Get("discordreminders.ask.no"), DiscordReminderIds.No(userId), ButtonStyle.Secondary)
-        .Build();
-
-    internal static MessageComponent TurnOnButton(Texts t, ulong userId) => new ComponentBuilder()
-        .WithButton(TurnOn(t, userId))
-        .Build();
-
-    private static ButtonBuilder TurnOn(Texts t, ulong userId) => new ButtonBuilder()
-        .WithLabel(t.Get("discordreminders.turn-on"))
-        .WithCustomId(DiscordReminderIds.Yes(userId))
-        .WithStyle(ButtonStyle.Primary);
-
     /// <summary>The "Stop Discord reminders" button under every reminder DM.</summary>
-    internal static ButtonBuilder StopButton(Texts t, ulong userId) => new ButtonBuilder()
-        .WithLabel(t.Get("discordreminders.stop"))
-        .WithCustomId(DiscordReminderIds.Stop(userId))
-        .WithStyle(ButtonStyle.Secondary);
+    internal static ButtonBuilder StopButton(Texts t, ulong userId)
+        => ButtonBuilder.CreateSecondaryButton(t.Get("discordreminders.stop"), DiscordReminderIds.Stop(userId));
 
-    /// <summary>A reminder's buttons after its stop button was used: every other button stays in its row, the stop button becomes "Turn them on".</summary>
-    internal static MessageComponent AfterStop(IEnumerable<IMessageComponent> components, Texts t, ulong userId)
-    {
-        var builder = new ComponentBuilder();
-        foreach (var (row, rowIndex) in components.OfType<ActionRowComponent>().Select((r, i) => (r, i)))
-            foreach (var button in row.Components.OfType<ButtonComponent>())
-                builder.WithButton(button.CustomId?.StartsWith(DiscordReminderIds.StopPrefix, StringComparison.Ordinal) == true
-                    ? TurnOn(t, userId)
-                    : button.ToBuilder(), rowIndex);
-        return builder.Build();
-    }
+    /// <summary>A reminder after its stop button was used: every other button stays, the stop button becomes "Turn them on", and a note says what changed.</summary>
+    internal static Card AfterStop(IMessage reminder, Texts t, ulong userId) => SentMessage.Edited(reminder,
+        b => b.CustomId?.StartsWith(DiscordReminderIds.StopPrefix, StringComparison.Ordinal) == true ? TurnOn(t, userId) : b.ToBuilder(),
+        note: t.Get("discordreminders.command.off"));
+
+    private static ButtonBuilder TurnOn(Texts t, ulong userId)
+        => ButtonBuilder.CreateSecondaryButton(t.Get("discordreminders.turn-on"), DiscordReminderIds.Yes(userId));
 }

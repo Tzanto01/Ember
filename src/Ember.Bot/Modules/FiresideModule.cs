@@ -2,6 +2,7 @@ using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Ember.Bot.Discord.CustomIds;
+using Ember.Bot.Discord.Messages;
 using Ember.Core.Localization;
 using Ember.Core.Services;
 
@@ -15,7 +16,7 @@ namespace Ember.Bot.Modules;
 /// user's account and otherwise answers <c>fireside.unavailable</c>. Handlers that read the database defer first. Every name is escaped with <see cref="Format.Sanitize"/>.
 /// </summary>
 [Group("fireside", "Send and get warmth from friends at your fireside")]
-public class FiresideModule : InteractionModuleBase<SocketInteractionContext>
+public class FiresideModule : CardModule
 {
     private readonly HabitService _habits;
     private readonly FiresideService _fireside;
@@ -144,7 +145,8 @@ public class FiresideModule : InteractionModuleBase<SocketInteractionContext>
         if (link.Split(':') is [_, var warmth] && int.TryParse(warmth, out var warmthId)
             && await _habits.FindDiscordUserAsync(Context.User.Id) is var userId && userId != Guid.Empty)
             await _fireside.DismissWarmthAsync(userId, warmthId);
-        await ModifyOriginalResponseAsync(m => m.Components = new ComponentBuilder().Build());
+        var message = Clicked;
+        await ModifyOriginalResponseAsync(m => SentMessage.Edited(message, _ => null).ApplyTo(m, message));
     }
 
     /// <summary>The link id when <paramref name="value"/> is one of the clicking user's own links, else null.</summary>

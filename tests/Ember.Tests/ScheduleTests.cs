@@ -84,7 +84,7 @@ public class ScheduleTests
 
         summary.Possible.Should().Be(3);
         summary.Done.Should().Be(1);
-        summary.DotString.Should().Be("⬜▫️⬜✅▫️🔸▫️");
+        summary.Days.Select(d => d.State).Should().Equal(DayState.NotDone, DayState.Offday, DayState.NotDone, DayState.Done, DayState.Offday, DayState.Partial, DayState.Offday);
     }
 
     [Fact]

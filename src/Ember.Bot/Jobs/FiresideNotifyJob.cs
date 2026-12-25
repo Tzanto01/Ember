@@ -15,7 +15,7 @@ namespace Ember.Bot.Jobs;
 /// Fireside notifications (new warmth, "joined your fireside"), up to <see cref="MaxPerRun"/> of each. Each is claimed once before
 /// sending (<see cref="FiresideService.ClaimWarmthNoticeAsync"/>, <see cref="FiresideService.ClaimJoinNoticeAsync"/>), so nothing is
 /// sent twice and a failed send is not retried; one no longer visible is dropped silently. Delivery goes to the receiver's reminder
-/// destinations (<see cref="ReminderDestinations.Resolve"/>): a Discord DM with <see cref="FiresideDm.NoticeButtons"/>, and web push
+/// destinations (<see cref="ReminderDestinations.Resolve"/>): a Discord DM with <see cref="FiresideDm.Notice"/>, and web push
 /// tagged <see cref="PushTag"/> that names the sender only on subscriptions that show names. While the Discord client isn't logged in
 /// (<see cref="IDiscordDmSender.IsLoggedIn"/>), notifications for receivers with a Discord login are left pending, unclaimed, for a later run.
 /// </summary>
@@ -78,15 +78,8 @@ public class FiresideNotifyJob : IJob
 
             if (targets.Discord && user.DiscordId() is { } discordId)
             {
-                var line = t.Format(kind, Format.Sanitize(notice.Name));
-                var buttons = FiresideDm.NoticeButtons(t, notice.LinkId, warmthId);
-                var outcome = warmth
-                    ? await _discord.SendMessageAsync(discordId, embed: new EmbedBuilder()
-                        .WithColor(0xE8873A)
-                        .WithTitle(t.Get("fireside.message." + notice.Message))
-                        .WithDescription(line)
-                        .Build(), components: buttons, cancellationToken: cancellationToken)
-                    : await _discord.SendMessageAsync(discordId, line, components: buttons, cancellationToken: cancellationToken);
+                var outcome = (await _discord.SendAsync(discordId, FiresideDm.Notice(t, CardColors.For(user.Settings.Theme), notice, warmthId),
+                    cancellationToken)).Outcome;
                 if (outcome != DeliveryOutcome.Delivered)
                     _logger.LogInformation("Could not send a Fireside DM to user {UserId}: {Outcome}.", user.Id, outcome);
             }

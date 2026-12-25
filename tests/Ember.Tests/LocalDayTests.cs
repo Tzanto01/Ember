@@ -121,6 +121,6 @@ public class LocalDayTests
 
         var message = host.Discord.Messages.Should().ContainSingle().Subject;
         message.UserId.Should().Be(602);
-        message.Embed!.Fields.Single().Value.Should().StartWith("⬜⬜⬜⬜⬜⬜✅");
+        message.Text.Should().Contain("\n**Read**\n⚪⚪⚪⚪⚪⚪🟠\n");
     }
 }

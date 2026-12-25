@@ -1,5 +1,6 @@
 using Discord;
 using Ember.Bot;
+using Ember.Bot.Discord.Art;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Messages;
 using Ember.Bot.Jobs;
@@ -10,13 +11,14 @@ using Ember.Core.Rules;
 using Ember.Core.Services;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Ember.Tests;
 
 /// <summary>
 /// Every Discord surface that lists a user's habits works up to <see cref="Limits.HabitsPerUser"/> although Discord caps a select menu at
-/// 25 options, a message at five rows and an embed at 25 fields and 6000 characters, and the bot says the cap before a new habit's form.
+/// 25 options and a message at 40 components and 4000 characters, and the bot says the cap before a new habit's form.
 /// </summary>
 [Collection("Integration")]
 public class HabitLimitBotTests
@@ -31,7 +33,7 @@ public class HabitLimitBotTests
         }).ToList();
 
     private static List<SelectMenuComponent> Menus(MessageComponent components)
-        => components.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<SelectMenuComponent>().ToList();
+        => components.Flatten().OfType<SelectMenuComponent>().ToList();
 
     private static List<ButtonComponent> Buttons(MessageComponent components)
         => components.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().ToList();
@@ -71,15 +73,14 @@ public class HabitLimitBotTests
     {
         var open = Habits(count);
 
-        var picker = ReflectDismissModule.Picker(English, Owner, "20270115", open);
+        var picker = ReflectDismissModule.Picker(English, CardColors.For(null), "Which habits?", Owner, "20270115", open).Components;
 
         var menus = Menus(picker);
         menus.Should().HaveCount(menuCount);
         menus[0].CustomId.Should().Be(ReflectIds.Pick(Owner, "20270115"));
         menus.SelectMany(m => m.Options).Select(o => o.Value).Should().Equal(open.Select(h => h.Id.ToString()));
         menus.Should().OnlyContain(m => m.MaxValues == m.Options.Count, "several habits of one menu can be logged at once");
-        var lastRow = picker.Components.OfType<ActionRowComponent>().Last().Components.OfType<ButtonComponent>().Select(b => b.CustomId);
-        lastRow.Should().Equal(ReflectIds.Low(Owner, "20270115"), ReflectIds.Dismiss(Owner));
+        picker.Buttons().Select(b => b.CustomId).Should().Equal(ReflectIds.Low(Owner, "20270115"), ReflectIds.Dismiss(Owner));
     }
 
     [Fact]
@@ -97,35 +98,36 @@ public class HabitLimitBotTests
         ids.TakeLast(2).Should().Equal(HabitIds.ListPage(0), HabitIds.ListPage(1));
     }
 
+    private static Card WeekCard(WeeklySummary.UserSummary summary)
+        => new WeekCard(English, new DayMarks(NullLogger<DayMarks>.Instance), new UserSettings(), new DateOnly(2027, 1, 16), "https://ember.example").Build(summary);
+
     [Fact]
-    public void The_weekly_summary_with_100_long_habits_and_100_let_go_habits_stays_inside_Discords_embed_limits_and_counts_the_rest()
+    public void The_weekly_recap_with_100_long_habits_and_100_let_go_habits_stays_inside_Discords_limits_and_counts_the_rest()
     {
-        var longName = new string('x', 90);
-        var build = Habits(100, longName).Select(h => new WeeklySummary.HabitSummary(h, 7, 7, 7, 0, "✅✅✅✅✅✅✅")).ToList();
+        var longName = new string('_', Limits.HabitNameLength - 4);
+        var build = Habits(100, longName).Select(h => new WeeklySummary.HabitSummary(h, 7, 7, 7, 0, [])).ToList();
         var letGo = Habits(100, longName, HabitKind.LetGo).Select(h => new WeeklySummary.LetGoSummary(h, 12)).ToList();
 
-        var embed = WeeklySummaryJob.SummaryEmbed(English, new WeeklySummary.UserSummary(build, 700, 700, letGo), showStreaks: true,
-            new DateOnly(2027, 1, 16), "https://ember.example");
+        var card = WeekCard(new(build, 700, 700, letGo)).Components;
 
-        embed.Length.Should().BeLessThanOrEqualTo(EmbedBuilder.MaxEmbedLength);
-        embed.Description.Length.Should().BeLessThanOrEqualTo(EmbedBuilder.MaxDescriptionLength);
-        embed.Fields.Length.Should().BeLessThanOrEqualTo(EmbedBuilder.MaxFieldCount);
-
-        var shownLetGo = embed.Description.Split('\n').Count(l => l.StartsWith("🌿") && l.Contains(longName));
-        embed.Description.Should().EndWith($"🌿 and {100 - shownLetGo} more");
-        var shownHabits = embed.Fields.Length - 1;
-        embed.Fields[^1].Value.Should().Contain($"**{100 - shownHabits}** more habits");
+        card.Flatten().OfType<TextDisplayComponent>().Sum(t => t.Content.Length).Should().BeLessThanOrEqualTo(CardComponents.MaxText);
+        var lines = card.AllText().Split('\n');
+        var shownLetGo = lines.Count(l => l.StartsWith("🌿") && l.Contains("days without"));
+        lines.Should().Contain($"🌿 and {100 - shownLetGo} more").And.Contain($"and {100 - lines.Count(l => l.Contains("**7/7**"))} more");
     }
 
-    [Fact]
-    public void The_weekly_summary_shows_all_25_habits_of_a_full_old_account_without_an_overflow_line()
+    [Theory]
+    [InlineData(8, true)]
+    [InlineData(9, false)]
+    public void The_weekly_recap_shows_the_days_of_up_to_eight_habits_and_a_line_each_beyond(int count, bool withDays)
     {
-        var build = Habits(25).Select(h => new WeeklySummary.HabitSummary(h, 1, 7, 0, 0, "✅⬜⬜⬜⬜⬜⬜")).ToList();
+        var days = Enumerable.Range(0, 7).Select(i => new HabitDay(new DateOnly(2027, 1, 10).AddDays(i), i == 0 ? DayState.Done : DayState.NotDone, i == 0, i == 0 ? 1 : 0)).ToList();
+        var build = Habits(count).Select(h => new WeeklySummary.HabitSummary(h, 1, 7, 0, 0, days)).ToList();
 
-        var embed = WeeklySummaryJob.SummaryEmbed(English, new WeeklySummary.UserSummary(build, 25, 175, []), showStreaks: false,
-            new DateOnly(2027, 1, 16), origin: null);
+        var text = WeekCard(new(build, count, 7 * count, [])).Components.AllText();
 
-        embed.Fields.Select(f => f.Name).Should().Equal(build.Select(h => h.Habit.Name));
+        text.Split("🟠⚪⚪⚪⚪⚪⚪").Should().HaveCount(withDays ? count + 1 : 1);
+        text.Split("**1/7**").Should().HaveCount(count + 1);
     }
 
     [DockerFact]
@@ -145,11 +147,11 @@ public class HabitLimitBotTests
 
         await host.RunJobAsync(MissedDayReflectionJob.Key);
 
-        var description = host.Discord.Messages.Should().ContainSingle().Which.Embed!.Description;
-        description.Length.Should().BeLessThanOrEqualTo(EmbedBuilder.MaxDescriptionLength);
-        var listed = description.Split('\n').Count(l => l.Contains(longName));
+        var text = host.Discord.Messages.Should().ContainSingle().Which.Text;
+        text.Length.Should().BeLessThanOrEqualTo(CardComponents.MaxText);
+        var listed = text.Split('\n').Count(l => l.Contains(longName));
         listed.Should().BeGreaterThan(0);
-        description.Should().Contain($"• and {Limits.HabitsPerUser - listed} more");
+        text.Should().Contain($"• and {Limits.HabitsPerUser - listed} more");
     }
 
     private static async Task<Guid> SeedAsync(IntegrationTestHost host, int count) => await host.WithScopeAsync(async sp =>

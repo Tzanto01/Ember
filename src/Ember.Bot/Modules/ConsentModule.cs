@@ -12,7 +12,7 @@ namespace Ember.Bot.Modules;
 /// Asks for explicit consent to store habit names, check-ins, low days, day notes and moods (GDPR Art. 9(2)(a)).
 /// Custom ids: <see cref="ConsentIds"/>.
 /// </summary>
-public class ConsentModule : InteractionModuleBase<SocketInteractionContext>
+public class ConsentModule : CardModule
 {
     private readonly HabitService _habits;
     private readonly ConsentService _consent;
@@ -50,12 +50,7 @@ public class ConsentModule : InteractionModuleBase<SocketInteractionContext>
         }
 
         var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = t.Get("consent.agreed");
-            m.Embed = null;
-            m.Components = new ComponentBuilder().Build();
-        });
+        await UpdateAsync(EmberCard.Notice(SentMessage.EdgeOf(Clicked), t.Get("consent.agreed")));
     }
 
     [ComponentInteraction(ConsentIds.DeclinePattern)]
@@ -71,13 +66,7 @@ public class ConsentModule : InteractionModuleBase<SocketInteractionContext>
         }
 
         var content = ConsentPrompt.DeclinedText(t, withdrawn, await _settings.GetTimeZoneAsync(userId));
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Content = content;
-            m.Embed = null;
-            m.Components = new ComponentBuilder()
-                .WithButton(t.Get("consent.delete-button"), PrivacyIds.DeleteStart(Context.User.Id), ButtonStyle.Secondary)
-                .Build();
-        });
+        await UpdateAsync(EmberCard.Notice(SentMessage.EdgeOf(Clicked), content,
+            ButtonBuilder.CreateSecondaryButton(t.Get("consent.delete-button"), PrivacyIds.DeleteStart(Context.User.Id))));
     }
 }

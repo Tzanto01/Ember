@@ -69,7 +69,7 @@ public class ReminderMessageTests
             .CheckInAsync(TestUsers.Id(DiscordUser), habitId, Today, completed: true));
 
     private static IEnumerable<string?> ButtonIds(MessageComponent? components)
-        => components!.Components.OfType<ActionRowComponent>().SelectMany(r => r.Components).OfType<ButtonComponent>().Select(b => b.CustomId);
+        => components!.Buttons().Select(b => b.CustomId);
 
     [DockerFact]
     public async Task A_sent_reminder_is_remembered_and_closes_at_10_the_next_morning()
@@ -122,7 +122,7 @@ public class ReminderMessageTests
         await RunJobAsync(host);
 
         var dm = host.Discord.Messages.Should().ContainSingle().Subject;
-        dm.Text.Should().Be("A quiet check-in for Habit 1. If anything happened today, you can note it in Ember.");
+        dm.Text.Should().Be("## Habit 1\nA quiet check-in. If anything happened today, you can note it with `/today`.");
         ButtonIds(dm.Components).Should().Equal($"discordreminders:stop:{DiscordUser}");
         (await OpenMessagesAsync(host)).Should().BeEmpty();
         (await SecondReminderAsync(host, TestIds.Habit(1))).Should().BeNull();
@@ -185,7 +185,7 @@ public class ReminderMessageTests
         await RunJobAsync(host);
 
         var second = host.Discord.Messages.Should().HaveCount(2).And.Subject.Last();
-        second.Text.Should().Be("🔔 One more nudge for **Habit 1**, in case the first one got buried. Did you get to it today?");
+        second.Text.Should().Be("## Habit 1\nOne more nudge, in case the first one got buried.");
         var at = time.GetUtcNow().ToUnixTimeSeconds();
         ButtonIds(second.Components).Should().Equal($"checkin:done:{TestIds.Habit(1)}:{at}", $"checkin:skip:{TestIds.Habit(1)}:{at}", $"checkin:snooze:{TestIds.Habit(1)}:{at}", "discordreminders:stop:10");
         host.Discord.Changes.Should().Equal(new ChangedDiscordDm(Channel, first.MessageId, null));
@@ -251,8 +251,8 @@ public class ReminderMessageTests
 
         (await SecondReminderAsync(host, TestIds.Habit(1))).Should().BeNull();
         host.Discord.Messages.Skip(3).Select(m => m.Text).Should().BeEquivalentTo(
-            "🔔 One more nudge for **Habit 2**, in case the first one got buried. Did you get to it today?",
-            "🔔 One more nudge for **Habit 3**, in case the first one got buried. Did you get to it today?");
+            "## Habit 2\nOne more nudge, in case the first one got buried.",
+            "## Habit 3\nOne more nudge, in case the first one got buried.");
     }
 
     [DockerFact]
@@ -302,7 +302,7 @@ public class ReminderMessageTests
 
         time.Advance(TimeSpan.FromMinutes(30));
         await RunJobAsync(host);
-        host.Discord.Messages.Should().HaveCount(2).And.Subject.Last().Text.Should().Contain("Snoozed reminder");
+        host.Discord.Messages.Should().HaveCount(2).And.Subject.Last().Text.Should().Contain("Here it is again");
 
         time.Advance(TimeSpan.FromMinutes(30));
         await RunJobAsync(host);
@@ -366,7 +366,7 @@ public class ReminderMessageTests
         await RunJobAsync(host);
 
         var second = host.Discord.Messages.Should().HaveCount(2).And.Subject.Last();
-        second.Text.Should().Be("🔔 One more nudge for your **Morning** routine. Still open today:\n• Habit 1");
+        second.Text.Should().Be("## Morning\nOne more nudge for your routine. Still open today:\n**Habit 1**");
         ButtonIds(second.Components).Should().Equal($"checkin:done:{TestIds.Habit(1)}:{time.GetUtcNow().ToUnixTimeSeconds()}", "discordreminders:stop:10");
         host.Discord.Changes.Should().Equal(new ChangedDiscordDm(Channel, first.MessageId, null));
         (await OpenMessagesAsync(host)).Should().ContainSingle().Which.Should().BeEquivalentTo(
@@ -504,8 +504,8 @@ public class ReminderMessageTests
 
         var t = Ember.Bot.BotTexts.English;
         host.Discord.Changes.Should().Equal(new ChangedDiscordDm(Channel, first.MessageId, logged ? ReminderDm.LoggedLine(t) : ReminderDm.NothingLeftLine(t)));
-        ReminderDm.NothingLeftLine(t).Should().Be("-# Nothing left for today.");
-        ReminderDm.NothingLeftLine(Ember.Bot.BotTexts.For("de")).Should().Be("-# Für heute ist nichts mehr offen.");
+        ReminderDm.NothingLeftLine(t).Should().Be("Nothing left for today.");
+        ReminderDm.NothingLeftLine(Ember.Bot.BotTexts.For("de")).Should().Be("Für heute ist nichts mehr offen.");
         (await OpenMessagesAsync(host)).Should().BeEmpty();
     }
 

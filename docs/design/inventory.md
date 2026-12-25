@@ -267,7 +267,7 @@ Raster only for the landing screenshots, the Open Graph image and the app icons 
 - Sentence case everywhere in `web/src/locales/en.json`; no title case found. No exclamation marks. No em or en dashes (a written rule for German in `docs/contracts/i18n-v1.md:12-15`).
 - `…` for in-progress labels ("Signing out…", `web/src/locales/en.json:46`) and a middle dot as separator ("Not for today · {{count}}", `web/src/locales/en.json:821`).
 - Counts read as progress, never as loss ("2 of 3 this week"); streaks show only above zero (`web/DESIGN.md:91,104`).
-- Emoji appear in mood chips (`web/src/components/journal/moods.ts:13-17`), template names (`web/src/locales/en.json:698-716`), local-mode weekly headlines and the "Done ✅" notification action (`web/src/locales/en.json:57`).
+- Emoji appear in mood chips (`web/src/components/journal/moods.ts:13-17`), template names (`web/src/locales/en.json:698-716`) and local-mode weekly headlines.
 - Written tone rules: `web/DESIGN.md:80-95` and the product principles in `docs/v2-plan.md`. No casing rule is written down anywhere.
 
 ## 4. What makes Ember feel like Ember

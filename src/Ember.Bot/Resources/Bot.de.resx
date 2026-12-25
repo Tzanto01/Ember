@@ -13,7 +13,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="discordreminders.ask" xml:space="preserve">
-    <value>Soll ich dir deine Erinnerungen hier als Discord-DMs schicken? 🔥
+    <value>Soll ich dir deine Erinnerungen hier als Discord-DMs schicken?
 Du kannst das jederzeit in Embers Einstellungen ändern.</value>
   </data>
   <data name="discordreminders.ask.yes" xml:space="preserve">
@@ -23,7 +23,7 @@ Du kannst das jederzeit in Embers Einstellungen ändern.</value>
     <value>Nein danke</value>
   </data>
   <data name="consent.title" xml:space="preserve">
-    <value>Eine kurze Frage 💙</value>
+    <value>Eine kurze Frage</value>
   </data>
   <data name="consent.body" xml:space="preserve">
     <value>Ember speichert die Namen deiner Habits, deine Check-ins, Tiefs, Tagesnotizen, Habit-Notizen, Stimmungen, Ausrutscher mit den Gründen, die du angibst, Namen und Notizen deiner Pillendosen-Fächer und deine Liste „Was mir hilft“. Sie können etwas über deine Gesundheit verraten (etwa „Tabletten nehmen“ oder „8 Stunden schlafen“). Ember nutzt sie nur, um Ember für dich zu betreiben, verkauft sie nie und nutzt sie nicht für Werbung. Sie gehen nur an die Dienste, mit denen Ember läuft: Discord bekommt deine Erinnerungen, Cloudflare leitet die Verbindung zur Web-App weiter. Der Betreiber hat technisch Zugriff auf den Server.
@@ -40,7 +40,7 @@ Ist das okay für dich? Du kannst jederzeit mit `/privacy withdraw` widerrufen. 
     <value>Nein danke</value>
   </data>
   <data name="dmretry.notice" xml:space="preserve">
-    <value>Hey, ich konnte dir deine letzten Erinnerungen nicht per DM zustellen, deshalb habe ich sie erst mal pausiert. 💙
+    <value>Hey, ich konnte dir deine letzten Erinnerungen nicht per DM zustellen, deshalb habe ich sie erst mal pausiert.
 Das passiert meistens, wenn DMs von Servermitgliedern ausgeschaltet sind (Servermenü → Privatsphäre-Einstellungen → Direktnachrichten). Sobald sie an sind, tippe unten und ich schicke dir eine kurze Testnachricht.</value>
   </data>
   <data name="dmretry.try-again" xml:space="preserve">
@@ -86,7 +86,7 @@ Das passiert meistens, wenn DMs von Servermitgliedern ausgeschaltet sind (Server
     <value>Tage und Mal pro Tag</value>
   </data>
   <data name="common.logged-today" xml:space="preserve">
-    <value>Eingetragen! Super gemacht heute. ✅</value>
+    <value>Für heute erledigt.</value>
   </data>
   <data name="common.page.back" xml:space="preserve">
     <value>◀ Zurück</value>
@@ -95,7 +95,7 @@ Das passiert meistens, wenn DMs von Servermitgliedern ausgeschaltet sind (Server
     <value>Weiter ▶</value>
   </data>
   <data name="common.skipped-today" xml:space="preserve">
-    <value>Kein Problem, ist notiert. Morgen ist ein neuer Anfang. 💙</value>
+    <value>Notiert. Morgen ist ein neuer Tag.</value>
   </data>
   <data name="error.generic" xml:space="preserve">
     <value>Da ist bei mir etwas schiefgelaufen. Versuch es gleich noch einmal. 🌿</value>
@@ -198,10 +198,10 @@ Gesamt: **{1}**</value>
     <value>{0}.</value>
   </data>
   <data name="habit.checkin.count.today" xml:space="preserve">
-    <value>Heute **{0}** eingetragen. Jeder einzelne zählt. 🔸</value>
+    <value>Heute **{0}** eingetragen.</value>
   </data>
   <data name="habit.checkin.count.day" xml:space="preserve">
-    <value>**{0}** für {1} eingetragen. Jeder einzelne zählt. 🔸</value>
+    <value>**{0}** für {1} eingetragen.</value>
   </data>
   <data name="habit.add.modal.title" xml:space="preserve">
     <value>Neues Habit</value>
@@ -367,13 +367,13 @@ Wie viele nicht eingetragene Tage pro Woche verkraftet ein Streak, bevor er neu 
 Wie viele nicht eingetragene Tage pro Woche verkraftet ein Streak, bevor er neu beginnt?</value>
   </data>
   <data name="habit.second-reminder.off" xml:space="preserve">
-    <value>Zweite Erinnerung aus. Dann bleibt es bei einer. 💙</value>
+    <value>Zweite Erinnerung aus. Dann bleibt es bei einer.</value>
   </data>
   <data name="habit.second-reminder.on" xml:space="preserve">
-    <value>Alles klar. Wenn du noch nicht eingecheckt hast, stupse ich dich **{0}** nach einer Erinnerung noch einmal an. 💙</value>
+    <value>Alles klar. Wenn du noch nicht eingecheckt hast, stupse ich dich **{0}** nach einer Erinnerung noch einmal an.</value>
   </data>
   <data name="habit.checkin.done-button" xml:space="preserve">
-    <value>✅ Erledigt!</value>
+    <value>Erledigt!</value>
   </data>
   <data name="habit.checkin.question" xml:space="preserve">
     <value>Wie lief **{0}** heute?</value>
@@ -382,10 +382,10 @@ Wie viele nicht eingetragene Tage pro Woche verkraftet ein Streak, bevor er neu 
     <value>Bisher: {0}</value>
   </data>
   <data name="habit.share.posted" xml:space="preserve">
-    <value>Habit-Karte gepostet! 🔥</value>
+    <value>Habit-Karte gepostet!</value>
   </data>
   <data name="habit.share.failed" xml:space="preserve">
-    <value>Ich konnte die Karte hier nicht posten. 💙 Versuch es gleich noch einmal oder in einem anderen Kanal.</value>
+    <value>Ich konnte die Karte hier nicht posten. Versuch es gleich noch einmal oder in einem anderen Kanal.</value>
   </data>
   <data name="habit.delete.confirm-button" xml:space="preserve">
     <value>Ja, löschen</value>
@@ -454,13 +454,13 @@ Wie viele nicht eingetragene Tage pro Woche verkraftet ein Streak, bevor er neu 
     <value>Letzte 30 Tage: **{0}/30** · Bestwert: **{1}** · Gesamt: **{2}**</value>
   </data>
   <data name="habit.share.footer" xml:space="preserve">
-    <value>Verfolgt von {0} mit Ember 🔥</value>
+    <value>Geteilt von {0} mit Ember</value>
   </data>
   <data name="habit.add.empty" xml:space="preserve">
     <value>Der Habit-Name darf nicht leer sein.</value>
   </data>
   <data name="habit.limit" xml:space="preserve">
-    <value>Du verfolgst schon {0} Habits, mehr kann Ember auf einmal nicht halten. Für ein neues mach zuerst mit `/habit delete` etwas Platz. 💙</value>
+    <value>Du verfolgst schon {0} Habits, mehr kann Ember auf einmal nicht halten. Für ein neues mach zuerst mit `/habit delete` etwas Platz.</value>
   </data>
   <data name="habit.add.started.title" xml:space="preserve">
     <value>Habit gestartet</value>
@@ -473,21 +473,15 @@ Stell eine Erinnerung ein, damit ich dich zur richtigen Zeit anstupsen kann.</va
     <value>Du schaffst das.</value>
   </data>
   <data name="habit.welcome.title" xml:space="preserve">
-    <value>🔥 Willkommen bei Ember!</value>
+    <value>Willkommen bei Ember</value>
   </data>
   <data name="habit.welcome.body" xml:space="preserve">
-    <value>Du verfolgst jetzt **{0}**.
+    <value>**{0}** ist bereit.
 
-So legst du los:
-• **Check täglich ein** mit `/habit checkin`
-• **Stell eine Erinnerung ein**, damit ich dich zur richtigen Zeit anstupse
-• **Kein schlechtes Gewissen**: verpasste Tage sind okay, Fortschritt zählt</value>
-  </data>
-  <data name="habit.welcome.footer" xml:space="preserve">
-    <value>Fortschritt statt Perfektion. Ich drück dir die Daumen. 💙</value>
+`/today` zeigt dir deinen Tag, und ein Tipp hakt etwas ab. Wenn du einen Schubs magst, stell eine Erinnerung ein. Verpasste Tage sind okay.</value>
   </data>
   <data name="habit.delete.done" xml:space="preserve">
-    <value>Habit entfernt. Ganz ohne Urteil: Mit `/habit add` kannst du jederzeit neu anfangen. 💙</value>
+    <value>Habit entfernt. Ganz ohne Urteil: Mit `/habit add` kannst du jederzeit neu anfangen.</value>
   </data>
   <data name="habit.delete.cancelled" xml:space="preserve">
     <value>Abgebrochen, nichts wurde gelöscht.</value>
@@ -508,11 +502,11 @@ So legst du los:
     <value>Jetzt verfolgst du **{0}**.</value>
   </data>
   <data name="habit.pause.resumed" xml:space="preserve">
-    <value>**{0}** läuft wieder. Schön, dass du zurück bist! 🔥</value>
+    <value>**{0}** läuft wieder. Schön, dass du zurück bist!</value>
   </data>
   <data name="habit.pause.paused" xml:space="preserve">
     <value>**{0}** ist pausiert bis **{1}**.
-So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
+So lange ruhen die Erinnerungen. Erhol dich gut.</value>
   </data>
   <data name="habit.frequency.daily-set" xml:space="preserve">
     <value>**{0}** ist jetzt täglich dran: Check jeden Tag ein.</value>
@@ -536,37 +530,37 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>Gnadentage auf **{0}/Woche** gesetzt. {1}</value>
   </data>
   <data name="checkin.expired" xml:space="preserve">
-    <value>Diese Erinnerung ist geschlossen. Den Tag kannst du noch mit /habit history oder im Web eintragen. 💙</value>
+    <value>Diese Erinnerung ist geschlossen. Den Tag kannst du noch mit /habit history oder im Web eintragen.</value>
   </data>
   <data name="checkin.button-error" xml:space="preserve">
     <value>Mit diesem Button ist etwas schiefgelaufen.</value>
   </data>
   <data name="checkin.before-start" xml:space="preserve">
-    <value>Diese Erinnerung ist von vor dem Start des Habits, für den Tag gibt es also nichts einzutragen. 💙</value>
+    <value>Diese Erinnerung ist von vor dem Start des Habits, für den Tag gibt es also nichts einzutragen.</value>
   </data>
   <data name="checkin.habit-gone" xml:space="preserve">
-    <value>Dieses Habit gibt es in Ember nicht mehr, also gibt es nichts einzutragen. 💙</value>
+    <value>Dieses Habit gibt es in Ember nicht mehr, also gibt es nichts einzutragen.</value>
   </data>
   <data name="checkin.kept-done" xml:space="preserve">
-    <value>An dem Tag hast du schon eingecheckt, deshalb habe ich es so gelassen. ✅</value>
+    <value>An dem Tag hast du schon eingecheckt, deshalb habe ich es so gelassen.</value>
   </data>
   <data name="checkin.logged-day" xml:space="preserve">
-    <value>Eingetragen für {0}. Super gemacht. ✅</value>
+    <value>Für {0} eingetragen.</value>
   </data>
   <data name="checkin.skipped-day" xml:space="preserve">
-    <value>Kein Problem, für {0} notiert. 💙</value>
+    <value>Für {0} notiert.</value>
   </data>
   <data name="checkin.snooze-closed" xml:space="preserve">
-    <value>Über ihren Tag hinaus kann ich diese Erinnerung nicht verschieben. 💙 Tipp auf Erledigt oder Auslassen, wann immer du so weit bist.</value>
+    <value>Über ihren Tag hinaus kann ich diese Erinnerung nicht verschieben. Tipp auf Erledigt oder Auslassen, wann immer du so weit bist.</value>
   </data>
   <data name="checkin.snoozed" xml:space="preserve">
-    <value>Alles klar, in 1 Stunde stupse ich dich noch einmal an. 💤</value>
+    <value>Alles klar, in 1 Stunde stupse ich dich noch einmal an.</value>
   </data>
   <data name="consent.agreed" xml:space="preserve">
-    <value>Danke, alles bereit. 💙 Wenn du gerade ein Habit anlegen wolltest, führ den Befehl einfach noch einmal aus.</value>
+    <value>Danke, alles bereit. Wenn du gerade ein Habit anlegen wolltest, führ den Befehl einfach noch einmal aus.</value>
   </data>
   <data name="consent.declined" xml:space="preserve">
-    <value>Kein Problem. 💙 Ohne dein OK speichert Ember nichts Neues und schickt dir keine Erinnerungen mehr. Was du schon hast, kannst du mit `/export` herunterladen. Stimmst du nicht innerhalb von 30 Tagen zu, löscht Ember es, ein paar Tage vorher erinnere ich dich. Du kannst jederzeit Ja sagen, indem du ein Habit anlegst, oder unten alles löschen, was Ember über dich speichert.</value>
+    <value>Kein Problem. Ohne dein OK speichert Ember nichts Neues und schickt dir keine Erinnerungen mehr. Was du schon hast, kannst du mit `/export` herunterladen. Stimmst du nicht innerhalb von 30 Tagen zu, löscht Ember es, ein paar Tage vorher erinnere ich dich. Du kannst jederzeit Ja sagen, indem du ein Habit anlegst, oder unten alles löschen, was Ember über dich speichert.</value>
   </data>
   <data name="consent.delete-button" xml:space="preserve">
     <value>Meine Daten löschen</value>
@@ -575,10 +569,10 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>Discord-Erinnerungen sind bei dir aus, deshalb schicke ich diese nicht per DM. In Embers Einstellungen oder mit dem Button in meiner früheren Nachricht kannst du sie wieder einschalten.</value>
   </data>
   <data name="discordreminders.yes" xml:space="preserve">
-    <value>Schön, deine Erinnerungen kommen dann hierher. 💙 Wo Ember dich erinnert, kannst du jederzeit in den Einstellungen ändern.</value>
+    <value>Schön, deine Erinnerungen kommen dann hierher. Wo Ember dich erinnert, kannst du jederzeit in den Einstellungen ändern.</value>
   </data>
   <data name="discordreminders.no" xml:space="preserve">
-    <value>Kein Problem, ich schicke dir deine Erinnerungen nicht per DM. 💙 Falls du es dir anders überlegst, tipp unten oder schalte Discord-DMs in den Einstellungen ein.</value>
+    <value>Kein Problem, ich schicke dir deine Erinnerungen nicht per DM. Falls du es dir anders überlegst, tipp unten oder schalte Discord-DMs in den Einstellungen ein.</value>
   </data>
   <data name="discordreminders.turn-on" xml:space="preserve">
     <value>Einschalten</value>
@@ -587,16 +581,16 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>Discord-Erinnerungen stoppen</value>
   </data>
   <data name="discordreminders.command.off" xml:space="preserve">
-    <value>Okay, ich schicke dir keine Erinnerungen mehr per DM. 💙 Deine Browser und Handys erinnern dich weiter wie bisher. Mit `/reminders an` oder in Embers Einstellungen unter „Erinnerungen“ kannst du Discord-Erinnerungen jederzeit wieder einschalten.</value>
+    <value>Okay, ich schicke dir keine Erinnerungen mehr per DM. Deine Browser und Handys erinnern dich weiter wie bisher. Mit `/reminders an` oder in Embers Einstellungen unter „Erinnerungen“ kannst du Discord-Erinnerungen jederzeit wieder einschalten.</value>
   </data>
   <data name="dmretry.check" xml:space="preserve">
-    <value>Hi! Hier ist Ember, ich schaue nur, ob ich dich erreiche. Deine Erinnerungen sind wieder an. 🔥</value>
+    <value>Hi! Hier ist Ember, ich schaue nur, ob ich dich erreiche. Deine Erinnerungen sind wieder an.</value>
   </data>
   <data name="dmretry.still-blocked" xml:space="preserve">
     <value>Ich erreiche dich immer noch nicht per DM. Kein Stress: Sobald DMs an sind, tipp einfach auf **Nochmal versuchen**.</value>
   </data>
   <data name="dmretry.worked" xml:space="preserve">
-    <value>Hat geklappt! Deine Erinnerungen sind wieder an. 💙</value>
+    <value>Hat geklappt! Deine Erinnerungen sind wieder an.</value>
   </data>
   <data name="freq.retry" xml:space="preserve">
     <value>Da ist etwas schiefgelaufen. Versuch `/habit frequency` noch einmal.</value>
@@ -611,7 +605,7 @@ So lange ruhen die Erinnerungen. Erhol dich gut. 💙</value>
     <value>An welchen Tagen ist **{0}** dran? Die anderen Tage sind Ruhetage.</value>
   </data>
   <data name="freq.days.set" xml:space="preserve">
-    <value>**{0}** ist jetzt für **{1}** eingeplant. Die anderen Tage sind Ruhetage. 💤</value>
+    <value>**{0}** ist jetzt für **{1}** eingeplant. Die anderen Tage sind Ruhetage.</value>
   </data>
   <data name="freq.times.placeholder" xml:space="preserve">
     <value>Mal pro Tag</value>
@@ -794,7 +788,7 @@ Heute und gestern bleiben offen, ältere Tage kannst du jederzeit nachtragen.</v
     <value>Mit dieser Zeitzone kann ich nichts anfangen. Versuch es bitte noch einmal.</value>
   </data>
   <data name="onboard.tz.saved.title" xml:space="preserve">
-    <value>🌍 Zeitzone gespeichert!</value>
+    <value>Zeitzone gespeichert!</value>
   </data>
   <data name="onboard.tz.saved.body" xml:space="preserve">
     <value>Eingestellt auf **{0}**.
@@ -802,10 +796,10 @@ Heute und gestern bleiben offen, ältere Tage kannst du jederzeit nachtragen.</v
 Soll ich dich jeden Tag zu einer festen Zeit anstupsen?</value>
   </data>
   <data name="onboard.set-reminder" xml:space="preserve">
-    <value>⏰ Erinnerung einstellen</value>
+    <value>Erinnerung einstellen</value>
   </data>
   <data name="reminder.need-timezone" xml:space="preserve">
-    <value>Erinnerungen richten sich nach deiner Ortszeit. In welcher Zeitzone bist du? 🌍</value>
+    <value>Erinnerungen richten sich nach deiner Ortszeit. In welcher Zeitzone bist du?</value>
   </data>
   <data name="reminder.set-timezone" xml:space="preserve">
     <value>Meine Zeitzone einstellen</value>
@@ -826,7 +820,7 @@ Soll ich dich jeden Tag zu einer festen Zeit anstupsen?</value>
     <value>Ich konnte dieses Habit nicht finden. Vielleicht wurde es gelöscht.</value>
   </data>
   <data name="reminder.set.title" xml:space="preserve">
-    <value>⏰ Erinnerung eingestellt!</value>
+    <value>Erinnerung eingestellt!</value>
   </data>
   <data name="reminder.set.line" xml:space="preserve">
     <value>Ich erinnere dich {1} um **{2}** (deine Zeit) an **{0}**.</value>
@@ -871,28 +865,28 @@ Soll ich dich jeden Tag zu einer festen Zeit anstupsen?</value>
     <value>Einen anderen Tag für die Erinnerung kannst du in der Ember-Web-App wählen.</value>
   </data>
   <data name="reminder.skipped" xml:space="preserve">
-    <value>Kein Problem, mit `/habit edit` kannst du später jederzeit eine hinzufügen. 💙</value>
+    <value>Kein Problem, mit `/habit edit` kannst du später jederzeit eine hinzufügen.</value>
   </data>
   <data name="reminder.removed" xml:space="preserve">
-    <value>Erinnerung von **{0}** entfernt. 💙</value>
+    <value>Erinnerung von **{0}** entfernt.</value>
   </data>
   <data name="reminder.no-changes" xml:space="preserve">
     <value>Nichts geändert.</value>
   </data>
   <data name="reminder.bad-time" xml:space="preserve">
-    <value>Diese Uhrzeit konnte ich nicht lesen. Versuch es zum Beispiel mit `09:00`, `21:30` oder `9pm`. 💙</value>
+    <value>Diese Uhrzeit konnte ich nicht lesen. Versuch es zum Beispiel mit `09:00`, `21:30` oder `9pm`.</value>
   </data>
   <data name="reminder.try-again" xml:space="preserve">
     <value>Nochmal versuchen</value>
   </data>
   <data name="reflect.dismissed" xml:space="preserve">
-    <value>Notiert. Heute ist ein neuer Anfang. 💙</value>
+    <value>Notiert. Heute ist ein neuer Anfang.</value>
   </data>
   <data name="reflect.already-logged" xml:space="preserve">
-    <value>Dieser Tag ist schon eingetragen. 💙</value>
+    <value>Dieser Tag ist schon eingetragen.</value>
   </data>
   <data name="reflect.logged-one" xml:space="preserve">
-    <value>**{0}** für {1} eingetragen. Schön. ✅</value>
+    <value>**{0}** für {1} eingetragen.</value>
   </data>
   <data name="reflect.pick.placeholder" xml:space="preserve">
     <value>Welche hast du gemacht?</value>
@@ -910,13 +904,13 @@ Soll ich dich jeden Tag zu einer festen Zeit anstupsen?</value>
     <value>Hast du am {0} noch etwas anderes gemacht?</value>
   </data>
   <data name="reflect.logged.one" xml:space="preserve">
-    <value>{0} Habit für {1} eingetragen. Schön. ✅</value>
+    <value>{0} Habit für {1} eingetragen.</value>
   </data>
   <data name="reflect.logged.other" xml:space="preserve">
-    <value>{0} Habits für {1} eingetragen. Schön. ✅</value>
+    <value>{0} Habits für {1} eingetragen.</value>
   </data>
   <data name="reflect.low-marked" xml:space="preserve">
-    <value>{0} als Tief markiert. Sei sanft zu dir. 💙</value>
+    <value>{0} als Tief markiert. Sei sanft zu dir.</value>
   </data>
   <data name="template.unknown" xml:space="preserve">
     <value>Diese Vorlage kenne ich nicht. Versuch `/habit template` noch einmal.</value>
@@ -925,7 +919,7 @@ Soll ich dich jeden Tag zu einer festen Zeit anstupsen?</value>
     <value>{0}× pro Woche</value>
   </data>
   <data name="template.started.title" xml:space="preserve">
-    <value>🔥 {0} gestartet!</value>
+    <value>{0} gestartet!</value>
   </data>
   <data name="template.started.body" xml:space="preserve">
     <value>**{0}** wird jetzt verfolgt ({1}).
@@ -1022,16 +1016,16 @@ Vollständige Liste: &lt;https://en.wikipedia.org/wiki/List_of_tz_database_time_
 Möchtest du weitermachen?</value>
   </data>
   <data name="privacy.delete.done" xml:space="preserve">
-    <value>Erledigt. Alle deine Ember-Daten sind gelöscht. Wenn du irgendwann neu anfangen möchtest, bin ich da. 💙</value>
+    <value>Erledigt. Alle deine Ember-Daten sind gelöscht. Wenn du irgendwann neu anfangen möchtest, bin ich da.</value>
   </data>
   <data name="privacy.delete.cancelled" xml:space="preserve">
     <value>Kein Problem, nichts wurde gelöscht.</value>
   </data>
   <data name="privacy.delete.web.link" xml:space="preserve">
-    <value>Dein Konto hat ein Passwort oder eine Anmeldung in zwei Schritten. Zu deinem Schutz lässt es sich deshalb nur in der Ember-Web-App löschen. 💙 Du findest das in den Einstellungen: {0}/settings#delete</value>
+    <value>Dein Konto hat ein Passwort oder eine Anmeldung in zwei Schritten. Zu deinem Schutz lässt es sich deshalb nur in der Ember-Web-App löschen. Du findest das in den Einstellungen: {0}/settings#delete</value>
   </data>
   <data name="privacy.delete.web.app" xml:space="preserve">
-    <value>Dein Konto hat ein Passwort oder eine Anmeldung in zwei Schritten. Zu deinem Schutz lässt es sich deshalb nur in der Ember-Web-App löschen. 💙 Du findest das in den Einstellungen unter „Dein Konto löschen“.</value>
+    <value>Dein Konto hat ein Passwort oder eine Anmeldung in zwei Schritten. Zu deinem Schutz lässt es sich deshalb nur in der Ember-Web-App löschen. Du findest das in den Einstellungen unter „Dein Konto löschen“.</value>
   </data>
   <data name="export.nothing" xml:space="preserve">
     <value>Über dich ist noch nichts gespeichert, also gibt es nichts zu exportieren. 🌿</value>
@@ -1040,7 +1034,7 @@ Möchtest du weitermachen?</value>
     <value>Deine Ember-Daten</value>
   </data>
   <data name="export.dm.title" xml:space="preserve">
-    <value>📊 Deine Ember-Daten</value>
+    <value>Deine Ember-Daten</value>
   </data>
   <data name="export.dm.intro" xml:space="preserve">
     <value>Deine Einstellungen, Habits und Einträge als {0} exportiert.</value>
@@ -1055,7 +1049,7 @@ Möchtest du weitermachen?</value>
     <value>Das sind deine Daten: Behalte sie, werte sie aus, mach damit, was du möchtest.</value>
   </data>
   <data name="export.sent" xml:space="preserve">
-    <value>Erledigt, schau in deine DMs! 💙</value>
+    <value>Erledigt, schau in deine DMs!</value>
   </data>
   <data name="export.no-dm" xml:space="preserve">
     <value>Ich konnte dir keine DM schicken (vielleicht sind DMs bei dir aus). Hier ist die Datei direkt:
@@ -1068,37 +1062,37 @@ Möchtest du weitermachen?</value>
     <value>Deine Tagesnotizen, Stimmungen und Kontodaten bleiben aus Discord raus. Den vollständigen Export findest du in den Einstellungen der Ember-Web-App.</value>
   </data>
   <data name="link.reply" xml:space="preserve">
-    <value>Deine Habits sind schon in der Ember-Web-App. 💙 Öffne {0} und wähl **Mit Discord anmelden**.
+    <value>Deine Habits sind schon in der Ember-Web-App. Öffne {0} und wähl **Mit Discord anmelden**.
 
 Du möchtest dich auch mit E-Mail und Passwort anmelden oder hast schon ein Ember-Konto mit E-Mail? Melde dich mit diesem Konto an und verknüpfe Discord in den Einstellungen: {0}/settings
 Ember bietet dir dann an, deine Habits von hier in dieses Konto zu übernehmen. Ganz ohne Codes.</value>
   </data>
   <data name="link.not-available" xml:space="preserve">
-    <value>Die Verknüpfung mit der Ember-Web-App gibt es noch nicht. 💙 Deine Habits hier funktionieren ganz normal weiter.</value>
+    <value>Die Verknüpfung mit der Ember-Web-App gibt es noch nicht. Deine Habits hier funktionieren ganz normal weiter.</value>
   </data>
   <data name="feedback.thanks" xml:space="preserve">
-    <value>Danke, das hilft wirklich. 💙 Dein Feedback ist auf dem Weg zum Ember-Team.</value>
+    <value>Danke, das hilft wirklich. Dein Feedback ist auf dem Weg zum Ember-Team.</value>
   </data>
   <data name="feedback.cooldown" xml:space="preserve">
-    <value>Du hast in dieser Stunde schon viel Feedback geschickt. 💙 Versuch es etwas später noch einmal.</value>
+    <value>Du hast in dieser Stunde schon viel Feedback geschickt. Versuch es etwas später noch einmal.</value>
   </data>
   <data name="feedback.daily-limit" xml:space="preserve">
-    <value>Ember hat heute schon viel Feedback bekommen. 💙 Versuch es morgen noch einmal.</value>
+    <value>Ember hat heute schon viel Feedback bekommen. Versuch es morgen noch einmal.</value>
   </data>
   <data name="feedback.invalid" xml:space="preserve">
-    <value>Dieses Feedback kam leer an oder mit Zeichen, die Ember nicht speichern kann. 💙 Versuch es mit einfachem Text.</value>
+    <value>Dieses Feedback kam leer an oder mit Zeichen, die Ember nicht speichern kann. Versuch es mit einfachem Text.</value>
   </data>
   <data name="feedback.too-many-pictures" xml:space="preserve">
-    <value>Das sind mehr Bilder, als Ember annehmen kann. 💙 Bis zu 5, zusammen 10 MB.</value>
+    <value>Das sind mehr Bilder, als Ember annehmen kann. Bis zu 5, zusammen 10 MB.</value>
   </data>
   <data name="feedback.picture" xml:space="preserve">
-    <value>Eines der Bilder hat bei Ember nicht geklappt. 💙 Ember nimmt Standbilder als JPEG, PNG oder WebP mit bis zu 4096 Pixeln pro Seite.</value>
+    <value>Eines der Bilder hat bei Ember nicht geklappt. Ember nimmt Standbilder als JPEG, PNG oder WebP mit bis zu 4096 Pixeln pro Seite.</value>
   </data>
   <data name="feedback.fetch-failed" xml:space="preserve">
-    <value>Ember konnte deine Bilder nicht abrufen. 💙 Versuch es gleich noch einmal.</value>
+    <value>Ember konnte deine Bilder nicht abrufen. Versuch es gleich noch einmal.</value>
   </data>
   <data name="feedback.picture-budget" xml:space="preserve">
-    <value>Du hast heute schon viele Bilder geschickt. 💙 Versuch es morgen noch einmal oder schick es ohne Bilder.</value>
+    <value>Du hast heute schon viele Bilder geschickt. Versuch es morgen noch einmal oder schick es ohne Bilder.</value>
   </data>
   <data name="feedback.modal.title" xml:space="preserve">
     <value>Feedback senden</value>
@@ -1546,7 +1540,7 @@ Gilt einmal, für 30 Minuten.</value>
     <value>Einwilligung widerrufen</value>
   </data>
   <data name="privacy.withdraw.done" xml:space="preserve">
-    <value>Erledigt, deine Einwilligung ist widerrufen. 💙 Am {0} löscht Ember deine Daten. Überlegst du es dir anders, leg einfach ein Habit an und stimm wieder zu, dann bleibt alles. Sofort löschen kannst du alles mit dem Knopf unten.</value>
+    <value>Erledigt, deine Einwilligung ist widerrufen. Am {0} löscht Ember deine Daten. Überlegst du es dir anders, leg einfach ein Habit an und stimm wieder zu, dann bleibt alles. Sofort löschen kannst du alles mit dem Knopf unten.</value>
   </data>
   <data name="privacy.withdraw.none" xml:space="preserve">
     <value>Gerade gibt es keine Einwilligung, die du widerrufen könntest.</value>
@@ -1555,7 +1549,7 @@ Gilt einmal, für 30 Minuten.</value>
     <value>Okay, alles bleibt, wie es ist.</value>
   </data>
   <data name="consent.deletion-reminder" xml:space="preserve">
-    <value>Hallo 💙 In 3 Tagen, am {0}, löscht Ember deine Habits, Check-ins, Tiefs, Tagesnotizen, Stimmungen, Ausrutscher und deine Liste „Was mir hilft“, weil du der Speicherung nicht zugestimmt hast. Mit `/export` kannst du sie vorher herunterladen. Willst du sie behalten, stimm unten zu.</value>
+    <value>In 3 Tagen, am {0}, löscht Ember deine Habits, Check-ins, Tiefs, Tagesnotizen, Stimmungen, Ausrutscher und deine Liste „Was mir hilft“, weil du der Speicherung nicht zugestimmt hast. Mit `/export` kannst du sie vorher herunterladen. Willst du sie behalten, stimm unten zu.</value>
   </data>
   <data name="consent.deletion-push.title" xml:space="preserve">
     <value>Ember löscht bald deine Daten</value>
@@ -1715,5 +1709,8 @@ Gilt einmal, für 30 Minuten.</value>
   </data>
   <data name="moment.door" xml:space="preserve">
     <value>Ich brauche einen Moment</value>
+  </data>
+  <data name="consent.deletion-title" xml:space="preserve">
+    <value>Deine Daten in Ember</value>
   </data>
 </root>

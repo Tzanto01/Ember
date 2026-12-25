@@ -1,5 +1,6 @@
 using Discord;
 using Ember.Core.Models;
+using Ember.Core.Services;
 
 namespace Ember.Bot.Discord.Messages;
 
@@ -17,4 +18,8 @@ internal static class CardColors
         "marigold" => new Color(0xF6C755),
         _ => Hearthlight,
     };
+
+    /// <summary>The colour of the account linked to this Discord user; Hearthlight's without one.</summary>
+    internal static async Task<Color> ForAsync(HabitService habits, ulong discordUserId)
+        => For((await habits.FindDiscordSettingsAsync(discordUserId))?.Theme);
 }

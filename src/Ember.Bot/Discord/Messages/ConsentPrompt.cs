@@ -11,30 +11,27 @@ internal static class ConsentPrompt
 {
     internal const string PolicyUrlKey = "Ember:PrivacyPolicyUrl";
 
-    internal static Embed PromptEmbed(Texts t, IConfiguration config)
+    /// <summary>
+    /// The question with its two answers. With <paramref name="deletion"/>, the notice of when Ember deletes the user's data, that comes
+    /// first and the card is about it.
+    /// </summary>
+    internal static Card Prompt(Texts t, Color edge, IConfiguration config, ulong userId, string? deletion = null)
     {
-        var description = t.Get("consent.body");
-
-        if (config[PolicyUrlKey] is { Length: > 0 } url)
-            description += "\n\n" + t.Format("consent.policy-link", url);
-
-        return new EmbedBuilder()
-            .WithColor(0x5865F2)
-            .WithTitle(t.Get("consent.title"))
-            .WithDescription(description)
-            .Build();
+        var card = new EmberCard(edge).Heading(t.Get(deletion is null ? "consent.title" : "consent.deletion-title"), deletion);
+        if (deletion is not null) card.Divider();
+        card.Text(t.Get("consent.body"));
+        if (config[PolicyUrlKey] is { Length: > 0 } url) card.Text(t.Format("consent.policy-link", url));
+        return card.Buttons(
+            ButtonBuilder.CreateSuccessButton(t.Get("consent.agree"), ConsentIds.Agree(userId)),
+            ButtonBuilder.CreateSecondaryButton(t.Get("consent.decline"), ConsentIds.Decline(userId))).Build();
     }
-
-    internal static MessageComponent PromptButtons(Texts t, ulong userId) => new ComponentBuilder()
-        .WithButton(t.Get("consent.agree"), ConsentIds.Agree(userId), ButtonStyle.Success)
-        .WithButton(t.Get("consent.decline"), ConsentIds.Decline(userId), ButtonStyle.Secondary)
-        .Build();
 
     /// <summary>Answers the interaction with the consent prompt and notes that it was shown today.</summary>
     internal static async Task RespondAsync(IInteractionContext context, IConfiguration config, HabitService habits, ConsentService consent)
     {
         var t = await BotTexts.ForAsync(habits, context.Interaction);
-        await context.Interaction.RespondAsync(embed: PromptEmbed(t, config), components: PromptButtons(t, context.User.Id), ephemeral: true);
+        var card = Prompt(t, await CardColors.ForAsync(habits, context.User.Id), config, context.User.Id);
+        await context.Interaction.RespondAsync(components: card.Components, allowedMentions: AllowedMentions.None, ephemeral: true);
         await consent.MarkConsentPromptedAsync(await habits.FindDiscordUserAsync(context.User.Id));
     }
 

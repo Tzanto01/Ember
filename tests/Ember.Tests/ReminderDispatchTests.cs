@@ -71,15 +71,13 @@ public class ReminderDispatchTests
 
         var dm = host.Discord.Messages.Should().ContainSingle().Subject;
         dm.UserId.Should().Be(10);
-        dm.Text.Should().Contain("Habit 1").And.Contain("Did you follow this habit today?");
-        dm.Components!.Components.OfType<ActionRowComponent>().SelectMany(row => row.Components)
-            .OfType<ButtonComponent>().Select(b => b.CustomId)
+        dm.Text.Should().Contain("Habit 1");
+        dm.Components.Buttons().Select(b => b.CustomId)
             .Should().Equal($"checkin:done:{TestIds.Habit(1)}:{Now.ToUnixTimeSeconds()}",
                             $"checkin:skip:{TestIds.Habit(1)}:{Now.ToUnixTimeSeconds()}",
                             $"checkin:snooze:{TestIds.Habit(1)}:{Now.ToUnixTimeSeconds()}",
                             "discordreminders:stop:10");
-        dm.Components.Components.OfType<ActionRowComponent>().SelectMany(row => row.Components)
-            .OfType<ButtonComponent>().Select(b => b.Label).Should().Equal("Done ✅", "Skip for today", "Snooze 1h ⏰", "Stop Discord reminders");
+        dm.Components.Buttons().Select(b => b.Label).Should().Equal("Done", "Skip for today", "Snooze 1h", "Stop Discord reminders");
         (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
 
         await RunJobAsync(host);
@@ -281,7 +279,7 @@ public class ReminderDispatchTests
         time.Advance(TimeSpan.FromMinutes(1));
         await RunJobAsync(host);
 
-        host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Snoozed reminder").And.Contain("Habit 1");
+        host.Discord.Messages.Should().ContainSingle().Which.Text.Should().Contain("Here it is again").And.Contain("Habit 1");
         (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
     }
 
@@ -309,7 +307,7 @@ public class ReminderDispatchTests
         await RunJobAsync(host);
 
         host.Discord.Messages.Select(m => m.UserId).Should().BeEquivalentTo([10UL, 20UL, 10UL]);
-        host.Discord.Messages[^1].Text.Should().NotContain("Snoozed");
+        host.Discord.Messages[^1].Text.Should().NotContain("Here it is again");
         (await NextReminderAsync(host, TestIds.Habit(1))).Should().Be(TomorrowNineBerlin);
     }
 
@@ -420,7 +418,7 @@ public class ReminderDispatchTests
 
         await RunJobAsync(host);
 
-        host.Discord.Messages.Should().ContainSingle().Which.Text.Should().NotContain("Snoozed");
+        host.Discord.Messages.Should().ContainSingle().Which.Text.Should().NotContain("Here it is again");
     }
 
     [DockerFact]

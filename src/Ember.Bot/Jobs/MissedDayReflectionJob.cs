@@ -1,6 +1,7 @@
 using Discord;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Formatting;
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Services;
 using Ember.Core.Models;
 using Ember.Core.Rules;
@@ -39,11 +40,11 @@ public class MissedDayReflectionJob : IJob
     private const int ClosingLineCount = 5;
 
     /// <summary>
-    /// Most characters of the open and of the periodic habit lists, so both with their lead-ins and the closing line stay inside an embed
-    /// description (<see cref="EmbedBuilder.MaxDescriptionLength"/>); the rest of a list is counted in an "and N more" line.
+    /// Most characters of the open and of the periodic habit lists, so the whole card stays inside a message's 4000
+    /// characters; the rest of a list is counted in an "and N more" line.
     /// </summary>
-    private const int OpenListLength = 2400;
-    private const int PeriodicListLength = 1200;
+    private const int OpenListLength = 2200;
+    private const int PeriodicListLength = 1000;
 
     private readonly IServiceProvider _services;
     private readonly IDiscordDmSender _discord;
@@ -110,7 +111,7 @@ public class MissedDayReflectionJob : IJob
             if (!HabitRules.IsPeriodic(habit))
             {
                 if (HabitRules.IsOpenDaily(habit, yesterday, tz))
-                    open.Add(habit.Name);
+                    open.Add(EmberCard.Plain(habit.Name));
             }
             else if (HabitRules.PeriodCatchUp(habit, yesterday, tz) is (var doneCount, var target))
             {
@@ -127,31 +128,27 @@ public class MissedDayReflectionJob : IJob
         else if (open.Count > 1)
             parts.Add(t.Format("missedday.open.many", LineBudget.Join(t, open.Select(m => $"• **{m}**").ToList(), OpenListLength, prefix: "• ")));
         if (periodic.Count == 1)
-            parts.Add(t.Format($"missedday.{PeriodKey(periodic[0].Habit)}.one", periodic[0].Progress, periodic[0].Habit.Name, periodic[0].Habit.PeriodWeeks));
+            parts.Add(t.Format($"missedday.{PeriodKey(periodic[0].Habit)}.one", periodic[0].Progress, EmberCard.Plain(periodic[0].Habit.Name), periodic[0].Habit.PeriodWeeks));
         else if (periodic.Count > 1)
             parts.Add(t.Format(periodic.All(p => HabitRules.IsEveryWeek(p.Habit)) ? "missedday.weekly.many" : "missedday.period.many",
-                LineBudget.Join(t, periodic.Select(p => t.Format($"missedday.{PeriodKey(p.Habit)}.line", p.Habit.Name, p.Progress, p.Habit.PeriodWeeks)).ToList(),
+                LineBudget.Join(t, periodic.Select(p => t.Format($"missedday.{PeriodKey(p.Habit)}.line", EmberCard.Plain(p.Habit.Name), p.Progress, p.Habit.PeriodWeeks)).ToList(),
                     PeriodicListLength)));
         var opening = string.Join("\n\n", parts);
 
         var closing = t.Get($"missedday.closing.{yesterday.DayNumber % ClosingLineCount}");
 
-        var embed = new EmbedBuilder()
-            .WithColor(0x5865F2) // soft indigo — calm, not alarm
-            .WithTitle(t.Get("missedday.title"))
-            .WithDescription($"{opening}\n\n{closing}")
-            .WithFooter(t.Get(open.Count > 0 ? "missedday.footer.open" : "missedday.footer"))
-            .Build();
-
         var date = yesterday.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
-        var components = new ComponentBuilder();
-        if (open.Count > 0)
-            components.WithButton(t.Get("missedday.log"), ReflectIds.Log(discordId, date), ButtonStyle.Success, new Emoji("✅"));
-        components
-            .WithButton(t.Get("missedday.low"), ReflectIds.Low(discordId, date), ButtonStyle.Secondary, new Emoji("🌙"))
-            .WithButton(t.Get("missedday.dismiss"), ReflectIds.Dismiss(discordId), ButtonStyle.Secondary);
+        var buttons = new List<ButtonBuilder>();
+        if (open.Count > 0) buttons.Add(ButtonBuilder.CreateSuccessButton(t.Get("missedday.log"), ReflectIds.Log(discordId, date)));
+        buttons.Add(ButtonBuilder.CreateSecondaryButton(t.Get("missedday.low"), ReflectIds.Low(discordId, date)));
+        buttons.Add(ButtonBuilder.CreateSecondaryButton(t.Get("missedday.dismiss"), ReflectIds.Dismiss(discordId)));
 
-        await _discord.SendMessageAsync(discordId, embed: embed, components: components.Build());
+        await _discord.SendAsync(discordId, new EmberCard(CardColors.For(user.Settings.Theme))
+            .Heading(t.Get(open.Count > 0 ? "missedday.title.open" : "missedday.title"))
+            .Text($"{opening}\n\n{closing}")
+            .Small(t.Get(open.Count > 0 ? "missedday.footer.open" : "missedday.footer"))
+            .Buttons(buttons)
+            .Build());
     }
 
     /// <summary>The text family naming the habit's period: "weekly" (this week), "weeks" (these N weeks) or "month" (this month).</summary>

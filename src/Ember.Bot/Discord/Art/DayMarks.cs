@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using Discord;
+using Ember.Core.Rules;
 using Microsoft.Extensions.Logging;
 
 namespace Ember.Bot.Discord.Art;
@@ -33,7 +34,7 @@ internal enum DayMark
 /// Ember's day marks as emoji owned by the bot's application, which work in every server and DM. <see cref="SyncAsync"/> uploads the
 /// missing ones after the bot connects; until then, and where an upload fails, <see cref="Text"/> gives a plain emoji.
 /// </summary>
-internal sealed class DayMarks(ILogger<DayMarks> logger)
+public sealed class DayMarks(ILogger<DayMarks> logger)
 {
     /// <summary>Each mark's emoji name, also its picture's file name, and its plain fallback. A redrawn mark needs a new name to reach Discord.</summary>
     private static readonly FrozenDictionary<DayMark, (string Name, string Fallback)> Known = new Dictionary<DayMark, (string, string)>
@@ -48,6 +49,17 @@ internal sealed class DayMarks(ILogger<DayMarks> logger)
     }.ToFrozenDictionary();
 
     private volatile FrozenDictionary<DayMark, string> _uploaded = FrozenDictionary<DayMark, string>.Empty;
+
+    /// <summary>The mark of a build habit's day. A check-in shows whatever else the day is.</summary>
+    internal static DayMark Of(HabitDay day) => day switch
+    {
+        { Completed: true } => DayMark.Done,
+        { Count: > 0 } => DayMark.Partly,
+        { State: DayState.LowDay } => DayMark.Low,
+        { State: DayState.Paused } => DayMark.Paused,
+        { State: DayState.Offday or DayState.BeforeStart } => DayMark.Rest,
+        _ => DayMark.Open,
+    };
 
     /// <summary>The mark as message text.</summary>
     internal string Text(DayMark mark) => _uploaded.GetValueOrDefault(mark) ?? Known[mark].Fallback;

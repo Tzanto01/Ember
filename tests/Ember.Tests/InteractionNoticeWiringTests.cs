@@ -72,8 +72,8 @@ public class InteractionNoticeWiringTests
         var t = BotTexts.English;
         followups.Should().HaveCount(2);
         quiet.Should().BeEmpty("a quiet module's interaction leaves both notices for the next one");
-        followups.Should().ContainSingle(f => f.Text == DmRetryNotice.NoticeText(t)).Which.Ephemeral.Should().BeTrue();
-        followups.Should().ContainSingle(f => f.Embed != null && f.Embed.Description == ConsentPrompt.PromptEmbed(t, host.Services.GetRequiredService<IConfiguration>()).Description)
+        followups.Should().ContainSingle(f => f.Components!.AllText() == t.Get("dmretry.notice")).Which.Ephemeral.Should().BeTrue();
+        followups.Should().ContainSingle(f => f.Components!.AllText().Contains(t.Get("consent.body")))
             .Which.Ephemeral.Should().BeTrue();
     }
 

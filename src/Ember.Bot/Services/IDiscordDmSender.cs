@@ -1,4 +1,4 @@
-using Discord;
+using Ember.Bot.Discord.Messages;
 using Ember.Bot.Notifications;
 
 namespace Ember.Bot.Services;
@@ -14,22 +14,10 @@ public interface IDiscordDmSender
     /// </summary>
     bool IsLoggedIn { get; }
 
-    /// <summary>Sends a DM. Users who can't receive DMs from Ember yield <see cref="DeliveryOutcome.Undeliverable"/> instead of an exception.</summary>
-    Task<DeliveryOutcome> SendMessageAsync(
-        ulong userId,
-        string? text = null,
-        Embed? embed = null,
-        MessageComponent? components = null,
-        CancellationToken cancellationToken = default);
+    /// <summary>Sends <paramref name="card"/> as a DM. Users who can't receive DMs from Ember yield <see cref="DeliveryOutcome.Undeliverable"/> instead of an exception.</summary>
+    Task<SentDm> SendAsync(ulong userId, Card card, CancellationToken cancellationToken = default);
 
-    /// <summary>Like <see cref="SendMessageAsync"/>, also returning the ids of the sent message.</summary>
-    Task<SentDm> SendTrackedMessageAsync(
-        ulong userId,
-        string text,
-        MessageComponent components,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Removes every button of the message and appends <paramref name="line"/> to its text. False when Discord refused or the message is gone.</summary>
+    /// <summary>Folds the message to its first line and <paramref name="line"/>, without buttons (<see cref="SentMessage.Closed"/>). False when Discord refused or the message is gone.</summary>
     Task<bool> CloseMessageAsync(ulong channelId, ulong messageId, string line, CancellationToken cancellationToken = default);
 
     /// <summary>Deletes the message. False when Discord refused or the message is gone.</summary>
