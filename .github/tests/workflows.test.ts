@@ -1,4 +1,4 @@
-// Runs the shell of the version-gate, main-pr-guard and ci-passed jobs, exactly as committed,
+// Runs the shell of the version-gate, main-pr-guard, already-tested and ci-passed jobs, exactly as committed,
 // against a fake gh CLI, and the migration-order check against a scratch git repository.
 // Run: bun test .github/tests
 import { describe, expect, test } from "bun:test";
@@ -336,13 +336,74 @@ describe("main-pr-guard", () => {
   });
 });
 
+describe("already-tested", () => {
+  const { step, doc } = loadStep("ci.yml", "already-tested");
+  const push = { EVENT: "push", REF: "refs/heads/staging", SHA: "merge" };
+  const commit = (tree: string, ...parents: string[]) => ({ tree: { sha: tree }, parents: parents.map((sha) => ({ sha })) });
+  const tested = (conclusion: string | null, base = "staging") => ({ conclusion, display_title: `CI into ${base} - Streak badge` });
+  const state = (over: object = {}) => ({
+    commits: { merge: commit("t1", "old", "head"), head: commit("t1", "older") },
+    behind_by: 0,
+    runs: [tested("success")],
+    ...over,
+  });
+  const skip = (s: object, event: Record<string, string> = push) => {
+    const output = join(mkdtempSync(join(tmpdir(), "out-")), "output");
+    const r = run(step, s, { ...event, GITHUB_OUTPUT: output });
+    expect(r.code).toBe(0);
+    return { answer: readFileSync(output, "utf8").trim(), log: r.log };
+  };
+
+  test("a pull request run's name carries the base it was tested against", () => {
+    expect(doc["run-name"]).toContain("format('CI into {0} - {1}', github.base_ref,");
+  });
+
+  test("reads only, and its answer is the job's output", () => {
+    expect(doc.jobs["already-tested"].permissions).toEqual({ actions: "read", contents: "read" });
+    expect(doc.jobs["already-tested"].outputs).toEqual({ skip: "${{ steps.compare.outputs.skip }}" });
+  });
+
+  test("skips when the merge holds the files a successful pull request run tested", () => {
+    const r = skip(state());
+    expect(r.answer).toBe("skip=true");
+    expect(r.log).toContain("runs?head_sha=head&event=pull_request");
+  });
+
+  test.each([
+    ["a pull request", { ...push, EVENT: "pull_request", REF: "refs/pull/5/merge" }],
+    ["a push to main", { ...push, REF: "refs/heads/main" }],
+    ["a manual run on staging", { ...push, EVENT: "workflow_dispatch" }],
+  ])("runs everything for %s", (_, event) => {
+    expect(skip(state(), event).answer).toBe("skip=false");
+  });
+
+  test.each([
+    ["the pull request was behind staging", { behind_by: 3 }],
+    ["the merge differs from the pull request", { commits: { merge: commit("t2", "old", "head"), head: commit("t1", "older") } }],
+    ["the commit is not a merge", { commits: { merge: commit("t1", "old") } }],
+    ["the pull request run failed", { runs: [tested("failure")] }],
+    ["the pull request run has not finished", { runs: [tested(null)] }],
+    ["the pull request has no run", { runs: [] }],
+    ["the run tested the branch against another base", { runs: [tested("success", "feature/12-parent")] }],
+    ["a commit cannot be read", { commits: {} }],
+  ])("runs everything when %s", (_, over) => {
+    expect(skip(state(over)).answer).toBe("skip=false");
+  });
+});
+
 describe("ci-passed", () => {
   const { step, doc } = loadStep("ci.yml", "ci-passed");
   const others = Object.keys(doc.jobs).filter((job) => job !== "ci-passed");
 
-  const verdict = (results: Record<string, string>) =>
+  const long = ["build-and-test", "web", "web-build", "android", "e2e"];
+
+  const verdict = (results: Record<string, string>, skip = "false") =>
     run(step, {}, {
-      NEEDS: JSON.stringify(Object.fromEntries(others.map((job) => [job, { result: results[job] ?? "success", outputs: {} }]))),
+      NEEDS: JSON.stringify(
+        Object.fromEntries(
+          others.map((job) => [job, { result: results[job] ?? "success", outputs: job === "already-tested" ? { skip } : {} }]),
+        ),
+      ),
     });
 
   test("runs on every pull request, whatever its base, and on pushes to staging and main only", () => {
@@ -351,10 +412,28 @@ describe("ci-passed", () => {
     expect("workflow_dispatch" in doc.on).toBe(true);
   });
 
-  test("needs every other CI job, none of which is skipped by a job condition", () => {
+  test("needs every other CI job, and only already-tested can skip the long ones", () => {
     expect(doc.jobs["ci-passed"].if).toBe("always()");
     expect([...doc.jobs["ci-passed"].needs].sort()).toEqual([...others].sort());
-    expect(others.filter((job) => doc.jobs[job].if !== undefined)).toEqual([]);
+    const conditions = others.filter((job) => doc.jobs[job].if !== undefined).map((job) => [job, doc.jobs[job].needs, doc.jobs[job].if]);
+    // !cancelled() makes the jobs run when already-tested itself fails; without it GitHub would skip them.
+    const unlessSkipped = "${{ !cancelled() && needs.already-tested.outputs.skip != 'true' }}";
+    expect(conditions).toEqual([
+      ["build-and-test", "already-tested", unlessSkipped],
+      ["web", "already-tested", unlessSkipped],
+      ["web-build", "already-tested", unlessSkipped],
+      ["android", "already-tested", unlessSkipped],
+      ["e2e", "web-build", "${{ !cancelled() && needs.web-build.result == 'success' }}"],
+    ]);
+    expect(conditions.map(([job]) => job)).toEqual(long);
+  });
+
+  test("passes when already-tested skipped the long jobs", () => {
+    expect(verdict(Object.fromEntries(long.map((job) => [job, "skipped"])), "true").code).toBe(0);
+  });
+
+  test.each(["failure", "cancelled"])("a %s still fails when already-tested said skip", (result) => {
+    expect(verdict({ "migration-order": result }, "true").code).not.toBe(0);
   });
 
   test("passes when every job succeeded", () => {
@@ -481,7 +560,7 @@ describe("migration-order", () => {
 
 describe("check script", () => {
   const doc = Bun.YAML.parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")) as any;
-  const jobs = Object.keys(doc.jobs).filter((job) => job !== "ci-passed");
+  const jobs = Object.keys(doc.jobs).filter((job) => !["already-tested", "ci-passed"].includes(job));
 
   test("every CI job runs only scripts/check.sh with its own name, so a local run runs the same commands", () => {
     for (const job of jobs) {

@@ -1,7 +1,10 @@
 name: CI
+# already-tested reads the base a pull request had when its run started from this name; the API only knows today's base.
+run-name: ${{ github.event_name == 'pull_request' && format('CI into {0} - {1}', github.base_ref, github.event.pull_request.title) || '' }}
 
 # A work branch is tested by its pull request run; workflow_dispatch checks a branch without one.
 # Every job sets up its tools and then runs scripts/check.sh with its own name, the same command a local run uses.
+# A merge into staging whose files the pull request run already tested skips the long jobs (see already-tested).
 on:
   push:
     branches: [staging, main]
@@ -16,7 +19,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  already-tested:
+    # On a push to staging: whether the merge commit holds exactly the files a successful pull request run tested.
+    # Then the long jobs would repeat that run. Any doubt, failed read or failure of this job runs everything.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+
+    steps:
+      - name: Compare the merge with its tested pull request
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          answer() { echo "skip=$1" >> "$GITHUB_OUTPUT"; echo "::notice title=already-tested::$2"; exit 0; }
+          run_all() { answer false "every job runs: $1"; }
+
+          [ "$EVENT" = push ] && [ "$REF" = refs/heads/staging ] || run_all "not a push to staging"
+          commit=$(gh api "repos/$REPO/git/commits/$SHA") || run_all "could not read $SHA"
+          [ "$(jq '.parents | length' <<<"$commit")" = 2 ] || run_all "$SHA is not a merge of one branch"
+          base=$(jq -r '.parents[0].sha' <<<"$commit")
+          head=$(jq -r '.parents[1].sha' <<<"$commit")
+
+          # A branch that already contained staging was tested as its own tree, which the merge must equal.
+          behind=$(gh api "repos/$REPO/compare/$base...$head" --jq '.behind_by') || run_all "could not compare with staging"
+          [ "$behind" = 0 ] || run_all "the pull request was behind staging, so this merge is new"
+          tree=$(gh api "repos/$REPO/git/commits/$head" --jq '.tree.sha') || run_all "could not read $head"
+          [ "$tree" = "$(jq -r '.tree.sha' <<<"$commit")" ] || run_all "the merge differs from the pull request"
+
+          green=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&per_page=100" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" and (.display_title | startswith("CI into staging - ")))] | length') || run_all "could not read the pull request's runs"
+          [ "$green" -gt 0 ] || run_all "no successful run of a pull request into staging for $head"
+          answer true "the pull request run of $head tested these files"
+
   build-and-test:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -59,6 +106,8 @@ jobs:
         run: scripts/check.sh repo-tools
 
   web:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -72,6 +121,8 @@ jobs:
         run: scripts/check.sh web
 
   web-build:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -93,6 +144,8 @@ jobs:
           retention-days: 7
 
   android:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -114,6 +167,7 @@ jobs:
 
   e2e:
     needs: web-build
+    if: ${{ !cancelled() && needs.web-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -161,9 +215,10 @@ jobs:
           retention-days: 7
 
   ci-passed:
-    # The one check the staging rule set requires from this workflow: every job above, successful.
+    # The one check the staging rule set requires from this workflow: every job above, successful. Skipped counts
+    # only when already-tested said so, which it does for a push to staging alone, never for a pull request.
     if: always()
-    needs: [build-and-test, migration-order, repo-tools, web, web-build, android, e2e]
+    needs: [already-tested, build-and-test, migration-order, repo-tools, web, web-build, android, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -173,9 +228,13 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           set -euo pipefail
-          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          failed=$(jq -r '
+            (.["already-tested"].outputs.skip == "true") as $skip
+            | to_entries[]
+            | select(.value.result != "success" and (($skip and .value.result == "skipped") | not))
+            | "\(.key): \(.value.result)"' <<<"$NEEDS")
           if [ -n "$failed" ]; then
             while IFS= read -r line; do echo "::error title=ci-passed::$line"; done <<<"$failed"
             exit 1
           fi
-          echo "every CI job succeeded"
+          echo "every CI job succeeded or was already tested"

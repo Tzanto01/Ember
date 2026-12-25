@@ -25,6 +25,11 @@ done
 answer() { if [ -n "$filter" ]; then jq -r "$filter" <<<"$1"; else printf '%s\n' "$1"; fi; }
 
 case "$path" in
+  */git/commits/*)
+    jq -e --arg sha "${path##*/}" '.commits[$sha]' "$state" >/dev/null || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
+    answer "$(jq --arg sha "${path##*/}" '.commits[$sha]' "$state")" ;;
+  */compare/*) answer "$(jq '{behind_by}' "$state")" ;;
+  */actions/workflows/ci.yml/runs\?*) answer "$(jq '{workflow_runs: .runs}' "$state")" ;;
   */pulls/*/files*) answer "$(jq '.files | map(if type == "string" then {filename: .} else . end)' "$state")" ;;
   */pulls/*) answer "$(jq '.pr' "$state")" ;;
   */contents/VERSION*)
