@@ -1,36 +1,40 @@
 namespace Ember.Bot.Discord.CustomIds;
 
-/// <summary>The buttons under a picked habit: <c>habitaction:{action}:{habitId}[:{arg}]</c>.</summary>
+/// <summary>
+/// The buttons of a habit's card: <c>habitaction:{action}:{habitId}[:{arg}]</c>. What changes today names the local day it is for, so a card
+/// from yesterday changes nothing.
+/// </summary>
 internal static class HabitActionIds
 {
-    public const string CheckInDonePattern = "habitaction:checkin:done:*";
-    public const string CheckInSkipPattern = "habitaction:checkin:skip:*";
-    public const string SlipPattern = "habitaction:slip:*";
-    public const string MadeItPattern = "habitaction:madeit:*";
-    public const string DeleteConfirmPattern = "habitaction:delete:confirm:*";
+    /// <summary>Back to the picker; it has no arguments, so the id is its own handler pattern.</summary>
+    public const string All = "habitaction:all";
 
-    /// <summary>Cancels a delete; it has no arguments, so the id is its own handler pattern.</summary>
-    public const string DeleteCancel = "habitaction:delete:cancel";
-
-    public const string RenamePattern = "habitaction:edit:rename:*";
+    public const string OpenPattern = "habitaction:open:*";
+    public const string RenamePattern = "habitaction:rename:*";
     public const string PausePattern = "habitaction:pause:*:*";
-    public const string FrequencyPattern = "habitaction:freq:*:*";
+    public const string DeletePattern = "habitaction:remove:*";
+    public const string DeleteConfirmPattern = "habitaction:remove-yes:*";
+    public const string SkipPattern = "habitaction:skip:*:*";
+    public const string SlipPattern = "habitaction:slip:*:*";
+    public const string MadeItPattern = "habitaction:madeit:*:*:*";
 
-    public static string CheckInDone(Guid habitId) => $"habitaction:checkin:done:{habitId}";
+    /// <summary>Shows the habit's card.</summary>
+    public static string Open(Guid habitId) => $"habitaction:open:{habitId}";
 
-    public static string CheckInSkip(Guid habitId) => $"habitaction:checkin:skip:{habitId}";
-
-    public static string Slip(Guid habitId) => $"habitaction:slip:{habitId}";
-
-    public static string MadeIt(Guid habitId) => $"habitaction:madeit:{habitId}";
-
-    public static string DeleteConfirm(Guid habitId) => $"habitaction:delete:confirm:{habitId}";
-
-    public static string Rename(Guid habitId) => $"habitaction:edit:rename:{habitId}";
+    public static string Rename(Guid habitId) => $"habitaction:rename:{habitId}";
 
     /// <summary>Pauses for <paramref name="duration"/>: <c>today</c>, <c>3days</c>, <c>1week</c>, or <c>resume</c>.</summary>
     public static string Pause(Guid habitId, string duration) => $"habitaction:pause:{habitId}:{duration}";
 
-    /// <summary>Makes the habit daily; the only frequency this family sets.</summary>
-    public static string Daily(Guid habitId) => $"habitaction:freq:{habitId}:daily";
+    /// <summary>Asks before deleting; <see cref="DeleteConfirm"/> deletes.</summary>
+    public static string Delete(Guid habitId) => $"habitaction:remove:{habitId}";
+
+    public static string DeleteConfirm(Guid habitId) => $"habitaction:remove-yes:{habitId}";
+
+    public static string Skip(Guid habitId, DateOnly day) => $"habitaction:skip:{habitId}:{TodayIds.Day(day)}";
+
+    public static string Slip(Guid habitId, DateOnly day) => $"habitaction:slip:{habitId}:{TodayIds.Day(day)}";
+
+    /// <summary>Marks a let-go habit's <paramref name="day"/> as made it, or takes the mark back.</summary>
+    public static string MadeIt(Guid habitId, DateOnly day, bool on) => $"habitaction:madeit:{habitId}:{TodayIds.Day(day)}:{TodayIds.Switch(on)}";
 }

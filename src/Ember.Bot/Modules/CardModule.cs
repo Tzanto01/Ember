@@ -24,15 +24,17 @@ public abstract class CardModule : InteractionModuleBase<SocketInteractionContex
         }
     }
 
-    /// <summary>The message whose button or menu was used.</summary>
-    internal virtual IMessage Clicked => ((SocketMessageComponent)Context.Interaction).Message;
+    /// <summary>The message whose button or menu was used, also when that opened the form this interaction submits.</summary>
+    internal virtual IMessage Clicked => Context.Interaction is SocketModal form ? form.Message : ((SocketMessageComponent)Context.Interaction).Message;
 
-    /// <summary>Turns the message whose button or menu was used into <paramref name="card"/>.</summary>
+    /// <summary>Turns <see cref="Clicked"/> into <paramref name="card"/>.</summary>
     internal virtual async Task UpdateAsync(Card card)
     {
+        void Apply(MessageProperties message) => card.ApplyTo(message, Clicked);
         try
         {
-            await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m => card.ApplyTo(m, Clicked));
+            if (Context.Interaction is SocketModal form) await form.UpdateAsync(Apply);
+            else await ((SocketMessageComponent)Context.Interaction).UpdateAsync(Apply);
         }
         finally
         {

@@ -14,7 +14,7 @@ internal static class TodayIds
     public const string SlipPattern = "today:slip:*:*";
     public const string PagePattern = "today:page:*";
 
-    private const string On = "on";
+    private const string On = "on", DateFormat = "yyyyMMdd";
 
     /// <summary>Takes the habit's check-ins of <paramref name="day"/> from <paramref name="from"/> to <paramref name="to"/>.</summary>
     public static string Count(Guid habitId, DateOnly day, int from, int to, int page) => $"today:count:{habitId}:{Day(day)}:{from}:{to}:{page}";
@@ -35,7 +35,12 @@ internal static class TodayIds
 
     public static bool IsOn(string segment) => segment == On;
 
-    private static string Day(DateOnly day) => day.ToString(HistoryIds.DateFormat, CultureInfo.InvariantCulture);
+    /// <summary>The day as a segment or a menu value.</summary>
+    public static string Day(DateOnly day) => day.ToString(DateFormat, CultureInfo.InvariantCulture);
 
-    private static string Switch(bool on) => on ? On : "off";
+    /// <summary>Reads what <see cref="Day"/> wrote.</summary>
+    public static bool TryParseDay(string segment, out DateOnly day)
+        => DateOnly.TryParseExact(segment, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+
+    public static string Switch(bool on) => on ? On : "off";
 }

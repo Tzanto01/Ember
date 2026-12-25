@@ -1,127 +1,76 @@
 using System.Globalization;
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
-using Ember.Bot.Discord;
 using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
-using Ember.Bot.Services;
 using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Ember.Bot.Modules;
 
-public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContext>
+/// <summary>A habit's reminder (<see cref="ReminderIds"/>), one time a day; several times are set in the app only. A let-go habit's reminder is too.</summary>
+public class ReminderSetupModule(IServiceProvider services) : HabitCardModule(services)
 {
-    private readonly HabitService _habits;
-    private readonly UserSettingsService _settings;
-    private readonly ReminderService _reminders;
-    private readonly ILogger<ReminderSetupModule> _logger;
-
-    public ReminderSetupModule(HabitService habits, UserSettingsService settings, ReminderService reminders, ILogger<ReminderSetupModule> logger)
-    {
-        _habits = habits;
-        _settings = settings;
-        _reminders = reminders;
-        _logger = logger;
-    }
-
-    // ── "Set a reminder" button ───────────────────────────────────────────────
+    private readonly ReminderService _reminders = services.GetRequiredService<ReminderService>();
 
     [ComponentInteraction(ReminderIds.SetPattern)]
-    public async Task OnSetReminderAsync(string habitIdStr)
+    public async Task OnSetReminderAsync(string habitId)
     {
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (HabitRef.TryParse(habitIdStr, out var habitId)
-            && (await _habits.GetHabitAsync(userId, habitId))?.Kind == HabitKind.LetGo)
-        {
-            await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-            {
-                m.Content = HabitText.LetGoWebOnlyText(t);
-                m.Embed = null;
-                m.Components = new ComponentBuilder().Build();
-            });
-            return;
-        }
-        if (!await _settings.HasTimezoneSetAsync(userId))
-        {
-            await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-            {
-                m.Content = t.Get("reminder.need-timezone");
-                m.Embed = null;
-                m.Components = new ComponentBuilder()
-                    .WithButton(t.Get("reminder.set-timezone"), OnboardingIds.Timezone(habitIdStr), ButtonStyle.Primary, new Emoji("🌍"))
-                    .WithButton(t.Get("reminder.on-utc"), ReminderIds.Time(habitIdStr), ButtonStyle.Secondary)
-                    .WithButton(t.Get("common.not-now"), ReminderIds.Skip(habitIdStr), ButtonStyle.Secondary)
-                    .Build();
-            });
-            return;
-        }
-
-        await OpenTimeModalAsync(t, habitIdStr);
+        if (await HabitAsync(habitId, build: true) is not var (t, userId, habit)) return;
+        if (await Settings.HasTimezoneSetAsync(userId)) await RespondWithModalAsync(Form(t, habit));
+        else if (await HabitCard.LoadAsync(t, Services, userId, habit.Id) is { } card) await UpdateAsync(card.BuildTimezoneFirst());
     }
 
-    /// <summary>"I'm on UTC": the time modal without asking for a timezone first.</summary>
+    /// <summary>"I'm on UTC": the time form without asking for a time zone first.</summary>
     [ComponentInteraction(ReminderIds.TimePattern)]
-    public async Task OnKeepUtcAsync(string habitIdStr) => await OpenTimeModalAsync(await BotTexts.ForAsync(_habits, Context.Interaction), habitIdStr);
-
-    private async Task OpenTimeModalAsync(Texts t, string habitIdStr)
+    public async Task OnKeepUtcAsync(string habitId)
     {
-        // Embed the source message ID in the modal custom ID so the modal
-        // handler can update the original button message after confirming.
-        var sourceMessageId = ((SocketMessageComponent)Context.Interaction).Message.Id;
-
-        var modal = new ModalBuilder()
-            .WithTitle(t.Get("reminder.modal.title"))
-            .WithCustomId(ReminderIds.Modal(habitIdStr, sourceMessageId))
-            .AddTextInput(t.Get("reminder.modal.label"), "reminder_time",
-                placeholder: t.Get("reminder.modal.placeholder"),
-                minLength: 3, maxLength: 8, required: true)
-            .Build();
-
-        await RespondWithModalAsync(modal);
-
-        // Strip the buttons from the original message so it can't be clicked again.
-        // DeleteOriginalResponseAsync works after RespondWithModalAsync for component interactions.
-        try
-        {
-            await DeleteOriginalResponseAsync();
-        }
-        catch (Exception ex) when (DiscordFailures.IsRequestFailure(ex))
-        {
-            _logger.LogDebug(ex, "Could not delete the reminder message for interaction {InteractionId}.", Context.Interaction.Id);
-        }
+        if (await HabitAsync(habitId, build: true) is var (t, _, habit)) await RespondWithModalAsync(Form(t, habit));
     }
 
-    // ── "Remind me at HH:mm" button (from /habit template) ────────────────────
+    private static Modal Form(Texts t, Habit habit) => new ModalBuilder().WithTitle(t.Get("reminder.modal.title")).WithCustomId(ReminderIds.Modal(habit.Id))
+        .AddTextInput(t.Get("reminder.modal.label"), "reminder_time", placeholder: t.Get("reminder.modal.placeholder"), minLength: 3, maxLength: 8, required: true)
+        .Build();
 
-    [ComponentInteraction(ReminderIds.PresetPattern)]
-    public async Task OnPresetReminderAsync(string habitIdStr, string hour, string minute)
+    [ModalInteraction(ReminderIds.ModalPattern)]
+    public async Task OnReminderModalAsync(string habitId, ReminderModal form)
     {
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        var replaced = HabitRef.TryParse(habitIdStr, out var id) ? (await _habits.GetHabitAsync(userId, id))?.ReminderTimes.ToList() ?? [] : [];
-        var habit = await SetPresetReminderAsync(_habits, userId, habitIdStr, $"{hour}:{minute}");
-        if (habit is null)
-        {
-            await RespondAsync(t.Get("reminder.not-found"), ephemeral: true);
-            return;
-        }
+        if (await HabitAsync(habitId, build: true) is not var (t, userId, habit)) return;
+        if (TryParseTime(form.ReminderTime, out var time)) await SetAsync(t, userId, habit, time);
+        else await ShowHabitAsync(t, userId, habit.Id, t.Get("reminder.bad-time"));
+    }
 
-        var discordNote = await DiscordRemindersNoteAsync(t, _reminders, userId);
-        await ((SocketMessageComponent)Context.Interaction)
-            .UpdateAsync(m =>
-            {
-                m.Content = t.Get("reminder.set.title") + " " + t.Format("reminder.set.line", habit.Name, ScheduleText(t, habit), $"{habit.ReminderTime:HH\\:mm}")
-                    + " " + t.Get("reminder.set.got-this") + ReminderDayHint(t, habit) + ReplacedText(t, replaced) + discordNote;
-                m.Embed = null;
-                m.Components = new ComponentBuilder().Build();
-            });
+    /// <summary>The time a ready-made habit suggests.</summary>
+    [ComponentInteraction(ReminderIds.PresetPattern)]
+    public async Task OnPresetReminderAsync(string habitId, string hour, string minute)
+    {
+        if (await HabitAsync(habitId, build: true) is not var (t, userId, habit)) return;
+        if (TimeOnly.TryParseExact($"{hour}:{minute}", "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)) await SetAsync(t, userId, habit, time);
+        else await AnswerAsync(t.Get("common.retry"));
+    }
+
+    [ComponentInteraction(ReminderIds.ClearPattern)]
+    public async Task OnClearReminderAsync(string habitId)
+    {
+        if (await HabitAsync(habitId, build: true) is not var (t, userId, habit)) return;
+        await Habits.EditHabitAsync(userId, habit.Id, newName: null, newReminderTime: null, clearReminder: true);
+        await ShowHabitAsync(t, userId, habit.Id, t.Get("reminder.removed"));
+    }
+
+    private async Task SetAsync(Texts t, Guid userId, Habit habit, TimeOnly time)
+    {
+        var replaced = habit.ReminderTimes.ToList();
+        var (result, changed) = await Habits.EditHabitAsync(userId, habit.Id, newName: null, time, clearReminder: false);
+        if (result == HabitWriteResult.ConsentRequired) { await AskConsentAsync(); return; }
+        if (changed is null) { await AnswerAsync(t.Get("common.not-found")); return; }
+
+        var discord = await _reminders.DefaultDiscordRemindersOnAsync(userId) ? "" : "\n" + t.Get("discordreminders.off");
+        await ShowHabitAsync(t, userId, habit.Id, t.Format("reminder.set", ScheduleText(t, changed), HabitText.FormatTimes([time]))
+            + ReminderDayHint(t, changed) + ReplacedText(t, replaced) + discord);
     }
 
     /// <summary>
@@ -131,13 +80,6 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
         => replaced.Count > 1
             ? "\n" + t.Format("reminder.replaced", HabitText.FormatTimes(replaced))
             : "";
-
-    /// <summary>
-    /// For a reminder time set through the bot: turns Discord reminders on when the user never answered the ask
-    /// (<see cref="ReminderService.DefaultDiscordRemindersOnAsync"/>), and returns the note that they are off when the user said no.
-    /// </summary>
-    internal static async Task<string> DiscordRemindersNoteAsync(Texts t, ReminderService reminders, Guid userId)
-        => await reminders.DefaultDiscordRemindersOnAsync(userId) ? "" : DiscordRemindersAsk.OffText(t);
 
     /// <summary>
     /// "every day", "on Mon, Wed" for a habit on set weekdays, or for a periodic habit its reminder days
@@ -173,115 +115,6 @@ public class ReminderSetupModule : InteractionModuleBase<SocketInteractionContex
     internal static bool TryParseTime(string input, out TimeOnly time)
         => TimeOnly.TryParseExact(input.Trim().ToUpperInvariant(), ["H:mm", "h:mmtt", "h:mm tt", "htt", "h tt"],
             CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
-
-    /// <summary>Sets a preset reminder time on one of the clicking user's own habits; null if the habit isn't theirs or the input is malformed.</summary>
-    internal static async Task<Ember.Core.Models.Habit?> SetPresetReminderAsync(HabitService habits, Guid userId, string habitIdStr, string time)
-    {
-        if (!HabitRef.TryParse(habitIdStr, out var habitId) || !TimeOnly.TryParseExact(time, "HH:mm", out var reminderTime))
-            return null;
-
-        return (await habits.EditHabitAsync(userId, habitId, newName: null, reminderTime, clearReminder: false)).Habit;
-    }
-
-    // ── "Not now" button ──────────────────────────────────────────────────────
-
-    [ComponentInteraction(ReminderIds.SkipPattern)]
-    public async Task OnSkipReminderAsync(string habitIdStr)
-    {
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        await ((SocketMessageComponent)Context.Interaction)
-            .UpdateAsync(m =>
-            {
-                m.Content = t.Get("reminder.skipped");
-                m.Embed = null;
-                m.Components = new ComponentBuilder().Build();
-            });
-    }
-
-    // ── "Remove reminder" button (from /habit edit) ───────────────────────────
-
-    [ComponentInteraction(ReminderIds.ClearPattern)]
-    public async Task OnClearReminderAsync(string habitIdStr)
-    {
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!HabitRef.TryParse(habitIdStr, out var habitId))
-        {
-            await RespondAsync(t.Get("common.retry.period"), ephemeral: true);
-            return;
-        }
-
-        var (_, habit) = await _habits.EditHabitAsync(userId, habitId, newName: null, newReminderTime: null, clearReminder: true);
-
-        if (habit is null)
-        {
-            await RespondAsync(t.Get("reminder.not-found"), ephemeral: true);
-            return;
-        }
-
-        await ((SocketMessageComponent)Context.Interaction)
-            .UpdateAsync(m =>
-            {
-                m.Content = t.Format("reminder.removed", habit.Name);
-                m.Components = new ComponentBuilder().Build();
-            });
-    }
-
-    // ── "Cancel" button (from /habit edit) ───────────────────────────────────
-
-    [ComponentInteraction(ReminderIds.CancelPattern)]
-    public async Task OnCancelEditAsync(string habitIdStr)
-    {
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        await ((SocketMessageComponent)Context.Interaction)
-            .UpdateAsync(m =>
-            {
-                m.Content = t.Get("reminder.no-changes");
-                m.Components = new ComponentBuilder().Build();
-            });
-    }
-
-    // ── Modal submit ──────────────────────────────────────────────────────────
-
-    [ModalInteraction(ReminderIds.ModalPattern)]
-    public async Task OnReminderModalAsync(string habitIdStr, string sourceMessageIdStr, ReminderModal modal)
-    {
-        var userId = await _habits.FindDiscordUserAsync(Context.User.Id);
-        var t = await BotTexts.ForAsync(_habits, Context.Interaction);
-        if (!HabitRef.TryParse(habitIdStr, out var habitId))
-        {
-            await RespondAsync(t.Get("common.retry.period"), ephemeral: true);
-            return;
-        }
-
-        if (!TryParseTime(modal.ReminderTime, out var parsed))
-        {
-            await RespondAsync(t.Get("reminder.bad-time"),
-                components: new ComponentBuilder().WithButton(t.Get("reminder.try-again"), ReminderIds.Set(habitId), ButtonStyle.Primary, new Emoji("⏰")).Build(),
-                ephemeral: true);
-            return;
-        }
-
-        var replaced = (await _habits.GetHabitAsync(userId, habitId))?.ReminderTimes.ToList() ?? [];
-        var (_, habit) = await _habits.EditHabitAsync(userId, habitId, newName: null, parsed, clearReminder: false);
-
-        if (habit is null)
-        {
-            await RespondAsync(t.Get("reminder.not-found"), ephemeral: true);
-            return;
-        }
-
-        var discordNote = await DiscordRemindersNoteAsync(t, _reminders, userId);
-        var embed = new EmbedBuilder()
-            .WithColor(0xE8873A)
-            .WithTitle(t.Get("reminder.set.title"))
-            .WithDescription(t.Format("reminder.set.line", habit.Name, ScheduleText(t, habit), $"{parsed:HH\\:mm}")
-                + ReminderDayHint(t, habit) + ReplacedText(t, replaced) + discordNote)
-            .WithFooter(t.Get("reminder.set.footer"))
-            .Build();
-
-        await RespondAsync(embed: embed, ephemeral: true);
-    }
 }
 
 public class ReminderModal : IModal

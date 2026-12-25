@@ -51,8 +51,12 @@ public partial class ReminderService
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.DiscordReminders, true)
                 .SetProperty(u => u.DiscordRemindersAskedAt, u => u.DiscordRemindersAskedAt ?? now));
-        return await _db.Users.Where(u => u.Id == userId).Select(u => u.DiscordReminders).FirstOrDefaultAsync() == true;
+        return await GetDiscordRemindersAsync(userId);
     }
+
+    /// <summary>Whether the account said yes to reminders as Discord DMs; false while it never answered.</summary>
+    public async Task<bool> GetDiscordRemindersAsync(Guid userId)
+        => await _db.Users.Where(u => u.Id == userId).Select(u => u.DiscordReminders).FirstOrDefaultAsync() == true;
 
     /// <summary>
     /// Records the account's answer to "remind me in Discord DMs" (latest answer wins) and that it was asked,
