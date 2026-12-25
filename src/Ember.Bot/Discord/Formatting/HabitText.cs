@@ -78,6 +78,10 @@ internal static class HabitText
     /// <summary>The short name of a <see cref="ScheduleDayNames"/> day (<c>mon</c> → "Mon" / "Mo").</summary>
     internal static string DayName(Texts t, string name) => t.Get("weekday." + name);
 
+    /// <summary><paramref name="text"/> in at most <paramref name="length"/> characters, a longer one cut with an ellipsis and never inside an emoji's pair.</summary>
+    internal static string Shortened(string text, int length)
+        => text.Length <= length ? text : text[..(char.IsHighSurrogate(text[length - 2]) ? length - 2 : length - 1)] + "…";
+
     /// <summary>The habit's status on <paramref name="day"/>: ✅ done, 🔸 2/3 partly done, 💤 rest day (not scheduled), ⬜ otherwise.</summary>
     internal static string DayMark(Habit h, DateOnly day)
     {

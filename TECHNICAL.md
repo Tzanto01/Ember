@@ -4,7 +4,7 @@ Everything about the Discord commands, running your own instance and working on 
 
 ## Discord commands
 
-Most commands open a menu or buttons. Three take an option: `/export`, `/timezone set` and `/habit second-reminder`.
+Most commands open a menu or buttons. Four take an option: `/done`, `/export`, `/timezone set` and `/habit second-reminder`.
 
 ### Habits
 
@@ -13,6 +13,8 @@ Most commands open a menu or buttons. Three take an option: `/export`, `/timezon
 | `/habit add` | Create a new habit in a form |
 | `/habit template` | Start from a ready-made habit |
 | `/habit checkin` | Log today's check-in |
+| `/today` | See the habits that are for today, by the same rules and in the same order as the app, and check them off with one tap each. Also undo, low day, let-go habits and "I need a moment" |
+| `/done habit:` | Check off a habit by its name; suggestions are the habits still open today |
 | `/habit history` | See the last 14 days of a habit, fill in or fix any day, and mark low days |
 | `/habit list` | See all habits with their progress and reminders |
 | `/habit streak` | See the full stats: streak, 7 days, 30 days, best and total |

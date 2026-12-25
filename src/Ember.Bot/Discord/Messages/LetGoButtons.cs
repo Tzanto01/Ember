@@ -1,5 +1,6 @@
 using Discord;
 using Ember.Bot.Discord.CustomIds;
+using Ember.Bot.Discord.Formatting;
 using Ember.Core.Localization;
 using Ember.Core.Models;
 using Ember.Core.Rules;
@@ -57,6 +58,5 @@ internal static class LetGoButtons
         .WithButton(t.Get("habit.letgo.made-it.undo-button"), LetGoIds.UndoMadeIt(habitId, date), ButtonStyle.Secondary)
         .Build();
 
-    private static string Label(string label)
-        => label.Length > ButtonBuilder.MaxButtonLabelLength ? label[..(ButtonBuilder.MaxButtonLabelLength - 1)] + "…" : label;
+    private static string Label(string label) => HabitText.Shortened(label, ButtonBuilder.MaxButtonLabelLength);
 }

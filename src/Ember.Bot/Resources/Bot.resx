@@ -676,7 +676,9 @@ Habits are one part of it: no guilt, no pressure.</value>
     <value>Daily use</value>
   </data>
   <data name="help.daily.body" xml:space="preserve">
-    <value>`/habit checkin`: log today's check-in
+    <value>`/today`: see your day and check things off with one tap
+`/done`: check off a habit by its name
+`/habit checkin`: log today's check-in
 `/habit history`: fill in past days and mark low days
 `/habit list`: see all habits + recent progress
 `/habit streak`: view your personal stats</value>
@@ -1638,5 +1640,80 @@ Works once, for 30 minutes.</value>
   </data>
   <data name="moment.region.INTL" xml:space="preserve">
     <value>Somewhere else</value>
+  </data>
+  <data name="today.title" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="today.status.count" xml:space="preserve">
+    <value>{0} checked in today</value>
+  </data>
+  <data name="today.status.all-done" xml:space="preserve">
+    <value>That's everything for today.</value>
+  </data>
+  <data name="today.status.resting" xml:space="preserve">
+    <value>Resting today</value>
+  </data>
+  <data name="today.status.none" xml:space="preserve">
+    <value>Nothing checked in yet today</value>
+  </data>
+  <data name="today.page" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="today.empty" xml:space="preserve">
+    <value>Ready when you are. Start with one small habit: `/habit add`</value>
+  </data>
+  <data name="today.nothing-planned" xml:space="preserve">
+    <value>Nothing else is planned for today.</value>
+  </data>
+  <data name="today.count" xml:space="preserve">
+    <value>{0} of {1} today</value>
+  </data>
+  <data name="today.resting" xml:space="preserve">
+    <value>Resting</value>
+  </data>
+  <data name="today.letgo.zero" xml:space="preserve">
+    <value>Starting again, gently</value>
+  </data>
+  <data name="today.done-button" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="today.undo-button" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="today.undo-button.named" xml:space="preserve">
+    <value>Undo: {0}</value>
+  </data>
+  <data name="today.low-button" xml:space="preserve">
+    <value>Low day</value>
+  </data>
+  <data name="today.low-button.clear" xml:space="preserve">
+    <value>Clear low day</value>
+  </data>
+  <data name="today.low.marked" xml:space="preserve">
+    <value>Today is a low day. Go gently. Reminders for the habits you're building up stay quiet today, medication reminders too.</value>
+  </data>
+  <data name="today.low.cleared" xml:space="preserve">
+    <value>Low day cleared.</value>
+  </data>
+  <data name="today.slip-menu" xml:space="preserve">
+    <value>Note a slip</value>
+  </data>
+  <data name="today.new-day" xml:space="preserve">
+    <value>A new day has started, so nothing was changed. This is today.</value>
+  </data>
+  <data name="today.done.finished" xml:space="preserve">
+    <value>{0} is done for today.</value>
+  </data>
+  <data name="today.done.already" xml:space="preserve">
+    <value>{0} is already done today.</value>
+  </data>
+  <data name="today.done.counted" xml:space="preserve">
+    <value>{0}: {1} of {2} today.</value>
+  </data>
+  <data name="today.done.unknown" xml:space="preserve">
+    <value>I couldn't find a habit called “{0}”. Pick one from the list while you type.</value>
+  </data>
+  <data name="moment.door" xml:space="preserve">
+    <value>I need a moment</value>
   </data>
 </root>

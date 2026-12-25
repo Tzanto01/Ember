@@ -1,3 +1,5 @@
+slash /done
+  habit: String required autocomplete maxLength=100
 slash /export
   format: String choices=[Csv, Json]
 slash /feedback
@@ -33,6 +35,7 @@ slash /timezone
   set: SubCommand
     timezone: String required autocomplete
   show: SubCommand
+slash /today
 component checkin:done:*:*
 component checkin:skip:*:*
 component checkin:snooze:*:*
@@ -90,6 +93,7 @@ component letgo:slip:*
 component moment:go:*
 component moment:help:*
 component moment:region:*
+component moment:start
 component onboard:region:*
 component onboard:timezone:*
 component onboard:tz:*
@@ -110,6 +114,11 @@ component reminder:set:*
 component reminder:skip:*
 component reminder:time:*
 component tip:streaks:*
+component today:count:*:*:*:*:*
+component today:low:*:*:*
+component today:madeit:*:*:*:*
+component today:page:*
+component today:slip:*:*
 modal feedback:modal
 modal habit:add:modal
 modal habit:rename:modal:*:*

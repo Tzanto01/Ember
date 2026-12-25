@@ -144,4 +144,13 @@
   <data name="moment.description" xml:space="preserve">
     <value>Breathe, ground yourself or find someone to talk to</value>
   </data>
+  <data name="today.description" xml:space="preserve">
+    <value>See your day and check things off with one tap</value>
+  </data>
+  <data name="done.description" xml:space="preserve">
+    <value>Check off a habit by its name</value>
+  </data>
+  <data name="done.habit.description" xml:space="preserve">
+    <value>Start typing its name</value>
+  </data>
 </root>

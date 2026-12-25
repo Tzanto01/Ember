@@ -144,4 +144,13 @@
   <data name="moment.description" xml:space="preserve">
     <value>Atmen, im Hier und Jetzt ankommen oder jemanden zum Reden finden</value>
   </data>
+  <data name="today.description" xml:space="preserve">
+    <value>Sieh deinen Tag und hak mit einem Tipp ab</value>
+  </data>
+  <data name="done.description" xml:space="preserve">
+    <value>Hak ein Habit über seinen Namen ab</value>
+  </data>
+  <data name="done.habit.description" xml:space="preserve">
+    <value>Fang an, den Namen zu tippen</value>
+  </data>
 </root>

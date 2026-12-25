@@ -36,6 +36,9 @@ public class MomentModule : CardModule
     [SlashCommand("moment", "Breathe, ground yourself or find someone to talk to")]
     public async Task MomentAsync() => await SendAsync((await CardsAsync()).At(MomentIds.Home));
 
+    [ComponentInteraction(MomentIds.Start)]
+    public async Task OnStartAsync() => await MomentAsync();
+
     [ComponentInteraction(MomentIds.GoPattern)]
     public async Task OnGoAsync(string step) => await UpdateAsync((await CardsAsync()).At(step));
 

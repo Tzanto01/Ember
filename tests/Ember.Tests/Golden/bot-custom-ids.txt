@@ -60,6 +60,7 @@ component history:low:345:24faaf7c-70cc-880c-9d80-7647849df79a -> history:low:*:
 component letgo:slip:24faaf7c-70cc-880c-9d80-7647849df79a -> letgo:slip:*
 component letgo:madeit:24faaf7c-70cc-880c-9d80-7647849df79a -> letgo:madeit:*
 component letgo:madeit-undo:24faaf7c-70cc-880c-9d80-7647849df79a:20270115 -> letgo:madeit-undo:*:*
+component moment:start -> moment:start
 component moment:go:home -> moment:go:*
 component moment:go:breathe -> moment:go:*
 component moment:go:5 -> moment:go:*
@@ -86,6 +87,13 @@ component reminder:clear:24faaf7c-70cc-880c-9d80-7647849df79a -> reminder:clear:
 component reminder:cancel:24faaf7c-70cc-880c-9d80-7647849df79a -> reminder:cancel:*
 component tip:streaks:on -> tip:streaks:*
 component tip:streaks:off -> tip:streaks:*
+component today:count:00000000-0000-0000-0000-000000000000:20270115:9:10:12 -> today:count:*:*:*:*:*
+component today:madeit:00000000-0000-0000-0000-000000000000:20270115:on:0 -> today:madeit:*:*:*:*
+component today:madeit:00000000-0000-0000-0000-000000000000:20270115:off:0 -> today:madeit:*:*:*:*
+component today:low:20270115:on:0 -> today:low:*:*:*
+component today:low:20270115:off:0 -> today:low:*:*:*
+component today:slip:20270115:0 -> today:slip:*:*
+component today:page:1 -> today:page:*
 modal feedback:modal -> feedback:modal
 modal habit:add:modal -> habit:add:modal
 modal habit:rename:modal:24faaf7c-70cc-880c-9d80-7647849df79a:678 -> habit:rename:modal:*:*

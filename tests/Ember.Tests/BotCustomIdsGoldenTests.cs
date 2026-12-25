@@ -18,6 +18,10 @@ namespace Ember.Tests;
 public class BotCustomIdsGoldenTests
 {
     private static readonly Guid Habit = TestIds.Habit(12);
+
+    /// <summary>For ids that came after UUID ids: no message carries them with an int, so they get no legacy line.</summary>
+    private static readonly Guid NewHabit = Guid.Empty;
+
     private const ulong Owner = 345;
     private const long SentUnix = 1_800_000_000;
     private const ulong SourceMessage = 678;
@@ -45,7 +49,7 @@ public class BotCustomIdsGoldenTests
         HabitActionIds.Pause(Habit, "resume"), HabitActionIds.Daily(Habit),
         HistoryIds.Day(Owner, Habit, Day), HistoryIds.Low(Owner, Habit),
         LetGoIds.Slip(Habit), LetGoIds.MadeIt(Habit), LetGoIds.UndoMadeIt(Habit, Day),
-        MomentIds.Go(MomentIds.Home), MomentIds.Go(MomentIds.Breathe), MomentIds.Go("5"), MomentIds.Help("5"), MomentIds.Region("5"),
+        MomentIds.Start, MomentIds.Go(MomentIds.Home), MomentIds.Go(MomentIds.Breathe), MomentIds.Go("5"), MomentIds.Help("5"), MomentIds.Region("5"),
         OnboardingIds.Timezone(Habit), OnboardingIds.Region(Habit.ToString()), OnboardingIds.TimezoneSelect(Habit.ToString()),
         PrivacyIds.DeleteStart(Owner), PrivacyIds.DeleteConfirm(Owner), PrivacyIds.DeleteCancel(Owner),
         PrivacyIds.WithdrawConfirm(Owner), PrivacyIds.WithdrawCancel(Owner),
@@ -54,6 +58,8 @@ public class BotCustomIdsGoldenTests
         ReminderIds.Set(Habit), ReminderIds.Time(Habit.ToString()), ReminderIds.Preset(Habit, new TimeOnly(7, 30)), ReminderIds.Skip(Habit),
         ReminderIds.Clear(Habit), ReminderIds.Cancel(Habit),
         TipIds.Streaks(show: true), TipIds.Streaks(show: false),
+        TodayIds.Count(NewHabit, Day, 9, 10, 12), TodayIds.MadeIt(NewHabit, Day, on: true, 0), TodayIds.MadeIt(NewHabit, Day, on: false, 0),
+        TodayIds.LowDay(Day, on: true, 0), TodayIds.LowDay(Day, on: false, 0), TodayIds.Slip(Day, 0), TodayIds.Page(1),
     ];
 
     private static readonly string[] Modals =
