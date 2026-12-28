@@ -32,7 +32,7 @@ function Page({ lowDayButton = true }: { lowDayButton?: boolean }) {
           Check in Walk for today
         </button>
         {lowDayButton && (
-          <button type="button" id="mark-low-day">
+          <button type="button" id="low-day-toggle">
             Mark today as a low day
           </button>
         )}
@@ -172,7 +172,7 @@ describe('Guide', () => {
     expect(screen.queryByRole('button', { name: 'Show me' })).toBeNull();
 
     const loaded = document.createElement('button');
-    loaded.id = 'mark-low-day';
+    loaded.id = 'low-day-toggle';
     document.getElementById('main')!.append(loaded);
     await userEvent.click(screen.getByRole('button', { name: 'What is “I need a moment”?' }));
     await userEvent.click(screen.getByRole('button', { name: 'What is a low day?' }));
