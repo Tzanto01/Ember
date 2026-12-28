@@ -211,10 +211,8 @@ stage_android() {
   step "mobile build and Capacitor sync"
   (cd web && bun --bun run build:mobile && bunx cap sync android)
   cd mobile/android
-  step "Android unit tests"
-  ./gradlew --no-daemon "${gradle_workers[@]}" testBetaDebugUnitTest testPlayDebugUnitTest
-  step "Android lint"
-  ./gradlew --no-daemon "${gradle_workers[@]}" lintBetaDebug lintPlayDebug
+  step "Android unit tests and lint"
+  ./gradlew --no-daemon "${gradle_workers[@]}" testBetaDebugUnitTest testPlayDebugUnitTest lintBetaDebug lintPlayDebug
   cd "$root"
 }
 
@@ -237,6 +235,7 @@ stage_e2e() {
   wait_for_other_tests
   require_docker e2e
   local port=${E2E_PORT:-5081} webroot=web/dist/ember-web/browser
+  ! curl -fs "http://localhost:$port/health" >/dev/null 2>&1 || fail "Port $port is in use; stop that server or set E2E_PORT"
   web_install
   step "Playwright Chromium"
   if in_ci; then
@@ -246,7 +245,6 @@ stage_e2e() {
     (cd web && bunx playwright install chromium)
     $web_built || stage_web-build
   fi
-  ! curl -fs "http://localhost:$port/health" >/dev/null 2>&1 || fail "Port $port is in use; stop that server or set E2E_PORT"
   step "build test host"
   dotnet build tests/Ember.Api.TestHost -c Release "${msbuild_workers[@]}"
   step "start test host on port $port"
