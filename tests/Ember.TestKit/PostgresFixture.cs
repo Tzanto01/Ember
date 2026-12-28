@@ -62,7 +62,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         var container = new PostgreSqlBuilder("postgres:17-alpine")
             .WithCommand("-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=300")
             // nice doesn't reach a container; without a low CPU weight the tests compete with production on the same machine.
-            .WithCreateParameterModifier(parameters => parameters.HostConfig.CPUShares = 128)
+            .WithCreateParameterModifier(parameters => parameters.HostConfig!.CPUShares = 128)
             .Build();
         await using (await HoldStartLockAsync())
             await container.StartAsync();

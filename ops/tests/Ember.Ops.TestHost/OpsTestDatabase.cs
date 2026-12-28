@@ -55,7 +55,7 @@ public sealed class OpsTestDatabase : IAsyncDisposable
         // Low CPU weight, see PostgresFixture.
         var container = new PostgreSqlBuilder("postgres:17-alpine")
             .WithDatabase("emberdb")
-            .WithCreateParameterModifier(parameters => parameters.HostConfig.CPUShares = 128)
+            .WithCreateParameterModifier(parameters => parameters.HostConfig!.CPUShares = 128)
             .Build();
         await container.StartAsync(ct);
         var secrets = Directory.CreateTempSubdirectory("ember-ops-testhost-").FullName;

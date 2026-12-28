@@ -28,7 +28,7 @@ public static class TestHostProgram
 
         // Low CPU weight, see PostgresFixture.
         await using var postgres = new PostgreSqlBuilder("postgres:17-alpine")
-            .WithCreateParameterModifier(parameters => parameters.HostConfig.CPUShares = 128)
+            .WithCreateParameterModifier(parameters => parameters.HostConfig!.CPUShares = 128)
             .Build();
         await postgres.StartAsync();
 
