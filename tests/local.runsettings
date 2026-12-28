@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Used by every dotnet test outside GitHub Actions (Directory.Build.props). Override one run with: dotnet test -- xUnit.MaxParallelThreads=4 -->
-<RunSettings>
-  <xUnit>
-    <MaxParallelThreads>2</MaxParallelThreads>
-  </xUnit>
-</RunSettings>
