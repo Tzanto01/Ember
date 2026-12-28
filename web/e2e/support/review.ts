@@ -247,24 +247,17 @@ function reviewMeasure(): string[] {
     );
   };
   const seen = new Set<string>();
-  for (let i = 0; i < items.length; i++) {
-    for (let j = i + 1; j < items.length; j++) {
-      const a = items[i];
-      const b = items[j];
-      if (a.fixed !== b.fixed) continue;
-      if (related(a.element, b.element)) continue;
-      if (
-        a.kind !== 'text' &&
-        b.kind !== 'text' &&
-        (a.element.contains(b.element) || b.element.contains(a.element))
-      )
-        continue;
-      const ra = shown(a);
-      const rb = shown(b);
-      if (ra.width <= 0 || ra.height <= 0 || rb.width <= 0 || rb.height <= 0) continue;
+  // Clipping walks up the ancestors, so it is measured once per item and not again for every pair.
+  const boxes = items.map((item) => ({ item, rect: shown(item) })).filter(({ rect }) => rect.width > 0 && rect.height > 0);
+  for (let i = 0; i < boxes.length; i++) {
+    const { item: a, rect: ra } = boxes[i];
+    for (let j = i + 1; j < boxes.length; j++) {
+      const { item: b, rect: rb } = boxes[j];
       const x = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
       const y = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
       if (x <= 2 || y <= 2) continue;
+      if (a.fixed !== b.fixed) continue;
+      if (related(a.element, b.element)) continue;
       const ctrlA = a.element.closest(controls);
       const ctrlB = b.element.closest(controls);
       if (ctrlA && ctrlA === ctrlB) continue;
