@@ -52,7 +52,11 @@ public sealed class OpsTestDatabase : IAsyncDisposable
 
     public static async Task<OpsTestDatabase> StartAsync(bool productionSchema, string opsRoot, CancellationToken ct = default)
     {
-        var container = new PostgreSqlBuilder("postgres:17-alpine").WithDatabase("emberdb").Build();
+        // Low CPU weight, see PostgresFixture.
+        var container = new PostgreSqlBuilder("postgres:17-alpine")
+            .WithDatabase("emberdb")
+            .WithCreateParameterModifier(parameters => parameters.HostConfig.CPUShares = 128)
+            .Build();
         await container.StartAsync(ct);
         var secrets = Directory.CreateTempSubdirectory("ember-ops-testhost-").FullName;
         var database = new OpsTestDatabase(container, secrets);
