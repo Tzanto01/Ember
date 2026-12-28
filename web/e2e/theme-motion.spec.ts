@@ -249,8 +249,8 @@ test.describe('ghost buttons with text on touch', () => {
       await chooseTheme(page, theme, scheme);
       await openLocalToday(page);
 
-      const mark = page.locator('#mark-low-day');
-      const onPage = await atRest(page, mark);
+      const lowDay = page.locator('#low-day-toggle');
+      const onPage = await atRest(page, lowDay);
       const markContrast = contrast(onPage.with, onPage.without);
       record(`${theme} ${scheme} Mark today as a low day`, markContrast.toFixed(3));
 
@@ -259,18 +259,7 @@ test.describe('ghost buttons with text on touch', () => {
       const iconContrast = contrast(icon.with, icon.without);
       record(`${theme} ${scheme} Options icon button`, iconContrast.toFixed(3));
 
-      await mark.tap();
-      const clear = page.locator('#clear-low-day');
-      await expect(clear).toBeVisible();
-      await settled(page);
-      const inNotice = await atRest(page, clear);
-      const clearContrast = contrast(inNotice.with, inNotice.without);
-      record(`${theme} ${scheme} Clear low day`, clearContrast.toFixed(3));
-
       expect(markContrast, 'Mark today as a low day paints a box').toBeGreaterThanOrEqual(1.1);
-      expect(clearContrast, 'Clear low day paints a box inside the notice').toBeGreaterThanOrEqual(
-        1.1,
-      );
       expect(iconContrast, 'an icon button has no resting background').toBeLessThan(1.02);
     });
   }

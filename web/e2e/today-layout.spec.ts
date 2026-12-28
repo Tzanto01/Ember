@@ -252,6 +252,26 @@ test.describe('Today layout: header and ember', () => {
     expect(await measure(page)).toEqual(start);
   });
 
+  test('guard: marking and clearing a low day keeps the button where it was tapped', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 412, height: 600 });
+    await openLocalToday(page);
+    const toggle = page.locator('#low-day-toggle');
+    await toggle.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await settled(page);
+    const top = () => toggle.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    const start = await top();
+
+    for (const name of ['Clear low day', 'Mark today as a low day']) {
+      await toggle.click();
+      await expect(toggle).toHaveText(name);
+      await expect(toggle).toBeFocused();
+      await settled(page);
+      expect(Math.abs((await top()) - start), name).toBeLessThanOrEqual(2);
+    }
+  });
+
   for (const [language, now] of [
     ['en', '2026-09-30T12:00:00Z'],
     ['de', '2026-09-24T12:00:00Z'],

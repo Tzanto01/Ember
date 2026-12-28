@@ -240,14 +240,26 @@ describe('TodayPage', () => {
     expect(screen.queryByRole('button', { name: 'Mark today as a low day' })).toBeNull();
   });
 
-  it('offers the low day below the habit list, not above it', async () => {
+  it('marks and clears the low day with one button below the habit list, which keeps focus', async () => {
     renderToday();
     await answerLoad(f, [habit]);
 
-    const mark = await screen.findByRole('button', { name: 'Mark today as a low day' });
+    const toggle = await screen.findByRole('button', { name: 'Mark today as a low day' });
     expect(
-      screen.getByRole('list').compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING,
+      screen.getByRole('list').compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+
+    await userEvent.click(toggle);
+    (await f.next('PUT', '/api/low-days/2026-11-01')).respond(204);
+    await waitFor(() => expect(toggle).toHaveAccessibleName('Clear low day'));
+    expect(screen.getAllByRole('button', { name: 'Clear low day' })).toEqual([toggle]);
+    expect(toggle).toHaveFocus();
+    (await f.next('GET', '/api/habits')).respond(200, [habit]);
+
+    await userEvent.click(toggle);
+    (await f.next('DELETE', '/api/low-days/2026-11-01')).respond(204);
+    await waitFor(() => expect(toggle).toHaveAccessibleName('Mark today as a low day'));
+    expect(toggle).toHaveFocus();
   });
 
   it('counts a habit at 1 of 2 as checked in today', async () => {
@@ -642,24 +654,6 @@ describe('TodayPage', () => {
     expect(await screen.findByText('Backup saved.')).toBeInTheDocument();
     expect(backup.markBackedUp).toHaveBeenCalledOnce();
     expect(screen.queryByText(/It's been a while since your last backup/)).toBeNull();
-  });
-
-  it('moves focus to "Clear low day" after marking, and back to the mark button after clearing', async () => {
-    renderToday();
-    await answerLoad(f, [habit]);
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Mark today as a low day' }));
-    (await f.next('PUT', '/api/low-days/2026-11-01')).respond(204);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Clear low day' })).toHaveFocus(),
-    );
-    (await f.next('GET', '/api/habits')).respond(200, [habit]);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Clear low day' }));
-    (await f.next('DELETE', '/api/low-days/2026-11-01')).respond(204);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Mark today as a low day' })).toHaveFocus(),
-    );
   });
 
   it('moves focus to the check button when the last check-in is taken off', async () => {

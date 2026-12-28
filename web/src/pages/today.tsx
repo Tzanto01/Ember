@@ -520,7 +520,6 @@ export default function TodayPage() {
     try {
       if (marking) await api.markLowDay(today);
       else await api.clearLowDay(today);
-      focusAfter.current = marking ? 'clear-low-day' : 'mark-low-day';
       setData((d) => ({ ...d, lowDayToday: marking }));
       setAnnouncement(marking ? t('today.lowDay.marked') : t('today.lowDay.cleared'));
       const habits = await api.listHabits().catch(() => null);
@@ -866,14 +865,6 @@ export default function TodayPage() {
           {lowDay && (
             <Notice tone="lowday" heading={t('today.lowDay.heading')}>
               <p>{t('today.lowDay.body')}</p>
-              <Button
-                id="clear-low-day"
-                variant="ghost"
-                aria-disabled={lowDayBusy || undefined}
-                onClick={() => void toggleLowDay()}
-              >
-                {t('today.lowDay.clear')}
-              </Button>
             </Notice>
           )}
           {yesterdayQuery.data === true && (
@@ -1028,16 +1019,16 @@ export default function TodayPage() {
               }}
             />
           )}
-          {data.lowDayToday === false && (
+          {data.lowDayToday !== null && (
             <Button
-              id="mark-low-day"
+              id="low-day-toggle"
               variant="ghost"
               className="self-start text-muted-foreground"
               aria-disabled={lowDayBusy || undefined}
               onClick={() => void toggleLowDay()}
             >
               <Moon aria-hidden />
-              {t('today.lowDay.mark')}
+              {lowDay ? t('today.lowDay.clear') : t('today.lowDay.mark')}
             </Button>
           )}
           {remindersUnheard && (

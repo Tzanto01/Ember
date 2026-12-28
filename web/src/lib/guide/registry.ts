@@ -88,7 +88,7 @@ export const guides: Record<GuideScreen, Guide> = {
         id: 'today-low-day',
         questionKey: 'guide.today.lowDay.q',
         answerKey: 'guide.today.lowDay.a',
-        target: 'mark-low-day',
+        target: 'low-day-toggle',
         covers: [rules, policy, plan],
       },
       {
