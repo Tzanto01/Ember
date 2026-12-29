@@ -89,7 +89,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
             ? new JournalKey { TurningOff = documentKey.TurningOff }
             : accountKey;
         var stored = await StoredAsync(userId, document, cancellationToken);
-        var errors = Validate(document, mode, tz, await settings.GetLocalTodayAsync(userId), now, key, stored);
+        var errors = Validate(document, mode, tz, await settings.GetCalendarTodayAsync(userId), now, key, stored);
         if (errors.Count > 0) return new ApplyResult(ApplyOutcome.Invalid, errors, []);
 
         if (mode == ApplyMode.Import && !await HoldsOnlyDocumentRecordsAsync(userId, document, cancellationToken))
@@ -418,7 +418,7 @@ internal sealed class DataApply(EmberDbContext db, UserSettingsService settings,
 
     private static SettingsChange SettingsChangeOf(UserSettings s) => new(
         s.Timezone, s.GraceDaysPerWeek, s.Theme, s.SecondReminderMinutes, s.ShowStreaks, s.Language, s.CalmMode, s.OfferHabitNote,
-        s.SuggestPictures, WireFormat.Name(s.Units), s.DiscordWeeklySummary, s.TipsSeen, s.TodayOrder);
+        s.SuggestPictures, WireFormat.Name(s.Units), s.DiscordWeeklySummary, s.TipsSeen, s.TodayOrder, s.DayEndHour);
 
     private static Dictionary<string, string[]> Validate(DataDocument document, ApplyMode mode, TimeZoneInfo tz, DateOnly today,
         DateTime now, JournalKey? key, Stored stored)

@@ -2388,6 +2388,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "null",
         "linked": "boolean"
@@ -2436,6 +2437,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "null",
         "linked": "boolean"
@@ -2484,6 +2486,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "null",
         "linked": "boolean"
@@ -2532,6 +2535,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "null",
         "linked": "boolean"

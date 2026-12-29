@@ -1,3 +1,5 @@
+using Ember.Core.Models;
+
 namespace Ember.Core.Rules;
 
 /// <summary>Time zone lookup, a user's local day and the UTC instants of local wall-clock times.</summary>
@@ -28,15 +30,38 @@ public static class TimeZones
         => TimeZoneInfo.ConvertTime(utcNow, Find(timezoneId ?? "UTC") ?? TimeZoneInfo.Utc);
 
     /// <summary>
-    /// The user's local calendar day at <paramref name="utcNow"/>. Every "today", streak and weekly
-    /// calculation for a user is based on this, never on the UTC date.
+    /// The user's day at the UTC instant <paramref name="utc"/>: the calendar day in <paramref name="tz"/>, or the day before while the
+    /// wall clock there shows an hour before <paramref name="dayEndHour"/> (<see cref="UserSettings.DayEndHour"/>). The one rule for "which
+    /// day is it for this user"; the web app and the Android widget follow the same cases (<c>docs/contracts/fixtures/day-end-v1.json</c>).
     /// </summary>
-    public static DateOnly LocalToday(string? timezoneId, DateTimeOffset utcNow)
+    public static DateOnly LocalDay(DateTime utc, TimeZoneInfo tz, int dayEndHour)
+    {
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), tz);
+        var date = DateOnly.FromDateTime(local);
+        return local.Hour < dayEndHour ? date.AddDays(-1) : date;
+    }
+
+    /// <summary>
+    /// The user's day (<see cref="LocalDay"/>) at <paramref name="utcNow"/>. Every "today", streak and weekly calculation for a user is
+    /// based on this, never on the UTC date.
+    /// </summary>
+    public static DateOnly LocalToday(UserSettings settings, DateTimeOffset utcNow)
+        => LocalToday(settings.Timezone, settings.DayEndHour, utcNow);
+
+    /// <inheritdoc cref="LocalToday(UserSettings, DateTimeOffset)"/>
+    public static DateOnly LocalToday(string? timezoneId, int dayEndHour, DateTimeOffset utcNow)
+        => LocalDay(utcNow.UtcDateTime, Find(timezoneId ?? "UTC") ?? TimeZoneInfo.Utc, dayEndHour);
+
+    /// <summary>
+    /// The date on the calendar in the user's timezone at <paramref name="utcNow"/>, whenever their day ends. Only for real dates, such as
+    /// a deletion date; a habit day is <see cref="LocalToday(UserSettings, DateTimeOffset)"/>.
+    /// </summary>
+    public static DateOnly CalendarToday(string? timezoneId, DateTimeOffset utcNow)
         => DateOnly.FromDateTime(LocalNow(timezoneId, utcNow).DateTime);
 
-    /// <summary>The local calendar day in <paramref name="tz"/> at the UTC instant <paramref name="utc"/>.</summary>
-    public static DateOnly LocalDay(DateTime utc, TimeZoneInfo tz)
-        => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), tz));
+    /// <summary>The UTC instant at which the user's <paramref name="day"/> (<see cref="LocalDay"/>) starts.</summary>
+    public static DateTime DayStartUtc(DateOnly day, TimeZoneInfo tz, int dayEndHour)
+        => LocalToUtc(day.ToDateTime(new TimeOnly(dayEndHour, 0)), tz);
 
     /// <summary>The earliest <see cref="NextOccurrenceUtc(TimeOnly, TimeZoneInfo, DateTime)"/> of any of <paramref name="localTimes"/>; null when there are none.</summary>
     public static DateTime? NextOccurrenceUtc(IEnumerable<TimeOnly> localTimes, TimeZoneInfo tz, DateTime afterUtc)

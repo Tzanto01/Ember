@@ -307,13 +307,13 @@ public static class HabitRules
         => TimeZones.NextOccurrenceUtc(habit.ReminderTimes, tz, nowUtc);
 
     /// <summary>
-    /// The habit's first reminder after <paramref name="nowUtc"/> that falls on a local day after <paramref name="day"/>, or null without
-    /// any reminder time: once the user skipped <paramref name="day"/>, nothing left of it is reminded of.
+    /// The habit's first reminder after <paramref name="nowUtc"/> that falls on a user's day (<see cref="TimeZones.LocalDay"/>) after
+    /// <paramref name="day"/>, or null without any reminder time: once the user skipped <paramref name="day"/>, nothing left of it is reminded of.
     /// </summary>
-    public static DateTime? NextReminderAfterDayUtc(Habit habit, TimeZoneInfo tz, DateOnly day, DateTime nowUtc)
+    public static DateTime? NextReminderAfterDayUtc(Habit habit, TimeZoneInfo tz, int dayEndHour, DateOnly day, DateTime nowUtc)
     {
         var next = NextReminderUtc(habit, tz, nowUtc);
-        while (next is { } at && TimeZones.LocalDay(at, tz) <= day) next = NextReminderUtc(habit, tz, at);
+        while (next is { } at && TimeZones.LocalDay(at, tz, dayEndHour) <= day) next = NextReminderUtc(habit, tz, at);
         return next;
     }
 

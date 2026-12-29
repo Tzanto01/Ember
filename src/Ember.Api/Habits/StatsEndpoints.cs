@@ -24,7 +24,7 @@ internal static partial class StatsEndpoints
             var user = await accounts.GetUserForExportAsync(principal.UserId());
             if (user is null) return Problems.NotFound();
 
-            return Results.Ok(Weekly(user, TimeZones.LocalToday(user.Settings.Timezone, time.GetUtcNow())));
+            return Results.Ok(Weekly(user, TimeZones.LocalToday(user.Settings, time.GetUtcNow())));
         }).Produces<WeeklyDto>();
 
         api.MapGet("/stats/days", async (string? from, string? to, ClaimsPrincipal principal, HabitService habits, UserSettingsService settings) =>

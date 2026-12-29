@@ -186,14 +186,14 @@ public class ReminderDispatchJob : IJob
     /// </summary>
     private async Task ClosePushRemindersAsync(CancellationToken cancellationToken)
     {
-        List<(PushReminder Reminder, string Timezone, bool HabitDone)> open;
+        List<(PushReminder Reminder, string Timezone, int DayEndHour, bool HabitDone)> open;
         using (var scope = _services.CreateScope())
             open = await scope.ServiceProvider.GetRequiredService<ReminderService>().GetPushRemindersAsync(cancellationToken);
 
-        foreach (var (reminder, timezone, habitDone) in open)
+        foreach (var (reminder, timezone, dayEndHour, habitDone) in open)
         {
             if (cancellationToken.IsCancellationRequested) return;
-            var expired = ReminderExpiry.IsExpired(reminder.Date, TimeZones.LocalNow(timezone, _time.GetUtcNow()).DateTime);
+            var expired = ReminderExpiry.IsExpired(reminder.Date, TimeZones.LocalNow(timezone, _time.GetUtcNow()).DateTime, dayEndHour);
             if (reminder.HabitId is not null && !habitDone && !expired) continue;
             try
             {
@@ -241,14 +241,14 @@ public class ReminderDispatchJob : IJob
     private async Task CloseReminderMessagesAsync(CancellationToken cancellationToken)
     {
         if (!_discord.IsLoggedIn) return;
-        List<(ReminderMessage Message, string Timezone, bool HabitDone, string Language)> open;
+        List<(ReminderMessage Message, string Timezone, int DayEndHour, bool HabitDone, string Language)> open;
         using (var scope = _services.CreateScope())
             open = await scope.ServiceProvider.GetRequiredService<ReminderService>().GetOpenReminderMessagesAsync(cancellationToken);
 
-        foreach (var (message, timezone, habitDone, language) in open)
+        foreach (var (message, timezone, dayEndHour, habitDone, language) in open)
         {
             if (cancellationToken.IsCancellationRequested) return;
-            var expired = ReminderExpiry.IsExpired(message.Date, TimeZones.LocalNow(timezone, _time.GetUtcNow()).DateTime);
+            var expired = ReminderExpiry.IsExpired(message.Date, TimeZones.LocalNow(timezone, _time.GetUtcNow()).DateTime, dayEndHour);
             if (message.HabitId is not null && !habitDone && !expired) continue;
             try
             {
@@ -287,7 +287,7 @@ public class ReminderDispatchJob : IJob
     {
         var user = routine.User;
         var lowDays = await services.GetRequiredService<HabitService>().GetLowDaysAsync(user.Id);
-        return HabitRules.IsRoutineDone(routine.Habits, date, TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow()),
+        return HabitRules.IsRoutineDone(routine.Habits, date, TimeZones.LocalToday(user.Settings, _time.GetUtcNow()),
             TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc, lowDays);
     }
 
@@ -308,11 +308,11 @@ public class ReminderDispatchJob : IJob
 
         var user = habit.User;
         var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
-        var today = TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow());
+        var today = TimeZones.LocalToday(user.Settings, _time.GetUtcNow());
         var discordId = user.DiscordId();
         var (targets, pushIds) = Targets(user, habit.ReminderExclusions);
         var send = targets.Count > 0
-            && ReminderPolicy.ShouldSendSecondReminder(habit, user.Settings.SecondReminderMinutes, dueAt, now, today, tz,
+            && ReminderPolicy.ShouldSendSecondReminder(habit, user.Settings.SecondReminderMinutes, dueAt, now, today, tz, user.Settings.DayEndHour,
                 await DayFactsAsync(reminders, habits, habit, today, cancellationToken));
         var discordHeld = send && DiscordHeld(targets);
         if (discordHeld) targets = targets.Where(c => c.Channel != ReminderChannels.Discord).ToList();
@@ -350,13 +350,13 @@ public class ReminderDispatchJob : IJob
 
         var user = routine.User;
         var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
-        var today = TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow());
+        var today = TimeZones.LocalToday(user.Settings, _time.GetUtcNow());
         var discordId = user.DiscordId();
         var (targets, pushIds) = Targets(user, routine.ReminderExclusions);
 
         List<RoutineHabit> pending = [];
         if (targets.Count > 0 && routine.ReminderTime is not null
-            && ReminderPolicy.IsSecondStillDue(user.Settings.SecondReminderMinutes, dueAt, now, today, tz))
+            && ReminderPolicy.IsSecondStillDue(user.Settings.SecondReminderMinutes, dueAt, now, today, tz, user.Settings.DayEndHour))
         {
             var lowDays = await habits.GetLowDaysAsync(user.Id);
             pending = HabitRules.PendingRoutineHabits(routine.Habits, today, tz, lowDays)
@@ -413,7 +413,7 @@ public class ReminderDispatchJob : IJob
         if (habit?.NextReminderUtc is not { } dueAt || dueAt > now) return;
 
         var tz = TimeZones.Find(habit.User.Settings.Timezone) ?? TimeZoneInfo.Utc;
-        var today = TimeZones.LocalToday(habit.User.Settings.Timezone, _time.GetUtcNow());
+        var today = TimeZones.LocalToday(habit.User.Settings, _time.GetUtcNow());
 
         var user = habit.User;
         var discordId = user.DiscordId();
@@ -439,7 +439,7 @@ public class ReminderDispatchJob : IJob
             var reminder = new Reminder(user.Id, discordId, habit.Id, habit.Name, recent, snoozed, today, PushSubscriptionIds: pushIds,
                 Language: user.Settings.Language, Theme: user.Settings.Theme);
             delivery = await DeliverAsync(targets, reminder, user, now, (HabitKind, habit.Id, dueAt), cancellationToken);
-            if (delivery == Delivery.Delivered && !snoozed && ReminderPolicy.SecondReminderAt(user.Settings.SecondReminderMinutes, tz, today, now) is { } second
+            if (delivery == Delivery.Delivered && !snoozed && ReminderPolicy.SecondReminderAt(user.Settings.SecondReminderMinutes, tz, user.Settings.DayEndHour, today, now) is { } second
                 && (TimeZones.NextOccurrenceUtc(habit.ReminderTimes, tz, now) is not { } next || next > second))
                 secondUtc = second;
         }
@@ -473,7 +473,7 @@ public class ReminderDispatchJob : IJob
 
         var user = routine.User;
         var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
-        var today = TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow());
+        var today = TimeZones.LocalToday(user.Settings, _time.GetUtcNow());
         var discordId = user.DiscordId();
         var (targets, pushIds) = Targets(user, routine.ReminderExclusions);
 
@@ -508,7 +508,7 @@ public class ReminderDispatchJob : IJob
         }
 
         var next = routine.ReminderTime is { } reminderTime ? TimeZones.NextOccurrenceUtc(reminderTime, tz, now) : (DateTime?)null;
-        var secondUtc = delivery == Delivery.Delivered ? ReminderPolicy.SecondReminderAt(user.Settings.SecondReminderMinutes, tz, today, now) : null;
+        var secondUtc = delivery == Delivery.Delivered ? ReminderPolicy.SecondReminderAt(user.Settings.SecondReminderMinutes, tz, user.Settings.DayEndHour, today, now) : null;
         if (!await reminders.SaveAndAdvanceRoutineReminderAsync(routine.Id, dueAt, next, secondUtc, saveToken))
             _logger.LogInformation("Reminder for routine {RoutineId} changed while it was sent; keeping the change.", routineId);
         _retries.Forget(RoutineKind, routineId, dueAt);

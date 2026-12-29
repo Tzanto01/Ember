@@ -26,18 +26,18 @@ internal static class WidgetEndpoints
 
     /// <summary>
     /// The widget's snapshot for the key's user: <see cref="WidgetDays.On"/> on their local today, with <c>Next</c> for the day
-    /// after. <c>UserId</c>, <c>TimeZone</c> and the order are those of <c>GET /api/me</c>.
+    /// after. <c>UserId</c>, <c>TimeZone</c>, <c>DayEndHour</c> and the order are those of <c>GET /api/me</c>.
     /// </summary>
     public sealed record TodayDto(Guid UserId, string TimeZone, DateOnly Date, IReadOnlyList<WidgetRow> Habits, int More, int Done,
-        int Total, WidgetDay Next);
+        int Total, WidgetDay Next, int DayEndHour);
 
     /// <summary>
-    /// The weekly cheer for the key's user on their local <c>Date</c> in their <c>TimeZone</c>: the "Last 7 days" numbers and lines of
+    /// The weekly cheer for the key's user on their local <c>Date</c> in their <c>TimeZone</c> with their <c>DayEndHour</c>: the "Last 7 days" numbers and lines of
     /// <c>GET /api/stats/weekly</c> without habit names. <c>Show</c> is true when Today shows that card: something to summarise and a
     /// build habit started at least 7 days before <c>Date</c>.
     /// </summary>
     public sealed record WeeklyCheerDto(DateOnly Date, string TimeZone, bool Show, int TotalDone, int TotalPossible, string Headline,
-        string Footer);
+        string Footer, int DayEndHour);
 
     public static RouteGroupBuilder MapWidget(this RouteGroupBuilder api)
     {
@@ -49,11 +49,12 @@ internal static class WidgetEndpoints
             if ((await habits.GetUsersWithHabitsAsync([userId])).SingleOrDefault() is not { } user) return Problems.Unauthenticated();
 
             var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
-            var today = TimeZones.LocalToday(user.Settings.Timezone, time.GetUtcNow());
+            var today = TimeZones.LocalToday(user.Settings, time.GetUtcNow());
             var weekly = StatsEndpoints.Weekly(user, today);
             var show = weekly.TotalPossible > 0
                 && user.Habits.Any(h => h.Kind == HabitKind.Build && HabitRules.StartDate(h, tz) <= today.AddDays(-7));
-            return Results.Ok(new WeeklyCheerDto(today, user.Settings.Timezone, show, weekly.TotalDone, weekly.TotalPossible, weekly.Headline, weekly.Footer));
+            return Results.Ok(new WeeklyCheerDto(today, user.Settings.Timezone, show, weekly.TotalDone, weekly.TotalPossible, weekly.Headline, weekly.Footer,
+                user.Settings.DayEndHour));
         }).Produces<WeeklyCheerDto>().RequireRateLimiting(RateLimits.WidgetPolicy);
 
         api.MapGet("/widget/today", async (HttpContext http, AuthSessions sessions, ConsentService consent, UserManager<User> users,
@@ -65,13 +66,14 @@ internal static class WidgetEndpoints
             if (!await consent.HasHealthDataConsentAsync(userId)) return Problems.ConsentRequired();
 
             var tz = TimeZones.Find(user.Settings.Timezone) ?? TimeZoneInfo.Utc;
-            var today = TimeZones.LocalToday(user.Settings.Timezone, time.GetUtcNow());
+            var today = TimeZones.LocalToday(user.Settings, time.GetUtcNow());
             var list = await habits.GetHabitsWithLogsFromAsync(userId, HabitRules.PeriodLogsFrom(today));
             var routines = await habits.GetRoutinesAsync(userId);
             var lowDays = await habits.GetLowDaysAsync(userId);
             WidgetDay On(DateOnly date) => WidgetDays.On(list, routines, user.Settings.TodayOrder, date, today, tz, lowDays);
             var day = On(today);
-            return Results.Ok(new TodayDto(user.Id, user.Settings.Timezone, day.Date, day.Habits, day.More, day.Done, day.Total, On(today.AddDays(1))));
+            return Results.Ok(new TodayDto(user.Id, user.Settings.Timezone, day.Date, day.Habits, day.More, day.Done, day.Total, On(today.AddDays(1)),
+                user.Settings.DayEndHour));
         }).RequireRateLimiting(RateLimits.WidgetPolicy);
 
         api.MapPost("/widget/check-in", async (CheckInRequest request, HttpContext http, AuthSessions sessions, HabitService habits,

@@ -5797,7 +5797,8 @@
           "offerHabitNote",
           "suggestPictures",
           "units",
-          "discordWeeklySummary"
+          "discordWeeklySummary",
+          "dayEndHour"
         ],
         "type": "object",
         "properties": {
@@ -5888,6 +5889,10 @@
           },
           "discordWeeklySummary": {
             "type": "boolean"
+          },
+          "dayEndHour": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -7091,7 +7096,8 @@
           "totalDone",
           "totalPossible",
           "headline",
-          "footer"
+          "footer",
+          "dayEndHour"
         ],
         "type": "object",
         "properties": {
@@ -7118,6 +7124,10 @@
           },
           "footer": {
             "type": "string"
+          },
+          "dayEndHour": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

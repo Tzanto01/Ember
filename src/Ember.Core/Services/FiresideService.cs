@@ -155,12 +155,12 @@ public class FiresideService
         => _db.Database.ExecuteSqlAsync(
             $"""SELECT 1 FROM "AspNetUsers" WHERE "Id" IN ({first}, {second}) ORDER BY "Id" FOR UPDATE""", cancellationToken);
 
-    private static (DateTime Start, DateTime End) LocalDayUtc(string? timezone, TimeProvider time)
+    /// <summary>The start and end (UTC) of the current day of an account with <paramref name="settings"/>.</summary>
+    private static (DateTime Start, DateTime End) LocalDayUtc(UserSettings settings, TimeProvider time)
     {
-        var tz = TimeZones.Find(timezone ?? "UTC") ?? TimeZoneInfo.Utc;
-        var today = TimeZones.LocalToday(timezone, time.GetUtcNow());
-        return (TimeZones.LocalToUtc(today.ToDateTime(TimeOnly.MinValue), tz),
-            TimeZones.LocalToUtc(today.AddDays(1).ToDateTime(TimeOnly.MinValue), tz));
+        var tz = TimeZones.Find(settings.Timezone) ?? TimeZoneInfo.Utc;
+        var today = TimeZones.LocalToday(settings, time.GetUtcNow());
+        return (TimeZones.DayStartUtc(today, tz, settings.DayEndHour), TimeZones.DayStartUtc(today.AddDays(1), tz, settings.DayEndHour));
     }
 
     /// <summary>The user's Fireside page, or null when the user doesn't exist.</summary>
@@ -201,8 +201,8 @@ public class FiresideService
     private async Task<List<FiresideFriend>> GetFriendsAsync(Guid userId, int? linkId, CancellationToken cancellationToken)
     {
         var now = Now;
-        var timezone = await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings.Timezone).FirstOrDefaultAsync(cancellationToken);
-        var (start, end) = LocalDayUtc(timezone, _time);
+        var settings = await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings).FirstOrDefaultAsync(cancellationToken) ?? new UserSettings();
+        var (start, end) = LocalDayUtc(settings, _time);
         var rows = await _db.FiresideLinks.AsNoTracking()
             .Where(l => l.OwnerId == userId && (linkId == null || l.Id == linkId))
             .OrderBy(l => l.CreatedAt).ThenBy(l => l.Id)
@@ -216,6 +216,7 @@ public class FiresideService
                 l.JoinedViaMyCode,
                 Name = l.Friend.FiresideName,
                 l.Friend.Settings.Timezone,
+                l.Friend.Settings.DayEndHour,
                 l.Friend.WarmthAskUntilUtc,
                 FlameShared = l.Friend.ConsentWithdrawnAt == null
                     && _db.FiresideLinks.Any(r => r.OwnerId == l.FriendId && r.FriendId == userId && r.ShareFlame),
@@ -223,7 +224,7 @@ public class FiresideService
             })
             .ToListAsync(cancellationToken);
 
-        var todays = rows.Where(r => r.FlameShared).ToDictionary(r => r.FriendId, r => TimeZones.LocalToday(r.Timezone, _time.GetUtcNow()));
+        var todays = rows.Where(r => r.FlameShared).ToDictionary(r => r.FriendId, r => TimeZones.LocalToday(r.Timezone, r.DayEndHour, _time.GetUtcNow()));
         var ids = todays.Keys.ToList();
         var dates = todays.Values.Distinct().ToList();
         HashSet<Guid> done = ids.Count == 0 ? [] : (await _db.HabitLogs.AsNoTracking()
@@ -424,8 +425,8 @@ public class FiresideService
             .FirstOrDefaultAsync(cancellationToken);
         if (friend is null) return FiresideSendResult.NotFound;
 
-        var timezone = await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings.Timezone).FirstAsync(cancellationToken);
-        var (start, end) = LocalDayUtc(timezone, _time);
+        var settings = await _db.Users.Where(u => u.Id == userId).Select(u => u.Settings).FirstAsync(cancellationToken);
+        var (start, end) = LocalDayUtc(settings, _time);
         var sent = await _db.Warmth.CountAsync(w => w.FromUserId == userId && w.ToUserId == toId && w.SentAtUtc >= start && w.SentAtUtc < end,
             cancellationToken);
         if (sent > 1 || (sent == 1 && !(friend.AskUntil > now))) return FiresideSendResult.Limit;
@@ -508,12 +509,12 @@ public class FiresideService
             .SetProperty(w => w.NotifyPending, false), cancellationToken) == 1;
     }
 
-    /// <summary>Shows "Could use some warmth today" until the user's next local midnight and returns that instant (UTC); null when Fireside is off.</summary>
+    /// <summary>Shows "Could use some warmth today" until the user's day ends and returns that instant (UTC); null when Fireside is off.</summary>
     public async Task<DateTime?> AskAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var timezone = await _db.Users.Where(u => u.Id == userId && u.FiresideEnabled).Select(u => u.Settings.Timezone).FirstOrDefaultAsync(cancellationToken);
-        if (timezone is null) return null;
-        var (_, until) = LocalDayUtc(timezone, _time);
+        var settings = await _db.Users.Where(u => u.Id == userId && u.FiresideEnabled).Select(u => u.Settings).FirstOrDefaultAsync(cancellationToken);
+        if (settings is null) return null;
+        var (_, until) = LocalDayUtc(settings, _time);
         return await _db.Users.Where(u => u.Id == userId && u.FiresideEnabled)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.WarmthAskUntilUtc, until), cancellationToken) == 1 ? until : null;
     }

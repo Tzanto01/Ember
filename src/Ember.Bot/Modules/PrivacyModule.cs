@@ -145,7 +145,7 @@ public class PrivacyModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var deletesOn = (await _settings.GetLocalTodayAsync(userId)).AddDays(ConsentService.WithdrawnDataLifetime.Days);
+        var deletesOn = (await _settings.GetCalendarTodayAsync(userId)).AddDays(ConsentService.WithdrawnDataLifetime.Days);
         await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
         {
             m.Content = t.Format("privacy.withdraw.done", deletesOn.ToString(t.Get("date.full"), t.Culture));

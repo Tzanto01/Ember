@@ -63,7 +63,7 @@ public class WidgetTodayApiTests(PostgresFixture postgres) : ApiTestBase(postgre
         var day = await response.ExpectJson();
 
         response.Headers.CacheControl!.NoStore.Should().BeTrue();
-        day.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("userId", "timeZone", "date", "habits", "more", "done", "total", "next");
+        day.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("userId", "timeZone", "date", "habits", "more", "done", "total", "next", "dayEndHour");
         day.GetProperty("userId").GetString().Should().Be(me.GetProperty("id").GetString());
         day.GetProperty("timeZone").GetString().Should().Be("Europe/Berlin").And.Be(me.GetProperty("timezone").GetString());
         day.GetProperty("date").GetString().Should().Be(me.GetProperty("localToday").GetString());
