@@ -92,7 +92,7 @@ export function YesterdayOpen({
   const open = folded === null ? listed.length <= shownUnfolded : !folded;
   return (
     <section aria-labelledby={headingId}>
-      <Card className="gap-3 py-3">
+      <Card className="gap-3 py-3 md:py-3">
         <h2 id={headingId} className="text-[1.0625rem]">
           <SectionToggle open={open} controls={listId} onToggle={() => setFolded(open)}>
             {t('today.yesterday.heading')}
