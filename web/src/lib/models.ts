@@ -33,7 +33,8 @@ export function reminderTimesOf(habit: {
 /**
  * `GET /api/me`. `email` is null for Discord accounts; `localToday` is the user's local today (use it, never the
  * browser clock, for data); `theme` is null when never chosen; `todayOrder` holds `h:<habitId>` and `r:<routineId>`
- * keys, null sorts by reminder time; `secondReminderMinutes` 0 is off. `consent.withdrawnAt` (ISO UTC) is set while
+ * keys, null sorts by reminder time; `secondReminderMinutes` 0 is off; `dayEndHour` is the local hour the user's day ends,
+ * 0 for midnight (missing from servers and caches before v1.51). `consent.withdrawnAt` (ISO UTC) is set while
  * consent is withdrawn or declined, and `given` is then false; `consent.deletesAt` is when Ember deletes the health
  * data, null when there is none to delete. `journal.encrypted` once a journal key exists, `turningOff` while a
  * switch-off is under way, `plaintextLeft` / `encryptedLeft` the entries and moods still to encrypt / decrypt.
@@ -73,6 +74,8 @@ export interface MePatch {
   units?: UnitSystem;
   /** v1.32. */
   discordWeeklySummary?: boolean;
+  /** v1.51, 0 to {@link maxDayEndHour}; 0 is midnight. */
+  dayEndHour?: number;
 }
 
 /** v1.30 display unit systems; canonical units are always stored. */
@@ -103,6 +106,14 @@ export type PillSlotWas = Schemas['PillSlotWasDto'];
 /** The `secondReminderMinutes` choices; 0 is off. */
 export const secondReminderChoices = [0, 15, 30, 60, 120] as const;
 export type SecondReminderMinutes = (typeof secondReminderChoices)[number];
+
+/** The latest `dayEndHour`: noon. */
+export const maxDayEndHour = 12;
+
+/** True for a value `dayEndHour` may hold: a whole hour from 0 to {@link maxDayEndHour}. */
+export function isDayEndHour(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= maxDayEndHour;
+}
 
 /** The `graceDaysPerWeek` choices. */
 export const graceOptions = [0, 1, 2, 3];

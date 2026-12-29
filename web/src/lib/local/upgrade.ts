@@ -169,6 +169,7 @@ export class UpgradeService implements UpgradeApi {
         offerHabitNote: profile.offerHabitNote ?? false,
         suggestPictures: profile.suggestPictures ?? true,
         units: profile.units ?? 'metric',
+        dayEndHour: profile.dayEndHour ?? 0,
         language: deviceLanguage(),
         ...(profile.theme ? { theme: profile.theme } : {}),
       });

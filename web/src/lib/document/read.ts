@@ -58,21 +58,24 @@ const document = record({
   formatVersion: (value, path) => {
     if (value !== 3) fail(path);
   },
-  settings: record({
-    timezone: string,
-    graceDaysPerWeek: int,
-    theme: nullable(string),
-    secondReminderMinutes: int,
-    showStreaks: bool,
-    language: string,
-    calmMode: bool,
-    tipsSeen: strings,
-    todayOrder: nullable(strings),
-    offerHabitNote: bool,
-    suggestPictures: bool,
-    units: string,
-    discordWeeklySummary: bool,
-  }),
+  settings: record(
+    {
+      timezone: string,
+      graceDaysPerWeek: int,
+      theme: nullable(string),
+      secondReminderMinutes: int,
+      showStreaks: bool,
+      language: string,
+      calmMode: bool,
+      tipsSeen: strings,
+      todayOrder: nullable(strings),
+      offerHabitNote: bool,
+      suggestPictures: bool,
+      units: string,
+      discordWeeklySummary: bool,
+    },
+    { dayEndHour: int },
+  ),
   habits: list(
     record(
       {

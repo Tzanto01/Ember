@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import fixture from '../../../docs/contracts/fixtures/day-end-v1.json';
 import {
   addDays,
   addMonths,
@@ -8,6 +9,7 @@ import {
   isValidTimeZone,
   monthWeeks,
   timeZoneLabel,
+  userDay,
   weekdayIndex,
 } from './local-date';
 
@@ -91,6 +93,19 @@ describe('local-date', () => {
       expect(isValidTimeZone('Europe/Berlin')).toBe(true);
       expect(isValidTimeZone('Not/AZone')).toBe(false);
       expect(isValidTimeZone('')).toBe(false);
+    });
+  });
+
+  describe('userDay', () => {
+    it.each(fixture.dayCases)('$name', ({ utc, timezone, dayEndHour, day }) => {
+      expect(userDay(Date.parse(utc), { timeZone: timezone, dayEndHour })).toBe(day);
+    });
+
+    it.each(fixture.startCases)('starts the day at the shared instant: $name', ({ day, timezone, dayEndHour, startsAt }) => {
+      const clock = { timeZone: timezone, dayEndHour };
+
+      expect(userDay(Date.parse(startsAt), clock)).toBe(day);
+      expect(userDay(Date.parse(startsAt) - 1, clock)).toBe(addDays(day, -1));
     });
   });
 });

@@ -5,6 +5,7 @@ import { fakeJournal } from '@/test/fake-journal';
 import { JournalContext } from '@/components/journal/journal-context';
 import type { JournalState } from '@/lib/journal/types';
 import { deviceToday } from '@/lib/guards';
+import { dayClock } from '@/lib/local-date';
 import type { HelpItem } from '@/lib/helps/types';
 import { api, auth, deviceSync, helps, localMode, offlineQueue } from '@/lib/services';
 import { me } from '@/test/test-support';
@@ -107,7 +108,7 @@ describe('MomentPage', () => {
     expect(await screen.findByText("Saved to today's private note.")).toBeInTheDocument();
     expect(journal.appendReflection).toHaveBeenCalledTimes(1);
     const [date, block] = journal.appendReflection.mock.calls[0]!;
-    expect(date).toBe(deviceToday(me.timezone));
+    expect(date).toBe(deviceToday(dayClock(me)));
     expect(block).toMatch(
       /^Moment \d\d:\d\d · Too much \/ overloaded · Strong → Noticeable\nWhat set it off: A long day\nWhat helped: Slow breathing$/,
     );
@@ -162,7 +163,7 @@ describe('MomentPage', () => {
     expect(screen.queryByText("Saved to today's private note.")).toBeNull();
     expect(journal.appendReflection).toHaveBeenCalledTimes(1);
     const [date, block] = journal.appendReflection.mock.calls[0]!;
-    expect(date).toBe(deviceToday(me.timezone));
+    expect(date).toBe(deviceToday(dayClock(me)));
     expect(block).toContain('What set it off: The bus');
   });
 

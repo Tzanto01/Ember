@@ -1,5 +1,5 @@
 import { compareIds } from '../ids';
-import { addDays, weekdayIndex } from '../local-date';
+import { addDays, type DayClock, userDay, wallClock, weekdayIndex } from '../local-date';
 import {
   type AnyHabit,
   buildHabits,
@@ -24,6 +24,7 @@ export interface PlannedReminder {
   routineId?: string;
   /** For a routine reminder: the members it reminds of, those still pending or partial on `date` and not skipped. */
   habitIds?: string[];
+  /** The user's day it is for; a `time` before their day ends comes on the calendar date after it. */
   date: LocalDateString;
   /** UTC instant in milliseconds. */
   at: number;
@@ -66,31 +67,6 @@ const hasLongPeriod = (habit: Pick<Habit, 'frequency' | 'periodWeeks'>): boolean
 /** Most notifications kept pending, below Android's limit of 500 alarms per app; the soonest win. */
 export const planCap = 400;
 
-const parts = new Map<string, Intl.DateTimeFormat>();
-
-function wallClock(utc: number, timeZone: string): { date: LocalDateString; minutes: number } {
-  let format = parts.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    });
-    parts.set(timeZone, format);
-  }
-  const p = Object.fromEntries(
-    format.formatToParts(new Date(utc)).map((part) => [part.type, part.value]),
-  );
-  return {
-    date: `${p['year']}-${p['month']}-${p['day']}`,
-    minutes: Number(p['hour']) * 60 + Number(p['minute']),
-  };
-}
-
 /** `id`, or the first one after it that neither 0 nor the habit timer uses. */
 function freeId(id: number): number {
   return Math.max(id, timerNotificationId + 1);
@@ -108,11 +84,6 @@ export function reminderId(
   let hash = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 0x01000193);
   return freeId(hash & 0x7fffffff);
-}
-
-/** The local calendar day in `timeZone` at the UTC instant `utc`. */
-export function localDate(utc: number, timeZone: string): LocalDateString {
-  return wallClock(utc, timeZone).date;
 }
 
 /**
@@ -143,6 +114,11 @@ function offset(utc: number, timeZone: string): number {
   const wall = wallClock(utc, timeZone);
   const [y, m, d] = wall.date.split('-').map(Number);
   return Date.UTC(y, m - 1, d, 0, wall.minutes) - Math.floor(utc / 60_000) * 60_000;
+}
+
+/** The UTC instant of the reminder at `time` for the user's day `date`: on that date, or the next one before `dayEndHour`. */
+function reminderInstant(date: LocalDateString, time: string, { timeZone, dayEndHour }: DayClock): number {
+  return zonedToUtc(Number(time.split(':')[0]) < dayEndHour ? addDays(date, 1) : date, time, timeZone);
 }
 
 /** True when `date` falls inside the habit's pause. */
@@ -251,15 +227,15 @@ export function settled(
 }
 
 /**
- * The local notifications for the next {@link planDays} local days in `timeZone` (the account's, never the
- * device's), with the bot dispatcher's rules, for the items that remind here by `target` ({@link ReminderTarget}).
+ * The local notifications for the user's next {@link planDays} days by `clock` (the account's, never the
+ * device's), a time before their day ends counting for the day before, with the bot dispatcher's rules, for the items that remind here by `target` ({@link ReminderTarget}).
  * Habits fire at each of their reminder times on scheduled days only (started, not paused, a listed weekday), not
  * once today is done. Weekly and monthly habits fire only on their reminder days (`isReminderDay`) and not for the rest
  * of their period once `stats.period` is met; a later period starts unmet, and their days reach {@link periodPlanDays}
  * ahead. A routine with a reminder time fires once a day while any member habit is pending ({@link pendingMembers});
  * its members' own reminders are skipped. Instants already past are
  * dropped. With `secondMinutes` above 0 each reminder gets a follow-up (`second`) that many minutes later (in the
- * account mode not for items with `serverReminders`), unless it falls on another local day or the habit's next
+ * account mode not for items with `serverReminders`), unless it falls on another day of the user or the habit's next
  * reminder time that day comes first. Like the server, nothing fires for a habit on a day `habit.today` shows as
  * `skipped` (a count of 0 is not a skip and keeps its reminders). Nothing fires on a low day (from `habit.today`). A let-go habit gets one
  * quiet check-in (`letGo`) at its first reminder time on each day from its start while not paused, low days included,
@@ -267,13 +243,13 @@ export function settled(
  */
 export function planReminders(
   all: AnyHabit[],
-  timeZone: string,
+  clock: DayClock,
   now: number,
   routines: Routine[] = [],
   secondMinutes = 0,
   target: ReminderTarget = { mode: 'local' },
 ): PlannedReminder[] {
-  const today = localDate(now, timeZone);
+  const today = userDay(now, clock);
   const habits = buildHabits(all);
   const low = lowDaysOf(habits);
   const planned: Omit<PlannedReminder, 'id'>[] = [];
@@ -281,7 +257,7 @@ export function planReminders(
     if (reminder.at > now) planned.push(reminder);
     if (secondMinutes <= 0 || (target.mode === 'account' && item.serverReminders)) return;
     const at = reminder.at + secondMinutes * 60_000;
-    if (at > now && at < nextAt && localDate(at, timeZone) === reminder.date)
+    if (at > now && at < nextAt && userDay(at, clock) === reminder.date)
       planned.push({ ...reminder, at, second: true });
   };
   const overridden = new Set(routines.filter((r) => r.reminderTime).flatMap((r) => r.habitIds));
@@ -294,10 +270,9 @@ export function planReminders(
       const date = addDays(today, offset);
       if (low.has(date) || !scheduledOn(habit, date) || doneToday(habit, date) || periodSettled(habit, date)) continue;
       if (skippedOn(habit, date)) continue;
-      const instants = times.map((time) => zonedToUtc(date, time, timeZone));
-      times.forEach((time, i) => {
-        if (i === 0 || instants[i] !== instants[i - 1])
-          plan(habit, { habitId: habit.id, date, time, at: instants[i] }, instants[i + 1]);
+      const due = times.map((time) => ({ time, at: reminderInstant(date, time, clock) })).sort((a, b) => a.at - b.at);
+      due.forEach(({ time, at }, i) => {
+        if (at !== due[i - 1]?.at) plan(habit, { habitId: habit.id, date, time, at }, due[i + 1]?.at);
       });
     }
   }
@@ -306,7 +281,7 @@ export function planReminders(
     if (!isLetGo(habit) || !time || !remindsHere(habit, target)) continue;
     for (let offset = 0; offset < planDays; offset++) {
       const date = addDays(today, offset);
-      const at = zonedToUtc(date, time, timeZone);
+      const at = reminderInstant(date, time, clock);
       if (date >= habit.startDate && !pausedOn(habit, date) && at > now)
         planned.push({ habitId: habit.id, date, time, at, letGo: true });
     }
@@ -324,7 +299,7 @@ export function planReminders(
         habitIds: open.map(({ id }) => id),
         date,
         time: routine.reminderTime,
-        at: zonedToUtc(date, routine.reminderTime, timeZone),
+        at: reminderInstant(date, routine.reminderTime, clock),
       });
     }
   }

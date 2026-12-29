@@ -26,6 +26,8 @@ export interface DataDocument {
 
 export interface SettingsRecord {
   timezone: string;
+  /** Written only when it isn't 0 (midnight), from v1.51 on. */
+  dayEndHour?: number;
   graceDaysPerWeek: number;
   theme: string | null;
   secondReminderMinutes: number;

@@ -68,6 +68,7 @@ export function deviceDocument(data: LocalData): DataDocument {
     formatVersion: 3,
     settings: {
       timezone: profile.timezone,
+      ...(profile.dayEndHour ? { dayEndHour: profile.dayEndHour } : {}),
       graceDaysPerWeek: profile.graceDaysPerWeek,
       theme: profile.theme,
       secondReminderMinutes: profile.secondReminderMinutes ?? 0,

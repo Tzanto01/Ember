@@ -174,8 +174,8 @@ describe('LocalMode', () => {
     await local.start();
     await api.createHabit({ name: 'Synthetic walk', frequency: 'daily' } as Parameters<ApiClient['createHabit']>[0]);
     const userId = nativeAuth.me.get()!.id;
-    await reminders.rebuild(userId, 'Europe/Berlin');
-    await device.saveHabits({ userId: 'earlier-profile', timeZone: 'Europe/Berlin', habits: [habit] });
+    await reminders.rebuild(userId, { timeZone: 'Europe/Berlin', dayEndHour: 0 });
+    await device.saveHabits({ userId: 'earlier-profile', habits: [habit] });
     expect((await device.habits(userId))?.habits).toHaveLength(1);
 
     const clear = store.clear.bind(store);

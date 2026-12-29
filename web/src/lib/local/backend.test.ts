@@ -729,6 +729,40 @@ describe('LocalBackend through ApiClient', () => {
     await api.antiforgery();
   });
 
+  it('counts the time before the day ends for the day before and leaves saved check-ins where they are', async () => {
+    let at = new Date('2026-11-01T08:59:59Z');
+    const http = new Http({ native: false, apiBase: '' });
+    http.local = new LocalBackend(store, { native: false, now: () => at }).handle;
+    api = new ApiClient(http, new OfflineQueue(new DeviceStore()));
+    await store.replace(seed([localHabit(1)]));
+    await api.setDay(uid(1), today, true);
+    const saved = (await store.load())?.logs;
+
+    expect(await api.getMe()).toMatchObject({ dayEndHour: 0, localToday: today });
+    expect(await api.updateMe({ dayEndHour: 10 })).toMatchObject({ dayEndHour: 10, localToday: '2026-10-31' });
+    expect((await store.load())?.logs).toEqual(saved);
+
+    expect((await api.getHabit(uid(1))).today).toMatchObject({ date: '2026-10-31', state: 'pending' });
+    expect((await rejection(api.setDay(uid(1), today, true))).problem?.type).toBe('in_future');
+    const added = await api.createHabit({ name: 'Read', frequency: 'daily' });
+    expect(added.today.date).toBe('2026-10-31');
+    expect((await api.setDay(added.id, '2026-10-31', true)).today.state).toBe('done');
+
+    at = new Date('2026-11-01T09:00:00Z');
+    expect((await api.getMe()).localToday).toBe(today);
+    expect((await api.getHabit(uid(1))).today).toMatchObject({ date: today, state: 'done' });
+  });
+
+  it('refuses a day end outside midnight to noon', async () => {
+    await store.replace(seed());
+
+    for (const value of [-1, 13, 9.5, '10'])
+      expect((await rejection(api.updateMe({ dayEndHour: value as number }))).problem?.errors).toEqual({
+        dayEndHour: ['Must be between 0 and 12.'],
+      });
+    expect((await api.updateMe({ dayEndHour: 12 })).dayEndHour).toBe(12);
+  });
+
   it('keeps the second reminder setting on the device, off until chosen, and refuses other values', async () => {
     await store.replace(seed());
 

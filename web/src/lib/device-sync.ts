@@ -6,7 +6,7 @@ import { checkInTarget, doneAction, type Reminders } from './native/reminders';
 import { weeklyCheerOn, type WeeklyCheer } from './native/weekly-cheer';
 import { capacitorWidget } from './native/widget';
 import { localModeOn } from './local/mode';
-import { browserTimeZone } from './local-date';
+import { browserTimeZone, dayClock } from './local-date';
 import { navigate } from './navigation';
 import type { OfflineQueue } from './offline-queue';
 import { Store } from './store';
@@ -17,7 +17,7 @@ import type { HabitTimer } from './timer/habit-timer';
  * Keeps the device in step with the account: replays queued offline day edits when the user is known, when an
  * edit is queued, when the browser comes back online and (native) when the app resumes; in the native build
  * (`reminders` set) it also re-reads `me` on resume and rebuilds the local reminders after every sync and
- * whenever `me` holds a new time zone, second reminder setting or Today order, or the theme changes (the reminder icon follows
+ * whenever `me` holds a new time zone, day end, second reminder setting or Today order, or the theme changes (the reminder icon follows
  * its colour). When a user is known whose zone was never set, it sends the device's zone (not UTC) once per user
  * on this device (a failure waits for the next app start). Native "Done" taps on a reminder this app issued, each accepted once ({@link Reminders.takeIssued}),
  * and widget row taps check in through {@link Reminders.checkIn} and open Today (a widget tap with `open: true` only opens Today
@@ -27,7 +27,7 @@ import type { HabitTimer } from './timer/habit-timer';
  */
 export class DeviceSync {
   private userId: string | null = null;
-  private timeZone: string | null = null;
+  private clock = '';
   private secondMinutes: number | null = null;
   private withdrawn = false;
   private todayOrder = 'null';
@@ -81,7 +81,7 @@ export class DeviceSync {
     if (result?.dropped) this.dropped.update((count) => count + result.dropped);
     if (result && (result.sent || result.dropped)) this.synced.update((count) => count + 1);
     if (this.auth.leaving || this.auth.me.get()?.id !== me.id) return;
-    await this.reminders?.replayWidget(me.id, me.timezone, this.queue);
+    await this.reminders?.replayWidget(me.id, this.queue);
     this.rebuildReminders();
   }
 
@@ -95,7 +95,7 @@ export class DeviceSync {
     if (!this.reminders || !me || this.auth.leaving) return;
     void (me.consent?.withdrawnAt
       ? this.reminders.pause()
-      : this.reminders.rebuild(me.id, me.timezone, me.secondReminderMinutes, me.todayOrder ?? null));
+      : this.reminders.rebuild(me.id, dayClock(me), me.secondReminderMinutes, me.todayOrder ?? null));
   }
 
   /**
@@ -108,7 +108,7 @@ export class DeviceSync {
     if (!this.cheer || this.auth.leaving) return;
     const me = this.auth.me.get();
     if (!me && weeklyCheerOn.get() && !this.auth.knownSignedOut()) return;
-    void this.cheer.push(me && !me.consent?.withdrawnAt ? { timeZone: me.timezone, local: localModeOn() } : null);
+    void this.cheer.push(me && !me.consent?.withdrawnAt ? { ...dayClock(me), local: localModeOn() } : null);
   }
 
   private follow(): void {
@@ -123,12 +123,12 @@ export class DeviceSync {
       if (id && !me?.timezoneSet) void this.claimTimeZone(id);
       if (!id) this.pushCheer();
     }
-    const timeZone = me?.timezone ?? null;
+    const clock = me ? JSON.stringify(dayClock(me)) : '';
     const secondMinutes = me?.secondReminderMinutes ?? null;
     const withdrawn = !!me?.consent?.withdrawnAt;
     const todayOrder = JSON.stringify(me?.todayOrder ?? null);
-    if (timeZone !== this.timeZone || secondMinutes !== this.secondMinutes || withdrawn !== this.withdrawn || todayOrder !== this.todayOrder) {
-      this.timeZone = timeZone;
+    if (clock !== this.clock || secondMinutes !== this.secondMinutes || withdrawn !== this.withdrawn || todayOrder !== this.todayOrder) {
+      this.clock = clock;
       this.secondMinutes = secondMinutes;
       this.withdrawn = withdrawn;
       this.todayOrder = todayOrder;
@@ -175,7 +175,7 @@ export class DeviceSync {
    */
   private async checkIn(extra: unknown, tapped: unknown = null): Promise<void> {
     const me = this.auth.me.get() ?? (await this.auth.loadMe().catch(() => null));
-    const name = me && extra ? await this.reminders?.checkIn(me.id, me.timezone, extra, this.queue) : null;
+    const name = me && extra ? await this.reminders?.checkIn(me.id, extra, this.queue) : null;
     const habitId = me && tapped ? (await checkInTarget(tapped, me.id, this.reminders?.handOverIds))?.habitId : undefined;
     const letGo = !!habitId && (tapped as { letGo?: unknown }).letGo === true;
     navigate(letGo ? `/history/${habitId}` : habitId ? `/today?habit=${habitId}` : '/today');

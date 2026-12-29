@@ -1,5 +1,6 @@
 import { uid } from '@/test/test-support';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DayClock } from '../local-date';
 import type { Habit, Routine } from '../models';
 import {
   planCap,
@@ -47,10 +48,11 @@ function habit(overrides: Partial<Habit> = {}): Habit {
   };
 }
 
+const berlin: DayClock = { timeZone: 'Europe/Berlin', dayEndHour: 0 };
 const berlinMorning = Date.parse('2026-11-02T10:00:00Z');
 const firstWeek = (date: string) => date <= '2026-11-08';
 const dates = (habits: Habit[], zone = 'Europe/Berlin', now = berlinMorning) =>
-  planReminders(habits, zone, now)
+  planReminders(habits, { timeZone: zone, dayEndHour: 0 }, now)
     .map((r) => r.date)
     .filter(firstWeek);
 
@@ -63,7 +65,7 @@ describe('planReminders', () => {
         habit({ id: uid(3), reminderChannels: undefined }),
         habit({ id: uid(4), reminderTime: null }),
       ],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
     );
 
@@ -72,7 +74,7 @@ describe('planReminders', () => {
   });
 
   it('plans fourteen local days starting today at the reminder time in the account zone', () => {
-    const plan = planReminders([habit()], 'Europe/Berlin', berlinMorning);
+    const plan = planReminders([habit()], berlin, berlinMorning);
 
     expect(plan).toHaveLength(14);
     expect(plan.at(-1)?.date).toBe('2026-11-15');
@@ -92,13 +94,13 @@ describe('planReminders', () => {
     const nearMidnight = Date.parse('2026-11-02T04:30:00Z');
     const lateEvening = habit({ reminderTime: '23:45' });
 
-    const newYork = planReminders([lateEvening], 'America/New_York', nearMidnight);
-    const berlin = planReminders([lateEvening], 'Europe/Berlin', nearMidnight);
+    const newYork = planReminders([lateEvening], { timeZone: 'America/New_York', dayEndHour: 0 }, nearMidnight);
+    const inBerlin = planReminders([lateEvening], berlin, nearMidnight);
 
     expect(newYork[0].date).toBe('2026-11-01');
     expect(newYork[0].at).toBe(Date.parse('2026-11-02T04:45:00Z'));
-    expect(berlin[0].date).toBe('2026-11-02');
-    expect(berlin[0].at).toBe(Date.parse('2026-11-02T22:45:00Z'));
+    expect(inBerlin[0].date).toBe('2026-11-02');
+    expect(inBerlin[0].at).toBe(Date.parse('2026-11-02T22:45:00Z'));
   });
 
   it('skips instants that are already past', () => {
@@ -144,7 +146,7 @@ describe('planReminders', () => {
 
     const plan = planReminders(
       [habit({ id: uid(1), today: low }), habit({ id: uid(2), today: low, reminderTime: '21:00' }), habit({ id: uid(3), today: low })],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [routine],
     );
@@ -171,7 +173,7 @@ describe('planReminders', () => {
         },
       });
     const planned = (done: number) =>
-      planReminders([weekly(done)], 'Europe/Berlin', wednesday)
+      planReminders([weekly(done)], berlin, wednesday)
         .map((r) => r.date)
         .slice(0, 6);
 
@@ -188,7 +190,7 @@ describe('planReminders', () => {
       week: null,
       period: { from, to, done, target: 1 },
     });
-    const planned = (h: Habit, now: number) => planReminders([h], 'Europe/Berlin', now).map((r) => r.date);
+    const planned = (h: Habit, now: number) => planReminders([h], berlin, now).map((r) => r.date);
     const february = Date.parse('2027-02-01T09:00:00Z');
 
     it('reminds a monthly habit with day 31 on the last day of a short month, and not again within the horizon', () => {
@@ -249,7 +251,7 @@ describe('planReminders', () => {
         serverReminders: false,
       };
 
-      const plan = planReminders([monthly], 'Europe/Berlin', berlinMorning, [routine]);
+      const plan = planReminders([monthly], berlin, berlinMorning, [routine]);
 
       expect(plan.filter((r) => r.routineId === uid(7)).map((r) => r.date)).toEqual(['2026-12-01']);
     });
@@ -295,7 +297,7 @@ describe('planReminders', () => {
     };
     const plan = planReminders(
       [habit({ id: uid(1) }), habit({ id: uid(2), reminderTime: null }), habit({ id: uid(3) })],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [routine],
     );
@@ -321,7 +323,7 @@ describe('planReminders', () => {
 
     const plan = planReminders(
       [habit({ id: uid(1), today: done }), habit({ id: uid(2), today: rest })],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [routine],
     );
@@ -345,7 +347,7 @@ describe('planReminders', () => {
 
     const plan = planReminders(
       [habit({ id: uid(1), today: done }), habit({ id: uid(2) }), habit({ id: uid(3), frequency: 'weekdays', days: ['tue'], today: off })],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [routine],
     );
@@ -364,7 +366,7 @@ describe('planReminders', () => {
           today: { date: '2026-10-23', state: 'pending', completed: null, count: 0, skipped: false },
         }),
       ],
-      'Europe/Berlin',
+      berlin,
       Date.parse('2026-10-23T00:00:00Z'),
     );
 
@@ -384,7 +386,7 @@ describe('planReminders', () => {
       habit({ id: uid(i + 1), reminderTime: `${12 + Math.floor(i / 3)}:${['00', '20', '40'][i % 3]}` }),
     );
 
-    const plan = planReminders(habits.reverse(), 'Europe/Berlin', berlinMorning);
+    const plan = planReminders(habits.reverse(), berlin, berlinMorning);
 
     expect(planCap).toBe(400);
     expect(plan).toHaveLength(400);
@@ -406,7 +408,7 @@ describe('planReminders', () => {
     };
     const plan = planReminders(
       [habit({ id: uid(1) }), habit({ id: uid(2) })],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [routine],
       30,
@@ -426,7 +428,7 @@ describe('planReminders', () => {
   });
 
   it('plans no second reminder when it is off', () => {
-    expect(planReminders([habit()], 'Europe/Berlin', berlinMorning).some((r) => r.second)).toBe(
+    expect(planReminders([habit()], berlin, berlinMorning).some((r) => r.second)).toBe(
       false,
     );
   });
@@ -434,7 +436,7 @@ describe('planReminders', () => {
   it('drops a second reminder that would fall on the next local day', () => {
     const plan = planReminders(
       [habit({ reminderTime: '23:30' })],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [],
       60,
@@ -445,7 +447,7 @@ describe('planReminders', () => {
     expect(
       planReminders(
         [habit({ reminderTime: '23:30' })],
-        'Europe/Berlin',
+        berlin,
         berlinMorning,
         [],
         15,
@@ -456,7 +458,7 @@ describe('planReminders', () => {
   it('keeps the second reminder of a first one that already fired', () => {
     const plan = planReminders(
       [habit()],
-      'Europe/Berlin',
+      berlin,
       Date.parse('2026-11-02T19:10:00Z'),
       [],
       30,
@@ -476,7 +478,7 @@ describe('planReminders', () => {
       reminderTimes: ['13:00', '20:00'],
       today: { date: '2026-11-02', state: 'pending', completed: false, count: 0, skipped: true },
     });
-    const plan = planReminders([skipped], 'Europe/Berlin', Date.parse('2026-11-02T12:10:00Z'), [], 30);
+    const plan = planReminders([skipped], berlin, Date.parse('2026-11-02T12:10:00Z'), [], 30);
 
     expect(plan.filter((r) => r.date === '2026-11-02')).toEqual([]);
     expect(plan.filter((r) => r.date === '2026-11-03').map((r) => [r.time, r.second ?? false])).toEqual([
@@ -495,7 +497,7 @@ describe('planReminders', () => {
 
     const plan = planReminders(
       [habit({ id: uid(1), today: done }), habit({ id: uid(2), timesPerDay: 3, today: partSkipped }), water],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [routine],
     );
@@ -510,7 +512,7 @@ describe('planReminders', () => {
       reminderTimes: ['13:00', '20:00'],
       today: { date: '2026-11-02', state: 'pending', completed: false, count: 0, skipped: false },
     });
-    const plan = planReminders([cleared], 'Europe/Berlin', Date.parse('2026-11-02T12:10:00Z'), [], 30);
+    const plan = planReminders([cleared], berlin, Date.parse('2026-11-02T12:10:00Z'), [], 30);
 
     expect(
       plan.filter((r) => r.date === '2026-11-02').map((r) => [new Date(r.at).toISOString(), r.second ?? false]),
@@ -528,7 +530,7 @@ describe('planReminders', () => {
 
     const plan = planReminders(
       [habit({ id: uid(1), today: done }), habit({ id: uid(2), today: skipped })],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [routine],
       30,
@@ -546,7 +548,7 @@ describe('planReminders', () => {
       habit({ id: uid(i + 1), reminderTime: `${12 + Math.floor(i / 2)}:${i % 2 ? '30' : '00'}` }),
     );
 
-    const plan = planReminders(habits, 'Europe/Berlin', berlinMorning, [], 15);
+    const plan = planReminders(habits, berlin, berlinMorning, [], 15);
 
     expect(plan).toHaveLength(planCap);
     expect(new Set(plan.map((r) => r.id)).size).toBe(planCap);
@@ -561,7 +563,7 @@ describe('planReminders', () => {
 });
 
 describe('planReminders in the account mode', () => {
-  const zone = 'Europe/Berlin';
+  const zone = berlin;
   const here = (phone: { id: string; enabled: boolean } | null = { id: 'phone-5', enabled: true }): ReminderTarget => ({
     mode: 'account',
     phone,
@@ -641,7 +643,7 @@ describe('planReminders in no-account mode', () => {
         habit({ id: uid(1), reminderExclusions: ['phone-5'], serverReminders: true }),
         habit({ id: uid(2), reminderChannels: [] }),
       ],
-      'Europe/Berlin',
+      berlin,
       berlinMorning,
       [],
       30,
@@ -650,6 +652,56 @@ describe('planReminders in no-account mode', () => {
 
     expect(plan.every((r) => r.habitId === uid(1))).toBe(true);
     expect(plan.filter((r) => r.second)).toHaveLength(planDays);
+  });
+});
+
+describe('with a day that ends at 10:00', () => {
+  const nightOwl: DayClock = { timeZone: 'Europe/Berlin', dayEndHour: 10 };
+  /** Tuesday 2026-11-03, 01:00 in Berlin: still Monday for the user. */
+  const lateMonday = Date.parse('2026-11-03T00:00:00Z');
+  const planned = (all: Habit[], now = lateMonday, routines: Routine[] = [], second = 0) =>
+    planReminders(all, nightOwl, now, routines, second).map((r) => `${r.date} ${new Date(r.at).toISOString()}${r.second ? ' second' : ''}`);
+
+  it('counts a time before the day ends for the day before, sorted by when it comes', () => {
+    const plan = planned([habit({ timesPerDay: 2, reminderTimes: ['02:00', '20:00'] })]);
+
+    expect(plan.slice(0, 3)).toEqual([
+      '2026-11-02 2026-11-03T01:00:00.000Z',
+      '2026-11-03 2026-11-03T19:00:00.000Z',
+      '2026-11-03 2026-11-04T01:00:00.000Z',
+    ]);
+  });
+
+  it("follows the user's weekday, start day and what is done on their day", () => {
+    const mondays = habit({ frequency: 'weekdays', days: ['mon'], reminderTime: '02:00' });
+    const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 1, skipped: false };
+
+    expect(planned([mondays])).toEqual(['2026-11-02 2026-11-03T01:00:00.000Z', '2026-11-09 2026-11-10T01:00:00.000Z']);
+    expect(planned([habit({ reminderTime: '02:00', today: done })])[0]).toBe('2026-11-03 2026-11-04T01:00:00.000Z');
+  });
+
+  it('starts the new day at the hour itself', () => {
+    const at10 = Date.parse('2026-11-03T09:00:00Z');
+
+    expect(planned([habit({ reminderTime: '10:00' })], at10 - 1)[0]).toBe('2026-11-03 2026-11-03T09:00:00.000Z');
+    expect(planned([habit({ reminderTime: '09:59' })], at10)[0]).toBe('2026-11-03 2026-11-04T08:59:00.000Z');
+  });
+
+  it('nudges a second time after midnight, but never past the end of the day', () => {
+    const plan = planned([habit({ timesPerDay: 2, reminderTimes: ['09:45', '23:50'] })], Date.parse('2026-11-03T09:00:00Z'), [], 30);
+
+    expect(plan.slice(0, 3)).toEqual([
+      '2026-11-03 2026-11-03T22:50:00.000Z',
+      '2026-11-03 2026-11-03T23:20:00.000Z second',
+      '2026-11-03 2026-11-04T08:45:00.000Z',
+    ]);
+  });
+
+  it('plans a routine by the same day', () => {
+    const member = habit({ reminderTime: null, reminderTimes: [] });
+    const routine = { id: uid(7), name: 'Evening', reminderTime: '01:30', reminderChannels: ['mobile'], habitIds: [member.id] } as Routine;
+
+    expect(planned([member], lateMonday, [routine])[0]).toBe('2026-11-02 2026-11-03T00:30:00.000Z');
   });
 });
 
@@ -682,17 +734,17 @@ describe('zonedToUtc', () => {
       const partial = { date: '2026-11-02', state: 'partial' as const, completed: null, count: 1, skipped: false };
       const done = { date: '2026-11-02', state: 'done' as const, completed: true, count: 3, skipped: false };
 
-      const plan = planReminders([water({ today: partial })], 'Europe/Berlin', berlinMorning);
+      const plan = planReminders([water({ today: partial })], berlin, berlinMorning);
 
       expect(todayAt(plan)).toEqual(['2026-11-02T12:00:00.000Z', '2026-11-02T19:00:00.000Z']);
       expect(plan.filter((r) => r.date === '2026-11-03').map((r) => r.time)).toEqual(['08:00', '13:00', '20:00']);
       expect(plan).toHaveLength(2 + 3 * (planDays - 1));
-      expect(todayAt(planReminders([water({ today: done })], 'Europe/Berlin', berlinMorning))).toEqual([]);
+      expect(todayAt(planReminders([water({ today: done })], berlin, berlinMorning))).toEqual([]);
     });
 
     it('keeps each reminder id when other habits change, with a different id per time', () => {
-      const alone = planReminders([water()], 'Europe/Berlin', berlinMorning);
-      const withOthers = planReminders([habit({ id: uid(1), reminderTime: '07:00' }), water()], 'Europe/Berlin', berlinMorning);
+      const alone = planReminders([water()], berlin, berlinMorning);
+      const withOthers = planReminders([habit({ id: uid(1), reminderTime: '07:00' }), water()], berlin, berlinMorning);
       const ids = (plan: ReturnType<typeof planReminders>) =>
         plan.filter((r) => r.habitId === uid(2)).map((r) => [r.date, r.time, r.id]);
 
@@ -704,7 +756,7 @@ describe('zonedToUtc', () => {
     it('skips a second reminder when the next reminder time comes first', () => {
       const plan = planReminders(
         [water({ timesPerDay: 2, reminderTimes: ['13:00', '13:20'] })],
-        'Europe/Berlin',
+        berlin,
         berlinMorning,
         [],
         30,
@@ -750,7 +802,7 @@ describe('notification ids', () => {
 
   it.each([0, 1, 0x7fffffff])('never take the habit timer\'s id, also when the hash is %s or wraps', (hash) => {
     vi.spyOn(Math, 'imul').mockReturnValue(hash);
-    const ids = planReminders([habit({ id: uid(1) }), habit({ id: uid(2) })], 'Europe/Berlin', Date.parse('2026-11-01T08:00:00Z')).map(({ id }) => id);
+    const ids = planReminders([habit({ id: uid(1) }), habit({ id: uid(2) })], berlin, Date.parse('2026-11-01T08:00:00Z')).map(({ id }) => id);
 
     expect(ids.length).toBeGreaterThan(2);
     expect(new Set(ids).size).toBe(ids.length);

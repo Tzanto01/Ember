@@ -1,9 +1,10 @@
-import type { LocalDateString } from './models';
+import type { LocalDateString, Me } from './models';
 import { currentLanguage } from './i18n';
 
 /*
  * Calendar maths on `yyyy-MM-dd` strings. Everything runs in UTC on purpose, so the browser's
- * own timezone never shifts a day. "Today" always comes from `me.localToday`, never from `new Date()`.
+ * own timezone never shifts a day. "Today" comes from `me.localToday`; where the device has to work it out from its own
+ * clock, only {@link userDay} does.
  * Plain string comparison orders `yyyy-MM-dd` values correctly (`a < b`).
  */
 
@@ -143,6 +144,51 @@ export function weekdayLabels(
   style: 'narrow' | 'short' | 'long' = 'short',
 ): string[] {
   return weekDays('2026-11-02').map((d) => formatDate(d, { weekday: style }, locale));
+}
+
+/** What decides which day it is for a user: the account's IANA zone and the local hour their day ends (0 is midnight). */
+export interface DayClock {
+  timeZone: string;
+  dayEndHour: number;
+}
+
+/** The {@link DayClock} of `me` or a device profile; `dayEndHour` is missing from servers and caches before v1.51 and reads as 0. */
+export function dayClock({ timezone, dayEndHour }: Pick<Me, 'timezone'> & Partial<Pick<Me, 'dayEndHour'>>): DayClock {
+  return { timeZone: timezone, dayEndHour: dayEndHour ?? 0 };
+}
+
+const wallClocks = new Map<string, Intl.DateTimeFormat>();
+
+/** The date and the minutes since midnight the wall clock in `timeZone` shows at the UTC instant `utc`. Throws on an unknown zone. */
+export function wallClock(utc: number, timeZone: string): { date: LocalDateString; minutes: number } {
+  let format = wallClocks.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    wallClocks.set(timeZone, format);
+  }
+  const p = Object.fromEntries(format.formatToParts(new Date(utc)).map((part) => [part.type, part.value]));
+  return {
+    date: `${p['year']}-${p['month']}-${p['day']}`,
+    minutes: Number(p['hour']) * 60 + Number(p['minute']),
+  };
+}
+
+/**
+ * The user's day at the UTC instant `utc`, as Core `TimeZones.LocalDay` has it: the date on their wall clock, or the day
+ * before while it shows an hour before `dayEndHour`. Throws on an unknown zone. Checked by
+ * `docs/contracts/fixtures/day-end-v1.json`.
+ */
+export function userDay(utc: number, { timeZone, dayEndHour }: DayClock): LocalDateString {
+  const { date, minutes } = wallClock(utc, timeZone);
+  return minutes < dayEndHour * 60 ? addDays(date, -1) : date;
 }
 
 /** The browser's IANA zone, for suggesting a timezone in settings (never for data). */

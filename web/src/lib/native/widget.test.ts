@@ -14,6 +14,8 @@ import { followWidgetStyle } from '../startup';
 import { applyCalm, applyGentleMotion, applyTheme, chooseColorScheme, chooseTheme, resetTheme } from '../theme';
 import { type EmberWidgetPlugin, type WidgetSnapshot, widgetSnapshot } from './widget';
 
+const berlin = { timeZone: 'Europe/Berlin', dayEndHour: 0 };
+
 describe('widget snapshot', () => {
   let mock: FetchMock;
   let reminders: Reminders;
@@ -68,7 +70,7 @@ describe('widget snapshot', () => {
   });
 
   it("pushes today's habits by the Today rules after a rebuild, with done of total, leaving out rest days and pauses, and tomorrow's from the schedule", async () => {
-    const done = reminders.rebuild('u1', 'Europe/Berlin');
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [
       { ...habit, id: uid(1), name: 'Walk', timesPerDay: 3, today: day('partial', 2) },
       { ...habit, id: uid(2), name: 'Stretch', frequency: 'weekdays', days: ['mon'], today: day('offday') },
@@ -84,7 +86,7 @@ describe('widget snapshot', () => {
     expect(update).toHaveBeenCalledWith({
       userId: 'u1',
       date: '2026-11-01',
-      timeZone: 'Europe/Berlin',
+      ...berlin,
       habits: [
         open(5, 'Journal'),
         { id: uid(1), name: 'Walk', state: 'partial', count: 2, timesPerDay: 3 },
@@ -106,7 +108,7 @@ describe('widget snapshot', () => {
   });
 
   it("follows the account's Today order with routines as one block in member order, keeping done habits in place", async () => {
-    const done = reminders.rebuild('u1', 'Europe/Berlin', 0, [`h:${uid(4)}`, `r:${uid(7)}`, `h:${uid(1)}`]);
+    const done = reminders.rebuild('u1', berlin, 0, [`h:${uid(4)}`, `r:${uid(7)}`, `h:${uid(1)}`]);
     (await mock.next('GET', '/api/habits')).respond(200, [
       { ...habit, id: uid(1), name: 'Walk' },
       { ...habit, id: uid(2), name: 'Stretch' },
@@ -126,7 +128,7 @@ describe('widget snapshot', () => {
   });
 
   it('leaves let-go habits out of the rows, the count and the more count', () => {
-    const snapshot = widgetSnapshot('u1', 'Europe/Berlin', '2026-11-01', [habit, letGoHabit]);
+    const snapshot = widgetSnapshot('u1', berlin, '2026-11-01', [habit, letGoHabit]);
 
     expect(snapshot.habits.map((h) => h.id)).toEqual([uid(1)]);
     expect([snapshot.more, snapshot.total]).toEqual([0, 1]);
@@ -136,7 +138,8 @@ describe('widget snapshot', () => {
   it('carries up to 25 habits and counts the rest as more, still counting all of them in the total', () => {
     const habits = Array.from({ length: 27 }, (_, i) => ({ ...habit, id: uid(i + 1), name: `Habit ${String(i + 1).padStart(2, '0')}` }));
 
-    const snapshot = widgetSnapshot('u1', 'Europe/Berlin', '2026-11-01', habits);
+    const snapshot = widgetSnapshot('u1', { ...berlin, dayEndHour: 10 }, '2026-11-01', habits);
+    expect(snapshot.dayEndHour).toBe(10);
 
     expect(snapshot.habits).toHaveLength(25);
     expect(snapshot.habits.at(-1)!.id).toBe(uid(25));

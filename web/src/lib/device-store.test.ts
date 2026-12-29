@@ -129,7 +129,7 @@ describe('DeviceStore routines in the habit cache', () => {
     reminderExclusions: [],
     serverReminders: false,
   };
-  const entry = { userId: uid(9), timeZone: 'Europe/Berlin', habits: [habit] };
+  const entry = { userId: uid(9), habits: [habit] };
 
   afterEach(async () => {
     await new DeviceStore().deleteHabits(entry.userId);

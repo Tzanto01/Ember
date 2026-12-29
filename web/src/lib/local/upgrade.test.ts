@@ -253,7 +253,6 @@ describe('UpgradeService', () => {
     const local = (await store.load())!;
     await device.saveHabits({
       userId: local.profile.userId,
-      timeZone: 'Europe/Berlin',
       habits: [],
     });
 
@@ -443,6 +442,7 @@ describe('UpgradeService', () => {
         offerHabitNote: false,
         suggestPictures: true,
         units: 'metric',
+        dayEndHour: 0,
         language: 'en',
       },
     ]);
@@ -461,6 +461,7 @@ describe('UpgradeService', () => {
           calmMode: true,
           suggestPictures: false,
           units: 'imperial',
+          dayEndHour: 10,
         },
       };
     });
@@ -476,6 +477,7 @@ describe('UpgradeService', () => {
         offerHabitNote: false,
         suggestPictures: false,
         units: 'imperial',
+        dayEndHour: 10,
         language: 'en',
         theme: 'tidepool',
       },
@@ -486,6 +488,7 @@ describe('UpgradeService', () => {
       showStreaks: true,
       calmMode: true,
       units: 'imperial',
+      dayEndHour: 10,
     });
   });
 
@@ -644,7 +647,7 @@ describe('UpgradeService', () => {
   it('clears the device caches of the local user when the recovery code is acknowledged', async () => {
     await upgrade.run({ privateJournal: secret });
     const localUser = (await store.load())!.profile.userId;
-    await device.saveHabits({ userId: localUser, timeZone: 'Europe/Berlin', habits: [] });
+    await device.saveHabits({ userId: localUser, habits: [] });
 
     await upgrade.acknowledge();
 
