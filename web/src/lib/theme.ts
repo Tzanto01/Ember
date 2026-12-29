@@ -55,6 +55,7 @@ const notTodayKey = 'ember.notTodayOpen';
 const routinesOpenKey = 'ember.openRoutines';
 const letGoFoldedKey = 'ember.foldedLetGo';
 const letGoSectionFoldedKey = 'ember.letGoFolded';
+const yesterdayHiddenKey = 'ember.yesterdayHidden';
 const gentleKey = 'ember.gentleMotion';
 
 /** Light or dark on this device; `system` follows `prefers-color-scheme`. Never synced to the account. */
@@ -202,6 +203,16 @@ export function letGoOpen(): boolean {
 /** Remembers on this device whether Today's "Letting go" section is open. */
 export function rememberLetGoOpen(open: boolean): void {
   write(letGoSectionFoldedKey, open ? null : '1');
+}
+
+/** Whether Today's "Still open from yesterday" was hidden on this device for that `yesterday`. */
+export function yesterdayHidden(yesterday: string): boolean {
+  return read(yesterdayHiddenKey) === yesterday;
+}
+
+/** Hides Today's "Still open from yesterday" on this device until the next day. */
+export function hideYesterday(yesterday: string): void {
+  write(yesterdayHiddenKey, yesterday);
 }
 
 /** The ids stored under `key` on this device, as a comma-separated list. */

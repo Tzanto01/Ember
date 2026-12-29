@@ -53,15 +53,23 @@ export interface CachedHabits {
 }
 
 /**
- * The habit with `edit` applied to its `today` entry when the edit is for that day (optimistic view). A day left
- * without check-ins rests the way the server shows it: paused, a low day (`lowDay`, by default when `today` shows
- * one), off the habit's schedule (or shown as off), else pending. A weekly or monthly habit's `stats.period.done`
+ * The habit with `edit` applied to its `today` or `yesterday` entry when the edit is for that day (optimistic view). A
+ * day left without check-ins rests the way the server shows it: paused, a low day (`lowDay` for today, by default when
+ * the day shows one), off the habit's schedule (or shown as off), else pending. A weekly or monthly habit's `stats.period.done`
  * (and `stats.week.done` of a weekly one) follows a day that gains or loses its check-in.
  */
 export function withDayEdit(habit: Habit, edit: QueueEdit, lowDay = habit.today.state === 'lowday'): Habit {
-  const next = withTodayEdit(habit, edit, lowDay);
+  if (!isDayEdit(edit) || edit.habitId !== habit.id) return habit;
+  const { today, yesterday } = habit;
+  if (yesterday && yesterday.date === edit.date)
+    return {
+      ...habit,
+      yesterday: editedDay(habit, yesterday, edit, yesterday.state === 'paused', yesterday.state === 'lowday'),
+    };
+  if (today.date !== edit.date) return habit;
+  const next = { ...habit, today: editedDay(habit, today, edit, habit.pausedToday, lowDay) };
   const { week, period } = habit.stats;
-  const delta = Number(checkedIn(next.today)) - Number(checkedIn(habit.today));
+  const delta = Number(checkedIn(next.today)) - Number(checkedIn(today));
   if (!isPeriodic(habit.frequency) || !delta) return next;
   return {
     ...next,
@@ -83,37 +91,30 @@ export function reachedTarget(habit: Habit): boolean {
   return habit.today.state === 'done' || habit.today.count >= habit.timesPerDay;
 }
 
-function withTodayEdit(habit: Habit, edit: QueueEdit, lowDay: boolean): Habit {
-  if (!isDayEdit(edit) || edit.habitId !== habit.id || habit.today.date !== edit.date) return habit;
+function editedDay(habit: Habit, day: DayEntry, edit: DayEdit, paused: boolean, lowDay: boolean): DayEntry {
   const target = habit.timesPerDay ?? 1;
-  const resting: DayState = habit.pausedToday
+  const resting: DayState = paused
     ? 'paused'
     : lowDay
       ? 'lowday'
-      : isOffday(habit, edit.date) || habit.today.state === 'offday'
+      : isOffday(habit, edit.date) || day.state === 'offday'
         ? 'offday'
         : 'pending';
   if (edit.slots !== undefined || edit.count !== undefined) {
-    const slots = edit.slots ?? resizeSlots(slotsOf(habit.today), edit.count!, target);
+    const slots = edit.slots ?? resizeSlots(slotsOf(day), edit.count!, target);
     const count = slots.length;
     const state = count === 0 ? resting : stateForCount(count, target);
     const completed = state === 'done' ? true : null;
-    return {
-      ...habit,
-      today: { date: edit.date, state, completed, count, skipped: false, ...explicitSlots(slots) },
-    };
+    return { date: edit.date, state, completed, count, skipped: false, ...explicitSlots(slots) };
   }
   const state = edit.completed === true ? 'done' : resting;
   const count = edit.completed === true ? target : 0;
   return {
-    ...habit,
-    today: {
-      date: edit.date,
-      state,
-      completed: edit.completed,
-      count,
-      skipped: edit.completed === false,
-    },
+    date: edit.date,
+    state,
+    completed: edit.completed,
+    count,
+    skipped: edit.completed === false,
   };
 }
 

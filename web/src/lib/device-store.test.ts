@@ -40,6 +40,19 @@ describe('withDayEdit', () => {
     expect(withDayEdit(weekly, { habitId: uid(1), date: '2026-10-31', completed: true }).stats.week?.done).toBe(2);
   });
 
+  it("puts an edit for yesterday on that day only, resting the way that day did", () => {
+    const yesterday = { date: '2026-10-31', state: 'partial', completed: null, count: 1, skipped: false } as const;
+    const meds: Habit = { ...habit, timesPerDay: 2, yesterday };
+    const done = withDayEdit(meds, { habitId: uid(1), date: '2026-10-31', completed: null, count: 2 });
+    expect(done.yesterday).toEqual({ ...yesterday, state: 'done', completed: true, count: 2 });
+    expect(done.today).toBe(meds.today);
+
+    const clear = { habitId: uid(1), date: '2026-10-31', completed: null } as const;
+    expect(withDayEdit(done, clear).yesterday?.state).toBe('pending');
+    expect(withDayEdit({ ...meds, yesterday: { ...yesterday, state: 'lowday' } }, clear).yesterday?.state).toBe('lowday');
+    expect(withDayEdit({ ...meds, pausedToday: true }, clear).yesterday?.state).toBe('pending');
+  });
+
   it('does not count a weekly check-in twice when the server already counted that day under a pause or low day', () => {
     const paused: Habit = {
       ...weekly,

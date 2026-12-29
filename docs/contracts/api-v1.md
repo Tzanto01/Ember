@@ -1,4 +1,6 @@
-# Ember API contract v1.49
+# Ember API contract v1.50
+
+v1.50 (2026-12-29, issue #183): a build habit also carries `yesterday`, the day object of the open day before `today`, so Today can offer its check-in after midnight. Additive: older apps ignore it. See "Yesterday on Today v1.50".
 
 v1.49 (2026-12-18, Nico's OK on issue #112 and his choice "Raw key in memory"): a locked device can get the journal key from an unlocked device of the same account by QR code, with a 6-digit check code both users confirm. New `/api/me/journal-link` endpoints relay opaque values in memory only; unlocked devices hold the raw key bytes in memory to send them. Additive: nothing existing changes, and an older app simply doesn't offer it. See "Device link v1.49".
 
@@ -1148,3 +1150,12 @@ A device where Private mode is locked can get the journal key from an unlocked d
 - **Raw key in memory.** To send the key, a device holds its raw bytes in memory while it is unlocked (never in web storage; the native app reads them from secure storage when it remembers the key). Lock, sign-out, session end, a turn-off and a replaced key wipe them. A web device that restored a remembered key after a reload has no raw bytes and asks for the passphrase or recovery code once before it can send.
 - **Android.** The app declares the `CAMERA` permission (camera not required) and asks for it only when scanning.
 - **Unchanged.** Key wraps, entry encryption, `GET`/`PUT /api/me/journal-key`, unlocking with the passphrase or recovery code.
+
+## Yesterday on Today v1.50
+
+A habit someone gets to after midnight belongs to the day before, which stays open (`HabitRules.OpenDays`).
+
+- `Habit` gains `yesterday`, after `reminderDay`: the same day object as `today`, for the user's local yesterday, on every response that returns a habit. Null for let-go habits. A day before the habit's start is `beforestart`.
+- Writes are unchanged: `PUT /api/habits/{id}/days/{date}` with yesterday's date, whose answer carries the new `yesterday`. Offline edits for that date update it like `today`.
+- The web app lists a daily or weekdays habit under "Still open from yesterday" on Today while that day is `pending` or `partial` and not skipped. Weekly and monthly habits have no due day and are never listed. Hiding the list is kept on the device, for that day only.
+- No-account mode returns the same field. A client that finds it missing (an older server or cache) shows no list.

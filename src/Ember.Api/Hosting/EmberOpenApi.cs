@@ -79,7 +79,8 @@ internal static class EmberOpenApi
     /// A base type whose derived types have no type discriminator (<c>[JsonDerivedType(typeof(T))]</c>) is written as whichever
     /// derived type it holds, with no <c>$type</c> property. The generator still declares a <c>$type</c> discriminator and copies
     /// each derived type under the base's name (<c>BaseDerived</c>), so the document is rewritten to what goes on the wire: one
-    /// of the derived types, each under its own name.
+    /// of the derived types, each under its own name. The copy replaces a schema already there: the generator leaves a list untyped
+    /// where a type holds the same derived type a second time.
     /// </summary>
     private static void UnionsOfDerivedTypes(OpenApiDocument document)
     {
@@ -100,11 +101,8 @@ internal static class EmberOpenApi
 
                 var id = copyId[baseId.Length..];
                 schemas.Remove(copyId);
-                if (!schemas.ContainsKey(id))
-                {
-                    derived.Type = JsonSchemaType.Object;
-                    schemas[id] = derived;
-                }
+                derived.Type = JsonSchemaType.Object;
+                schemas[id] = derived;
                 return (IOpenApiSchema)new OpenApiSchemaReference(id, document);
             }).ToList();
         }
