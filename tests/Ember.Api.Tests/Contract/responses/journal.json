@@ -847,7 +847,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "habit.patch.slot-text-sealed": {
@@ -926,7 +934,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "habit.patch.times-only-keeps-slot-text": {
@@ -996,7 +1012,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "habit.post.slot-text-sealed": {
@@ -1080,7 +1104,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "helps.delete.again": {
@@ -3149,7 +3181,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "pill-slot-text.post.stale": {

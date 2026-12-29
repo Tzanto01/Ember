@@ -408,7 +408,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "habit.with-exclusions": {
@@ -486,7 +494,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "integer"
+      "weeklyTarget": "integer",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "list.empty": {
