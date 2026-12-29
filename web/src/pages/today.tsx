@@ -910,7 +910,7 @@ export default function TodayPage() {
               busy={busy}
               onSetCount={(habit, count) => void saveYesterday(habit, count)}
               onHidden={() => {
-                focusAfter.current = 'for-today-heading';
+                document.getElementById('for-today-heading')?.focus();
                 setAnnouncement(t('today.yesterday.hidden'));
               }}
             />

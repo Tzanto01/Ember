@@ -90,9 +90,10 @@ function parseRecord(value: unknown): TimerRecord | null {
   return { ...base, endsAt, remainingMs, ...(told === true ? { told } : {}) };
 }
 
-/** The day `entry` shows with the queued `edits` for `habit` applied. */
+/** The day `entry`, today or yesterday, shows with the queued `edits` for `habit` applied. */
 function withQueued(habit: Habit, entry: DayEntry, edits: Parameters<typeof withDayEdit>[1][]): DayEntry {
-  return edits.reduce((current, edit) => withDayEdit(current, edit), { ...habit, today: entry }).today;
+  const alone: Habit = { ...habit, today: entry, yesterday: null };
+  return edits.reduce((current, edit) => withDayEdit(current, edit), alone).today;
 }
 
 /**

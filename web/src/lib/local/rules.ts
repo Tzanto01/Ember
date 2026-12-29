@@ -318,6 +318,7 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
       serverReminders: false,
       periodWeeks: null,
       reminderDay: null,
+      yesterday: null,
     };
   }
   const logs = logsOf(data, habitId);

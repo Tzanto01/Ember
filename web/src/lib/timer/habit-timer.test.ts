@@ -466,6 +466,20 @@ describe('HabitTimer', () => {
       expect((await device.edits('u1')).map((edit) => 'count' in edit && edit.count)).toEqual([1, 2]);
     });
 
+    it('counts check-ins for yesterday waiting in the offline queue when the habit carries its yesterday', async () => {
+      vi.setSystemTime(Date.parse('2026-11-02T08:00:00Z'));
+      const yesterday = { ...habit.today };
+      const next = { ...walk, timesPerDay: 3, today: { ...habit.today, date: '2026-11-02' }, yesterday };
+      await device.addEdit('u1', { habitId: uid(1), date: '2026-11-01', completed: null, count: 2 });
+      await queue.refreshCount('u1');
+      const done = timer.confirm();
+      await answerHabits([next]);
+      (await fetch.next('GET', `/api/habits/${uid(1)}/days?from=2026-11-01&to=2026-11-01`)).respond(200, [yesterday]);
+
+      await expect(done).resolves.toEqual({ status: 'done' });
+      expect((await device.edits('u1')).map((edit) => 'count' in edit && edit.count)).toEqual([2, 3]);
+    });
+
     it('is queued offline, for a habit only the device’s cache still knows', async () => {
       await device.saveHabits({ userId: 'u1', timeZone: me.timezone, habits: [walk] });
       const done = timer.confirm();

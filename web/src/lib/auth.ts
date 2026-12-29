@@ -10,7 +10,14 @@ import { asApiError } from './problem';
 import type { PushService } from './push';
 import { Store } from './store';
 import type { HabitTimer } from './timer/habit-timer';
-import { adoptAccountTheme, rememberAccountTheme, resetTheme, type ThemeId, themePicks } from './theme';
+import {
+  adoptAccountTheme,
+  rememberAccountTheme,
+  resetTheme,
+  type ThemeId,
+  themePicks,
+  yesterdayHiddenKey,
+} from './theme';
 
 /** The native build's device state: bearer tokens and scheduled reminders. */
 export interface NativeSession {
@@ -275,7 +282,12 @@ export class AuthService {
     }
     if (userId) await this.queue.clear(userId);
     Object.keys(localStorage)
-      .filter((key) => key.startsWith('ember.channelsBeforePhone.') || key === 'ember.signupEmail')
+      .filter(
+        (key) =>
+          key.startsWith('ember.channelsBeforePhone.') ||
+          key === 'ember.signupEmail' ||
+          key === yesterdayHiddenKey,
+      )
       .forEach((key) => localStorage.removeItem(key));
     resetTheme();
   }

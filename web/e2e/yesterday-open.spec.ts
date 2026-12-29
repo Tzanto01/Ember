@@ -22,7 +22,11 @@ test('a habit still open from yesterday is checked in on Today, for yesterday', 
   await page.goto('/today');
   const group = page.getByRole('region', { name: 'Still open from yesterday' });
   const check = group.getByRole('button', { name: /^Check in .* for yesterday/ }).first();
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && r.url().includes(`/days/${addDays(today, -1)}`),
+  );
   await check.click();
+  expect((await saved).ok()).toBeTruthy();
   await expect(check).toHaveAttribute('aria-pressed', 'true');
   await expect(
     page.getByRole('button', { name: /^Check in .* for today/ }).first(),

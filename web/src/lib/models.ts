@@ -228,6 +228,7 @@ export type MadeItDay = Schemas['MadeItDto'];
 export interface LetGoHabit extends HabitFields {
   kind: 'letGo';
   today: LetGoToday;
+  yesterday?: null;
   stats: LetGoStats;
 }
 
