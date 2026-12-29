@@ -124,6 +124,16 @@ class WidgetStoreFetchTest {
     }
 
     @Test
+    fun anEarlierDayIsStoredOnlyWhenTheDayNowEndsAtAnotherHour() {
+        assertFalse(fetch(answer("2027-03-09", row(1))))
+
+        assertTrue(fetch(answer("2027-03-09", row(1)).put("dayEndHour", 10)))
+
+        assertEquals("2027-03-09", stored().getString("date"))
+        assertEquals(10, stored().getInt("dayEndHour"))
+    }
+
+    @Test
     fun aPendingCheckInNeverLowersARowTheServerAlreadyHasFurther() {
         WidgetStore.addPending(context, "user-1", uuid(1), "2027-03-11", 1)
         WidgetStore.addPending(context, "user-1", uuid(2), "2027-03-11", 1)

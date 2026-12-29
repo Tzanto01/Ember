@@ -13,6 +13,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.ember.habits.widget.CheckInClient
+import app.ember.habits.widget.DayClock
 import app.ember.habits.widget.WidgetIntents
 import app.ember.habits.widget.WidgetKey
 import app.ember.habits.widget.WidgetStore
@@ -21,14 +22,13 @@ import java.net.HttpURLConnection
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import java.util.TimeZone
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The opt-in weekly cheer: one notification on Sunday at [SEND_HOUR]:00 in the account's zone with the text of Today's
- * "Last 7 days" card. The app hands the setting over ([set]); a persisted job ([WeeklyCheerJob]) waits for the send
+ * The opt-in weekly cheer: one notification on Sunday at [SEND_HOUR]:00 in the account's zone, or once the user's Saturday
+ * has ended when that is later ([DayClock]), with the text of Today's "Last 7 days" card. The app hands the setting over ([set]); a persisted job ([WeeklyCheerJob]) waits for the send
  * time. With an account the job fetches the week with the widget key (`/api/widget/weekly`) once a network is up, so
  * the numbers are those at send time, and posts only an answer for that Sunday the card would show. Without an account
  * it posts the text the app made for that Sunday, if any: the app remakes it whenever it leaves the foreground, the
@@ -52,6 +52,7 @@ internal object WeeklyCheer {
     private const val PREFS = "ember_weekly_cheer"
     private const val ON = "on"
     private const val ZONE = "zone"
+    private const val DAY_END_HOUR = "dayEndHour"
     private const val ACCOUNT = "account"
     private const val TARGET = "target"
     private const val SENT = "sent"
@@ -68,11 +69,13 @@ internal object WeeklyCheer {
 
     private fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private fun clock(zone: String, prefs: SharedPreferences) = DayClock(WidgetStore.zone(zone), prefs.getInt(DAY_END_HOUR, 0))
+
     /**
      * Stores the setting with the [texts] made without an account (replacing earlier ones) and schedules the next
-     * cheer, or with [on] false (or no [zone]) cancels it and forgets the texts. A job still waiting for the same zone
-     * and mode is kept, so a Sunday's cheer due but not yet run survives the app opening. Throws
-     * IllegalArgumentException on an invalid text or more than [MAX_TEXTS].
+     * cheer, or with [on] false (or no [zone]) cancels it and forgets the texts. A job still waiting for the same zone,
+     * [dayEndHour] and mode is kept, so a Sunday's cheer due but not yet run survives the app opening. Throws
+     * IllegalArgumentException on an invalid hour or text or more than [MAX_TEXTS].
      */
     fun set(
         context: Context,
@@ -81,7 +84,9 @@ internal object WeeklyCheer {
         account: Boolean,
         texts: List<Text>,
         now: Long = System.currentTimeMillis(),
+        dayEndHour: Int = 0,
     ) {
+        if (dayEndHour !in 0..23) throw IllegalArgumentException("dayEndHour")
         if (texts.size > MAX_TEXTS) throw IllegalArgumentException("texts")
         texts.forEach(::validate)
         if (!on || zone.isNullOrEmpty()) {
@@ -91,8 +96,15 @@ internal object WeeklyCheer {
         val stored = JSONArray()
         for (text in texts) stored.put(JSONObject().put("date", text.date).put("title", text.title).put("body", text.body))
         val prefs = prefs(context)
-        val same = prefs.getBoolean(ON, false) && prefs.getString(ZONE, null) == zone && prefs.getBoolean(ACCOUNT, false) == account
-        prefs.edit().putBoolean(ON, true).putString(ZONE, zone).putBoolean(ACCOUNT, account).putString(TEXTS, stored.toString()).commit()
+        val same = prefs.getBoolean(ON, false) && prefs.getString(ZONE, null) == zone &&
+            prefs.getInt(DAY_END_HOUR, 0) == dayEndHour && prefs.getBoolean(ACCOUNT, false) == account
+        prefs.edit()
+            .putBoolean(ON, true)
+            .putString(ZONE, zone)
+            .putInt(DAY_END_HOUR, dayEndHour)
+            .putBoolean(ACCOUNT, account)
+            .putString(TEXTS, stored.toString())
+            .commit()
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
         if (same && scheduler.getPendingJob(JOB_ID) != null) return
         schedule(context, now)
@@ -101,7 +113,7 @@ internal object WeeklyCheer {
     /** Cancels the waiting cheer and forgets the setting and texts (turned off, sign-out). */
     fun stop(context: Context) {
         context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
-        prefs(context).edit().remove(ON).remove(ZONE).remove(ACCOUNT).remove(TARGET).remove(TEXTS).commit()
+        prefs(context).edit().remove(ON).remove(ZONE).remove(DAY_END_HOUR).remove(ACCOUNT).remove(TARGET).remove(TEXTS).commit()
     }
 
     /** The stored text for [date], or null. */
@@ -118,13 +130,13 @@ internal object WeeklyCheer {
         return null
     }
 
-    /** Schedules the job for the next send time after [now] in the stored zone, needing a network with an account. */
+    /** Schedules the job for the next send time after [now] on the stored clock, needing a network with an account. */
     fun schedule(context: Context, now: Long = System.currentTimeMillis()) {
         val prefs = prefs(context)
         val zone = prefs.getString(ZONE, null)
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
         if (!prefs.getBoolean(ON, false) || zone == null) return
-        val send = nextSend(WidgetStore.zone(zone), now)
+        val send = nextSend(clock(zone, prefs), now)
         prefs.edit().putString(TARGET, isoDate(send)).commit()
         val job = JobInfo.Builder(JOB_ID, ComponentName(context, WeeklyCheerJob::class.java))
             .setMinimumLatency(send.timeInMillis - now)
@@ -134,26 +146,27 @@ internal object WeeklyCheer {
         scheduler.schedule(job.build())
     }
 
-    /** The first Sunday [SEND_HOUR]:00 in [zone] after [now]. */
-    fun nextSend(zone: TimeZone, now: Long): Calendar {
-        val send = Calendar.getInstance(zone)
+    /** The first Sunday send time on [clock] after [now]: [SEND_HOUR]:00, or the hour the day ends when that is later. */
+    fun nextSend(clock: DayClock, now: Long): Calendar {
+        val hour = maxOf(SEND_HOUR, clock.dayEndHour)
+        val send = Calendar.getInstance(clock.zone)
         send.timeInMillis = now
-        send.set(Calendar.HOUR_OF_DAY, SEND_HOUR)
+        send.set(Calendar.HOUR_OF_DAY, hour)
         send.set(Calendar.MINUTE, 0)
         send.set(Calendar.SECOND, 0)
         send.set(Calendar.MILLISECOND, 0)
         while (send.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY || send.timeInMillis <= now) {
             send.add(Calendar.DAY_OF_MONTH, 1)
-            send.set(Calendar.HOUR_OF_DAY, SEND_HOUR)
+            send.set(Calendar.HOUR_OF_DAY, hour)
         }
         return send
     }
 
     /**
-     * The job's work: posts the cheer for the scheduled Sunday while it is still that Sunday in the stored zone and
+     * The job's work: posts the cheer for the scheduled Sunday while it is still that Sunday for the user and
      * none was posted for it. [Outcome.RETRY] when [week] (the fetch, given the API origin and key) failed in a way a
-     * later try may not (no answer, a 5xx, a 429). With an account the answer's `timeZone` replaces a stored zone the
-     * account has since left; while that zone's send time on this Sunday is still ahead, the cheer waits for it.
+     * later try may not (no answer, a 5xx, a 429). With an account the answer's `timeZone` and `dayEndHour` replace
+     * stored ones the account has since left; while their send time on this Sunday is still ahead, the cheer waits for it.
      */
     fun run(
         context: Context,
@@ -164,17 +177,17 @@ internal object WeeklyCheer {
         val zone = prefs.getString(ZONE, null)
         val target = prefs.getString(TARGET, null)
         if (!prefs.getBoolean(ON, false) || zone == null || target == null) return Outcome.DONE
-        val calendar = Calendar.getInstance(WidgetStore.zone(zone))
-        calendar.timeInMillis = now
-        if (isoDate(calendar) != target || prefs.getString(SENT, null) == target) return Outcome.DONE
+        val stored = clock(zone, prefs)
+        if (stored.day(now) != target || prefs.getString(SENT, null) == target) return Outcome.DONE
         if (prefs.getBoolean(ACCOUNT, false)) {
             val key = WidgetKey.get(context) ?: return Outcome.DONE
             val apiBase = WidgetKey.apiBase(context) ?: return Outcome.DONE
             val answer = week(apiBase, key) ?: return Outcome.RETRY
             val current = if (answer.isNull("timeZone")) "" else answer.optString("timeZone")
-            if (current.isNotEmpty() && current != zone) {
-                prefs.edit().putString(ZONE, current).commit()
-                if (isoDate(nextSend(WidgetStore.zone(current), now)) == target) return Outcome.DONE
+            val dayEndHour = answer.optInt("dayEndHour")
+            if (current.isNotEmpty() && (current != zone || dayEndHour != stored.dayEndHour)) {
+                prefs.edit().putString(ZONE, current).putInt(DAY_END_HOUR, dayEndHour).commit()
+                if (isoDate(nextSend(DayClock.of(answer), now)) == target) return Outcome.DONE
             }
             if (answer.optString("date") != target || !answer.optBoolean("show")) return Outcome.DONE
             val localized = AppLanguage.localized(context)

@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.getcapacitor.JSArray
 import java.security.SecureRandom
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.regex.Pattern
@@ -67,7 +65,8 @@ internal object WidgetStore {
      * JSONException and keeps the stored one. [done] and [total] (counted from the rows when missing) are the day's
      * "x of y". Every row id is a current id ([RecordId.isUuid]). [held] (optional, at most [MAX_HABITS] such ids)
      * names the rows the app holds check-ins for that it has not saved yet. [next] (optional, `date`, `habits`, `more`,
-     * `done`, `total`, `held`) is the following day, shown once the zone reaches its date.
+     * `done`, `total`, `held`) is the following day, shown once it starts for the user ([DayClock]: [timeZone] and
+     * [dayEndHour]).
      */
     @Throws(JSONException::class)
     fun save(
@@ -81,18 +80,19 @@ internal object WidgetStore {
         total: Int?,
         next: JSONObject?,
         held: JSONArray? = null,
+        dayEndHour: Int = 0,
     ) {
-        val snapshot = snapshot(userId, date, timeZone, habits, more, done, total, next, held)
+        val snapshot = snapshot(userId, date, timeZone, habits, more, done, total, next, held, dayEndHour)
         synchronized(LOCK) {
             write(context, snapshot)
         }
     }
 
     /**
-     * Stores a day the widget fetched, [answer] in [save]'s shape (`userId`, `date`, `timeZone`, `habits`, `more`,
-     * `done`, `total`, `next`), with a fresh tap token; true when stored. It is stored only when it validates, the
-     * stored snapshot is still at [seen] (taken before the request, so a push or a row edit since wins), is of the same
-     * user, and the answer's date is not before its date. On a day the stored snapshot also has, each row it holds
+     * Stores a day the widget fetched, [answer] in [save]'s shape (`userId`, `date`, `timeZone`, `dayEndHour`, `habits`,
+     * `more`, `done`, `total`, `next`), with a fresh tap token; true when stored. It is stored only when it validates,
+     * the stored snapshot is still at [seen] (taken before the request, so a push or a row edit since wins), is of the
+     * same user, and the answer's date is not before its date unless the hour the day ends changed. On a day the stored snapshot also has, each row it holds
      * (`held`, see [save]) keeps its stored state and count, and the held ids carry over. Then each of that user's
      * pending check-ins on one of its days raises that row to the pending count (capped at `timesPerDay`), never
      * lowering it. Both keep that day's `done` in step. Pending check-ins stay pending.
@@ -109,6 +109,7 @@ internal object WidgetStore {
                 answer.intOrNull("done"),
                 answer.intOrNull("total"),
                 next,
+                dayEndHour = answer.intOrNull("dayEndHour") ?: 0,
             )
         } catch (e: JSONException) {
             return false
@@ -121,7 +122,8 @@ internal object WidgetStore {
             try {
                 val userId = fetched.getString("userId")
                 if (userId != stored.optString("userId")) return false
-                if (fetched.getString("date") < stored.optString("date")) return false
+                val sameDayEnd = fetched.getInt("dayEndHour") == stored.optInt("dayEndHour")
+                if (sameDayEnd && fetched.getString("date") < stored.optString("date")) return false
                 keepHeld(fetched, stored)
                 raise(fetched, userId, pending(context))
             } catch (e: JSONException) {
@@ -196,9 +198,11 @@ internal object WidgetStore {
         total: Int?,
         next: JSONObject?,
         held: JSONArray? = null,
+        dayEndHour: Int = 0,
     ): JSONObject {
         if (userId == null || userId.isEmpty() || userId.length > 100) throw IllegalArgumentException("userId")
         if (timeZone == null || timeZone.isEmpty()) throw IllegalArgumentException("timeZone")
+        if (dayEndHour !in 0..23) throw IllegalArgumentException("dayEndHour")
         val random = ByteArray(16)
         SecureRandom().nextBytes(random)
         val token = StringBuilder()
@@ -206,6 +210,7 @@ internal object WidgetStore {
         val snapshot = day(date, habits, more, done, total, held)
             .put("userId", userId)
             .put("timeZone", timeZone)
+            .put("dayEndHour", dayEndHour)
             .put("token", token.toString())
         if (next != null) {
             val nextDate = next.optString("date")
@@ -278,13 +283,11 @@ internal object WidgetStore {
         return day
     }
 
-    /** The stored snapshot when it, or its `next` day, is for today in its zone, else null. */
+    /** The stored snapshot when it, or its `next` day, is for the user's today ([DayClock]), else null. */
     fun current(context: Context): JSONObject? {
         val snapshot = stored(context) ?: return null
         try {
-            val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            format.timeZone = zone(snapshot.getString("timeZone"))
-            val today = format.format(Date())
+            val today = DayClock.of(snapshot).day(System.currentTimeMillis())
             if (today == snapshot.getString("date")) return snapshot
             val next = snapshot.optJSONObject("next")
             if (next == null || today != next.optString("date")) return null
