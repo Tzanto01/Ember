@@ -12,6 +12,7 @@ import { dismissedNotices, dismissNotice } from '@/lib/notices';
 import { habitQueryKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { auth, backup, deviceSync, localMode } from '@/lib/services';
 import { toast } from '@/lib/toast';
+import { weeklyHeadline } from '@/lib/weekly';
 import { type FetchMock, habit, letGoHabit, me, mockFetch, uid } from '@/test/test-support';
 import TodayPage from './today';
 
@@ -22,6 +23,7 @@ beforeEach(() => dismissNotice(noteChoiceId(me.id)));
 afterEach(() => {
   dismissedNotices.set([]);
   localStorage.removeItem('ember.dismissedNotices');
+  localStorage.removeItem('ember.yesterdayHidden');
 });
 
 vi.mock('@/lib/services', async (original) => {
@@ -810,60 +812,142 @@ describe('TodayPage', () => {
     expect(screen.queryByText("Your reminders can't reach you yet")).toBeNull();
   });
 
-  it('says yesterday is still open when nothing was checked in on a planned day', async () => {
+  const openYesterday: Habit['yesterday'] = {
+    date: '2026-10-31',
+    state: 'pending',
+    completed: null,
+    count: 0,
+    skipped: false,
+  };
+  const yesterdayButton = (name = 'Check in Walk for yesterday') =>
+    screen.findByRole('button', { name });
+
+  it("checks in a habit still open from yesterday for that day and leaves today's check-in alone", async () => {
+    const user = userEvent.setup();
     renderToday();
-    await answerLoad(f, [habit]);
+    await answerLoad(f, [{ ...habit, yesterday: openYesterday }], {
+      stats: { ...weekly, totalPossible: 7 },
+    });
 
-    (await f.next('GET', '/api/stats/days?from=2026-10-31&to=2026-10-31')).respond(200, [
-      { date: '2026-10-31', scheduled: 1, done: 0, partial: 0, showedUp: false },
-    ]);
-    (await f.next('GET', '/api/low-days?from=2026-10-31&to=2026-10-31')).respond(200, []);
+    await user.click(await yesterdayButton());
+    const save = await f.next('PUT', `/api/habits/${habit.id}/days/2026-10-31`);
+    expect(save.body).toEqual({ completed: true });
+    save.respond(200, {
+      ...habit,
+      yesterday: { ...openYesterday, state: 'done', completed: true, count: 1 },
+    });
 
-    expect(await screen.findByText(/Yesterday is still open/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open History' })).toHaveAttribute('href', '/history');
+    expect(await screen.findByText('Walk: checked in for yesterday.')).toBeInTheDocument();
+    expect(await yesterdayButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(await checkButton()).toHaveAttribute('aria-pressed', 'false');
+    (await f.next('GET', '/api/stats/weekly')).respond(200, {
+      ...weekly,
+      totalDone: 1,
+      totalPossible: 7,
+    });
+    expect(await screen.findByText(weeklyHeadline({ ...weekly, totalDone: 1, totalPossible: 7 }))).toBeInTheDocument();
   });
 
-  it("doesn't say yesterday is open when it was a low day", async () => {
+  it("keeps yesterday's other doses when the last one is taken back", async () => {
+    const user = userEvent.setup();
+    const meds: Habit = {
+      ...habit,
+      name: 'Meds',
+      timesPerDay: 2,
+      picture: 'pills',
+      pillSlots: [
+        { name: 'Morning', note: '', time: null },
+        { name: 'Evening', note: '', time: null },
+      ],
+      yesterday: { ...openYesterday, state: 'partial', count: 1 },
+    };
     renderToday();
-    await answerLoad(f, [habit]);
+    await answerLoad(f, [meds]);
 
-    (await f.next('GET', '/api/stats/days?from=2026-10-31&to=2026-10-31')).respond(200, [
-      { date: '2026-10-31', scheduled: 1, done: 0, partial: 0, showedUp: false },
-    ]);
-    (await f.next('GET', '/api/low-days?from=2026-10-31&to=2026-10-31')).respond(200, [
-      '2026-10-31',
-    ]);
+    const group = (await screen.findByRole('heading', { name: 'Still open from yesterday' })).closest(
+      'section',
+    )!;
+    expect(within(group).getByText('Next: Evening')).toBeInTheDocument();
+    await user.click(await yesterdayButton('Check in Meds for yesterday, 1/2 done'));
+    const take = await f.next('PUT', `/api/habits/${habit.id}/days/2026-10-31`);
+    expect(take.body).toEqual({ count: 2 });
+    take.respond(200, {
+      ...meds,
+      yesterday: { ...openYesterday, state: 'done', completed: true, count: 2 },
+    });
+    await waitFor(async () =>
+      expect(await yesterdayButton('Check in Meds for yesterday, 2/2 done')).not.toHaveAttribute(
+        'aria-disabled',
+      ),
+    );
 
+    await user.click(await yesterdayButton('Check in Meds for yesterday, 2/2 done'));
+    expect((await f.next('PUT', `/api/habits/${habit.id}/days/2026-10-31`)).body).toEqual({
+      count: 1,
+    });
+  });
+
+  it("puts yesterday's check-in back to open when it could not be saved", async () => {
+    const user = userEvent.setup();
+    renderToday();
+    await answerLoad(f, [{ ...habit, yesterday: openYesterday }]);
+
+    await user.click(await yesterdayButton());
+    (await f.next('PUT', `/api/habits/${habit.id}/days/2026-10-31`)).respond(500, {});
+
+    expect(await screen.findByText("Your check-in for Walk didn't save")).toBeInTheDocument();
+    expect(await yesterdayButton()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('hides yesterday until the next day', async () => {
+    const user = userEvent.setup();
+    renderToday();
+    await answerLoad(f, [{ ...habit, yesterday: openYesterday }]);
+
+    await user.click(await screen.findByRole('button', { name: 'Hide until tomorrow' }));
+    expect(screen.queryByText('Still open from yesterday')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'For today' })).toHaveFocus();
+    cleanup();
+
+    renderToday();
+    await answerLoad(f, [{ ...habit, yesterday: openYesterday }]);
     await checkButton();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByText(/Yesterday is still open/)).toBeNull();
+    expect(screen.queryByText('Still open from yesterday')).toBeNull();
+    cleanup();
+
+    renderToday();
+    await answerLoad(
+      f,
+      [
+        {
+          ...habit,
+          today: { ...habit.today, date: '2026-11-02' },
+          yesterday: { ...openYesterday, date: '2026-11-01' },
+        },
+      ],
+      { localToday: '2026-11-02' },
+    );
+    expect(await screen.findByText('Still open from yesterday')).toBeInTheDocument();
   });
 
-  it("doesn't ask about yesterday when only a weekly habit or a rest day was on it", async () => {
+  it('starts folded when more than three habits are open from yesterday', async () => {
+    const user = userEvent.setup();
     renderToday();
-    await answerLoad(f, [
-      { ...habit, frequency: 'weekly', weeklyTarget: 3 },
-      {
+    await answerLoad(
+      f,
+      [1, 2, 3, 4].map((n) => ({
         ...habit,
-        id: uid(2),
-        name: 'Read',
-        frequency: 'weekdays',
-        days: ['mon', 'tue', 'wed', 'thu', 'fri'],
-      },
-    ]);
+        id: uid(n),
+        name: `Habit ${n}`,
+        yesterday: openYesterday,
+      })),
+    );
 
-    await screen.findByRole('button', { name: 'Check in Walk for today' });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(f.all.some((c) => c.url.startsWith('/api/stats/days'))).toBe(false);
-  });
-
-  it("doesn't ask about yesterday when the only daily habit was paused then", async () => {
-    renderToday();
-    await answerLoad(f, [{ ...habit, pausedFrom: '2026-10-30', pausedUntil: '2026-10-31' }]);
-
-    await checkButton();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(f.all.some((c) => c.url.startsWith('/api/stats/days'))).toBe(false);
+    const toggle = await screen.findByRole('button', { name: 'Still open from yesterday' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Check in Habit 1 for yesterday' })).toBeNull();
+    await user.click(toggle);
+    expect(await yesterdayButton('Check in Habit 4 for yesterday')).toBeVisible();
   });
 
   it('says everything is done while a weekly habit is still open today', async () => {
@@ -895,15 +979,6 @@ describe('TodayPage', () => {
     await answerLoad(f, [doneHabit, monthly]);
 
     expect((await screen.findAllByText(/That's everything for today/)).length).toBeGreaterThan(0);
-  });
-
-  it("doesn't ask about yesterday when only a monthly habit was on it", async () => {
-    renderToday();
-    await answerLoad(f, [{ ...monthly, id: habit.id, name: habit.name }]);
-
-    await screen.findByRole('button', { name: 'Check in Walk for today' });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(f.all.some((c) => c.url.startsWith('/api/stats/days'))).toBe(false);
   });
 });
 

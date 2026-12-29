@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyHabit, Habit, Routine } from './models';
 import { habit, letGoHabit, uid } from '@/test/test-support';
-import { moveKey, orderAfterMove, planToday, routineOrderAfterMove, widgetDay } from './today-plan';
+import { moveKey, openYesterday, orderAfterMove, planToday, routineOrderAfterMove, widgetDay } from './today-plan';
 
 const date = '2026-11-01';
 
@@ -432,5 +432,48 @@ describe('Today order in the other sections', () => {
     const at8 = { reminderTime: '08:00', reminderTimes: ['08:00'] };
 
     expect(topKeys([make(3, 'read', at8), make(2, 'Read', at8)])).toEqual([`h:${uid(2)}`, `h:${uid(3)}`]);
+  });
+});
+
+describe('openYesterday', () => {
+  const yesterday = '2026-10-31';
+  const day = { date: yesterday, state: 'pending', completed: null, count: 0, skipped: false } as const;
+  const names = (habits: Habit[], keep?: ReadonlySet<string>) =>
+    openYesterday(habits, [], null, yesterday, keep).map((h) => h.name);
+
+  it('lists what was due and still waits for check-ins, never a day that is settled', () => {
+    expect(
+      names([
+        make(1, 'Open', { yesterday: day }),
+        make(2, 'Partly', { timesPerDay: 3, yesterday: { ...day, state: 'partial', count: 1 } }),
+        make(3, 'Done', { yesterday: { ...day, state: 'done', completed: true, count: 1 } }),
+        make(4, 'Skipped', { yesterday: { ...day, completed: false, skipped: true } }),
+        make(5, 'Partly skipped', { timesPerDay: 3, yesterday: { ...day, state: 'partial', count: 1, skipped: true } }),
+        make(6, 'Low day', { yesterday: { ...day, state: 'lowday' } }),
+        make(7, 'Rest day', { frequency: 'weekdays', days: ['mon'], yesterday: { ...day, state: 'offday' } }),
+        make(8, 'Paused', { yesterday: { ...day, state: 'paused' } }),
+        make(9, 'New', { startDate: date, yesterday: { ...day, state: 'beforestart' } }),
+      ]),
+    ).toEqual(['Open', 'Partly']);
+  });
+
+  it('leaves out weekly and monthly habits, and a day an old cache or server got wrong or left out', () => {
+    expect(
+      names([
+        make(1, 'Weekly', { frequency: 'weekly', weeklyTarget: 2, periodWeeks: 1, yesterday: day }),
+        make(2, 'Monthly', { frequency: 'monthly', yesterday: day }),
+        make(3, 'Stale', { yesterday: { ...day, date: '2026-10-30' } }),
+        make(4, 'Missing'),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('keeps a habit checked in just now, and follows the order of Today', () => {
+    const done = { ...day, state: 'done', completed: true, count: 1 } as const;
+    const habits = [
+      make(1, 'Evening', { reminderTimes: ['21:00'], reminderTime: '21:00', yesterday: day }),
+      make(2, 'Morning', { reminderTimes: ['08:00'], reminderTime: '08:00', yesterday: done }),
+    ];
+    expect(names(habits, new Set([uid(2)]))).toEqual(['Morning', 'Evening']);
   });
 });

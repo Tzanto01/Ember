@@ -35,7 +35,8 @@ internal static class HabitEndpoints
 
     /// <summary>
     /// A habit; <see cref="Kind"/> says which forms of <see cref="Today"/> and <see cref="Stats"/> it carries. <see cref="PeriodWeeks"/>
-    /// is set for weekly habits only (1 every week), <see cref="ReminderDay"/> only for weekly and monthly ones that have one.
+    /// is set for weekly habits only (1 every week), <see cref="ReminderDay"/> only for weekly and monthly ones that have one, and
+    /// <see cref="Yesterday"/>, the open day before <see cref="Today"/> (<see cref="HabitRules.OpenDays"/>), for build habits only.
     /// </summary>
     public sealed record HabitDto(
         Guid Id, string Name, FrequencyType Frequency, int? WeeklyTarget, string? ReminderTime,
@@ -43,7 +44,7 @@ internal static class HabitEndpoints
         HabitTodayDto Today, HabitStatsDto Stats, List<string> ReminderChannels, List<string>? Days, int TimesPerDay, Guid? RoutineId,
         List<string> ReminderTimes, List<string> ReminderExclusions, bool ServerReminders, HabitKind Kind, int? TimerMinutes,
         HabitPicture? Picture, int? PortionAmount, PortionUnit? PortionUnit, bool PictureOfferAnswered, List<PillSlotDto> PillSlots,
-        bool OfferNote, JournalEndpoints.EncryptedBlobDto? PillSlotText, int? PeriodWeeks, int? ReminderDay);
+        bool OfferNote, JournalEndpoints.EncryptedBlobDto? PillSlotText, int? PeriodWeeks, int? ReminderDay, DayDto? Yesterday);
 
     /// <summary>
     /// One pill box slot; <see cref="Time"/> is its reminder time as <c>HH:mm</c>, null for none. While Private mode holds the slot text
@@ -492,6 +493,7 @@ internal static class HabitEndpoints
     {
         HabitTodayDto today;
         HabitStatsDto stats;
+        DayDto? yesterday = null;
         if (habit.Kind == HabitKind.LetGo)
         {
             var day = LetGoRules.DayOn(habit, user.Today, user.Tz);
@@ -503,6 +505,7 @@ internal static class HabitEndpoints
         {
             var s = HabitRules.StatsOn(habit, user.Today, user.GraceDays, user.LowDays, user.Tz);
             today = ToDayDto(HabitRules.DayOn(habit, user.Today, user.Today, user.Tz, user.LowDays));
+            yesterday = ToDayDto(HabitRules.DayOn(habit, user.Today.AddDays(-1), user.Today, user.Tz, user.LowDays));
             stats = new StatsDto(s.Streak, s.GraceUsed, s.BestStreak, s.Last7, s.Week is { } week ? new WeekDto(week.Done, week.Target) : null,
                 s.Period is { } period ? new PeriodDto(period.From, period.To, period.Done, period.Target) : null);
         }
@@ -526,7 +529,8 @@ internal static class HabitEndpoints
                 ? new JournalEndpoints.EncryptedBlobDto(version, habit.PillSlotsCipherIv!, habit.PillSlotsCipherText!)
                 : null,
             habit.FrequencyType == FrequencyType.Weekly ? habit.PeriodWeeks ?? 1 : null,
-            habit.ReminderDay);
+            habit.ReminderDay,
+            yesterday);
     }
 
     private static DayDto ToDayDto(HabitDay day) => new(day.Date, day.State, day.Completed, day.Count, day.Skipped, DaySlots.Indices(day.SlotMask));

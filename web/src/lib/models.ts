@@ -159,7 +159,7 @@ export type PeriodStats = Schemas['PeriodDto'];
  * first day that can be logged, the day the user chose or else its creation day.
  */
 type HabitFields = Narrowed<
-  Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats'>,
+  Omit<Schemas['HabitDto'], 'kind' | 'today' | 'stats' | 'yesterday'>,
   {
     days: Weekday[] | null;
     reminderChannels: ReminderChannel[];
@@ -180,6 +180,8 @@ export function offersNote(habit: Pick<HabitFields, 'offerNote'>): boolean {
 export interface Habit extends HabitFields {
   kind: 'build';
   today: DayEntry;
+  /** v1.50: the day before `today`, still open; missing from older servers and caches. */
+  yesterday?: DayEntry | null;
   stats: HabitStats;
 }
 
@@ -226,6 +228,7 @@ export type MadeItDay = Schemas['MadeItDto'];
 export interface LetGoHabit extends HabitFields {
   kind: 'letGo';
   today: LetGoToday;
+  yesterday?: null;
   stats: LetGoStats;
 }
 

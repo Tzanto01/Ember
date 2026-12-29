@@ -318,11 +318,13 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
       serverReminders: false,
       periodWeeks: null,
       reminderDay: null,
+      yesterday: null,
     };
   }
   const logs = logsOf(data, habitId);
   const lowDays = new Set(data.lowDays);
   const start = habitStartDate(habit, data.profile.timezone);
+  const yesterday = addDays(today, -1);
   const last7 = flexibleStreak(habit, logs, lowDays, start, today);
   let stats: HabitStats;
   if (isPeriodic(habit.frequency)) {
@@ -349,6 +351,7 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
     createdAt: habit.createdAt,
     startDate: start,
     today: dayOn(habit, today, today, start, logs.get(today), lowDays),
+    yesterday: dayOn(habit, yesterday, today, start, logs.get(yesterday), lowDays),
     stats,
     reminderChannels: habit.reminderChannels,
     days: habit.frequency === 'weekdays' && habit.days ? weekdays.filter((d) => habit.days!.includes(d)) : null,

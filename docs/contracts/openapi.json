@@ -5039,7 +5039,8 @@
           "offerNote",
           "pillSlotText",
           "periodWeeks",
-          "reminderDay"
+          "reminderDay",
+          "yesterday"
         ],
         "type": "object",
         "properties": {
@@ -5210,6 +5211,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "yesterday": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DayDto"
+              }
+            ]
           }
         }
       },

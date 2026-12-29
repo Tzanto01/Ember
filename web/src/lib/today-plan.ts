@@ -3,6 +3,7 @@ import { compareIds } from './ids';
 import {
   type AnyHabit,
   buildHabits,
+  type DayEntry,
   type Habit,
   isLetGo,
   type LetGoHabit,
@@ -12,7 +13,7 @@ import {
   type Routine,
   type TimeOfDay,
 } from './models';
-import { currentPeriod, nextPeriodStart } from './periods';
+import { currentPeriod, isPeriodic, nextPeriodStart } from './periods';
 
 /** The Today order key of a habit outside a routine (let-go habits included). */
 export const habitKey = (id: string): string => `h:${id}`;
@@ -210,6 +211,30 @@ export function widgetDay(
   return planToday(habits, routines, order, date)
     .today.flatMap((item) => (item.kind === 'routine' ? item.habits : [item.habit]))
     .filter((habit) => date >= habit.startDate);
+}
+
+/** True for a day that was due and still waits for check-ins: neither done nor skipped, paused, a low day or a rest day. */
+function stillOpen(day: DayEntry): boolean {
+  return (day.state === 'pending' || day.state === 'partial') && !day.skipped && day.completed !== false;
+}
+
+/**
+ * The habits still open from `yesterday`, in Today's order with routines flattened; weekly and monthly habits never are,
+ * having no due day. A habit in `keep` stays listed once it is done, so its check-in can be taken back.
+ */
+export function openYesterday(
+  habits: readonly AnyHabit[],
+  routines: readonly Routine[] | null,
+  order: readonly string[] | null,
+  yesterday: LocalDateString,
+  keep: ReadonlySet<string> = new Set(),
+): Habit[] {
+  return widgetDay(habits, routines, order, yesterday).filter(
+    (habit) =>
+      !isPeriodic(habit.frequency) &&
+      habit.yesterday?.date === yesterday &&
+      (keep.has(habit.id) || stillOpen(habit.yesterday)),
+  );
 }
 
 /** `keys` with `key` moved `by` places (clamped to the list); unchanged when `key` isn't in it. */

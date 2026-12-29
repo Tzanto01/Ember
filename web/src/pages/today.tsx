@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ListOrdered, Moon, Plus } from 'lucide-react';
+import { ListOrdered, Moon, Plus } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +14,6 @@ import {
   pillChangeOf,
   pillChangeText,
 } from '@/components/habit-visuals/pictures/pill-slot-text';
-import { isPausedOn } from '@/components/history/kept-days';
 import { DayJournal } from '@/components/journal/day-journal';
 import { LetGoSection } from '@/components/letgo/letgo-section';
 import { DeviceNotices } from '@/components/local/device-notices';
@@ -37,12 +36,12 @@ import { readReward, type RewardKeyword } from '@/components/today/reward';
 import { flySpark } from '@/components/today/spark-flight';
 import { EmberLine, useEmberFire } from '@/components/today/todays-ember';
 import { WhatsNewCard } from '@/components/today/whats-new-card';
+import { YesterdayOpen } from '@/components/today/yesterday-open';
 import { Button } from '@/components/ui/button';
 import { Card, cardVariants } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
 import { type ServerWait, UpgradeInProgress } from '@/components/upgrade-in-progress';
-import { isOffday } from '@/lib/calendar';
 import { checkedIn, type DayEdit, reachedTarget, withDayEdit } from '@/lib/device-store';
 import { sameSlots, slotsOf } from '@/lib/day-slots';
 import { highlightMs } from '@/lib/guide/highlight';
@@ -61,7 +60,7 @@ import {
 import { dismissedNotices as dismissedNoticeIds, dismissNotice } from '@/lib/notices';
 import { isPeriodic } from '@/lib/periods';
 import { ApiError, asApiError, problemToMessage, unreachableKind } from '@/lib/problem';
-import { habitQueryKey, routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
+import { habitQueryKey, historyKey, routinesKey, type TodayData, todayKey } from '@/lib/query-keys';
 import { loadFreshMe } from '@/components/today/fresh-me';
 import { api, auth, deviceSync } from '@/lib/services';
 import { useStore } from '@/lib/store';
@@ -105,15 +104,6 @@ interface Problem {
 interface SlotEdit {
   slots: number[];
   restore?: boolean;
-}
-
-/** True when nothing was checked in yesterday and it wasn't a low day; ask only when a habit was due yesterday. */
-async function loadYesterdayOpen(yesterday: LocalDateString): Promise<boolean> {
-  const [[stat], lowDays] = await Promise.all([
-    api.dayStats(yesterday, yesterday),
-    api.listLowDays(yesterday, yesterday),
-  ]);
-  return !!stat && !stat.showedUp && !lowDays.includes(yesterday);
 }
 
 async function loadToday(): Promise<TodayData> {
@@ -162,20 +152,6 @@ export default function TodayPage() {
   const dismissedNotices = useStore(dismissedNoticeIds);
   const reminderHash = useReminderSettingsHash();
   const yesterday = today ? addDays(today, -1) : null;
-  const tracksYesterday =
-    !!yesterday &&
-    !!data?.habits.some(
-      (h) =>
-        !isPeriodic(h.frequency) &&
-        h.startDate <= yesterday &&
-        !isOffday(h, yesterday) &&
-        !isPausedOn(h, yesterday),
-    );
-  const yesterdayQuery = useQuery({
-    queryKey: [...todayKey, 'yesterday', yesterday],
-    queryFn: () => loadYesterdayOpen(yesterday!),
-    enabled: tracksYesterday,
-  });
   const focusAfter = useRef<string | null>(null);
 
   const inFlight = useRef(new Set<string>());
@@ -415,6 +391,63 @@ export default function TodayPage() {
           message: problemToMessage(apiError).message,
         });
       }
+    } finally {
+      inFlight.current.delete(habit.id);
+      mark(habit.id, false);
+      if (refetching) void queryClient.invalidateQueries({ queryKey: todayKey });
+    }
+  }
+
+  /**
+   * Saves how many of yesterday's check-ins `habit` has, then reloads the recap, whose seven days end yesterday. Today's
+   * own check-ins, its reward and its note offer stay out of it.
+   */
+  async function saveYesterday(habit: Habit, count: number) {
+    const date = habit.yesterday?.date;
+    if (!date || inFlight.current.has(habit.id)) return;
+    const target = habit.timesPerDay;
+    const checkIn = count > (habit.yesterday?.count ?? 0);
+    const edit: DayEdit =
+      target > 1
+        ? { habitId: habit.id, date, completed: null, count }
+        : { habitId: habit.id, date, completed: count > 0 ? true : null };
+    const optimistic = withDayEdit(habit, edit);
+    inFlight.current.add(habit.id);
+    mark(habit.id, true);
+    setProblem(null);
+    if (checkIn && !calm) pulse();
+    const refetching = queryClient.isFetching({ queryKey: todayKey }) > 0;
+    await queryClient.cancelQueries({ queryKey: todayKey });
+    updateHabit(habit.id, () => optimistic);
+    try {
+      const updated = await (target > 1
+        ? api.setDayCount(habit.id, date, count)
+        : count > 0
+          ? api.setDay(habit.id, date, true)
+          : api.clearDay(habit.id, date));
+      updateHabit(habit.id, () => updated);
+      setAnnouncement(
+        target > 1
+          ? t('today.yesterday.count', { name: habit.name, n: count, target })
+          : t(checkIn ? 'today.yesterday.checkedIn' : 'today.yesterday.cleared', {
+              name: habit.name,
+            }),
+      );
+      void queryClient.invalidateQueries({ queryKey: historyKey });
+      void api.weeklyStats().then(
+        (stats) => setData((d) => ({ ...d, weekly: stats })),
+        () => undefined,
+      );
+    } catch (error) {
+      updateHabit(habit.id, (current) => (current === optimistic ? habit : current));
+      const apiError = asApiError(error);
+      if (!apiError.handled)
+        setProblem({
+          heading: t(checkIn ? 'today.problem.checkIn' : 'today.problem.change', {
+            name: habit.name,
+          }),
+          message: problemToMessage(apiError).message,
+        });
     } finally {
       inFlight.current.delete(habit.id);
       mark(habit.id, false);
@@ -867,12 +900,20 @@ export default function TodayPage() {
               <p>{t('today.lowDay.body')}</p>
             </Notice>
           )}
-          {yesterdayQuery.data === true && (
-            <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-              <CalendarDays aria-hidden className="size-[18px] shrink-0" />
-              {t('today.yesterdayOpen')}
-              <TapLink to="/history">{t('today.openHistory')}</TapLink>
-            </p>
+          {yesterday && (
+            <YesterdayOpen
+              key={yesterday}
+              date={yesterday}
+              habits={data.habits}
+              routines={data.routines}
+              order={order}
+              busy={busy}
+              onSetCount={(habit, count) => void saveYesterday(habit, count)}
+              onHidden={() => {
+                document.getElementById('for-today-heading')?.focus();
+                setAnnouncement(t('today.yesterday.hidden'));
+              }}
+            />
           )}
           {moving && (
             <p className="fixed inset-x-4 top-[calc(env(safe-area-inset-top)+0.5rem)] z-50 mx-auto max-w-[32rem] rounded-lg border-[length:max(1px,var(--border-width))] border-border bg-card px-4 py-3 text-card-foreground shadow-card">
