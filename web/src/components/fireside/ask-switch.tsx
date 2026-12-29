@@ -17,7 +17,7 @@ export function FiresideAskSwitch({ fireside }: { fireside: Fireside }) {
   const [askBusy, setAskBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const asking = isAsking(fireside);
-  const until = askEnd(useStore(auth.me));
+  const until = askEnd(useStore(auth.me), asking ? fireside.askingUntil : null);
 
   async function changeAsk(on: boolean): Promise<void> {
     if (askBusy) return;

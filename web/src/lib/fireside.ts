@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { firesideLimits } from './fireside-limits';
 import { t } from './i18n';
-import { formatTime } from './local-date';
+import { formatTime, wallClock } from './local-date';
 import type { Me } from './models';
 import { http } from './services';
 
@@ -126,9 +126,13 @@ export function isAsking(fireside: Fireside, now = Date.now()): boolean {
   return !!fireside.askingUntil && Date.parse(fireside.askingUntil) > now;
 }
 
-/** When an ask of `me` ends, for "until …": midnight, or the hour their day ends. */
-export function askEnd(me: Me | null): string {
-  return me?.dayEndHour ? formatTime(`${me.dayEndHour}:00`) : t('fireside.ask.midnight');
+/**
+ * When an ask ends, for "until …": midnight or a time. An ask already on (`askingUntil`) keeps the end it was given; a
+ * new one ends when the day of `me` does.
+ */
+export function askEnd(me: Me | null, askingUntil: string | null = null): string {
+  const minutes = me && askingUntil ? wallClock(Date.parse(askingUntil), me.timezone).minutes : (me?.dayEndHour ?? 0) * 60;
+  return minutes ? formatTime(`${Math.floor(minutes / 60)}:${minutes % 60}`) : t('fireside.ask.midnight');
 }
 
 /** A code as shown: `XXXX XXXX`. */

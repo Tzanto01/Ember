@@ -795,7 +795,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
             "\"PhoneNumberConfirmed\", \"TwoFactorEnabled\", \"LockoutEnabled\", \"AccessFailedCount\", \"SecondReminderMinutes\", " +
             "\"ShowStreaks\", \"Language\", \"CalmMode\", \"TipsSeen\", \"OfferHabitNote\", \"FiresideEnabled\", \"FiresideNotify\") " +
             "VALUES ({0}, 'Europe/Berlin', 1, 0, FALSE, FALSE, FALSE, FALSE, 0, 0, FALSE, 'en', FALSE, '{{}}', FALSE, FALSE, FALSE)";
-        var (before, after, nightOwl) = (TestUsers.Id(1), TestUsers.Id(2), TestUsers.Id(3));
+        var (before, after, nightOwl, picksAgain) = (TestUsers.Id(1), TestUsers.Id(2), TestUsers.Id(3), TestUsers.Id(4));
         async Task<int> HourAsync(Guid id)
         {
             db.ChangeTracker.Clear();
@@ -807,6 +807,7 @@ public class PostgresMigrationTests(PostgresFixture postgres)
         await migrator.MigrateAsync();
         await db.Database.ExecuteSqlRawAsync(olderServersInsert, after);
         db.Users.Add(new User { Id = nightOwl, Settings = new() { DayEndHour = 10 } });
+        db.Users.Add(new User { Id = picksAgain, Settings = new() { DayEndHour = 10 } });
         await db.SaveChangesAsync();
 
         (await HourAsync(before)).Should().Be(0);
@@ -817,12 +818,14 @@ public class PostgresMigrationTests(PostgresFixture postgres)
             "CREATE TABLE \"DayEndHourBackup\" AS SELECT \"Id\", \"DayEndHour\" FROM \"AspNetUsers\" WHERE \"DayEndHour\" <> 0;");
         await migrator.MigrateAsync(previous);
         await migrator.MigrateAsync();
+        await db.Users.Where(u => u.Id == picksAgain).ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.DayEndHour, 4));
         (await HourAsync(nightOwl)).Should().Be(0, "Down drops the hours without a backup");
         await db.Database.ExecuteSqlRawAsync(
-            "BEGIN; UPDATE \"AspNetUsers\" AS u SET \"DayEndHour\" = b.\"DayEndHour\" FROM \"DayEndHourBackup\" AS b WHERE b.\"Id\" = u.\"Id\"; " +
-            "DROP TABLE \"DayEndHourBackup\"; COMMIT;");
+            "BEGIN; UPDATE \"AspNetUsers\" AS u SET \"DayEndHour\" = b.\"DayEndHour\" FROM \"DayEndHourBackup\" AS b WHERE b.\"Id\" = u.\"Id\" " +
+            "AND u.\"DayEndHour\" = 0; DROP TABLE \"DayEndHourBackup\"; COMMIT;");
 
         (await HourAsync(nightOwl)).Should().Be(10);
+        (await HourAsync(picksAgain)).Should().Be(4, "an hour chosen after the roll-forward wins over the backup");
         (await HourAsync(before)).Should().Be(0);
     }
 
