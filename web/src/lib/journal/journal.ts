@@ -1,7 +1,8 @@
 import type { ApiClient, ExportFile } from '../api-client';
 import type { NoteEdit } from '../device-store';
 import { compareIds, currentMood } from '../ids';
-import { addDays, wallClock } from '../local-date';
+import { addDays } from '../local-date';
+import { calendarToday } from '../local/rules';
 import type {
   DayNote,
   DayNoteBody,
@@ -650,7 +651,7 @@ export class JournalService implements JournalApi {
     const file = { exportedAt: new Date().toISOString(), entries, moods, helps, habitNotes, pillSlots };
     return {
       blob: new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }),
-      fileName: `ember-journal-${wallClock(Date.now(), me.timezone).date}.json`,
+      fileName: `ember-journal-${calendarToday(me.timezone)}.json`,
     };
   }
 

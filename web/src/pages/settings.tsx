@@ -116,6 +116,7 @@ const rowCards = new Set<string>([
   'streaks',
   'habit-notes',
   'habit-pictures',
+  'day-end',
   'units',
   ...Object.keys(linkRows),
 ]);

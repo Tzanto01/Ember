@@ -40,6 +40,7 @@ describe('DayEndRow', { timeout: 15_000 }, () => {
     const select = screen.getByRole('combobox', { name: 'My day ends at' });
     expect(select).toHaveDisplayValue('Midnight (default)');
     expect(within(select).getAllByRole('option')).toHaveLength(13);
+    expect(document.getElementById('day-end')?.parentElement).toBe(document.getElementById('units')?.parentElement);
     expect(select).toHaveAccessibleDescription(/^For late nights\. Until this time/);
 
     await user.selectOptions(select, '10:00 AM');
