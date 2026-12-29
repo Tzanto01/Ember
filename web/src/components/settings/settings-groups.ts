@@ -60,7 +60,7 @@ export const settingsGroups: SettingsGroup[] = [
     slug: 'language',
     nameKey: 'settings.group.language',
     icon: Globe,
-    cards: ['language', 'timezone', 'units'],
+    cards: ['language', 'timezone', 'day-end', 'units'],
     block: 'you',
     summaryKey: 'settings.group.languageSummary',
   },

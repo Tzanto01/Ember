@@ -352,7 +352,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
   const habitRows = ['streaks', 'grace', 'habit-notes', 'habit-pictures', 'routines'];
   const signedInCards = {
     account: ['account', 'two-factor', 'discord'],
-    language: ['language', 'timezone', 'units'],
+    language: ['language', 'timezone', 'day-end', 'units'],
     privacy: ['consent', 'export', 'delete'],
     reminders: ['push', 'second-reminder', 'timer'],
     habits: habitRows,
@@ -364,7 +364,7 @@ describe('SettingsPage', { timeout: 15_000 }, () => {
   };
   const localCards = {
     account: ['device'],
-    language: ['language', 'timezone', 'units'],
+    language: ['language', 'timezone', 'day-end', 'units'],
     privacy: ['delete'],
     reminders: ['timer'],
     habits: habitRows,

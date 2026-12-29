@@ -17,6 +17,7 @@ import { AndroidAppCard } from '@/components/settings/android-app-card';
 import { AppearanceCard } from '@/components/settings/appearance-card';
 import { AppUpdatesSettings } from '@/components/settings/app-updates-settings';
 import { ConsentCard } from '@/components/settings/consent-card';
+import { DayEndRow } from '@/components/settings/day-end-row';
 import { DeleteCard } from '@/components/settings/delete-card';
 import { DiagnosticsCard } from '@/components/settings/diagnostics-card';
 import { DiscordCard } from '@/components/settings/discord-card';
@@ -305,6 +306,9 @@ export default function SettingsPage() {
   const [zone, changeZone] = useMePatchField((timezone: string) => patch('timezone', { timezone }), {
     onError: (error) => fail('timezone', error),
   });
+  const [dayEnd, changeDayEnd] = useMePatchField((value: number) => patch('dayEnd', { dayEndHour: value }), {
+    onError: (error) => fail('dayEnd', error),
+  });
   const [second, changeSecond] = useMePatchField(
     (value: SecondReminderMinutes) => patch('second', { secondReminderMinutes: value }),
     { onError: (error) => fail('second', error) },
@@ -322,6 +326,7 @@ export default function SettingsPage() {
         ]),
     { id: 'language', title: t('language.label') },
     { id: 'timezone', title: t('settings.card.timezone') },
+    { id: 'day-end', title: t('settings.card.dayEnd') },
     { id: 'units', title: t('habitVisuals.settings.units.label') },
     ...(local
       ? []
@@ -423,6 +428,8 @@ export default function SettingsPage() {
         return (
           <TimezoneCard title={title('timezone')} me={me} value={zone ?? me.timezone} onChange={changeZone} />
         );
+      case 'day-end':
+        return <DayEndRow value={dayEnd ?? me.dayEndHour ?? 0} onChange={changeDayEnd} />;
       case 'consent':
         return <ConsentCard title={title('consent')} me={me} />;
       case 'export':
