@@ -5,12 +5,16 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.widget.CompoundButton
 import app.ember.habits.widget.CheckInClient
+import app.ember.habits.widget.DayClock
 import app.ember.habits.widget.WidgetStore
+import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.TimeZone
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
@@ -191,14 +195,15 @@ class TodayWidgetTest {
         assertEquals(TodayRefreshJob::class.java.name, job.service.className)
     }
 
-    /** Asserts the widget's next redraw is set for just after the coming midnight in [zone], and returns it. */
+    /** Asserts the widget's next redraw is set for just after the user's next day starts in [zone], and returns it. */
     @Suppress("DEPRECATION")
-    private fun assertMidnightAlarm(zone: ZoneId): ShadowAlarmManager.ScheduledAlarm {
+    private fun assertNextDayAlarm(zone: ZoneId, dayEndHour: Int = 0): ShadowAlarmManager.ScheduledAlarm {
         val alarm = shadowOf(host.context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm
         assertNotNull(alarm)
-        val midnight = ZonedDateTime.now(zone).toLocalDate().plusDays(1).atTime(0, 0, 5).atZone(zone)
+        val now = ZonedDateTime.now(zone)
+        val start = now.toLocalDate().plusDays(if (now.hour < dayEndHour) 0 else 1).atTime(dayEndHour, 0, 5).atZone(zone)
         assertEquals(AlarmManager.RTC, alarm!!.getType())
-        assertEquals(midnight.toInstant().toEpochMilli(), alarm.getTriggerAtMs())
+        assertEquals(start.toInstant().toEpochMilli(), alarm.getTriggerAtMs())
         assertEquals(TodayWidget.MIDNIGHT_WINDOW_MS, alarm.getWindowLengthMs())
         return alarm
     }
@@ -209,7 +214,7 @@ class TodayWidgetTest {
         host.today(host.habit(1, "Water"))
         host.view(250f, 296f)
 
-        val alarm = assertMidnightAlarm(ZoneId.of(host.zone))
+        val alarm = assertNextDayAlarm(ZoneId.of(host.zone))
         val intent = shadowOf(alarm.operation!!).savedIntent
         assertEquals("app.ember.habits.WIDGET_MIDNIGHT", intent.action)
         assertEquals(TodayWidget::class.java.name, intent.component!!.className)
@@ -229,7 +234,7 @@ class TodayWidgetTest {
             host.today(host.habit(1, "Water"), date = device.today, zone = "Mars/Olympus_Mons")
 
             assertEquals(listOf("Water"), host.view(250f, 296f).names())
-            assertMidnightAlarm(ZoneId.of(device.id))
+            assertNextDayAlarm(ZoneId.of(device.id))
         }
     }
 
@@ -240,7 +245,51 @@ class TodayWidgetTest {
             host.today(host.habit(1, "Water"), date = device.utcToday, zone = "UTC")
             host.view(250f, 296f)
 
-            assertMidnightAlarm(ZoneId.of("UTC"))
+            assertNextDayAlarm(ZoneId.of("UTC"))
         }
+    }
+
+    @Test
+    fun theWidgetRedrawsJustAfterTheHourTheDayEnds() {
+        for (hour in listOf(1, 12)) {
+            val day = DayClock(TimeZone.getTimeZone(host.zone), hour).day(System.currentTimeMillis())
+            WidgetStore.save(host.context, "user-1", day, host.zone, JSONArray().put(host.habit(1, "Water")), 0, null, null, null, dayEndHour = hour)
+
+            assertEquals(listOf("Water"), host.view(250f, 296f).names())
+            assertNextDayAlarm(ZoneId.of(host.zone), hour)
+        }
+    }
+
+    /** 2027-01-12 in Berlin, a day the test clock can only be ahead of. */
+    private fun clockAt(time: String) =
+        assertTrue(SystemClock.setCurrentTimeMillis(Instant.parse("2027-01-12T$time+01:00").toEpochMilli()))
+
+    /** Instrumenting the app's packages is what makes their `System.currentTimeMillis()` follow the test clock. */
+    @Test
+    @Config(sdk = [30], instrumentedPackages = ["app.ember.habits"])
+    @Suppress("DEPRECATION")
+    fun aMinuteBeforeTheDayEndsATapStillCountsForTheDayBeforeAndAMinuteAfterItCountsForTheNewDay() {
+        host.key()
+        val next = JSONObject().put("date", "2027-01-12").put("habits", JSONArray().put(host.habit(2, "Walk"))).put("more", 0)
+        val habits = JSONArray().put(host.habit(1, "Water"))
+        WidgetStore.save(host.context, "user-1", "2027-01-11", "Europe/Berlin", habits, 0, null, null, next, dayEndHour = 10)
+        fun checkInTheOnlyHabit(): Pair<String, String> {
+            val name = host.view(250f, 296f).names().single()
+            val habit = if (name == "Water") 1L else 2L
+            host.context.sendBroadcast(tap(target = TodayWidget::class.java, habitId = uuid(habit), date = WidgetStore.current(host.context)!!.getString("date")))
+            idle()
+            awaitCheckIns()
+            return name to WidgetStore.takePending(host.context).getJSONObject(0).getString("date")
+        }
+
+        clockAt("09:59:00")
+        assertEquals("Water" to "2027-01-11", checkInTheOnlyHabit())
+
+        val alarm = shadowOf(host.context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!
+        assertEquals(Instant.parse("2027-01-12T10:00:05+01:00").toEpochMilli(), alarm.getTriggerAtMs())
+        clockAt("10:01:00")
+        alarm.operation!!.send()
+        idle()
+        assertEquals("Walk" to "2027-01-12", checkInTheOnlyHabit())
     }
 }

@@ -49,8 +49,9 @@ class WidgetStoreSnapshotTest {
         done: Int? = null,
         total: Int? = null,
         next: JSONObject? = null,
-        held: JSONArray? = null
-    ) = WidgetStore.save(context, userId, date, timeZone, habits, more, done, total, next, held)
+        held: JSONArray? = null,
+        dayEndHour: Int = 0
+    ) = WidgetStore.save(context, userId, date, timeZone, habits, more, done, total, next, held, dayEndHour)
 
     private fun dayBefore(date: String) = LocalDate.parse(date).minusDays(1).toString()
 
@@ -140,12 +141,27 @@ class WidgetStoreSnapshotTest {
     }
 
     @Test
+    fun theDayBeforeIsShownUntilTheHourTheDayEnds() {
+        val (offset, now) = (-12..14).map { it to LocalDateTime.now(ZoneOffset.ofHours(it)) }.first { (_, now) -> now.hour in 1..10 }
+        val id = String.format(Locale.ROOT, "GMT%+03d:00", offset)
+        val today = now.toLocalDate().toString()
+        val next = JSONObject().put("date", today).put("habits", rows(habit(7, name = "Read"))).put("more", 0)
+
+        save(date = dayBefore(today), timeZone = id, next = next, dayEndHour = now.hour + 1)
+        assertEquals(dayBefore(today), WidgetStore.current(context)?.getString("date"))
+
+        save(date = dayBefore(today), timeZone = id, next = next, dayEndHour = now.hour)
+        assertEquals(today, WidgetStore.current(context)?.getString("date"))
+    }
+
+    @Test
     fun invalidSnapshotIsRejectedAndKeepsTheShownOne() {
         save(habits = rows(habit(1, name = "Kept")))
         val invalid = mapOf<String, () -> Unit>(
             "blank user" to { save(userId = "") },
             "long user" to { save(userId = "u".repeat(101)) },
             "no zone" to { save(timeZone = null) },
+            "day end past the day" to { save(dayEndHour = 24) },
             "non-ISO date" to { save(date = "2026-3-14") },
             "too many rows" to { save(habits = rows(*Array(WidgetStore.MAX_HABITS + 1) { habit(it + 1L) })) },
             "negative more" to { save(more = -1) },

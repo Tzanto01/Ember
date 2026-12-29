@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { firesideLimits } from './fireside-limits';
 import { t } from './i18n';
+import { formatTime, isValidTimeZone, wallClock } from './local-date';
 import type { Me } from './models';
 import { http } from './services';
 
@@ -123,6 +124,15 @@ export function patchFireside(client: QueryClient, change: (old: Fireside) => Fi
 /** True while the caller's "Could use some warmth today" is showing. */
 export function isAsking(fireside: Fireside, now = Date.now()): boolean {
   return !!fireside.askingUntil && Date.parse(fireside.askingUntil) > now;
+}
+
+/**
+ * When an ask ends, for "until …": midnight or a time. An ask already on (`askingUntil`) keeps the end it was given; a
+ * new one ends when the day of `me` does.
+ */
+export function askEnd(me: Me | null, askingUntil: string | null = null): string {
+  const minutes = me && askingUntil && isValidTimeZone(me.timezone) ? wallClock(Date.parse(askingUntil), me.timezone).minutes : (me?.dayEndHour ?? 0) * 60;
+  return minutes ? formatTime(`${Math.floor(minutes / 60)}:${minutes % 60}`) : t('fireside.ask.midnight');
 }
 
 /** A code as shown: `XXXX XXXX`. */

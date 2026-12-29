@@ -481,7 +481,7 @@ describe('HabitTimer', () => {
     });
 
     it('is queued offline, for a habit only the device’s cache still knows', async () => {
-      await device.saveHabits({ userId: 'u1', timeZone: me.timezone, habits: [walk] });
+      await device.saveHabits({ userId: 'u1', habits: [walk] });
       const done = timer.confirm();
       (await fetch.next('GET', '/api/habits')).fail();
       (await fetch.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).fail();
@@ -493,7 +493,7 @@ describe('HabitTimer', () => {
 
     it('is queued offline when the cached list is from before the timer’s day', async () => {
       const older = { ...walk, today: { ...habit.today, date: '2026-10-31', state: 'done' as const, count: 1 } };
-      await device.saveHabits({ userId: 'u1', timeZone: me.timezone, habits: [older] });
+      await device.saveHabits({ userId: 'u1', habits: [older] });
       const day = `/api/habits/${uid(1)}/days?from=2026-11-01&to=2026-11-01`;
       const offer = timer.offer();
       (await fetch.next('GET', '/api/habits')).fail();
@@ -514,7 +514,7 @@ describe('HabitTimer', () => {
     ])('offline after midnight with %i a day and the day unseen: %s, so no real count is lowered', async (timesPerDay, canCheckIn) => {
       vi.setSystemTime(Date.parse('2026-11-02T08:00:00Z'));
       const newer = { ...walk, timesPerDay, today: { ...habit.today, date: '2026-11-02' } };
-      await device.saveHabits({ userId: 'u1', timeZone: me.timezone, habits: [newer] });
+      await device.saveHabits({ userId: 'u1', habits: [newer] });
       const offer = timer.offer();
       (await fetch.next('GET', '/api/habits')).fail();
       (await fetch.next('GET', `/api/habits/${uid(1)}/days?from=2026-11-01&to=2026-11-01`)).fail();

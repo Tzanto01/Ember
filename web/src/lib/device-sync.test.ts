@@ -8,6 +8,7 @@ import { DeviceStore } from './device-store';
 import { DeviceSync } from './device-sync';
 import { Http } from './http';
 import { storedIds } from './local/legacy-ids';
+import { dayClock } from './local-date';
 import { LocalStore } from './local/store';
 import type { LocalData } from './local/types';
 import { reminderNames } from './native/reminder-names';
@@ -80,12 +81,17 @@ describe('DeviceSync', () => {
 
     auth.setMe({ ...me, timezone: 'Asia/Tokyo' });
     expect(rebuild).toHaveBeenCalledTimes(1);
-    expect(rebuild).toHaveBeenCalledWith('u1', 'Asia/Tokyo', 0, null);
+    expect(rebuild).toHaveBeenCalledWith('u1', { timeZone: 'Asia/Tokyo', dayEndHour: 0 }, 0, null);
 
     rebuild.mockClear();
     auth.setMe({ ...me, timezone: 'Asia/Tokyo', secondReminderMinutes: 60 });
     expect(rebuild).toHaveBeenCalledTimes(1);
-    expect(rebuild).toHaveBeenCalledWith('u1', 'Asia/Tokyo', 60, null);
+    expect(rebuild).toHaveBeenCalledWith('u1', { timeZone: 'Asia/Tokyo', dayEndHour: 0 }, 60, null);
+
+    rebuild.mockClear();
+    auth.setMe({ ...me, timezone: 'Asia/Tokyo', secondReminderMinutes: 60, dayEndHour: 10 });
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(rebuild).toHaveBeenCalledWith('u1', { timeZone: 'Asia/Tokyo', dayEndHour: 10 }, 60, null);
 
     rebuild.mockClear();
     applyTheme('marigold');
@@ -116,8 +122,8 @@ describe('DeviceSync', () => {
     auth.me.set(null);
 
     expect(push.mock.calls.slice(0, 2)).toEqual([
-      [{ timeZone: 'Europe/Berlin', local: false }],
-      [{ timeZone: 'Europe/Berlin', local: false }],
+      [{ timeZone: 'Europe/Berlin', dayEndHour: 0, local: false }],
+      [{ timeZone: 'Europe/Berlin', dayEndHour: 0, local: false }],
     ]);
     expect(push.mock.calls.slice(2).every(([target]) => target === null)).toBe(true);
     expect(push.mock.calls.length).toBeGreaterThan(2);
@@ -199,7 +205,7 @@ describe('DeviceSync', () => {
     auth.setMe({ ...me, todayOrder: [`h:${uid(2)}`, `r:${uid(1)}`] });
 
     expect(rebuild).toHaveBeenCalledTimes(1);
-    expect(rebuild).toHaveBeenCalledWith('u1', me.timezone, 0, [`h:${uid(2)}`, `r:${uid(1)}`]);
+    expect(rebuild).toHaveBeenCalledWith('u1', dayClock(me), 0, [`h:${uid(2)}`, `r:${uid(1)}`]);
   });
 
   describe('syncing the queue', () => {
@@ -505,7 +511,7 @@ describe('DeviceSync', () => {
 
     it('offline, finds the habit in the cache and queues the absolute count', async () => {
       const { fetch, sync, paths, device } = await setup();
-      await device.saveHabits({ userId: 'u1', timeZone: 'Europe/Berlin', habits: [twice] });
+      await device.saveHabits({ userId: 'u1', habits: [twice] });
 
       done(today);
       (await fetch.next('GET', '/api/habits')).fail();
@@ -552,7 +558,7 @@ describe('DeviceSync', () => {
       sync.dropped.set(2);
 
       auth.setMe({ ...me, id: 'u2' });
-      await vi.waitFor(() => expect(rebuild).toHaveBeenCalledWith('u2', me.timezone, 0, null));
+      await vi.waitFor(() => expect(rebuild).toHaveBeenCalledWith('u2', dayClock(me), 0, null));
 
       expect(sync.nativeCheckIn.get()).toBeNull();
       expect(sync.dropped.get()).toBe(0);
@@ -622,7 +628,7 @@ describe('DeviceSync', () => {
 
       await sync.sync();
 
-      expect(replayWidget).toHaveBeenCalledWith('u1', me.timezone, queue);
+      expect(replayWidget).toHaveBeenCalledWith('u1', queue);
       expect(order).toEqual(['queue', 'widget']);
     });
 

@@ -783,6 +783,53 @@ public class PostgresMigrationTests(PostgresFixture postgres)
     }
 
     [DockerFact]
+    public async Task DayEndHourMigration_EndsExistingDaysAtMidnight_TakesAnOlderServersInsert_AndTheRunbookBackupRestoresTheHoursAfterDown()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<EmberDbContext>().UseNpgsql(connectionString).Options;
+        await using var db = new EmberDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261212100000_AddUserHelpsItems";
+        const string olderServersInsert =
+            "INSERT INTO \"AspNetUsers\" (\"Id\", \"Timezone\", \"GraceDaysPerWeek\", \"DmFailureCount\", \"EmailConfirmed\", " +
+            "\"PhoneNumberConfirmed\", \"TwoFactorEnabled\", \"LockoutEnabled\", \"AccessFailedCount\", \"SecondReminderMinutes\", " +
+            "\"ShowStreaks\", \"Language\", \"CalmMode\", \"TipsSeen\", \"OfferHabitNote\", \"FiresideEnabled\", \"FiresideNotify\") " +
+            "VALUES ({0}, 'Europe/Berlin', 1, 0, FALSE, FALSE, FALSE, FALSE, 0, 0, FALSE, 'en', FALSE, '{{}}', FALSE, FALSE, FALSE)";
+        var (before, after, nightOwl, picksAgain) = (TestUsers.Id(1), TestUsers.Id(2), TestUsers.Id(3), TestUsers.Id(4));
+        async Task<int> HourAsync(Guid id)
+        {
+            db.ChangeTracker.Clear();
+            return (await db.Users.AsNoTracking().SingleAsync(u => u.Id == id)).Settings.DayEndHour;
+        }
+
+        await migrator.MigrateAsync(previous);
+        await db.Database.ExecuteSqlRawAsync(olderServersInsert, before);
+        await migrator.MigrateAsync();
+        await db.Database.ExecuteSqlRawAsync(olderServersInsert, after);
+        db.Users.Add(new User { Id = nightOwl, Settings = new() { DayEndHour = 10 } });
+        db.Users.Add(new User { Id = picksAgain, Settings = new() { DayEndHour = 10 } });
+        await db.SaveChangesAsync();
+
+        (await HourAsync(before)).Should().Be(0);
+        (await HourAsync(after)).Should().Be(0);
+        (await HourAsync(nightOwl)).Should().Be(10);
+
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TABLE \"DayEndHourBackup\" AS SELECT \"Id\", \"DayEndHour\" FROM \"AspNetUsers\" WHERE \"DayEndHour\" <> 0;");
+        await migrator.MigrateAsync(previous);
+        await migrator.MigrateAsync();
+        await db.Users.Where(u => u.Id == picksAgain).ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.DayEndHour, 4));
+        (await HourAsync(nightOwl)).Should().Be(0, "Down drops the hours without a backup");
+        await db.Database.ExecuteSqlRawAsync(
+            "BEGIN; UPDATE \"AspNetUsers\" AS u SET \"DayEndHour\" = b.\"DayEndHour\" FROM \"DayEndHourBackup\" AS b WHERE b.\"Id\" = u.\"Id\" " +
+            "AND u.\"DayEndHour\" = 0; DROP TABLE \"DayEndHourBackup\"; COMMIT;");
+
+        (await HourAsync(nightOwl)).Should().Be(10);
+        (await HourAsync(picksAgain)).Should().Be(4, "an hour chosen after the roll-forward wins over the backup");
+        (await HourAsync(before)).Should().Be(0);
+    }
+
+    [DockerFact]
     public async Task HabitLogSlotMaskMigration_TicksTheFirstSlotsOfEveryExistingCount_AndTheRunbookSqlThenChangesNothing()
     {
         var connectionString = await postgres.CreateDatabaseAsync();

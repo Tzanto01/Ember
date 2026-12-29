@@ -3,7 +3,7 @@ import type { WeeklyStats } from '../models';
 import { cheerSundays, WeeklyCheer, weeklyCheerOn } from './weekly-cheer';
 import type { EmberWidgetPlugin } from './widget';
 
-const berlin = 'Europe/Berlin';
+const berlin = { timeZone: 'Europe/Berlin', dayEndHour: 0 };
 /** Saturday 2026-11-28, 20:00 in Berlin. */
 const saturday = Date.parse('2026-11-28T19:00:00Z');
 /** Sunday 2026-11-29, 10:00 in Berlin. */
@@ -43,13 +43,20 @@ describe('WeeklyCheer', () => {
     expect(cheerSundays(Date.parse('2026-11-30T08:00:00Z'), berlin)).toEqual(['2026-12-06']);
   });
 
+  it('still looks ahead to this Sunday while Saturday has not ended yet', () => {
+    const nightOwl = { ...berlin, dayEndHour: 11 };
+
+    expect(cheerSundays(sunday, nightOwl)).toEqual(['2026-11-29']);
+    expect(cheerSundays(Date.parse('2026-11-30T09:59:00Z'), nightOwl)).toEqual(['2026-11-29', '2026-12-06']);
+  });
+
   it('turns the phone cheer off while the setting is off or nobody is signed in', async () => {
     const { cheer, setWeeklyCheer } = cheerWith(
       () => ({ weekly: stats(0, 7), show: true }),
       saturday,
     );
 
-    await cheer.push({ timeZone: berlin, local: false });
+    await cheer.push({ ...berlin, local: false });
     weeklyCheerOn.set(true);
     await cheer.push(null);
 
@@ -61,11 +68,11 @@ describe('WeeklyCheer', () => {
     const { cheer, setWeeklyCheer } = cheerWith(week, saturday);
     weeklyCheerOn.set(true);
 
-    await cheer.push({ timeZone: berlin, local: false });
+    await cheer.push({ ...berlin, local: false });
 
     expect(setWeeklyCheer).toHaveBeenCalledWith({
       on: true,
-      timeZone: berlin,
+      ...berlin,
       account: true,
       texts: [],
     });
@@ -80,11 +87,11 @@ describe('WeeklyCheer', () => {
     const { cheer, setWeeklyCheer } = cheerWith(week, sunday);
     weeklyCheerOn.set(true);
 
-    await cheer.push({ timeZone: berlin, local: true });
+    await cheer.push({ ...berlin, local: true });
 
     expect(setWeeklyCheer).toHaveBeenCalledWith({
       on: true,
-      timeZone: berlin,
+      ...berlin,
       account: false,
       texts: [
         {
@@ -103,7 +110,7 @@ describe('WeeklyCheer', () => {
     );
     weeklyCheerOn.set(true);
 
-    await cheer.push({ timeZone: berlin, local: true });
+    await cheer.push({ ...berlin, local: true });
 
     expect(setWeeklyCheer).toHaveBeenCalledWith(
       expect.objectContaining({

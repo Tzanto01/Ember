@@ -42,16 +42,14 @@ public partial class ReminderService
     /// <summary>
     /// Delays the habit's next reminder by <see cref="SnoozeDelay"/> and drops its pending second reminder. Returns false when the habit isn't the user's, is a let-go habit or has no reminder,
     /// when the reminder was sent (<paramref name="sentAtUtc"/>) more than <see cref="SnoozeWindow"/> ago, so an old DM can't displace the schedule,
-    /// or when the snoozed reminder would land on a later local day than the one the reminder was sent on.
+    /// or when the snoozed reminder would land on a later day of the user's than the one the reminder was sent on.
     /// </summary>
     public async Task<bool> SnoozeReminderAsync(Guid userId, Guid habitId, DateTimeOffset sentAtUtc)
     {
         if (_time.GetUtcNow() - sentAtUtc > SnoozeWindow) return false;
 
-        var tz = await _settings.GetTimeZoneAsync(userId);
-        if (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_time.GetUtcNow() + SnoozeDelay, tz).DateTime)
-            != DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(sentAtUtc, tz).DateTime))
-            return false;
+        var settings = await _settings.GetAsync(userId);
+        if (TimeZones.LocalToday(settings, _time.GetUtcNow() + SnoozeDelay) != TimeZones.LocalToday(settings, sentAtUtc)) return false;
 
         var habit = await _db.Habits
             .FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId && h.Kind == HabitKind.Build && h.ReminderTimes.Count > 0);
@@ -64,7 +62,7 @@ public partial class ReminderService
         return true;
     }
 
-    /// <summary>Recomputes every habit and routine reminder of the user from their current timezone. Returns how many habits have a reminder.</summary>
+    /// <summary>Recomputes every habit and routine reminder of the user from their current timezone and day end. Returns how many habits have a reminder.</summary>
     public async Task<int> RescheduleRemindersAsync(Guid userId)
     {
         var tz = await _settings.GetTimeZoneAsync(userId);

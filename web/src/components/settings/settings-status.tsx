@@ -9,6 +9,7 @@ import { api, auth } from '@/lib/services';
 /** A part of Settings that runs its own action and shows its own outcome. */
 export type SettingsSection =
   | 'timezone'
+  | 'dayEnd'
   | 'grace'
   | 'streaks'
   | 'habitNotes'

@@ -33,11 +33,11 @@ public static class ReminderPolicy
     /// (<see cref="IsStillOpen"/>).
     /// </summary>
     public static bool ShouldSendSecondReminder(Habit habit, int secondReminderMinutes, DateTime dueAt, DateTime now, DateOnly today,
-        TimeZoneInfo tz, ReminderDayFacts facts)
+        TimeZoneInfo tz, int dayEndHour, ReminderDayFacts facts)
         => habit.Kind != HabitKind.LetGo
             && habit.ReminderTime is not null
             && habit.Routine?.ReminderTime is null
-            && IsSecondStillDue(secondReminderMinutes, dueAt, now, today, tz)
+            && IsSecondStillDue(secondReminderMinutes, dueAt, now, today, tz, dayEndHour)
             && !HabitRules.IsPausedOn(habit, today)
             && HabitRules.IsScheduledOn(habit, today)
             && HabitRules.IsReminderDay(habit, today)
@@ -47,17 +47,18 @@ public static class ReminderPolicy
     /// Whether a second reminder (of a habit or routine) due at <paramref name="dueAt"/> still applies: the user's second reminder is on,
     /// it isn't stale and it falls on the user's local <paramref name="today"/>, the day of the first reminder.
     /// </summary>
-    public static bool IsSecondStillDue(int secondReminderMinutes, DateTime dueAt, DateTime now, DateOnly today, TimeZoneInfo tz)
+    public static bool IsSecondStillDue(int secondReminderMinutes, DateTime dueAt, DateTime now, DateOnly today, TimeZoneInfo tz,
+        int dayEndHour)
         => secondReminderMinutes > 0
             && !IsStale(dueAt, now)
-            && TimeZones.LocalDay(dueAt, tz) == today;
+            && TimeZones.LocalDay(dueAt, tz, dayEndHour) == today;
 
     /// <summary>
     /// When the user's second reminder is on: <paramref name="secondReminderMinutes"/> after <paramref name="sentAt"/>, or null when
     /// that falls on another local day than <paramref name="today"/>.
     /// </summary>
-    public static DateTime? SecondReminderAt(int secondReminderMinutes, TimeZoneInfo tz, DateOnly today, DateTime sentAt)
-        => secondReminderMinutes > 0 && sentAt.AddMinutes(secondReminderMinutes) is var at && TimeZones.LocalDay(at, tz) == today
+    public static DateTime? SecondReminderAt(int secondReminderMinutes, TimeZoneInfo tz, int dayEndHour, DateOnly today, DateTime sentAt)
+        => secondReminderMinutes > 0 && sentAt.AddMinutes(secondReminderMinutes) is var at && TimeZones.LocalDay(at, tz, dayEndHour) == today
             ? at
             : null;
 

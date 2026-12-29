@@ -5191,6 +5191,8 @@ export interface components {
             suggestPictures: boolean;
             units: string;
             discordWeeklySummary: boolean;
+            /** Format: int32 */
+            dayEndHour: number;
         };
         MergePreviewDto: {
             /** Format: int32 */
@@ -5456,6 +5458,8 @@ export interface components {
             totalPossible: number;
             headline: string;
             footer: string;
+            /** Format: int32 */
+            dayEndHour: number;
         };
         WeeklyDto: {
             /** Format: int32 */

@@ -222,6 +222,18 @@ describe('FiresidePage', { timeout: 15_000 }, () => {
       await waitFor(() => expect(toggle).not.toBeChecked());
     });
 
+    it('names the end an ask already has, and the end of the day for a new one', async () => {
+      vi.useFakeTimers({ now: new Date('2026-11-01T22:30:00Z'), toFake: ['Date'] });
+      const { fetch } = await open(fireside({ friends: [friend()], askingUntil: '2026-11-01T23:00:00Z' }));
+      const toggle = await asking();
+      act(() => auth.setMe({ ...me, dayEndHour: 10 }));
+      expect(toggle).toHaveAccessibleDescription(/until midnight/);
+
+      await userEvent.click(toggle);
+      (await fetch.next('DELETE', '/api/fireside/ask')).respond(204);
+      await waitFor(() => expect(toggle).toHaveAccessibleDescription(/until 10:00 AM/));
+    });
+
     it('is not shown while there are no friends', async () => {
       await open(fireside({ friends: [] }));
 

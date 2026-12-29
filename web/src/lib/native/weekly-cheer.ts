@@ -1,16 +1,15 @@
 import { t } from '../i18n';
-import { addDays, weekdayIndex } from '../local-date';
+import { addDays, type DayClock, userDay, weekdayIndex } from '../local-date';
 import type { LocalDateString, WeeklyStats } from '../models';
 import { Store } from '../store';
 import { weeklyCardText } from '../weekly';
-import { localDate } from './reminder-plan';
 import { capacitorWidget, type EmberWidgetPlugin, type WeeklyCheerText } from './widget';
 
 const key = 'ember.weeklyCheer';
 
 /**
  * Per-device setting "Weekly cheer" (Android app only), off by default and persisted in localStorage: on Sunday at
- * 9:00 in the account's zone (the Discord weekly summary's hour) the phone posts the "Last 7 days" card's text.
+ * 9:00 in the account's zone, or when their day ends if that is later (the Discord weekly summary's hour), the phone posts the "Last 7 days" card's text.
  * Reset by `AuthService.wipeDevice()` (sign-out, account deletion); `DeviceSync` hands it to the phone when it changes.
  */
 export const weeklyCheerOn = new Store<boolean>(localStorage.getItem(key) === '1');
@@ -20,16 +19,15 @@ weeklyCheerOn.subscribe(() => {
   else localStorage.removeItem(key);
 });
 
-/** The Sundays whose cheer may still come at `now` in `timeZone`: today on a Sunday, and the next Sunday. */
-export function cheerSundays(now: number, timeZone: string): LocalDateString[] {
-  const today = localDate(now, timeZone);
+/** The Sundays whose cheer may still come at `now`: the user's today on a Sunday, and the next Sunday. */
+export function cheerSundays(now: number, clock: DayClock): LocalDateString[] {
+  const today = userDay(now, clock);
   const weekday = weekdayIndex(today);
   return weekday === 6 ? [today, addDays(today, 7)] : [addDays(today, 6 - weekday)];
 }
 
-/** Who the cheer is for: the account's zone, and whether the device data (no account) makes the text. */
-export interface CheerTarget {
-  timeZone: string;
+/** Who the cheer is for: the account's clock, and whether the device data (no account) makes the text. */
+export interface CheerTarget extends DayClock {
   local: boolean;
 }
 
@@ -67,7 +65,7 @@ export class WeeklyCheer {
     }
     const texts: WeeklyCheerText[] = [];
     if (target.local) {
-      for (const date of cheerSundays(this.now(), target.timeZone)) {
+      for (const date of cheerSundays(this.now(), target)) {
         const { weekly, show } = await this.week(date);
         if (show) texts.push({ date, title: t('weekly.heading'), body: weeklyCardText(weekly) });
       }
@@ -75,6 +73,7 @@ export class WeeklyCheer {
     await EmberWidget.setWeeklyCheer({
       on: true,
       timeZone: target.timeZone,
+      dayEndHour: target.dayEndHour,
       account: !target.local,
       texts,
     });

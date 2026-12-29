@@ -17,6 +17,7 @@ import { reflectQuestions } from '@/lib/moment/questions';
 import { momentTime, reflectionBlock } from '@/lib/moment/reflection';
 import type { Intensity, Practice } from '@/lib/moment/types';
 import { deviceToday } from '@/lib/guards';
+import { dayClock } from '@/lib/local-date';
 import { auth, deviceSync, localMode, offlineQueue } from '@/lib/services';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -162,7 +163,7 @@ export function Reflect({
       if (offlineQueue.pending.get() > 0) await deviceSync.sync();
       if (offlineQueue.pending.get() > 0) throw new Error('Offline.');
       await journal.appendReflection(
-        deviceToday(me.timezone) ?? me.localToday,
+        deviceToday(dayClock(me)) ?? me.localToday,
         reflectionBlock({
           time: momentTime(startedAt, me.timezone),
           tile,

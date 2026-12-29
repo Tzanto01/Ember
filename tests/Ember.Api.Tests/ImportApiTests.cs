@@ -40,7 +40,7 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         await (await user.Patch("/api/me", new
         {
             graceDaysPerWeek = 2, theme = "tidepool", secondReminderMinutes = 30, showStreaks = true, language = "de", calmMode = true,
-            offerHabitNote = true, suggestPictures = false, units = "imperial", discordWeeklySummary = false
+            offerHabitNote = true, suggestPictures = false, units = "imperial", discordWeeklySummary = false, dayEndHour = 10
         })).Expect(HttpStatusCode.OK);
         Guid Id(JsonElement e) => e.GetProperty("id").GetGuid();
         var water = Id(await (await user.Post("/api/habits", new
@@ -172,6 +172,23 @@ public class ImportApiTests(PostgresFixture postgres) : ApiTestBase(postgres)
         (await HabitCountAsync(await target.IdAsync())).Should().Be(0);
         running.Dispose();
         await (await Import(target, exported)).Expect(HttpStatusCode.NoContent);
+    }
+
+    [DockerTheory]
+    [InlineData("13", "settings.dayEndHour")]
+    [InlineData("-1", "settings.dayEndHour")]
+    [InlineData("4.5", "settings.dayEndHour")]
+    public async Task A_day_end_outside_whole_hours_up_to_noon_is_a_400_at_its_path(string hour, string path)
+    {
+        var user = await Host.SignedInAsync();
+        var document = JsonNode.Parse(await ExportAsync(user))!;
+        document["settings"]!.AsObject().ContainsKey("dayEndHour").Should().BeFalse("an account without a day end exports as before v1.51");
+        document["settings"]!["dayEndHour"] = JsonNode.Parse(hour);
+
+        var errors = (await (await Import(user, document.ToJsonString())).ExpectProblem(HttpStatusCode.BadRequest, "validation"))
+            .GetProperty("errors");
+
+        errors.EnumerateObject().Select(e => e.Name).Should().Equal(path);
     }
 
     [DockerFact]

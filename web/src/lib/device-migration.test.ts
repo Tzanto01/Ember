@@ -85,7 +85,6 @@ describe('migrateDevice', () => {
     } as QueueEdit);
     await deviceStore.saveHabits({
       userId: account,
-      timeZone: 'Europe/Berlin',
       habits: [{ id: 3, routineId: 4, name: 'Read' }],
       routines: [{ id: 4, name: 'Evening', habitIds: [3] }],
     } as unknown as CachedHabits);
@@ -163,7 +162,6 @@ describe('migrateDevice', () => {
       await local.replace(oldLocal as unknown as LocalData);
       await deviceStore.saveHabits({
         userId: device,
-        timeZone: 'Europe/Berlin',
         habits: [{ id: 2, routineId: null, name: 'Walk' }],
         routines: [{ id: 1, name: 'Morning', habitIds: [1] }],
       } as unknown as CachedHabits);
@@ -246,7 +244,6 @@ describe('migrateDevice', () => {
     } as unknown as QueueEdit);
     await deviceStore.saveHabits({
       userId: account,
-      timeZone: 'Europe/Berlin',
       habits: [{ id: 3, routineId: null, name: 'Read' }],
     } as unknown as CachedHabits);
     const newer = { id: await legacyId('habit', 3), routineId: null, name: 'Read more' };
@@ -259,7 +256,6 @@ describe('migrateDevice', () => {
       await otherTab.deleteEdit(replayed!.seq);
       await otherTab.saveHabits({
         userId: account,
-        timeZone: 'Europe/Berlin',
         habits: [newer],
       } as unknown as CachedHabits);
       return seen;

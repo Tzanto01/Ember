@@ -6,7 +6,7 @@ describe('settingsGroups', () => {
     expect(settingsBlocks.map((block) => block.id)).toEqual(['you', 'ember', 'support']);
     expect(settingsGroups.map(({ slug, block, cards }) => ({ slug, block, cards }))).toEqual([
       { slug: 'account', block: 'you', cards: ['device', 'account', 'two-factor', 'discord'] },
-      { slug: 'language', block: 'you', cards: ['language', 'timezone', 'units'] },
+      { slug: 'language', block: 'you', cards: ['language', 'timezone', 'day-end', 'units'] },
       { slug: 'privacy', block: 'you', cards: ['consent', 'export', 'delete'] },
       {
         slug: 'reminders',

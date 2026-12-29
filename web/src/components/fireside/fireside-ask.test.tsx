@@ -31,8 +31,8 @@ const loaded: Fireside = {
   consentGiven: true,
 };
 
-function renderAsk(cached: Fireside | null) {
-  auth.setMe(me);
+function renderAsk(cached: Fireside | null, dayEndHour = 0) {
+  auth.setMe({ ...me, dayEndHour });
   const fetch = mockFetch();
   const client = new QueryClient();
   if (cached) client.setQueryData(firesideKey, cached);
@@ -63,6 +63,16 @@ describe('FiresideAsk (end of a moment)', () => {
     await user.click(screen.getByRole('button', { name: 'Let them know' }));
     (await fetch.next('PUT', '/api/fireside/ask')).respond(200, { askingUntil: new Date(Date.now() + 3_600_000).toISOString() });
     expect(await screen.findByText('Your fireside can see it until midnight.')).toBeInTheDocument();
+  });
+
+  it('says how long friends see it for a day that ends later than midnight', async () => {
+    const user = userEvent.setup();
+    const fetch = renderAsk(loaded, 10);
+    expect(screen.getByText(/next to your name until 10:00 AM\./)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Let them know' }));
+    (await fetch.next('PUT', '/api/fireside/ask')).respond(200, { askingUntil: new Date(Date.now() + 3_600_000).toISOString() });
+    expect(await screen.findByText('Your fireside can see it until 10:00 AM.')).toBeInTheDocument();
   });
 
   it.each([

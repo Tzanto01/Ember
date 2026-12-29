@@ -1,6 +1,7 @@
 import { type PluginListenerHandle, registerPlugin } from '@capacitor/core';
 import { isDayEdit, type QueueEdit } from '../device-store';
 import type { Language } from '../i18n';
+import type { DayClock } from '../local-date';
 import type { AnyHabit, LocalDateString, Routine } from '../models';
 import type { ColorScheme, ThemeId } from '../theme';
 import { widgetDay } from '../today-plan';
@@ -33,9 +34,10 @@ export interface WidgetDay {
 /** What the "Today in Ember" widget shows: today's habits by the Today rules (`today-plan.ts`). */
 export interface WidgetSnapshot extends WidgetDay {
   userId: string;
-  /** The account's zone, so the widget can tell when the snapshot is from an earlier day. */
+  /** The account's zone and the hour its day ends, so the widget can tell when the snapshot is from an earlier day. */
   timeZone: string;
-  /** Tomorrow from the schedule alone, all open, shown after local midnight until the app pushes a fresh snapshot. */
+  dayEndHour: number;
+  /** Tomorrow from the schedule alone, all open, shown once the user's day has ended until the app pushes a fresh snapshot. */
   next?: WidgetDay;
 }
 
@@ -74,11 +76,11 @@ export interface EmberWidgetPlugin {
   /** Stores this session's widget key and the API origin (absolute `https://`) for check-ins from the widget; missing on older native builds. */
   setKey?(options: { key: string; apiBase: string }): Promise<void>;
   /**
-   * The weekly cheer, a notification on Sunday at 9:00 in `timeZone`: off, or on with an account (`account`, the phone
+   * The weekly cheer, a notification on Sunday at 9:00 (or `dayEndHour`:00 when that is later) in `timeZone`: off, or on with an account (`account`, the phone
    * fetches the week with the widget key at send time) or with the `texts` made for the coming Sundays (at most two);
    * missing on older native builds.
    */
-  setWeeklyCheer?(options: { on: boolean; timeZone?: string; account?: boolean; texts?: WeeklyCheerText[] }): Promise<void>;
+  setWeeklyCheer?(options: { on: boolean; timeZone?: string; dayEndHour?: number; account?: boolean; texts?: WeeklyCheerText[] }): Promise<void>;
   /** True when a widget key is stored; missing on older native builds. */
   hasKey?(): Promise<{ value: boolean }>;
   /**
@@ -115,7 +117,7 @@ export function heldRows(day: WidgetDay, edits: QueueEdit[]): string[] {
  */
 export function widgetSnapshot(
   userId: string,
-  timeZone: string,
+  { timeZone, dayEndHour }: DayClock,
   date: LocalDateString,
   habits: AnyHabit[],
   routines: Routine[] = [],
@@ -140,6 +142,7 @@ export function widgetSnapshot(
     userId,
     date,
     timeZone,
+    dayEndHour,
     habits: shown.slice(0, widgetRows),
     more: Math.max(0, shown.length - widgetRows),
     done: shown.filter((habit) => habit.state === 'done').length,

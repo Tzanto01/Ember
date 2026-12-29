@@ -119,6 +119,7 @@ export const me: Me = {
   timezone: 'Europe/Berlin',
   timezoneSet: true,
   localToday: '2026-11-01',
+  dayEndHour: 0,
   graceDaysPerWeek: 1,
   secondReminderMinutes: 0,
   theme: null,

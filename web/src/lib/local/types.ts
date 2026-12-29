@@ -129,6 +129,8 @@ export interface LocalProfile {
   theme: ThemeId | null;
   /** Minutes after a local reminder for one more nudge; missing or 0 is off. */
   secondReminderMinutes?: SecondReminderMinutes;
+  /** The local hour the user's day ends; missing or 0 is midnight. */
+  dayEndHour?: number;
   /** Whether the app shows streaks; missing reads as true (profiles made before v1.16), new profiles write false. */
   showStreaks?: boolean;
   /** Calm mode; missing reads as false. */
@@ -230,7 +232,7 @@ export interface BackupSummary {
 /** A parsed, validated backup file waiting for confirmation. */
 export interface ParsedBackup {
   summary: BackupSummary;
-  data: Omit<LocalData, 'profile'> & { settings: Pick<LocalProfile, 'timezone' | 'graceDaysPerWeek' | 'theme'> };
+  data: Omit<LocalData, 'profile'> & { settings: Pick<LocalProfile, 'timezone' | 'graceDaysPerWeek' | 'theme' | 'dayEndHour'> };
 }
 
 export interface BackupApi {

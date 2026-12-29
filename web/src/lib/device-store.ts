@@ -46,7 +46,6 @@ export function stateForCount(count: number, timesPerDay: number): DayState {
 /** The habit list last seen for a user, so the app can schedule reminders while offline. */
 export interface CachedHabits {
   userId: string;
-  timeZone: string;
   habits: AnyHabit[];
   /** The user's routines (v1.6); missing in entries cached before. */
   routines?: Routine[];

@@ -4,7 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../../../docs/contracts/fixtures/rules-v1.json';
 import { firesideLimits } from '../fireside-limits';
-import { addDays } from '../local-date';
+import { addDays, dayClock } from '../local-date';
 import type { AnyHabit, Habit, Me, Routine } from '../models';
 import { pendingMembers, settled, zonedToUtc } from '../native/reminder-plan';
 import { isReminderDay } from '../periods';
@@ -228,7 +228,7 @@ describe('client widget days match the Core rules fixture', () => {
     expect(me.localToday).toBe(c.today);
 
     const day = (date: string) => {
-      const { userId: _u, timeZone: _z, ...rest } = widgetSnapshot(me.id, me.timezone, date, habits, routines, me.todayOrder);
+      const { userId: _u, timeZone: _z, dayEndHour: _d, ...rest } = widgetSnapshot(me.id, dayClock(me), date, habits, routines, me.todayOrder);
       return rest;
     };
     expect({ today: day(c.today), next: day(addDays(c.today, 1)) }).toEqual(c.expected);

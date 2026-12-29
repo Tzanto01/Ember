@@ -15,7 +15,7 @@ import { planDays, timerNotificationId } from './reminder-plan';
 import { doneActionType, Reminders, reminderBody, secondReminderBody } from './reminders';
 import type { EmberWidgetPlugin, WidgetSnapshot } from './widget';
 
-const zone = 'Europe/Berlin';
+const berlin = { timeZone: 'Europe/Berlin', dayEndHour: 0 };
 const reminded: Habit = { ...habit, reminderTime: '20:00', reminderTimes: ['20:00'], reminderChannels: ['mobile'] };
 
 describe('Reminders', () => {
@@ -80,7 +80,7 @@ describe('Reminders', () => {
       async () => ({ EmberWidget: widget as EmberWidgetPlugin }),
       () => exactAlarms,
     );
-    await device.saveHabits({ userId: 'u1', timeZone: zone, habits: [reminded] });
+    await device.saveHabits({ userId: 'u1', habits: [reminded] });
   });
 
   afterEach(() => {
@@ -107,7 +107,7 @@ describe('Reminders', () => {
   }
 
   async function rebuildOnline(habits: AnyHabit[], routines: unknown[] = []) {
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, habits);
     (await mock.next('GET', '/api/routines')).respond(200, routines);
     await phoneRegistered();
@@ -122,7 +122,7 @@ describe('Reminders', () => {
     localStorage.setItem('ember.reminderPhone', JSON.stringify({ id: 'phone-5', enabled: true }));
     await device.addEdit('u1', { habitId: uid(1), date: '2026-11-01', completed: true });
 
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).fail();
     await done;
 
@@ -137,11 +137,11 @@ describe('Reminders', () => {
     beforeEach(async () => {
       update = vi.fn<(snapshot: WidgetSnapshot) => Promise<void>>(async () => undefined);
       widget.update = update;
-      await device.saveHabits({ userId: 'u1', timeZone: zone, habits: [reminded, { ...habit, id: uid(2), name: 'Read' }] });
+      await device.saveHabits({ userId: 'u1', habits: [reminded, { ...habit, id: uid(2), name: 'Read' }] });
     });
 
     async function pushedOffline(): Promise<WidgetSnapshot> {
-      const done = reminders.rebuild('u1', zone);
+      const done = reminders.rebuild('u1', berlin);
       (await mock.next('GET', '/api/habits')).fail();
       await done;
       return update.mock.calls[0][0];
@@ -251,7 +251,7 @@ describe('Reminders', () => {
   it('offline, keeps an unchanged plan as it is, since the cache may not have the check-in that cancelled some of it', async () => {
     localStorage.setItem('ember.reminderPhone', JSON.stringify({ id: 'phone-5', enabled: true }));
     const offline = async () => {
-      const done = reminders.rebuild('u1', zone);
+      const done = reminders.rebuild('u1', berlin);
       (await mock.next('GET', '/api/habits')).fail();
       await done;
     };
@@ -284,7 +284,7 @@ describe('Reminders', () => {
     expect(first.every((n) => n.actionTypeId === doneActionType && n.title === 'Ember')).toBe(true);
 
     getPending.mockResolvedValue({ notifications: first.map(({ id }) => ({ id })) });
-    const edited = reminders.rebuild('u1', zone);
+    const edited = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded, water]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -297,7 +297,7 @@ describe('Reminders', () => {
     expect(cancel).toHaveBeenLastCalledWith({ notifications: first.map(({ id }) => ({ id })) });
 
     getPending.mockResolvedValue({ notifications: second.map(({ id }) => ({ id })) });
-    const deleted = reminders.rebuild('u1', zone);
+    const deleted = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, []);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -317,7 +317,7 @@ describe('Reminders', () => {
   });
 
   it('keeps no habit list that arrives after the reminders were cleared', async () => {
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     const list = await mock.next('GET', '/api/habits');
     const cleared = reminders.clearAll();
     list.respond(200, [reminded]);
@@ -330,9 +330,9 @@ describe('Reminders', () => {
   });
 
   it('drops a rebuild still waiting when the reminders are cleared', async () => {
-    const running = reminders.rebuild('u1', zone);
+    const running = reminders.rebuild('u1', berlin);
     const list = await mock.next('GET', '/api/habits');
-    const waiting = reminders.rebuild('u1', zone);
+    const waiting = reminders.rebuild('u1', berlin);
     const cleared = reminders.clearAll();
     list.respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
@@ -344,7 +344,7 @@ describe('Reminders', () => {
   });
 
   it('schedules nothing from the cache when the API answers 401', async () => {
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(401);
     await done;
 
@@ -353,7 +353,7 @@ describe('Reminders', () => {
   });
 
   it('plans from the live habit list and caches it', async () => {
-    const done = reminders.rebuild('u1', 'Asia/Tokyo');
+    const done = reminders.rebuild('u1', { timeZone: 'Asia/Tokyo', dayEndHour: 0 });
     (await mock.next('GET', '/api/habits')).respond(200, [{ ...reminded, name: 'Read' }]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -361,7 +361,6 @@ describe('Reminders', () => {
 
     expect(scheduledAt()[0]).toBe('2026-11-01T11:00:00.000Z');
     expect(await device.habits('u1')).toMatchObject({
-      timeZone: 'Asia/Tokyo',
       habits: [{ name: 'Read' }],
     });
   });
@@ -489,7 +488,7 @@ describe('Reminders', () => {
 
   it('follows each reminder with a second one under its own id, with the same title, Done and day', async () => {
     reminderNames.set(true);
-    const done = reminders.rebuild('u1', zone, 30);
+    const done = reminders.rebuild('u1', berlin, 30);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -511,7 +510,7 @@ describe('Reminders', () => {
   it('gives a let-go habit one quiet check-in a day with no Done action and no second reminder', async () => {
     reminderNames.set(true);
     const coffee = { ...letGoHabit, reminderTime: '21:00', reminderTimes: ['21:00'], reminderChannels: ['mobile'] };
-    const done = reminders.rebuild('u1', zone, 30);
+    const done = reminders.rebuild('u1', berlin, 30);
     (await mock.next('GET', '/api/habits')).respond(200, [coffee]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -540,7 +539,7 @@ describe('Reminders', () => {
   });
 
   it('schedules nothing for a let-go habit without a check-in time', async () => {
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [letGoHabit]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -565,7 +564,7 @@ describe('Reminders', () => {
   });
 
   it("still refuses an accepted \"Done\" after Ember restarts, and accepts the day's second reminder", async () => {
-    const done = reminders.rebuild('u1', zone, 30);
+    const done = reminders.rebuild('u1', berlin, 30);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -584,7 +583,7 @@ describe('Reminders', () => {
     const [first] = await rebuildOnline([reminded]);
     localStorage.removeItem('ember.reminderPlanned');
 
-    const again = reminders.rebuild('u1', zone);
+    const again = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     const registering = await mock.next('POST', '/api/me/phones');
@@ -605,7 +604,7 @@ describe('Reminders', () => {
     const once = localStorage.getItem('ember.reminderIssued');
     localStorage.removeItem('ember.reminderPlanned');
 
-    const again = reminders.rebuild('u1', zone);
+    const again = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -619,7 +618,7 @@ describe('Reminders', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
-    const full = reminders.rebuild('u1', zone);
+    const full = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered();
@@ -639,9 +638,9 @@ describe('Reminders', () => {
       reminderExclusions: [],
       serverReminders: false,
     };
-    await device.saveHabits({ userId: 'u1', timeZone: zone, habits: [reminded], routines: [routine] });
+    await device.saveHabits({ userId: 'u1', habits: [reminded], routines: [routine] });
 
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(500);
     await phoneRegistered();
@@ -655,7 +654,7 @@ describe('Reminders', () => {
     localStorage.setItem('ember.reminderPhone', JSON.stringify({ id: 'phone-5', enabled: true }));
     await device.saveHabits({
       userId: 'u1',
-      timeZone: zone,
+      ...berlin,
       habits: [reminded],
       routines: [
         {
@@ -670,7 +669,7 @@ describe('Reminders', () => {
       ],
     });
 
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).fail();
     await done;
 
@@ -684,7 +683,7 @@ describe('Reminders', () => {
 
   it('registers this phone by its install id and model, and follows Settings and per-item choices for it', async () => {
     vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP1A; wv) Chrome/130' });
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [
       reminded,
       { ...reminded, id: uid(2), reminderExclusions: ['phone-5'] },
@@ -701,7 +700,7 @@ describe('Reminders', () => {
     );
 
     getPending.mockResolvedValue({ notifications: [{ id: 7 }] });
-    const off = reminders.rebuild('u1', zone);
+    const off = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     expect((await phoneRegistered({ ...phone, enabled: false })).body).toEqual(registration.body);
@@ -712,7 +711,7 @@ describe('Reminders', () => {
   });
 
   it('plans with the last registration when registering fails, and with nothing when it never succeeded', async () => {
-    const never = reminders.rebuild('u1', zone);
+    const never = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered(null);
@@ -722,7 +721,7 @@ describe('Reminders', () => {
 
     await rebuildOnline([reminded]);
     localStorage.removeItem('ember.reminderPlanned');
-    const failed = reminders.rebuild('u1', zone);
+    const failed = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await phoneRegistered(null);
@@ -734,9 +733,9 @@ describe('Reminders', () => {
   it('forgets the cached registration on clearAll, so an offline rebuild plans nothing and asks no server', async () => {
     await rebuildOnline([reminded]);
     await reminders.clearAll();
-    await device.saveHabits({ userId: 'u1', timeZone: zone, habits: [reminded] });
+    await device.saveHabits({ userId: 'u1', habits: [reminded] });
 
-    const offline = reminders.rebuild('u1', zone);
+    const offline = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).fail();
     await offline;
 
@@ -747,7 +746,7 @@ describe('Reminders', () => {
   it('registers nothing while notifications are denied', async () => {
     checkPermissions.mockResolvedValue({ display: 'denied' });
 
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await done;
@@ -760,7 +759,7 @@ describe('Reminders', () => {
   it('never asks for the notification permission on a rebuild when no item has a reminder', async () => {
     checkPermissions.mockResolvedValue({ display: 'prompt' });
 
-    const done = reminders.rebuild('u1', zone);
+    const done = reminders.rebuild('u1', berlin);
     (await mock.next('GET', '/api/habits')).respond(200, [habit]);
     (await mock.next('GET', '/api/routines')).respond(200, []);
     await done;
@@ -772,7 +771,7 @@ describe('Reminders', () => {
   it('in no-account mode, registers nothing and plans the habits with the mobile channel', async () => {
     localStorage.setItem('ember.mode', 'local');
 
-    const done = reminders.rebuild('u1', zone, 30);
+    const done = reminders.rebuild('u1', berlin, 30);
     (await mock.next('GET', '/api/habits')).respond(200, [
       { ...reminded, serverReminders: true, reminderExclusions: ['phone-5'] },
       { ...reminded, id: uid(2), reminderChannels: [] },
@@ -827,7 +826,7 @@ describe('Reminders', () => {
     const keyRequests = () => mock.all.filter((c) => c.url === '/api/me/widget-key');
 
     it('requests a key on a live rebuild while the widget has none and stores it with the API origin', async () => {
-      const done = reminders.rebuild('u1', zone);
+      const done = reminders.rebuild('u1', berlin);
       (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
       (await mock.next('POST', '/api/me/widget-key')).respond(200, { key: 'synthetic-widget-key' });
@@ -841,7 +840,7 @@ describe('Reminders', () => {
     it('replaces a key left from before once per run and after a sign-out, and keeps its own', async () => {
       widget.hasKey = async () => ({ value: true });
       const rebuildWithKey = async (key?: string) => {
-        const done = reminders.rebuild('u1', zone);
+        const done = reminders.rebuild('u1', berlin);
         (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
         (await mock.next('GET', '/api/routines')).respond(200, []);
         if (key) (await mock.next('POST', '/api/me/widget-key')).respond(200, { key });
@@ -873,7 +872,7 @@ describe('Reminders', () => {
     it('requests no key in no-account mode', async () => {
       localStorage.setItem('ember.mode', 'local');
 
-      const done = reminders.rebuild('u1', zone);
+      const done = reminders.rebuild('u1', berlin);
       (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
       await done;
@@ -883,7 +882,7 @@ describe('Reminders', () => {
     });
 
     it('still schedules the reminders when the key request fails', async () => {
-      const done = reminders.rebuild('u1', zone);
+      const done = reminders.rebuild('u1', berlin);
       (await mock.next('GET', '/api/habits')).respond(200, [reminded]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
       (await mock.next('POST', '/api/me/widget-key')).respond(500);
@@ -912,7 +911,7 @@ describe('Reminders', () => {
     const puts = () => mock.all.filter((c) => c.method === 'PUT');
 
     it('sends the absolute count when the server has fewer check-ins', async () => {
-      const done = reminders.replayWidget('u1', zone, queue);
+      const done = reminders.replayWidget('u1', queue);
       (await mock.next('GET', '/api/habits')).respond(200, [{ ...twice, today: { ...twice.today, count: 1 } }]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
       const put = await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
@@ -924,7 +923,7 @@ describe('Reminders', () => {
     it('caps the count at timesPerDay', async () => {
       takePending.mockResolvedValue({ checkIns: [{ userId: 'u1', habitId: uid(1), date: '2026-11-01', count: 5 }] });
 
-      const done = reminders.replayWidget('u1', zone, queue);
+      const done = reminders.replayWidget('u1', queue);
       (await mock.next('GET', '/api/habits')).respond(200, [twice]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
       const put = await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`);
@@ -934,7 +933,7 @@ describe('Reminders', () => {
     });
 
     it('sends nothing when the server already has the check-in', async () => {
-      const done = reminders.replayWidget('u1', zone, queue);
+      const done = reminders.replayWidget('u1', queue);
       (await mock.next('GET', '/api/habits')).respond(200, [{ ...twice, today: { ...twice.today, count: 2 } }]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
       await done;
@@ -952,16 +951,16 @@ describe('Reminders', () => {
         ],
       });
 
-      await reminders.replayWidget('u1', zone, queue);
+      await reminders.replayWidget('u1', queue);
 
       expect(mock.all).toEqual([]);
       expect(await device.edits('u1')).toEqual([]);
     });
 
     it('queues the absolute count when the API is unreachable', async () => {
-      await device.saveHabits({ userId: 'u1', timeZone: zone, habits: [twice] });
+      await device.saveHabits({ userId: 'u1', habits: [twice] });
 
-      const done = reminders.replayWidget('u1', zone, queue);
+      const done = reminders.replayWidget('u1', queue);
       (await mock.next('GET', '/api/habits')).fail();
       (await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).fail();
       await done;
@@ -973,7 +972,7 @@ describe('Reminders', () => {
       [503, [{ habitId: uid(1), date: '2026-11-01', count: 2 }]],
       [404, []],
     ])('after the PUT answers %i keeps the entry in the queue unless the queue would drop it', async (status, kept) => {
-      const done = reminders.replayWidget('u1', zone, queue);
+      const done = reminders.replayWidget('u1', queue);
       (await mock.next('GET', '/api/habits')).respond(200, [twice]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
       (await mock.next('PUT', `/api/habits/${uid(1)}/days/2026-11-01`)).respond(status);
@@ -985,7 +984,7 @@ describe('Reminders', () => {
     it("queues an earlier day's entry when reading that day fails", async () => {
       takePending.mockResolvedValue({ checkIns: [{ userId: 'u1', habitId: uid(1), date: '2026-10-31', count: 1 }] });
 
-      const done = reminders.replayWidget('u1', zone, queue);
+      const done = reminders.replayWidget('u1', queue);
       (await mock.next('GET', '/api/habits')).respond(200, [twice]);
       (await mock.next('GET', '/api/routines')).respond(200, []);
       (await mock.next('GET', `/api/habits/${uid(1)}/days?from=2026-10-31&to=2026-10-31`)).respond(503);
@@ -999,7 +998,7 @@ describe('Reminders', () => {
       queue.userId.set('u3');
       takePending.mockResolvedValue({ checkIns: [{ userId: 'u3', habitId: uid(1), date: '2026-11-01', count: 2 }] });
 
-      const done = reminders.replayWidget('u3', zone, queue);
+      const done = reminders.replayWidget('u3', queue);
       (await mock.next('GET', '/api/habits')).fail();
       await done;
 
@@ -1010,7 +1009,7 @@ describe('Reminders', () => {
       queue.userId.set('u3');
       takePending.mockResolvedValue({ checkIns: [{ userId: 'u3', habitId: uid(1), date: '2026-11-01', count: 2 }] });
 
-      const done = reminders.replayWidget('u3', zone, queue);
+      const done = reminders.replayWidget('u3', queue);
       (await mock.next('GET', '/api/habits')).respond(401);
       await done;
 

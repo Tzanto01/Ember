@@ -97,11 +97,12 @@ public class TimeZonesTests
 
     [Theory]
     [MemberData(nameof(LocalDays))]
-    public void LocalToday_FollowsHalfHourOffsetsAndDaylightSavingEdges(
+    public void WithoutADayEnd_TheDayIsTheCalendars_InHalfHourOffsetsAndDaylightSavingEdges(
         string zone, int year, int month, int day, int hour, int minute, int second, int expectedMonth, int expectedDay)
     {
         var utcNow = new DateTimeOffset(year, month, day, hour, minute, second, TimeSpan.Zero);
 
-        TimeZones.LocalToday(zone, utcNow).Should().Be(new DateOnly(year, expectedMonth, expectedDay));
+        TimeZones.CalendarToday(zone, utcNow).Should().Be(new DateOnly(year, expectedMonth, expectedDay));
+        TimeZones.LocalToday(zone, dayEndHour: 0, utcNow).Should().Be(new DateOnly(year, expectedMonth, expectedDay), "an account without a day end follows the calendar");
     }
 }
