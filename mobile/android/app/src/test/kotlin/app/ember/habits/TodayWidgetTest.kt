@@ -5,11 +5,13 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.widget.CompoundButton
 import app.ember.habits.widget.CheckInClient
 import app.ember.habits.widget.DayClock
 import app.ember.habits.widget.WidgetStore
+import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.TimeZone
@@ -256,5 +258,38 @@ class TodayWidgetTest {
             assertEquals(listOf("Water"), host.view(250f, 296f).names())
             assertNextDayAlarm(ZoneId.of(host.zone), hour)
         }
+    }
+
+    /** 2027-01-12 in Berlin, a day the test clock can only be ahead of. */
+    private fun clockAt(time: String) =
+        assertTrue(SystemClock.setCurrentTimeMillis(Instant.parse("2027-01-12T$time+01:00").toEpochMilli()))
+
+    /** Instrumenting the app's packages is what makes their `System.currentTimeMillis()` follow the test clock. */
+    @Test
+    @Config(sdk = [30], instrumentedPackages = ["app.ember.habits"])
+    @Suppress("DEPRECATION")
+    fun aMinuteBeforeTheDayEndsATapStillCountsForTheDayBeforeAndAMinuteAfterItCountsForTheNewDay() {
+        host.key()
+        val next = JSONObject().put("date", "2027-01-12").put("habits", JSONArray().put(host.habit(2, "Walk"))).put("more", 0)
+        val habits = JSONArray().put(host.habit(1, "Water"))
+        WidgetStore.save(host.context, "user-1", "2027-01-11", "Europe/Berlin", habits, 0, null, null, next, dayEndHour = 10)
+        fun checkInTheOnlyHabit(): Pair<String, String> {
+            val name = host.view(250f, 296f).names().single()
+            val habit = if (name == "Water") 1L else 2L
+            host.context.sendBroadcast(tap(target = TodayWidget::class.java, habitId = uuid(habit), date = WidgetStore.current(host.context)!!.getString("date")))
+            idle()
+            awaitCheckIns()
+            return name to WidgetStore.takePending(host.context).getJSONObject(0).getString("date")
+        }
+
+        clockAt("09:59:00")
+        assertEquals("Water" to "2027-01-11", checkInTheOnlyHabit())
+
+        val alarm = shadowOf(host.context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!
+        assertEquals(Instant.parse("2027-01-12T10:00:05+01:00").toEpochMilli(), alarm.getTriggerAtMs())
+        clockAt("10:01:00")
+        alarm.operation!!.send()
+        idle()
+        assertEquals("Walk" to "2027-01-12", checkInTheOnlyHabit())
     }
 }
