@@ -26,7 +26,10 @@ public static class TestHostProgram
         var url = (startup["urls"] ?? startup["ASPNETCORE_URLS"] ?? "http://localhost:5000")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0].TrimEnd('/');
 
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        // Low CPU weight, see PostgresFixture.
+        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine")
+            .WithCreateParameterModifier(parameters => parameters.HostConfig!.CPUShares = 128)
+            .Build();
         await postgres.StartAsync();
 
         var builder = ApiApp.CreateBuilder(["--environment", "Development", .. args]);
