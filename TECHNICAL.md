@@ -202,7 +202,7 @@ Web (from `web/`, using Bun 1.4.5):
 |---|---|
 | Install | `bun install --frozen-lockfile` |
 | Dev server on port 4200 | `bun --bun run dev` |
-| Unit tests | `bun --bun run test` |
+| Unit tests | `bun run test` (runs on Node 22) |
 | Lint (ESLint, config `eslint.config.js`) | `bun --bun run lint` |
 | Quick check while working: API types, typecheck, lint and unit tests (before pushing, run `scripts/check.sh`) | `bun --bun run check` |
 | Regenerate the API types (`src/lib/api-schema.gen.ts`) after the API build changed `docs/contracts/openapi.json` | `bun --bun run api:types` |

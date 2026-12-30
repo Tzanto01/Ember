@@ -189,7 +189,8 @@ stage_web() {
   step "lint"
   bun --bun run lint --max-warnings 0
   step "unit tests"
-  bun --bun run test "${vitest_workers[@]}"
+  # On Node (no --bun): the same tests take a sixth less CPU time than on Bun.
+  bun run test "${vitest_workers[@]}"
   cd "$root"
 }
 
