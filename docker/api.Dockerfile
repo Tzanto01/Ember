@@ -23,7 +23,7 @@ ENV VITE_PUBLIC_ORIGIN=$VITE_PUBLIC_ORIGIN
 RUN bun --bun run build
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 COPY --from=web /web/dist/ember-web/browser /app/wwwroot
