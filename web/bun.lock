@@ -15,7 +15,7 @@
         "@capacitor/local-notifications": "^8.3.1",
         "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
         "@fontsource-variable/bricolage-grotesque": "5.3.2",
-        "@fontsource-variable/figtree": "5.3.1",
+        "@fontsource-variable/figtree": "6.0.0",
         "@fontsource-variable/fraunces": "5.3.2",
         "@fontsource-variable/lexend": "5.3.1",
         "@fontsource-variable/nunito": "5.3.1",
@@ -339,7 +339,7 @@
 
     "@fontsource-variable/bricolage-grotesque": ["@fontsource-variable/bricolage-grotesque@5.3.2", "", {}, "sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ=="],
 
-    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@5.3.1", "", {}, "sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw=="],
+    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@6.0.0", "", {}, "sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw=="],
 
     "@fontsource-variable/fraunces": ["@fontsource-variable/fraunces@5.3.2", "", {}, "sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ=="],
 

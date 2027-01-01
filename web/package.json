@@ -30,7 +30,7 @@
     "@capacitor/local-notifications": "^8.3.1",
     "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
     "@fontsource-variable/bricolage-grotesque": "5.3.2",
-    "@fontsource-variable/figtree": "5.3.1",
+    "@fontsource-variable/figtree": "6.0.0",
     "@fontsource-variable/fraunces": "5.3.2",
     "@fontsource-variable/lexend": "5.3.1",
     "@fontsource-variable/nunito": "5.3.1",
