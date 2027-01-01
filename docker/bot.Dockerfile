@@ -13,7 +13,7 @@ RUN dotnet publish src/Ember.Bot/Ember.Bot.csproj \
     -o /app/publish
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
-FROM mcr.microsoft.com/dotnet/runtime:10.0.16@sha256:521b9fe16b7ddb58d74c6b8c2a9a5cce1c1b75cfa9a76a51086a88362a10f4d8 AS runtime
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16@sha256:5248d1fe87c7a74753b99db96a1509850cd22329285e614a2b58a21956ab785d AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 USER $APP_UID
