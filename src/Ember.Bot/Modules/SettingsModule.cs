@@ -12,7 +12,7 @@ namespace Ember.Bot.Modules;
 /// <summary><c>/settings</c>: the account's settings that matter in Discord, on one card (<see cref="SettingsCard"/>, <see cref="SettingsIds"/>).</summary>
 public class SettingsModule(IServiceProvider services) : HabitCardModule(services)
 {
-    [SlashCommand("settings", "Time zone, reminders, streaks and language")]
+    [SlashCommand("settings", "Timezone, reminders, streaks and language")]
     public async Task SettingsAsync([Summary("timezone", "Start typing your city or region"), Autocomplete(typeof(TimezoneModule.Suggestions))] string? timezone = null)
     {
         var news = timezone is null ? null : await TimezoneModule.SetAsync(Services, Context.User.Id, Context.Interaction, timezone);

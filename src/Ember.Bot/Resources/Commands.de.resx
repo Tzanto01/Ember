@@ -31,61 +31,22 @@
     <value>Verfolge deine Habits</value>
   </data>
   <data name="habit.add.description" xml:space="preserve">
-    <value>Leg ein neues Habit an</value>
+    <value>Leg ein Habit an: ein eigenes oder eins aus der Liste</value>
   </data>
-  <data name="habit.template.description" xml:space="preserve">
-    <value>Starte ein Habit mit einer Vorlage</value>
+  <data name="habit.manage.description" xml:space="preserve">
+    <value>Ändere ein Habit: Name, Tage, Erinnerung, Pause oder löschen</value>
   </data>
-  <data name="habit.list.description" xml:space="preserve">
-    <value>Sieh dir alle deine Habits und deinen Fortschritt an</value>
-  </data>
-  <data name="habit.checkin.description" xml:space="preserve">
-    <value>Trag den heutigen Check-in für ein Habit ein</value>
-  </data>
-  <data name="habit.history.description" xml:space="preserve">
-    <value>Sieh dir die letzten zwei Wochen eines Habits an, trag nach und markiere Tiefs</value>
-  </data>
-  <data name="habit.streak.description" xml:space="preserve">
-    <value>Sieh dir deine Habit-Statistik an</value>
+  <data name="habit.progress.description" xml:space="preserve">
+    <value>Sieh, wie es mit deinen Habits läuft, und trag vergangene Tage nach</value>
   </data>
   <data name="habit.share.description" xml:space="preserve">
     <value>Teile eine Habit-Karte öffentlich in diesem Kanal</value>
   </data>
-  <data name="habit.delete.description" xml:space="preserve">
-    <value>Entferne ein Habit und hör auf, es zu verfolgen</value>
+  <data name="settings.description" xml:space="preserve">
+    <value>Zeitzone, Erinnerungen, Streaks und Sprache</value>
   </data>
-  <data name="habit.edit.description" xml:space="preserve">
-    <value>Ändere den Namen oder die Erinnerungszeit eines Habits</value>
-  </data>
-  <data name="habit.frequency.description" xml:space="preserve">
-    <value>Ändere, wie oft ein Habit dran ist</value>
-  </data>
-  <data name="habit.pause.description" xml:space="preserve">
-    <value>Pausiere ein Habit eine Weile, solange ruhen auch die Erinnerungen</value>
-  </data>
-  <data name="habit.grace.description" xml:space="preserve">
-    <value>Leg fest, wie viele Gnadentage pro Woche dein Streak verkraftet</value>
-  </data>
-  <data name="habit.second-reminder.description" xml:space="preserve">
-    <value>Noch ein Stupser nach einer Erinnerung, wenn du noch nicht eingecheckt hast</value>
-  </data>
-  <data name="habit.second-reminder.delay.description" xml:space="preserve">
-    <value>Wie lange nach einer Erinnerung</value>
-  </data>
-  <data name="habit.second-reminder.delay.off.name" xml:space="preserve">
-    <value>Aus</value>
-  </data>
-  <data name="habit.second-reminder.delay.15 minutes.name" xml:space="preserve">
-    <value>15 Minuten</value>
-  </data>
-  <data name="habit.second-reminder.delay.30 minutes.name" xml:space="preserve">
-    <value>30 Minuten</value>
-  </data>
-  <data name="habit.second-reminder.delay.1 hour.name" xml:space="preserve">
-    <value>1 Stunde</value>
-  </data>
-  <data name="habit.second-reminder.delay.2 hours.name" xml:space="preserve">
-    <value>2 Stunden</value>
+  <data name="settings.timezone.description" xml:space="preserve">
+    <value>Tipp deine Stadt oder Region ein</value>
   </data>
   <data name="help.description" xml:space="preserve">
     <value>Sieh dir an, was Ember alles kann</value>
@@ -99,47 +60,11 @@
   <data name="privacy.delete.description" xml:space="preserve">
     <value>Lösche alle deine Ember-Daten endgültig</value>
   </data>
-  <data name="reminders.description" xml:space="preserve">
-    <value>Schalte Erinnerungen von Ember per DM aus oder an</value>
-  </data>
-  <data name="reminders.state.description" xml:space="preserve">
-    <value>Aus oder an</value>
-  </data>
-  <data name="reminders.state.off.name" xml:space="preserve">
-    <value>aus</value>
-  </data>
-  <data name="reminders.state.on.name" xml:space="preserve">
-    <value>an</value>
-  </data>
-  <data name="timezone.description" xml:space="preserve">
-    <value>Verwalte deine Zeitzone</value>
-  </data>
-  <data name="timezone.set.description" xml:space="preserve">
-    <value>Stell deine Zeitzone ein</value>
-  </data>
-  <data name="timezone.set.timezone.description" xml:space="preserve">
-    <value>Tipp deine Stadt oder Region ein</value>
-  </data>
-  <data name="timezone.show.description" xml:space="preserve">
-    <value>Zeig deine aktuelle Zeitzone</value>
+  <data name="privacy.withdraw.description" xml:space="preserve">
+    <value>Einwilligung widerrufen: nichts Neues speichern, Erinnerungen stoppen</value>
   </data>
   <data name="fireside.description" xml:space="preserve">
     <value>Schick und bekomm Wärme von Leuten am Lagerfeuer</value>
-  </data>
-  <data name="fireside.code.description" xml:space="preserve">
-    <value>Hol dir einen Code, mit dem jemand an dein Lagerfeuer kommt</value>
-  </data>
-  <data name="fireside.join.description" xml:space="preserve">
-    <value>Komm mit einem Code an ein Lagerfeuer</value>
-  </data>
-  <data name="fireside.join.code.description" xml:space="preserve">
-    <value>Der Code, den du bekommen hast</value>
-  </data>
-  <data name="fireside.send.description" xml:space="preserve">
-    <value>Schick jemandem etwas Wärme</value>
-  </data>
-  <data name="privacy.withdraw.description" xml:space="preserve">
-    <value>Einwilligung widerrufen: nichts Neues speichern, Erinnerungen stoppen</value>
   </data>
   <data name="moment.description" xml:space="preserve">
     <value>Atmen, im Hier und Jetzt ankommen oder jemanden zum Reden finden</value>

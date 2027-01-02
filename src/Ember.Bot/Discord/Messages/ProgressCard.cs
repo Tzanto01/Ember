@@ -73,7 +73,7 @@ internal sealed class ProgressCard(Texts t, DayMarks marks, UserSettings setting
     /// <summary>A let-go habit with its days as marks to look at; they are changed in the app.</summary>
     internal Card BuildLetGo(Habit habit, bool several) => Heading(habit).Divider()
         .Text(t.Format("progress.days", Days) + "\n" + marks.Row(Enumerable.Range(0, Days).Select(i => MarkOf(LetGoRules.DayOn(habit, today.AddDays(i + 1 - Days), _tz)))))
-        .Small(t.Format("progress.legend.letgo", marks.Text(DayMark.Without), marks.Text(DayMark.Done), marks.Text(DayMark.Open)))
+        .Small(t.Format("progress.legend.letgo", marks.Text(DayMark.Without), marks.Text(DayMark.Done), marks.Text(DayMark.Open), marks.Text(DayMark.Paused)))
         .Buttons(Footer(habit, several)).Build();
 
     private EmberCard Heading(Habit habit)

@@ -26,7 +26,7 @@ internal static class DiscordRemindersAsk
     /// <summary>A reminder after its stop button was used: every other button stays, the stop button becomes "Turn them on", and a note says what changed.</summary>
     internal static Card AfterStop(IMessage reminder, Texts t, ulong userId) => SentMessage.Edited(reminder,
         b => b.CustomId?.StartsWith(DiscordReminderIds.StopPrefix, StringComparison.Ordinal) == true ? TurnOn(t, userId) : b.ToBuilder(),
-        note: t.Get("discordreminders.command.off"));
+        note: t.Get("discordreminders.stopped"));
 
     private static ButtonBuilder TurnOn(Texts t, ulong userId)
         => ButtonBuilder.CreateSecondaryButton(t.Get("discordreminders.turn-on"), DiscordReminderIds.Yes(userId));

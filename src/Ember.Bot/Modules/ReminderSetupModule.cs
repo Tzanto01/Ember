@@ -68,7 +68,7 @@ public class ReminderSetupModule(IServiceProvider services) : HabitCardModule(se
         if (result == HabitWriteResult.ConsentRequired) { await AskConsentAsync(); return; }
         if (changed is null) { await AnswerAsync(t.Get("common.not-found")); return; }
 
-        var discord = await _reminders.DefaultDiscordRemindersOnAsync(userId) ? "" : "\n" + t.Get("discordreminders.off");
+        var discord = await _reminders.DefaultDiscordRemindersOnAsync(userId) ? "" : DiscordRemindersAsk.OffText(t);
         await ShowHabitAsync(t, userId, habit.Id, t.Format("reminder.set", ScheduleText(t, changed), HabitText.FormatTimes([time]))
             + ReminderDayHint(t, changed) + ReplacedText(t, replaced) + discord);
     }

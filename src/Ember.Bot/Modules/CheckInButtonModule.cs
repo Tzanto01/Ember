@@ -79,7 +79,7 @@ public class CheckInButtonModule : CardModule
     /// Logs the habit for the user's local day at <paramref name="timestampStr"/> (the reminder's send time, unix seconds),
     /// or for local today when the timestamp is malformed. Done adds one check-in (capped at the habit's times per day).
     /// A "not done" is a skip (<see cref="HabitService.SkipDayAsync"/>: keeps the count, <see cref="Ember.Core.Models.HabitLog.Skipped"/>), as
-    /// <c>/habit checkin</c> does. It never overwrites a day already done (<c>KeptDone</c>), but on local today still ends that day's reminders
+    /// "Skip today" on the habit's card is. It never overwrites a day already done (<c>KeptDone</c>), but on local today still ends that day's reminders
     /// (<see cref="HabitService.SkipTodayRemindersAsync"/>). Returns the edit result and the day it applied to.
     /// </summary>
     internal static async Task<(DayEditResult Result, DateOnly Day, bool KeptDone)> LogReminderDayAsync(

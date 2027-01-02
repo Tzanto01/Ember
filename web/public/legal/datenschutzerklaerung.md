@@ -5,7 +5,7 @@
 
 ---
 
-**Stand:** 23. Dezember 2026
+**Stand:** 2. Januar 2027
 
 Ember befindet sich in einer Beta-Phase. Funktionen können sich noch ändern. Diese Erklärung beschreibt den Stand vom oben genannten Datum.
 
@@ -539,8 +539,8 @@ Die meisten Rechte kannst du selbst ausüben:
 | Wissen, welches Feedback zu deinem Konto gespeichert ist | Dein Feedback steht im Export der Web-App (Einstellungen, „Deine Daten“), ohne Bilder. Das gilt für Feedback, das mit deinem Konto verknüpft ist. Anonym gesendetes Feedback hat keinen Bezug zu deinem Konto und steht deshalb nicht darin. Dieselben Inhalte liegen auch in Lookout (Abschnitt 3.10), sie stehen nicht noch einmal im Export. Für Notizen des Betreibers zu deinem Feedback und bei Fragen schreib an contact@nicowoellnitz.de (Art. 15 DSGVO). |
 | Einen technischen Bericht löschen lassen | Schick den Code des Berichts (EMB-…) in Embers Discord oder per E-Mail an contact@nicowoellnitz.de. Der Betreiber löscht den Bericht in Lookout und, falls er noch wartet, in der Warteschlange. Der Bericht ist nicht mit deinem Konto verknüpft, steht nicht im Export und wird nicht mit dem Konto gelöscht (Abschnitt 3.14). |
 | Dein Konto löschen | Web-App oder Android-App: Einstellungen, „Dein Konto löschen“, oder die Seite /delete-account. Mit Passwort und Eingabe von LÖSCHEN. Bei Konten ohne Passwort nur mit LÖSCHEN. Discord: `/privacy delete`, dann „Alles löschen“. Hat dein Konto ein Passwort oder eine Anmeldung in zwei Schritten, löschst du es nur in den Einstellungen oder auf der Seite /delete-account, und der Bot verweist dorthin. Das lässt sich nicht rückgängig machen. Exportiere vorher, wenn du deine Daten behalten möchtest. Auf anderen Geräten bleiben lokale Kopien (Abschnitt 3.8), bis das Gerät den Server das nächste Mal erreicht. Dann meldet die App dich ab und löscht die Kopien. Backups behalten die Daten bis zur Rotation (Abschnitt 7), technische Protokolle mit Nutzer-IDs ebenfalls bis zu ihrer Rotation (Abschnitt 3.7). Kopien von Feedback-Mails und bei Resend bleiben nach Abschnitt 3.10 und 6.3 bestehen. Erinnerungen in Discord bleiben als Nachrichten stehen, ihre Schaltflächen führen aber ins Leere. |
-| Ein Habit löschen oder umbenennen, die Häufigkeit oder die Erinnerung ändern | Discord: `/habit delete`, `/habit edit`, `/habit frequency`. Web-App: Habit öffnen, dann „Habit bearbeiten“ oder „Habit löschen“. |
-| Einen Check-in korrigieren, nachtragen oder ein Tief setzen oder entfernen | Discord: `/habit history`. Web-App: Tab „Verlauf“, dann das Habit. |
+| Ein Habit löschen oder umbenennen, die Häufigkeit oder die Erinnerung ändern | Discord: `/habit manage`. Web-App: Habit öffnen, dann „Habit bearbeiten“ oder „Habit löschen“. |
+| Einen Check-in korrigieren, nachtragen oder ein Tief setzen oder entfernen | Discord: `/habit progress`. Web-App: Tab „Verlauf“, dann das Habit. |
 | Eine Tagesnotiz, Habit-Notiz oder Stimmung ändern | Web-App oder Android-App (Tagebuch, Habit-Notizen beim Habit). |
 | Discord trennen | Web-App oder Android-App: Einstellungen, „Discord trennen“. Das geht nur, wenn du ein Passwort und eine bestätigte E-Mail-Adresse hast, sonst könntest du dich nicht mehr anmelden. |
 

@@ -4,42 +4,39 @@ Everything about the Discord commands, running your own instance and working on 
 
 ## Discord commands
 
-Most commands open a menu or buttons. Four take an option: `/done`, `/export`, `/timezone set` and `/habit second-reminder`.
+There are 15 commands. Most answer with a card of buttons and menus that only you can see. Three take an option: `/done`, `/export` and `/settings`.
 
 ### Habits
 
 | Command | What it does |
 |---|---|
-| `/habit add` | Create a new habit in a form |
-| `/habit template` | Start from a ready-made habit |
-| `/habit checkin` | Log today's check-in |
 | `/today` | See the habits that are for today, by the same rules and in the same order as the app, and check them off with one tap each. Also undo, low day, let-go habits and "I need a moment" |
 | `/done habit:` | Check off a habit by its name; suggestions are the habits still open today |
-| `/habit history` | See the last 14 days of a habit, fill in or fix any day, and mark low days |
-| `/habit list` | See all habits with their progress and reminders |
-| `/habit streak` | See the full stats: streak, 7 days, 30 days, best and total |
-| `/habit share` | Post a public streak card in the current channel |
-| `/habit edit` | Rename a habit, change its reminder time or remove the reminder |
-| `/habit delete` | Remove a habit and stop tracking it |
-| `/habit pause` | Pause a habit: today only, 3 days or 1 week, or resume it early. Reminders stop and the streak is kept |
-| `/habit frequency` | Set daily, 1 to 6 times a week, specific weekdays, or how many times a day (up to 10) |
-| `/habit grace` | Set how many flex days a week you get before a streak breaks (0 to 3) |
-| `/habit second-reminder` | Get one more nudge after a reminder if you haven't checked in yet (15 minutes, 30 minutes, 1 hour or 2 hours after, or off) |
+| `/habit add` | Start a habit in a form: type a name or pick a ready-made one |
+| `/habit manage` | Change one habit: skip today, rename it, set how often it's due (daily, 1 to 6 times a week, every 2 weeks, once a month, specific weekdays, up to 10 times a day), set or remove its reminder, pause it (today only, 3 days or 1 week, or resume it early) or delete it. A let-go habit has "Made it today" and "I slipped" here |
+| `/habit progress` | See all habits with their stats, and the last 14 days of one of them: fill in or fix any day, and mark low days |
+| `/habit share` | Post a public card of one habit in the current channel |
 
-### Timezone
+### Settings
 
 | Command | What it does |
 |---|---|
-| `/timezone set` | Set your local timezone (start typing your city or region) |
-| `/timezone show` | See your current timezone |
+| `/settings [timezone:]` | Timezone, reminders on Discord, second reminder (15 minutes, 30 minutes, 1 hour or 2 hours after the first, or off), weekly summary, streaks, flex days (0 to 3 a week) and language. With `timezone:` it also sets the timezone; start typing your city or region |
 
-> Set your timezone before adding reminders so they arrive at the right local time.
+> Set your timezone before adding reminders so they arrive at the right local time. The bot asks for it before the first one.
+
+### Fireside
+
+| Command | What it does |
+|---|---|
+| `/fireside` | Send warmth to a friend, get a code for a friend or enter one. Turn Fireside on and choose your name in the app or on the web |
 
 ### Privacy and your data
 
 | Command | What it does |
 |---|---|
 | `/export [format: csv\|json]` | Get your settings, habits, check-ins, low days and routines as CSV (default) or JSON in your DMs. Day notes, moods and account details are never sent through Discord; the full export is in the web app's Settings |
+| `/privacy withdraw` | Withdraw your consent, after you confirm with a button: Ember saves nothing new, reminders stop, and after 30 days it deletes your data |
 | `/privacy delete` | Permanently delete everything Ember stores about you, after you confirm with a button. An account with a password or two-step sign-in is deleted in the web app's Settings instead, and the bot links there |
 
 ### Other
@@ -54,16 +51,17 @@ Most commands open a menu or buttons. Four take an option: `/done`, `/export`, `
 <details>
 <summary>How days, reminders and consent work</summary>
 
-- **Backfill.** `/habit history` shows the last 14 days of a habit as buttons. Each tap moves a day on: not logged, then one more check-in per tap until the day is done, then not done, then not logged again. Days before the habit started are greyed out. The web app's History goes back month by month to the habit's start.
+- **After an update.** Buttons in direct messages Ember sent earlier keep working. A button on another older message can say that it is from an older version of Ember, and points to `/help`.
+- **Backfill.** `/habit progress` shows the last 14 days of a habit as buttons. Each tap moves a day on: not logged, then one more check-in per tap until the day is done, then not done, then not logged again. Days before the habit started are greyed out. The web app's History goes back month by month to the habit's start.
 - **Open days.** Today and yesterday stay open. An open day that isn't logged yet doesn't count against a streak. It only becomes a gap once it closes.
-- **Low days.** Pick a day in the 🌙 menu under the history grid, or tap **It was a low day** in the "Log yesterday" DM. A low day covers all your habits. It doesn't break or extend a streak, and it counts as kept in the 7 and 30 day views. Pick it again to remove it.
-- **Reminder buttons** stop working at 10:00 the next morning, or once that day is logged anywhere (Discord or the web), whichever comes first. A routine's reminder also stops once every habit in it that's due that day is done; habits on a rest day, paused or on a low day don't hold it open. Then the message says `✅ Logged.` or `This reminder has closed.` You can still fill in the day with `/habit history` or on the web.
-- **Second reminder.** `/habit second-reminder` sends one more nudge after a reminder if the day is still open and the habit isn't done. It replaces the first message, and there is never a third. **Skip for today** and **Snooze 1h** cancel a pending nudge.
+- **Low days.** Pick a day in the menu under those buttons, or tap **It was a low day** in the "Log yesterday" DM. A low day covers all your habits. It doesn't break or extend a streak, and it counts as kept in the 7 and 30 day views. Pick it again to remove it.
+- **Reminder buttons** stop working at 10:00 the next morning, or once that day is logged anywhere (Discord or the web), whichever comes first. A routine's reminder also stops once every habit in it that's due that day is done; habits on a rest day, paused or on a low day don't hold it open. Then the message says `✅ Logged.` or `This reminder has closed.` You can still fill in the day with `/habit progress` or on the web.
+- **Second reminder.** Switched on in `/settings`, it is one more nudge after a reminder if the day is still open and the habit isn't done. It replaces the first message, and there is never a third. **Skip for today** and **Snooze 1h** cancel a pending nudge.
 - **Where reminders go.** Every reminder goes to each place you switched on in Settings under "Where Ember reminds you": Discord DMs (Ember asks once before it DMs you), each browser and each phone running the app. Each habit and routine can skip some of them under "Remind me on". Logging anywhere clears the browser notification too.
 - **Snooze.** **Snooze 1h** moves that reminder one hour later. It only works if the snoozed reminder still falls on the same local day, and within 24 hours of the original.
 - **Done outside Discord.** A web push reminder for a single habit has a **Done** button that logs the day without opening Ember. The notification doesn't name the habit. The Android app's single habit reminders have **Done** too, even when habit names are hidden. Names are off by default.
 - **Reminders that fail.** A send that fails for a temporary reason (a timeout, a network error, or Discord answering 5xx or 429) is tried up to two more times, 5 minutes apart. If 3 DMs in a row can't be delivered, your reminders pause. Ember tells you the next time you use it, with a **Try again** button. Reminders more than 2 hours late, for example after downtime, are skipped.
-- **Consent.** Habit names, check-ins, low days, day notes and moods can reveal things about your health, so Ember asks for your consent before it stores them. It asks again when the consent text changes. If you choose **No thanks**, the Discord prompt waits 30 days before it asks again. You can withdraw by deleting your data with `/privacy delete`.
+- **Consent.** Habit names, check-ins, low days, day notes and moods can reveal things about your health, so Ember asks for your consent before it stores them. It asks again when the consent text changes. If you choose **No thanks**, the Discord prompt waits 30 days before it asks again. You can withdraw any time with `/privacy withdraw`.
 - **Unconfirmed accounts.** A web signup whose email is never confirmed is deleted after 7 days, unless it has a linked login or any data.
 
 </details>

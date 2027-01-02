@@ -61,30 +61,6 @@ This usually happens when DMs from server members are turned off (server menu �
   <data name="common.not-found" xml:space="preserve">
     <value>Couldn't find that habit.</value>
   </data>
-  <data name="common.retry.dash" xml:space="preserve">
-    <value>Something went wrong. Please try again.</value>
-  </data>
-  <data name="common.retry.comma" xml:space="preserve">
-    <value>Something went wrong, please try again.</value>
-  </data>
-  <data name="common.retry.period" xml:space="preserve">
-    <value>Something went wrong. Please try again.</value>
-  </data>
-  <data name="common.skip-for-now" xml:space="preserve">
-    <value>Skip for now</value>
-  </data>
-  <data name="common.not-now" xml:space="preserve">
-    <value>Not now</value>
-  </data>
-  <data name="common.set-reminder" xml:space="preserve">
-    <value>Set a reminder</value>
-  </data>
-  <data name="common.timezone-first" xml:space="preserve">
-    <value>Set my timezone first</value>
-  </data>
-  <data name="common.days-and-times" xml:space="preserve">
-    <value>Days &amp; times per day</value>
-  </data>
   <data name="common.logged-today" xml:space="preserve">
     <value>Done for today.</value>
   </data>
@@ -97,8 +73,246 @@ This usually happens when DMs from server members are turned off (server menu �
   <data name="common.skipped-today" xml:space="preserve">
     <value>Noted. Tomorrow is a new day.</value>
   </data>
+  <data name="common.retry" xml:space="preserve">
+    <value>Something went wrong. Please try again.</value>
+  </data>
+  <data name="common.back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="common.change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="error.outdated" xml:space="preserve">
+    <value>That's from an older version of Ember. `/help` shows what I can do now.</value>
+  </data>
+  <data name="habit.pick.placeholder" xml:space="preserve">
+    <value>Pick a habit</value>
+  </data>
+  <data name="habit.manage.question" xml:space="preserve">
+    <value>Which habit do you want to change?</value>
+  </data>
+  <data name="habit.share.question" xml:space="preserve">
+    <value>Which habit do you want to share?</value>
+  </data>
+  <data name="habit.share.hint" xml:space="preserve">
+    <value>I'll post its card in this channel, where everyone here can see it.</value>
+  </data>
+  <data name="habit.add.modal.own" xml:space="preserve">
+    <value>My own idea</value>
+  </data>
+  <data name="habit.add.modal.ready" xml:space="preserve">
+    <value>Or pick a ready-made one</value>
+  </data>
+  <data name="habit.add.modal.ready-hint" xml:space="preserve">
+    <value>Type a name above to call it something else.</value>
+  </data>
+  <data name="habit.add.started" xml:space="preserve">
+    <value>Your habit is ready. Set a reminder if you'd like a nudge.</value>
+  </data>
+  <data name="habit.streaks-tip.title" xml:space="preserve">
+    <value>Do you want to see streaks?</value>
+  </data>
+  <data name="habit.card.skip" xml:space="preserve">
+    <value>Skip today</value>
+  </data>
+  <data name="habit.card.rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="habit.card.remove-reminder" xml:space="preserve">
+    <value>Remove reminder</value>
+  </data>
+  <data name="habit.card.progress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="habit.card.delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="habit.card.all" xml:space="preserve">
+    <value>All habits</value>
+  </data>
+  <data name="habit.card.remind-at" xml:space="preserve">
+    <value>Remind me at {0}</value>
+  </data>
+  <data name="habit.card.schedule" xml:space="preserve">
+    <value>How often</value>
+  </data>
+  <data name="habit.card.reminder" xml:space="preserve">
+    <value>Reminder</value>
+  </data>
+  <data name="habit.card.no-reminder" xml:space="preserve">
+    <value>None set</value>
+  </data>
+  <data name="habit.card.reminder-at" xml:space="preserve">
+    <value>{0} your time</value>
+  </data>
+  <data name="habit.card.set-reminder" xml:space="preserve">
+    <value>Set a reminder</value>
+  </data>
+  <data name="habit.card.pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="habit.card.paused" xml:space="preserve">
+    <value>Paused until {0}</value>
+  </data>
+  <data name="habit.card.pause-hint" xml:space="preserve">
+    <value>Reminders rest while a habit is paused.</value>
+  </data>
+  <data name="habit.pause.done" xml:space="preserve">
+    <value>Paused. Rest well.</value>
+  </data>
+  <data name="habit.rename.done" xml:space="preserve">
+    <value>Renamed.</value>
+  </data>
+  <data name="freq.question" xml:space="preserve">
+    <value>How often do you want to do it?</value>
+  </data>
+  <data name="freq.set" xml:space="preserve">
+    <value>Set to **{0}**.</value>
+  </data>
+  <data name="reminder.set" xml:space="preserve">
+    <value>I'll remind you {0} at **{1}** your time.</value>
+  </data>
+  <data name="timezone.rescheduled.one" xml:space="preserve">
+    <value>{0} reminder moved to match.</value>
+  </data>
+  <data name="timezone.rescheduled.other" xml:space="preserve">
+    <value>{0} reminders moved to match.</value>
+  </data>
+  <data name="progress.title" xml:space="preserve">
+    <value>Your progress</value>
+  </data>
+  <data name="progress.open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="progress.footer" xml:space="preserve">
+    <value>Every check-in counts, no matter the gap.</value>
+  </data>
+  <data name="progress.days" xml:space="preserve">
+    <value>**The last {0} days**</value>
+  </data>
+  <data name="progress.legend" xml:space="preserve">
+    <value>{0} done, {1} partly done, {2} not logged, {3} not done, {4} low day, {5} rest day.
+Tap a day to change it. Today and yesterday stay open, and older days can be filled in any time.</value>
+  </data>
+  <data name="progress.legend.letgo" xml:space="preserve">
+    <value>{0} a day without, {1} made it, {2} a slip noted, {3} paused.
+Past days can be changed on the web or in the app.</value>
+  </data>
+  <data name="progress.low.placeholder" xml:space="preserve">
+    <value>Mark or unmark a low day</value>
+  </data>
+  <data name="progress.low.marked" xml:space="preserve">
+    <value>Low day, pick to remove</value>
+  </data>
+  <data name="progress.manage" xml:space="preserve">
+    <value>Change this habit</value>
+  </data>
+  <data name="progress.before-start" xml:space="preserve">
+    <value>That day is before this habit started, so there's nothing to log.</value>
+  </data>
+  <data name="progress.in-future" xml:space="preserve">
+    <value>That day hasn't happened yet.</value>
+  </data>
+  <data name="settings.title" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="settings.timezone" xml:space="preserve">
+    <value>Timezone</value>
+  </data>
+  <data name="settings.reminders" xml:space="preserve">
+    <value>Reminders on Discord</value>
+  </data>
+  <data name="settings.nudge" xml:space="preserve">
+    <value>Second reminder</value>
+  </data>
+  <data name="settings.nudge.after" xml:space="preserve">
+    <value>{0} after the first</value>
+  </data>
+  <data name="settings.nudge.question" xml:space="preserve">
+    <value>If you haven't checked in yet, how long after a reminder should I nudge you once more?</value>
+  </data>
+  <data name="settings.recap" xml:space="preserve">
+    <value>Weekly summary</value>
+  </data>
+  <data name="settings.streaks" xml:space="preserve">
+    <value>Show streaks</value>
+  </data>
+  <data name="settings.flex" xml:space="preserve">
+    <value>Flex days</value>
+  </data>
+  <data name="settings.flex.count.one" xml:space="preserve">
+    <value>{0} day a week</value>
+  </data>
+  <data name="settings.flex.count.other" xml:space="preserve">
+    <value>{0} days a week</value>
+  </data>
+  <data name="settings.flex.question" xml:space="preserve">
+    <value>How many days a week without a check-in can a streak carry before it starts over?</value>
+  </data>
+  <data name="settings.language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="settings.more" xml:space="preserve">
+    <value>Everything else is in Ember's own Settings.</value>
+  </data>
+  <data name="settings.on" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="settings.off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="settings.turn-on" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
+  <data name="settings.turn-off" xml:space="preserve">
+    <value>Turn off</value>
+  </data>
+  <data name="fireside.title" xml:space="preserve">
+    <value>Fireside</value>
+  </data>
+  <data name="fireside.code-button" xml:space="preserve">
+    <value>Get a code</value>
+  </data>
+  <data name="fireside.join-button" xml:space="preserve">
+    <value>I have a code</value>
+  </data>
+  <data name="fireside.join.modal.title" xml:space="preserve">
+    <value>Join a friend's fireside</value>
+  </data>
+  <data name="fireside.join.modal.label" xml:space="preserve">
+    <value>The code you got</value>
+  </data>
+  <data name="help.day.title" xml:space="preserve">
+    <value>Your day</value>
+  </data>
+  <data name="help.day.body" xml:space="preserve">
+    <value>`/today`: see your day and check things off with one tap
+`/done`: check off a habit by its name</value>
+  </data>
+  <data name="help.habits.title" xml:space="preserve">
+    <value>Your habits</value>
+  </data>
+  <data name="help.habits.body" xml:space="preserve">
+    <value>`/habit add`: start a habit, your own or a ready-made one
+`/habit manage`: rename, pause or delete one, and change how often it's due and when I remind you
+`/habit progress`: see your stats, fill in past days and mark low days
+`/habit share`: post a habit card in this channel</value>
+  </data>
+  <data name="help.settings.title" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="help.settings.body" xml:space="preserve">
+    <value>`/settings`: timezone, reminders, weekly summary, streaks, flex days and language</value>
+  </data>
+  <data name="help.app.title" xml:space="preserve">
+    <value>The app and the team</value>
+  </data>
+  <data name="help.app.body" xml:space="preserve">
+    <value>`/link`: use Ember in your browser, or add Discord to an email account
+`/feedback`: tell the Ember team what would make Ember better</value>
+  </data>
   <data name="error.generic" xml:space="preserve">
-    <value>Something went wrong on my side. Please try again in a moment. 🌿</value>
+    <value>Something went wrong on my side. Please try again in a moment.</value>
   </data>
   <data name="weekday.mon" xml:space="preserve">
     <value>Mon</value>
@@ -141,15 +355,6 @@ This usually happens when DMs from server members are turned off (server menu �
   </data>
   <data name="duration.2h" xml:space="preserve">
     <value>2 hours</value>
-  </data>
-  <data name="habit.reminder.none" xml:space="preserve">
-    <value>Reminder: None set</value>
-  </data>
-  <data name="habit.reminder.single" xml:space="preserve">
-    <value>Reminder: {0} your time</value>
-  </data>
-  <data name="habit.reminder.several" xml:space="preserve">
-    <value>Reminders: {0} your time</value>
   </data>
   <data name="habit.freq.per-day" xml:space="preserve">
     <value>{0}×/day</value>
@@ -212,57 +417,11 @@ Total: **{1}**</value>
   <data name="habit.add.modal.placeholder" xml:space="preserve">
     <value>e.g. Morning walk, Read 10 pages, Drink water</value>
   </data>
-  <data name="habit.template.placeholder" xml:space="preserve">
-    <value>Choose a template…</value>
-  </data>
-  <data name="habit.template.prompt" xml:space="preserve">
-    <value>Pick a template. You can customise the name and reminder after:</value>
-  </data>
-  <data name="habit.none.start-both" xml:space="preserve">
-    <value>You don't have any habits yet. Use `/habit add` or `/habit template` to get started!</value>
-  </data>
-  <data name="habit.none.start" xml:space="preserve">
-    <value>You don't have any habits yet. Use `/habit add` to get started!</value>
-  </data>
   <data name="habit.none" xml:space="preserve">
-    <value>You don't have any habits yet.</value>
-  </data>
-  <data name="habit.list.title" xml:space="preserve">
-    <value>Your Habits</value>
-  </data>
-  <data name="habit.list.title.paged" xml:space="preserve">
-    <value>Your Habits (page {0}/{1})</value>
-  </data>
-  <data name="habit.list.paused" xml:space="preserve">
-    <value>⏸️ paused until {0}</value>
-  </data>
-  <data name="habit.list.footer" xml:space="preserve">
-    <value>Progress over perfection.</value>
-  </data>
-  <data name="habit.checkin.placeholder" xml:space="preserve">
-    <value>Which habit did you work on?</value>
-  </data>
-  <data name="habit.checkin.prompt" xml:space="preserve">
-    <value>Which habit are you checking in?</value>
-  </data>
-  <data name="habit.history.placeholder" xml:space="preserve">
-    <value>Which habit do you want to look at?</value>
-  </data>
-  <data name="habit.history.prompt" xml:space="preserve">
-    <value>Which habit's history do you want to see?</value>
-  </data>
-  <data name="habit.stats.none" xml:space="preserve">
-    <value>No habits tracked yet. Use `/habit add` to begin!</value>
-  </data>
-  <data name="habit.stats.hide-streaks" xml:space="preserve">
-    <value>Hide streaks</value>
-  </data>
-  <data name="habit.stats.show-streaks" xml:space="preserve">
-    <value>Show streaks</value>
+    <value>You don't have any habits yet. `/habit add` starts one.</value>
   </data>
   <data name="habit.streaks-tip.question" xml:space="preserve">
-    <value>**Do you want to see streaks?**
-A streak counts the days in a row you kept a habit. Some people find that motivating, others find it stressful. You can change it any time with `/habit streak` or in Settings.</value>
+    <value>A streak counts the days in a row you kept a habit. Some people find that motivating, others find it stressful. You can change it any time with `/settings`.</value>
   </data>
   <data name="habit.streaks-tip.show" xml:space="preserve">
     <value>Show streaks</value>
@@ -271,16 +430,10 @@ A streak counts the days in a row you kept a habit. Some people find that motiva
     <value>Not for me</value>
   </data>
   <data name="habit.streaks-tip.on" xml:space="preserve">
-    <value>Streaks are on. You can turn them off any time with `/habit streak` or in Settings.</value>
+    <value>Streaks are on. You can turn them off any time with `/settings`.</value>
   </data>
   <data name="habit.streaks-tip.off" xml:space="preserve">
-    <value>Streaks stay off. You can turn them on any time with `/habit streak` or in Settings.</value>
-  </data>
-  <data name="habit.stats.title" xml:space="preserve">
-    <value>Your Habit Stats</value>
-  </data>
-  <data name="habit.stats.title.paged" xml:space="preserve">
-    <value>Your Habit Stats (page {0}/{1})</value>
+    <value>Streaks stay off. You can turn them on any time with `/settings`.</value>
   </data>
   <data name="habit.stats.weekly" xml:space="preserve">
     <value>This week: **{0}/{1}**
@@ -301,85 +454,11 @@ Best: **{4}** · Total: **{5}**</value>
   <data name="habit.stats.grace-used.other" xml:space="preserve">
     <value>_({0} flex days used)_</value>
   </data>
-  <data name="habit.stats.footer.grace" xml:space="preserve">
-    <value>Flex days: {0}/week · Every check-in counts, no matter the gap.</value>
-  </data>
-  <data name="habit.stats.footer" xml:space="preserve">
-    <value>Every check-in counts, no matter the gap.</value>
-  </data>
-  <data name="habit.progress.weekly" xml:space="preserve">
-    <value>This week: **{0}/{1}** · Last 4 wks: **{2}/28**</value>
-  </data>
-  <data name="habit.progress.last7" xml:space="preserve">
-    <value>Last 7: **{0}/7**</value>
-  </data>
   <data name="habit.progress.grace.one" xml:space="preserve">
     <value>_(+{0} flex)_</value>
   </data>
   <data name="habit.progress.grace.other" xml:space="preserve">
     <value>_(+{0} flex)_</value>
-  </data>
-  <data name="habit.share.prompt" xml:space="preserve">
-    <value>Which habit do you want to share?</value>
-  </data>
-  <data name="habit.delete.none" xml:space="preserve">
-    <value>You don't have any habits to delete.</value>
-  </data>
-  <data name="habit.delete.placeholder" xml:space="preserve">
-    <value>Which habit do you want to remove?</value>
-  </data>
-  <data name="habit.delete.prompt" xml:space="preserve">
-    <value>Which habit do you want to delete?</value>
-  </data>
-  <data name="habit.edit.none" xml:space="preserve">
-    <value>You don't have any habits to edit.</value>
-  </data>
-  <data name="habit.edit.prompt" xml:space="preserve">
-    <value>Which habit do you want to edit?</value>
-  </data>
-  <data name="habit.frequency.placeholder" xml:space="preserve">
-    <value>Which habit do you want to change?</value>
-  </data>
-  <data name="habit.frequency.prompt" xml:space="preserve">
-    <value>Which habit do you want to change the frequency for?</value>
-  </data>
-  <data name="habit.pause.none" xml:space="preserve">
-    <value>You don't have any habits to pause.</value>
-  </data>
-  <data name="habit.pause.prompt" xml:space="preserve">
-    <value>Which habit do you want to pause?</value>
-  </data>
-  <data name="habit.grace.strict" xml:space="preserve">
-    <value>0 (strict)</value>
-  </data>
-  <data name="habit.grace.button.one" xml:space="preserve">
-    <value>{0} flex day</value>
-  </data>
-  <data name="habit.grace.button.other" xml:space="preserve">
-    <value>{0} flex days</value>
-  </data>
-  <data name="habit.grace.current.one" xml:space="preserve">
-    <value>Your current setting: **{0} flex day/week**
-How many unlogged days per week can a streak carry before it resets?</value>
-  </data>
-  <data name="habit.grace.current.other" xml:space="preserve">
-    <value>Your current setting: **{0} flex days/week**
-How many unlogged days per week can a streak carry before it resets?</value>
-  </data>
-  <data name="habit.second-reminder.off" xml:space="preserve">
-    <value>Second reminder off. One reminder it is.</value>
-  </data>
-  <data name="habit.second-reminder.on" xml:space="preserve">
-    <value>Got it. If you haven't checked in yet, I'll nudge you once more **{0}** after a reminder.</value>
-  </data>
-  <data name="habit.checkin.done-button" xml:space="preserve">
-    <value>Done!</value>
-  </data>
-  <data name="habit.checkin.question" xml:space="preserve">
-    <value>How did **{0}** go today?</value>
-  </data>
-  <data name="habit.checkin.so-far" xml:space="preserve">
-    <value>So far: {0}</value>
   </data>
   <data name="habit.share.posted" xml:space="preserve">
     <value>Habit card posted!</value>
@@ -391,19 +470,7 @@ How many unlogged days per week can a streak carry before it resets?</value>
     <value>Yes, delete it</value>
   </data>
   <data name="habit.delete.confirm" xml:space="preserve">
-    <value>Are you sure you want to delete **{0}**? This can't be undone.</value>
-  </data>
-  <data name="habit.edit.rename" xml:space="preserve">
-    <value>Rename</value>
-  </data>
-  <data name="habit.edit.change-reminder" xml:space="preserve">
-    <value>Change reminder</value>
-  </data>
-  <data name="habit.edit.remove-reminder" xml:space="preserve">
-    <value>Remove reminder</value>
-  </data>
-  <data name="habit.edit.question" xml:space="preserve">
-    <value>What would you like to change about **{0}**?</value>
+    <value>Delete this habit and everything logged for it? This can't be undone.</value>
   </data>
   <data name="habit.pause.today" xml:space="preserve">
     <value>Today only</value>
@@ -416,12 +483,6 @@ How many unlogged days per week can a streak carry before it resets?</value>
   </data>
   <data name="habit.pause.resume-button" xml:space="preserve">
     <value>Resume now</value>
-  </data>
-  <data name="habit.pause.question" xml:space="preserve">
-    <value>How long do you want to pause **{0}**?</value>
-  </data>
-  <data name="habit.frequency.question" xml:space="preserve">
-    <value>How often do you want to track **{0}**?</value>
   </data>
   <data name="freq.button.daily" xml:space="preserve">
     <value>Daily</value>
@@ -457,20 +518,10 @@ How many unlogged days per week can a streak carry before it resets?</value>
     <value>Shared by {0} with Ember</value>
   </data>
   <data name="habit.add.empty" xml:space="preserve">
-    <value>Habit name can't be empty.</value>
+    <value>Give your habit a name, or pick a ready-made one.</value>
   </data>
   <data name="habit.limit" xml:space="preserve">
-    <value>You're already tracking {0} habits, which is the most Ember can hold at once. To add a new one, make some room with `/habit delete` first.</value>
-  </data>
-  <data name="habit.add.started.title" xml:space="preserve">
-    <value>Habit started</value>
-  </data>
-  <data name="habit.add.started.body" xml:space="preserve">
-    <value>**{0}** is now being tracked.
-Set a reminder so I can nudge you at the right time.</value>
-  </data>
-  <data name="habit.add.started.footer" xml:space="preserve">
-    <value>You've got this.</value>
+    <value>You're already tracking {0} habits, which is the most Ember can hold at once. To add a new one, make some room with `/habit manage` first.</value>
   </data>
   <data name="habit.welcome.title" xml:space="preserve">
     <value>Welcome to Ember</value>
@@ -481,10 +532,7 @@ Set a reminder so I can nudge you at the right time.</value>
 `/today` shows your day, and one tap checks something off. You can set a reminder if you'd like a nudge. Missed days are fine.</value>
   </data>
   <data name="habit.delete.done" xml:space="preserve">
-    <value>Habit removed. No judgement. You can always start fresh with `/habit add`.</value>
-  </data>
-  <data name="habit.delete.cancelled" xml:space="preserve">
-    <value>Cancelled. Nothing was deleted.</value>
+    <value>**{0}** is removed. No judgement. You can always start fresh with `/habit add`.</value>
   </data>
   <data name="habit.rename.modal.title" xml:space="preserve">
     <value>Rename habit</value>
@@ -495,42 +543,11 @@ Set a reminder so I can nudge you at the right time.</value>
   <data name="habit.rename.empty" xml:space="preserve">
     <value>Name can't be empty.</value>
   </data>
-  <data name="habit.rename.done.title" xml:space="preserve">
-    <value>Habit renamed</value>
-  </data>
-  <data name="habit.rename.done.body" xml:space="preserve">
-    <value>Now tracking **{0}**.</value>
-  </data>
   <data name="habit.pause.resumed" xml:space="preserve">
-    <value>**{0}** is back on. Welcome back!</value>
-  </data>
-  <data name="habit.pause.paused" xml:space="preserve">
-    <value>**{0}** is paused until **{1}**.
-Reminders are off while it's paused. Rest well.</value>
-  </data>
-  <data name="habit.frequency.daily-set" xml:space="preserve">
-    <value>**{0}** is now daily. Check in every day.</value>
-  </data>
-  <data name="habit.grace.invalid" xml:space="preserve">
-    <value>Invalid value.</value>
-  </data>
-  <data name="habit.grace.desc.0" xml:space="preserve">
-    <value>Strict mode: streaks require a check-in every single day.</value>
-  </data>
-  <data name="habit.grace.desc.1" xml:space="preserve">
-    <value>1 flex day per week: one unlogged day won't break your streak.</value>
-  </data>
-  <data name="habit.grace.desc.2" xml:space="preserve">
-    <value>2 flex days per week: two unlogged days won't break your streak.</value>
-  </data>
-  <data name="habit.grace.desc.3" xml:space="preserve">
-    <value>3 flex days per week: maximum flexibility.</value>
-  </data>
-  <data name="habit.grace.set" xml:space="preserve">
-    <value>Flex days set to **{0}/week**. {1}</value>
+    <value>It's back on. Welcome back!</value>
   </data>
   <data name="checkin.expired" xml:space="preserve">
-    <value>This reminder has closed. You can still fill in that day with /habit history or on the web.</value>
+    <value>This reminder has closed. You can still fill in that day with `/habit progress` or on the web.</value>
   </data>
   <data name="checkin.button-error" xml:space="preserve">
     <value>Something went wrong with that button.</value>
@@ -566,7 +583,7 @@ Reminders are off while it's paused. Rest well.</value>
     <value>Delete my data</value>
   </data>
   <data name="discordreminders.off" xml:space="preserve">
-    <value>Discord reminders are off for you, so I won't DM this one. You can turn them back on in Ember's Settings or with the button in my earlier message.</value>
+    <value>Discord reminders are off for you, so I won't DM this one. You can turn them back on with `/settings`.</value>
   </data>
   <data name="discordreminders.yes" xml:space="preserve">
     <value>Lovely, your reminders will come here. You can change where Ember reminds you any time in Settings.</value>
@@ -580,8 +597,8 @@ Reminders are off while it's paused. Rest well.</value>
   <data name="discordreminders.stop" xml:space="preserve">
     <value>Stop Discord reminders</value>
   </data>
-  <data name="discordreminders.command.off" xml:space="preserve">
-    <value>Okay, I won't DM you reminders anymore. Your browsers and phones still remind you as before. You can turn Discord reminders back on any time with `/reminders on` or in Ember's Settings under “Reminders”.</value>
+  <data name="discordreminders.stopped" xml:space="preserve">
+    <value>Okay, I won't DM you reminders anymore. Your browsers and phones still remind you as before. You can turn Discord reminders back on any time with `/settings` or in Ember's Settings under “Reminders”.</value>
   </data>
   <data name="dmretry.check" xml:space="preserve">
     <value>Hi! This is Ember checking that I can reach you. Your reminders are back on.</value>
@@ -592,23 +609,11 @@ Reminders are off while it's paused. Rest well.</value>
   <data name="dmretry.worked" xml:space="preserve">
     <value>That worked! Your reminders are back on.</value>
   </data>
-  <data name="freq.retry" xml:space="preserve">
-    <value>Something went wrong. Try `/habit frequency` again.</value>
-  </data>
-  <data name="freq.weekly-set" xml:space="preserve">
-    <value>**{0}** set to **{1}× per week**. Check in any days you choose.</value>
-  </data>
   <data name="freq.days.placeholder" xml:space="preserve">
     <value>Pick 1 to 6 days</value>
   </data>
   <data name="freq.days.question" xml:space="preserve">
-    <value>Which days is **{0}** for? The other days are rest days.</value>
-  </data>
-  <data name="freq.days.set" xml:space="preserve">
-    <value>**{0}** is now on **{1}**. The other days are rest days.</value>
-  </data>
-  <data name="freq.times.placeholder" xml:space="preserve">
-    <value>Times per day</value>
+    <value>Which days is it for? The other days are rest days.</value>
   </data>
   <data name="freq.times.once" xml:space="preserve">
     <value>Once a day</value>
@@ -617,16 +622,7 @@ Reminders are off while it's paused. Rest well.</value>
     <value>{0}× a day</value>
   </data>
   <data name="freq.times.question" xml:space="preserve">
-    <value>How many times a day do you want to do **{0}**?</value>
-  </data>
-  <data name="freq.times.once-set" xml:space="preserve">
-    <value>**{0}** is back to once a day.</value>
-  </data>
-  <data name="freq.times.set" xml:space="preserve">
-    <value>**{0}** is now **{1}× a day**. Each check-in counts towards it.</value>
-  </data>
-  <data name="freq.times.weekly" xml:space="preserve">
-    <value>Times per day works for daily and weekday habits. Switch this one to daily or specific weekdays first.</value>
+    <value>How many times a day do you want to do it?</value>
   </data>
   <data name="freq.button.every-2-weeks" xml:space="preserve">
     <value>Every 2 weeks</value>
@@ -637,14 +633,8 @@ Reminders are off while it's paused. Rest well.</value>
   <data name="freq.more-on-web" xml:space="preserve">
     <value>Every 3 or 4 weeks, and the day a reminder comes, can be set in the Ember web app.</value>
   </data>
-  <data name="freq.every-weeks-set" xml:space="preserve">
-    <value>**{0}** is now **every {1} weeks**. One check-in on any day of those {1} weeks is enough.</value>
-  </data>
-  <data name="freq.monthly-set" xml:space="preserve">
-    <value>**{0}** is now **once a month**. One check-in on any day of the month is enough.</value>
-  </data>
   <data name="help.title" xml:space="preserve">
-    <value>Ember: Command Guide</value>
+    <value>What Ember can do</value>
   </data>
   <data name="help.description" xml:space="preserve">
     <value>A calm companion for hard moments and gentle days.
@@ -655,50 +645,6 @@ Habits are one part of it: no guilt, no pressure.</value>
   </data>
   <data name="help.moment.body" xml:space="preserve">
     <value>`/moment`: breathe, ground yourself or find someone to talk to</value>
-  </data>
-  <data name="help.start.title" xml:space="preserve">
-    <value>Getting started</value>
-  </data>
-  <data name="help.start.body" xml:space="preserve">
-    <value>`/habit add`: create a new habit
-`/habit template`: pick from pre-built habits
-`/timezone set`: set your local timezone (needed for reminders)
-`/timezone show`: see which timezone Ember uses for you
-`/reminders`: `off` or `on` stops or restarts reminder DMs here</value>
-  </data>
-  <data name="help.daily.title" xml:space="preserve">
-    <value>Daily use</value>
-  </data>
-  <data name="help.daily.body" xml:space="preserve">
-    <value>`/today`: see your day and check things off with one tap
-`/done`: check off a habit by its name
-`/habit checkin`: log today's check-in
-`/habit history`: fill in past days and mark low days
-`/habit list`: see all habits + recent progress
-`/habit streak`: view your personal stats</value>
-  </data>
-  <data name="help.manage.title" xml:space="preserve">
-    <value>Managing habits</value>
-  </data>
-  <data name="help.manage.body" xml:space="preserve">
-    <value>`/habit edit`: rename or change reminder time
-`/habit delete`: remove a habit
-`/habit pause`: pause temporarily, reminders rest too
-`/habit frequency`: daily, weekly or set weekdays, and times per day
-`/habit grace`: set how many flex days you get per week
-`/habit second-reminder`: get one more nudge if you haven't checked in yet</value>
-  </data>
-  <data name="help.share.title" xml:space="preserve">
-    <value>Share</value>
-  </data>
-  <data name="help.share.body" xml:space="preserve">
-    <value>`/habit share`: post a habit card in this channel</value>
-  </data>
-  <data name="help.web.title" xml:space="preserve">
-    <value>Web app</value>
-  </data>
-  <data name="help.web.body" xml:space="preserve">
-    <value>`/link`: use Ember in your browser, or add Discord to an email account</value>
   </data>
   <data name="help.privacy.title" xml:space="preserve">
     <value>Privacy</value>
@@ -712,44 +658,14 @@ Habits are one part of it: no guilt, no pressure.</value>
     <value>Fireside</value>
   </data>
   <data name="help.fireside.body" xml:space="preserve">
-    <value>`/fireside code`: get a code a friend can use to join your fireside
-`/fireside join`: join a friend's fireside with their code
-`/fireside send`: send a friend some warmth
+    <value>`/fireside`: send a friend some warmth, or invite one with a code
 Turn Fireside on in the Ember app or on the web.</value>
-  </data>
-  <data name="help.feedback.title" xml:space="preserve">
-    <value>Feedback</value>
-  </data>
-  <data name="help.feedback.body" xml:space="preserve">
-    <value>`/feedback`: tell the Ember team what would make Ember better</value>
-  </data>
-  <data name="help.footer" xml:space="preserve">
-    <value>Go at your own pace. Every small step counts.</value>
-  </data>
-  <data name="help.legal.title" xml:space="preserve">
-    <value>Legal</value>
   </data>
   <data name="help.legal.privacy" xml:space="preserve">
     <value>[Privacy policy]({0})</value>
   </data>
   <data name="help.legal.imprint" xml:space="preserve">
     <value>[Imprint]({0})</value>
-  </data>
-  <data name="history.before-start" xml:space="preserve">
-    <value>That day is before this habit started, so there's nothing to log.</value>
-  </data>
-  <data name="history.in-future" xml:space="preserve">
-    <value>That day hasn't happened yet.</value>
-  </data>
-  <data name="history.grid" xml:space="preserve">
-    <value>**{0}**, last {1} days. Tap a day to change it: ✅ done, 🔸 partly done, ➖ not done, ▫️ not logged, 💤 rest day.
-Today and yesterday stay open, and older days can be filled in any time.</value>
-  </data>
-  <data name="history.low.placeholder" xml:space="preserve">
-    <value>🌙 Mark or unmark a low day</value>
-  </data>
-  <data name="history.low.marked" xml:space="preserve">
-    <value>🌙 low day, pick to remove</value>
   </data>
   <data name="onboard.region.americas" xml:space="preserve">
     <value>Americas</value>
@@ -775,28 +691,11 @@ Today and yesterday stay open, and older days can be filled in any time.</value>
   <data name="onboard.region.question" xml:space="preserve">
     <value>Which region are you in?</value>
   </data>
-  <data name="onboard.region.unknown" xml:space="preserve">
-    <value>Unknown region. Please try again.</value>
-  </data>
   <data name="onboard.tz.placeholder" xml:space="preserve">
     <value>Pick your timezone…</value>
   </data>
   <data name="onboard.tz.question" xml:space="preserve">
     <value>Which timezone?</value>
-  </data>
-  <data name="onboard.tz.unknown" xml:space="preserve">
-    <value>Couldn't resolve that timezone. Please try again.</value>
-  </data>
-  <data name="onboard.tz.saved.title" xml:space="preserve">
-    <value>Timezone saved!</value>
-  </data>
-  <data name="onboard.tz.saved.body" xml:space="preserve">
-    <value>Set to **{0}**.
-
-Want me to nudge you at a set time each day?</value>
-  </data>
-  <data name="onboard.set-reminder" xml:space="preserve">
-    <value>Set a reminder</value>
   </data>
   <data name="reminder.need-timezone" xml:space="preserve">
     <value>Reminders follow your local time, so which timezone are you in?</value>
@@ -815,21 +714,6 @@ Want me to nudge you at a set time each day?</value>
   </data>
   <data name="reminder.modal.placeholder" xml:space="preserve">
     <value>e.g. 09:00, 21:30 or 9pm</value>
-  </data>
-  <data name="reminder.not-found" xml:space="preserve">
-    <value>Couldn't find that habit. It may have been deleted.</value>
-  </data>
-  <data name="reminder.set.title" xml:space="preserve">
-    <value>Reminder set!</value>
-  </data>
-  <data name="reminder.set.line" xml:space="preserve">
-    <value>I'll remind you to **{0}** {1} at **{2}** your time.</value>
-  </data>
-  <data name="reminder.set.got-this" xml:space="preserve">
-    <value>You've got this.</value>
-  </data>
-  <data name="reminder.set.footer" xml:space="preserve">
-    <value>You've got this. One day at a time.</value>
   </data>
   <data name="reminder.replaced" xml:space="preserve">
     <value>This replaces your earlier reminders at {0}. To get several reminders a day, set the times in the Ember web app.</value>
@@ -864,20 +748,11 @@ Want me to nudge you at a set time each day?</value>
   <data name="reminder.day-on-web" xml:space="preserve">
     <value>You can pick a different reminder day in the Ember web app.</value>
   </data>
-  <data name="reminder.skipped" xml:space="preserve">
-    <value>No problem, you can always add one later with `/habit edit`.</value>
-  </data>
   <data name="reminder.removed" xml:space="preserve">
-    <value>Reminder removed from **{0}**.</value>
-  </data>
-  <data name="reminder.no-changes" xml:space="preserve">
-    <value>No changes made.</value>
+    <value>Reminder removed.</value>
   </data>
   <data name="reminder.bad-time" xml:space="preserve">
     <value>I couldn't read that time. Try something like `09:00`, `21:30` or `9pm`.</value>
-  </data>
-  <data name="reminder.try-again" xml:space="preserve">
-    <value>Try again</value>
   </data>
   <data name="reflect.dismissed" xml:space="preserve">
     <value>Noted. Today is a fresh start.</value>
@@ -911,33 +786,6 @@ Want me to nudge you at a set time each day?</value>
   </data>
   <data name="reflect.low-marked" xml:space="preserve">
     <value>Marked {0} as a low day. Go easy on yourself.</value>
-  </data>
-  <data name="template.unknown" xml:space="preserve">
-    <value>Unknown template. Try `/habit template` again.</value>
-  </data>
-  <data name="template.per-week" xml:space="preserve">
-    <value>{0}× per week</value>
-  </data>
-  <data name="template.started.title" xml:space="preserve">
-    <value>{0} started!</value>
-  </data>
-  <data name="template.started.body" xml:space="preserve">
-    <value>**{0}** is now being tracked ({1}).
-_{2}_
-
-Suggested reminder: **{3}**. Set it below if that works for you.</value>
-  </data>
-  <data name="template.started.footer" xml:space="preserve">
-    <value>You can rename it or change the frequency anytime with /habit edit or /habit frequency.</value>
-  </data>
-  <data name="template.remind-at" xml:space="preserve">
-    <value>Remind me at {0}</value>
-  </data>
-  <data name="template.other-time" xml:space="preserve">
-    <value>Set a different time</value>
-  </data>
-  <data name="template.no-reminder" xml:space="preserve">
-    <value>No reminder</value>
   </data>
   <data name="template.morning_routine.name" xml:space="preserve">
     <value>☀️ Morning start</value>
@@ -994,18 +842,10 @@ Suggested reminder: **{3}**. Set it below if that works for you.</value>
     <value>One focused work session</value>
   </data>
   <data name="timezone.not-found" xml:space="preserve">
-    <value>Couldn't find timezone `{0}`.
-Use an IANA timezone name, e.g. `Europe/Amsterdam`, `America/New_York`, `Asia/Tokyo`.
-Full list: &lt;https://en.wikipedia.org/wiki/List_of_tz_database_time_zones&gt;</value>
+    <value>I couldn't find the timezone “{0}”. Start typing a city and pick one from the list, or tap Change below.</value>
   </data>
   <data name="timezone.set" xml:space="preserve">
     <value>Timezone set to **{0}**.</value>
-  </data>
-  <data name="timezone.rescheduled" xml:space="preserve">
-    <value>Rescheduled {0} reminder(s) to match.</value>
-  </data>
-  <data name="timezone.show" xml:space="preserve">
-    <value>Your timezone is currently **{0}**.</value>
   </data>
   <data name="privacy.delete.button" xml:space="preserve">
     <value>Delete everything</value>
@@ -1052,8 +892,7 @@ Want to go ahead?</value>
     <value>Done, check your DMs!</value>
   </data>
   <data name="export.no-dm" xml:space="preserve">
-    <value>Couldn't send a DM (you may have DMs disabled). Here's the file directly:
-{0}</value>
+    <value>I couldn't send you a DM (yours may be turned off), so here's the file.</value>
   </data>
   <data name="export.full.link" xml:space="preserve">
     <value>Your day notes, moods and account details stay out of Discord. The full export is in Settings: {0}/settings</value>
@@ -1412,9 +1251,6 @@ Ember then offers to move your habits from here into that account. No codes need
   <data name="date.month-day" xml:space="preserve">
     <value>MMM d</value>
   </data>
-  <data name="time.suggested" xml:space="preserve">
-    <value>hh:mm tt</value>
-  </data>
   <data name="habit.letgo.label" xml:space="preserve">
     <value>Letting go</value>
   </data>
@@ -1427,20 +1263,11 @@ Ember then offers to move your habits from here into that account. No codes need
   <data name="habit.letgo.slip-button" xml:space="preserve">
     <value>I slipped</value>
   </data>
-  <data name="habit.letgo.slip-button.named" xml:space="preserve">
-    <value>I slipped: {0}</value>
-  </data>
   <data name="habit.letgo.made-it-button" xml:space="preserve">
     <value>Made it today</value>
   </data>
-  <data name="habit.letgo.made-it-button.named" xml:space="preserve">
-    <value>Made it today: {0}</value>
-  </data>
   <data name="habit.letgo.made-it.ack" xml:space="preserve">
     <value>Nice. Let that feel good.</value>
-  </data>
-  <data name="habit.letgo.made-it.undo-button" xml:space="preserve">
-    <value>Undo</value>
   </data>
   <data name="habit.letgo.made-it.undone" xml:space="preserve">
     <value>Taken back.</value>
@@ -1457,9 +1284,6 @@ Ember then offers to move your habits from here into that account. No codes need
   <data name="habit.letgo.noted.first" xml:space="preserve">
     <value>Noted. Every day is a new start.</value>
   </data>
-  <data name="habit.letgo.question" xml:space="preserve">
-    <value>**{0}**: {1}. If you slipped today, you can note it here.</value>
-  </data>
   <data name="habit.letgo.web-only" xml:space="preserve">
     <value>Let-go habits are created and edited on the web or in the app.</value>
   </data>
@@ -1470,10 +1294,6 @@ Days without this month: **{2}**</value>
   </data>
   <data name="habit.letgo.share.stats" xml:space="preserve">
     <value>Longest stretch: **{0}** · Days without this month: **{1}**</value>
-  </data>
-  <data name="history.letgo.grid" xml:space="preserve">
-    <value>**{0}** · {2}
-Last {1} days: 🌿 a day without, 🌿✓ made it, 🍂 a slip noted, ⏸️ paused. Past days can be changed on the web or in the app.</value>
   </data>
   <data name="fireside.off" xml:space="preserve">
     <value>Fireside isn't on for your account. Turn it on and choose your name in the Ember app or on the web.</value>
@@ -1498,7 +1318,7 @@ Works once, for 30 minutes.</value>
     <value>That isn't available anymore.</value>
   </data>
   <data name="fireside.no-friends" xml:space="preserve">
-    <value>No one is at your fireside yet. Share a code with /fireside code.</value>
+    <value>No one is at your fireside yet. Get a code and share it with a friend.</value>
   </data>
   <data name="fireside.pick-friend" xml:space="preserve">
     <value>Who should get some warmth?</value>

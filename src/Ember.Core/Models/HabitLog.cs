@@ -29,8 +29,8 @@ public class HabitLog
     public int SlotMask { get; set; }
 
     /// <summary>
-    /// True when the day was written by a skip, so it is not done (<see cref="Completed"/> false): a Discord skip (<c>/habit checkin</c>
-    /// or a DM reminder's Skip) keeps the day's <see cref="Count"/>, an explicit "not done" (the API, <c>/habit history</c>) writes
+    /// True when the day was written by a skip, so it is not done (<see cref="Completed"/> false): a Discord skip (on the habit's card
+    /// or a DM reminder) keeps the day's <see cref="Count"/>, an explicit "not done" (the API, <c>/habit progress</c>) writes
     /// <see cref="Count"/> 0. A skip of a day already done keeps it done and leaves this false. Any other write (a check-in, a count change,
     /// including to 0) resets it. A skip of the user's local today ends that day's reminders. Logs written before the marker existed carry false.
     /// </summary>

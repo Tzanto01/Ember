@@ -201,5 +201,5 @@ public class ReflectDismissModule : CardModule
         await RespondAsync(t.Get("common.not-yours"), ephemeral: true);
 
     private async Task BadIdAsync(Texts t) =>
-        await RespondAsync(t.Get("common.retry.comma"), ephemeral: true);
+        await RespondAsync(t.Get("common.retry"), ephemeral: true);
 }
