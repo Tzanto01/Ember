@@ -22,10 +22,10 @@ public partial class ReminderService
             .ToListAsync(cancellationToken);
 
     /// <summary>
-    /// Every open reminder message (untracked) with its user's timezone id, whether that habit is done on the message's day for a
+    /// Every open reminder message (untracked) with its user's timezone id and day end, whether that habit is done on the message's day for a
     /// habit's message (always false for a routine's message) and the user's language, in one query.
     /// </summary>
-    public async Task<List<(ReminderMessage Message, string Timezone, bool HabitDone, string Language)>> GetOpenReminderMessagesAsync(
+    public async Task<List<(ReminderMessage Message, string Timezone, int DayEndHour, bool HabitDone, string Language)>> GetOpenReminderMessagesAsync(
         CancellationToken cancellationToken = default)
     {
         var rows = await _db.ReminderMessages
@@ -34,11 +34,12 @@ public partial class ReminderService
             {
                 Message = m,
                 u.Settings.Timezone,
+                u.Settings.DayEndHour,
                 HabitDone = m.HabitId != null && _db.HabitLogs.Any(l => l.HabitId == m.HabitId && l.Date == m.Date && l.Completed),
                 u.Settings.Language,
             })
             .ToListAsync(cancellationToken);
-        return rows.Select(r => (r.Message, r.Timezone, r.HabitDone, r.Language)).ToList();
+        return rows.Select(r => (r.Message, r.Timezone, r.DayEndHour, r.HabitDone, r.Language)).ToList();
     }
 
     /// <summary>Forgets the reminder message with the database id <paramref name="id"/>.</summary>
@@ -60,10 +61,10 @@ public partial class ReminderService
     }
 
     /// <summary>
-    /// Bot only: every remembered web push reminder (untracked) with its user's timezone id and, for a habit's, whether that habit
+    /// Bot only: every remembered web push reminder (untracked) with its user's timezone id and day end and, for a habit's, whether that habit
     /// is done on the reminder's day (always false for a routine's), in one query.
     /// </summary>
-    public async Task<List<(PushReminder Reminder, string Timezone, bool HabitDone)>> GetPushRemindersAsync(
+    public async Task<List<(PushReminder Reminder, string Timezone, int DayEndHour, bool HabitDone)>> GetPushRemindersAsync(
         CancellationToken cancellationToken = default)
     {
         var rows = await _db.PushReminders
@@ -72,10 +73,11 @@ public partial class ReminderService
             {
                 Reminder = r,
                 u.Settings.Timezone,
+                u.Settings.DayEndHour,
                 HabitDone = r.HabitId != null && _db.HabitLogs.Any(l => l.HabitId == r.HabitId && l.Date == r.Date && l.Completed),
             })
             .ToListAsync(cancellationToken);
-        return rows.Select(r => (r.Reminder, r.Timezone, r.HabitDone)).ToList();
+        return rows.Select(r => (r.Reminder, r.Timezone, r.DayEndHour, r.HabitDone)).ToList();
     }
 
     /// <summary>Bot only: forgets the remembered web push reminder with the database id <paramref name="id"/>.</summary>

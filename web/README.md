@@ -9,7 +9,7 @@ React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query, React Router, Capac
 | Production build (PWA, output `dist/ember-web/browser`) | `bun --bun run build` |
 | Mobile build (no service worker, settings in `.env.mobile`, output `dist/ember-mobile/browser`) | `bun --bun run build:mobile` |
 | Sync the Android project | `bunx --bun cap sync android` |
-| Unit tests (Vitest) | `bun --bun run test` |
+| Unit tests (Vitest) | `bun run test` (runs on Node 22) |
 | Lint (ESLint with typescript-eslint `strictTypeChecked` and React Hooks, config `eslint.config.js`) | `bun --bun run lint` |
 | Local check before pushing: typecheck, lint and unit tests | `bun --bun run check` |
 | End-to-end tests (Playwright) | see `playwright.config.ts`: start `tests/Ember.Api.TestHost` on port 5081 with `--webroot web/dist/ember-web/browser`, then `E2E_BASE_URL=http://localhost:5081 bunx playwright test` (Playwright runs on Node: under `--bun` its request fixture fails on responses that set cookies) |

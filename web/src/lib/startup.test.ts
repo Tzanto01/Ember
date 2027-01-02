@@ -39,21 +39,31 @@ describe('habitsCache', () => {
 
   it("keeps the signed-in user's habit list and routines and serves them offline while their day is still today", async () => {
     vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z'), toFake: ['Date'] });
-    const store = fakeStore({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
+    const store = fakeStore({ userId: me.id, habits: [habit], routines: [morning] });
     const cache = habitsCache(store, () => me);
 
     cache.save('/api/habits', [habit]);
     cache.save('/api/routines', [morning]);
     expect(store.saveHabits).toHaveBeenCalledTimes(1);
-    expect(store.saveHabits).toHaveBeenCalledWith({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: undefined });
+    expect(store.saveHabits).toHaveBeenCalledWith({ userId: me.id, habits: [habit], routines: undefined });
     await vi.waitFor(() => expect(store.saveRoutines).toHaveBeenCalledWith(me.id, [morning]));
     expect(await cache.load('/api/habits')).toEqual([habit]);
     expect(await cache.load('/api/routines')).toEqual([morning]);
   });
 
+  it('serves the list of the day before until the hour the day ends, and not after', async () => {
+    const nightOwl: Me = { ...me, dayEndHour: 10 };
+    const cache = habitsCache(fakeStore({ userId: me.id, habits: [habit], routines: [morning] }), () => nightOwl);
+
+    vi.useFakeTimers({ now: new Date('2026-11-02T08:59:00Z'), toFake: ['Date'] });
+    expect(await cache.load('/api/habits')).toEqual([habit]);
+    vi.setSystemTime(new Date('2026-11-02T09:00:00Z'));
+    expect(await cache.load('/api/habits')).toBeUndefined();
+  });
+
   it('serves nothing from another day or without a signed-in user', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-02T12:00:00Z'), toFake: ['Date'] });
-    const store = fakeStore({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
+    const store = fakeStore({ userId: me.id, habits: [habit], routines: [morning] });
 
     expect(await habitsCache(store, () => me).load('/api/habits')).toBeUndefined();
     expect(await habitsCache(store, () => me).load('/api/routines')).toBeUndefined();
@@ -71,7 +81,7 @@ describe('habitsCache', () => {
     user = other;
     cache.save('/api/habits', [habit]);
 
-    expect(store.saveHabits).toHaveBeenCalledWith({ userId: other.id, timeZone: other.timezone, habits: [habit], routines: undefined });
+    expect(store.saveHabits).toHaveBeenCalledWith({ userId: other.id, habits: [habit], routines: undefined });
   });
 
   it('deletes a save that lands after the user changed', async () => {
@@ -160,7 +170,7 @@ describe('habitsCache', () => {
 
     it('keeps the stored routines when a new start saves only the habit list', async () => {
       const { fetch, store, client, api } = device();
-      await store.saveHabits({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
+      await store.saveHabits({ userId: me.id, habits: [habit], routines: [morning] });
 
       const habits = api.listHabits();
       (await fetch.next('GET', '/api/habits')).respond(200, [{ ...habit, name: 'Stretch' }]);
@@ -191,7 +201,7 @@ describe('habitsCache', () => {
 
     it('serves no routines offline once the user removed their last one', async () => {
       const { fetch, store, api } = device();
-      await store.saveHabits({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
+      await store.saveHabits({ userId: me.id, habits: [habit], routines: [morning] });
 
       const routines = api.listRoutines();
       (await fetch.next('GET', '/api/routines')).respond(200, []);
@@ -206,7 +216,7 @@ describe('habitsCache', () => {
     it('still stores the routines an Android-style habit save carries', async () => {
       const store = new DeviceStore();
 
-      await store.saveHabits({ userId: me.id, timeZone: me.timezone, habits: [habit], routines: [morning] });
+      await store.saveHabits({ userId: me.id, habits: [habit], routines: [morning] });
 
       expect((await store.habits(me.id))?.routines).toEqual([morning]);
     });
@@ -254,7 +264,7 @@ describe('startApp on the web', () => {
   it("deletes the user's kept habit list and me when the session ends", async () => {
     auth.staySignedIn.set(me.id);
     auth.setMe(me);
-    await deviceStore.saveHabits({ userId: me.id, timeZone: me.timezone, habits: [habit] });
+    await deviceStore.saveHabits({ userId: me.id, habits: [habit] });
 
     auth.clearSession();
 

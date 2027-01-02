@@ -866,6 +866,16 @@ describe('JournalService', () => {
     expect(server.helps.encrypted).not.toContain('Cold water');
   });
 
+  it('names the export by the date on the calendar, also while the day before has not ended yet', async () => {
+    const { auth, journal } = await device();
+    auth.setMe({ ...auth.me.get()!, timezone: 'Europe/Berlin', dayEndHour: 10, localToday: '2026-10-31' });
+    vi.useFakeTimers({ now: new Date('2026-11-01T01:00:00Z'), toFake: ['Date'] });
+
+    const { fileName } = await journal.exportDecrypted().finally(() => vi.useRealTimers());
+
+    expect(fileName).toBe('ember-journal-2026-11-01.json');
+  });
+
   it('exports the plaintext list with the plain journal, and an empty one when there is none', async () => {
     const { journal } = await device();
     expect(JSON.parse(await (await journal.exportDecrypted()).blob.text()).helps).toEqual([]);

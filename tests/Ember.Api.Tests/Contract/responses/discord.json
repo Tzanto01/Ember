@@ -347,6 +347,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "string",
         "linked": "boolean"
@@ -590,6 +591,7 @@
         "policyVersion": "null",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "string",
         "linked": "boolean"
@@ -676,6 +678,7 @@
         "policyVersion": "null",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "string",
         "linked": "boolean"

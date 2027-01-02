@@ -204,6 +204,19 @@ export function rememberLetGoOpen(open: boolean): void {
   write(letGoSectionFoldedKey, open ? null : '1');
 }
 
+/** The day {@link hideYesterday} hid, until sign-out. */
+export const yesterdayHiddenKey = 'ember.yesterdayHidden';
+
+/** Whether Today's "Still open from yesterday" was hidden on this device for that `yesterday`. */
+export function yesterdayHidden(yesterday: string): boolean {
+  return read(yesterdayHiddenKey) === yesterday;
+}
+
+/** Hides Today's "Still open from yesterday" on this device until the next day. */
+export function hideYesterday(yesterday: string): void {
+  write(yesterdayHiddenKey, yesterday);
+}
+
 /** The ids stored under `key` on this device, as a comma-separated list. */
 function idSet(key: string): Set<string> {
   return new Set((read(key) ?? '').split(',').filter(Boolean));

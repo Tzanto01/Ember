@@ -21,10 +21,12 @@ export interface CheckButtonProps {
   /** For a multi-count habit (`target` above 1): today's check-ins, shown as "2/3" until done. */
   count?: number;
   target?: number;
+  /** The day it checks in; only today's button is the guide's "check-in" target. */
+  day?: 'today' | 'yesterday';
 }
 
 /**
- * Today's 56 px check-in toggle (`aria-pressed`, "Check in {habit} for today"). Unpressed: open `--pending` edge,
+ * Today's 56 px check-in toggle (`aria-pressed`, "Check in {habit} for today", or for yesterday). Unpressed: open `--pending` edge,
  * no tick. Pressed: `--done` fill with a check. Busy: `aria-disabled`, and a spinner once no reward is playing.
  * Multi-count: the face shows "2/3", with a `--done` edge once started, and the name ends in the same "2/3 done".
  */
@@ -38,6 +40,7 @@ export function CheckButton({
   onRewardEnd,
   count = 0,
   target = 1,
+  day = 'today',
 }: CheckButtonProps) {
   const { t } = useTranslation();
   const ended = (event: AnimationEvent<HTMLButtonElement>) => {
@@ -50,12 +53,16 @@ export function CheckButton({
     <button
       id={id}
       type="button"
-      data-guide="check-in"
+      data-guide={day === 'today' ? 'check-in' : undefined}
       aria-pressed={pressed}
       aria-label={
         multi
-          ? t('today.checkInCount', { name: habitName, n: shown, target })
-          : t('today.checkIn', { name: habitName })
+          ? t(day === 'today' ? 'today.checkInCount' : 'today.yesterday.checkInCount', {
+              name: habitName,
+              n: shown,
+              target,
+            })
+          : t(day === 'today' ? 'today.checkIn' : 'today.yesterday.checkIn', { name: habitName })
       }
       aria-disabled={busy || undefined}
       onClick={onToggle}

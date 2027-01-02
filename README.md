@@ -78,7 +78,7 @@ And on the other days: gentle habits.
 
 - 🔥 **Optional streaks.** New accounts start with streaks off. Turn them on in Settings under Habits & streaks, with Show streaks. Existing accounts keep theirs on. With streaks on, pick how many unlogged days a week a streak can carry before it resets, from 0 to 3. Set it with `/habit grace` in Discord or in Settings on the web.
 - 🌙 **Low days.** Mark a day as a low day. It covers all your habits: the streak neither breaks nor grows, and the day counts as kept in the 7 and 30 day views.
-- ✏️ **Open days and backfill.** Today and yesterday stay open. Older days can be filled in later: the last 14 days in Discord, and back to the habit's start on the web.
+- ✏️ **Open days and backfill.** Today and yesterday stay open, and Today on the web and in the app lists what is still open from yesterday. Older days can be filled in later: the last 14 days in Discord, and back to the habit's start on the web.
 - 📅 **Flexible schedules.** Daily, a weekly target of 1 to 6 times, specific weekdays, or up to 10 times a day for daily and weekday habits.
 - ⏰ **Reminders where you are.** Discord DMs have **Done**, **Skip for today** and **Snooze 1h** buttons. Web push and Android notifications have a **Done** button for single habits. Reminders follow your local time, including across daylight saving changes.
 - 🧭 **Routines.** Group habits into a routine with one reminder that lists only the habits still open that day. You set routines up on the web or in the Android app.

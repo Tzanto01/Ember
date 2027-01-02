@@ -13,7 +13,7 @@ using Quartz;
 namespace Ember.Bot.Jobs;
 
 /// <summary>
-/// Fires once per day at <see cref="LocalSendHour"/>:00 in each user's local time.
+/// Fires once per day at <see cref="ReminderExpiry.HourFor"/> in each user's local time: 10:00, or when their day ends if that is later.
 /// Checks whether any daily habits are neither done nor skipped yesterday, which is
 /// still open (see <see cref="HabitRules.OpenDays"/> and <see cref="HabitRules.IsOpenDaily"/>), or weekly, every-few-weeks or monthly
 /// habits are below target near their period's end and weren't done yesterday (<see cref="HabitRules.PeriodCatchUp"/>), and sends a low-pressure DM with
@@ -22,19 +22,13 @@ namespace Ember.Bot.Jobs;
 /// (<see cref="ReminderDestinations.RemindsOnDiscord"/>), so a user whose reminders all go elsewhere gets no reflection.
 ///
 /// Scheduling: a sweep every 15 minutes picks the users whose local time is in the first
-/// quarter hour of <see cref="LocalSendHour"/>, so half- and quarter-hour timezones get it at :00 too;
+/// quarter hour of that hour, so half- and quarter-hour timezones get it at :00 too;
 /// yesterday and the week start are computed in each user's own timezone. Nothing is sent while the Discord client isn't logged in.
 /// </summary>
 [DisallowConcurrentExecution]
 public class MissedDayReflectionJob : IJob
 {
     public static readonly JobKey Key = new("missed-day-reflection", "reflections");
-
-    /// <summary>
-    /// Local hour at which each user receives the reflection: when the reminders of the day before expire
-    /// (<see cref="ReminderExpiry.LocalHour"/>).
-    /// </summary>
-    public const int LocalSendHour = ReminderExpiry.LocalHour;
 
     /// <summary>How many <c>missedday.closing.N</c> lines the reflection rotates through, one per day.</summary>
     private const int ClosingLineCount = 5;
@@ -69,7 +63,7 @@ public class MissedDayReflectionJob : IJob
         var candidates = await habits.GetUserTimezonesWithHabitsAsync(context.CancellationToken);
 
         var dueIds = candidates
-            .Where(u => TimeZones.LocalNow(u.Timezone, _time.GetUtcNow()) is { Hour: LocalSendHour, Minute: < 15 })
+            .Where(u => TimeZones.LocalNow(u.Timezone, _time.GetUtcNow()) is { Minute: < 15 } local && local.Hour == ReminderExpiry.HourFor(u.DayEndHour))
             .Select(u => u.UserId)
             .ToList();
 
@@ -88,7 +82,7 @@ public class MissedDayReflectionJob : IJob
                     || !await accounts.UserExistsAsync(user.Id, context.CancellationToken))
                     continue;
 
-                var yesterday = TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow()).AddDays(-1);
+                var yesterday = TimeZones.LocalToday(user.Settings, _time.GetUtcNow()).AddDays(-1);
                 await ProcessUserAsync(user, discordId, yesterday);
             }
             catch (Exception ex)

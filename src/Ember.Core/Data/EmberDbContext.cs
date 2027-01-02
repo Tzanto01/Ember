@@ -66,6 +66,7 @@ public class EmberDbContext : IdentityUserContext<User, Guid>
                 settings.Property(s => s.Theme).HasMaxLength(32);
                 settings.Property(s => s.Language).HasMaxLength(8).IsRequired();
                 settings.Property(s => s.SuggestPictures).HasDefaultValue(true).HasSentinel(true);
+                settings.Property(s => s.DayEndHour).HasDefaultValue(0);
                 settings.Property(s => s.Units).HasDefaultValue(UnitSystem.Metric);
                 settings.Property(s => s.DiscordWeeklySummary).HasDefaultValue(true).HasSentinel(true);
                 foreach (var property in settings.Metadata.ComplexType.GetProperties()) property.SetColumnName(property.Name);

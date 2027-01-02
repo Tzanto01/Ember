@@ -311,7 +311,7 @@ describe('TimerNotification', () => {
         registerActionTypes: async () => undefined,
         getDeliveredNotifications: async () => ({ notifications: [] }),
       });
-      await reminders.rebuild('u1', 'Europe/Berlin');
+      await reminders.rebuild('u1', { timeZone: 'Europe/Berlin', dayEndHour: 0 });
       expect([...android.pending.keys()]).toEqual([timerNotificationId]);
 
       android.pending.set(reminder.id, reminder);
@@ -341,7 +341,7 @@ describe('TimerNotification', () => {
       const write = vi.fn();
       const api = { listHabits: async () => [{ id: uid(7), name: 'Walk', timesPerDay: 1, today: { date: '2026-11-01', count: 0 } }], setDayCount: write };
       const tapped = new Reminders(api as unknown as ApiClient, {} as unknown as DeviceStore);
-      await expect(tapped.checkIn('u1', 'Europe/Berlin', extra, {} as never)).resolves.toBeNull();
+      await expect(tapped.checkIn('u1', extra, {} as never)).resolves.toBeNull();
       expect(write).not.toHaveBeenCalled();
       localStorage.removeItem('ember.reminderIssued');
     });

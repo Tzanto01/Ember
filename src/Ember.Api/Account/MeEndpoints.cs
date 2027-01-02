@@ -29,15 +29,17 @@ internal static class MeEndpoints
         Guid Id, string? Email, bool EmailConfirmed, bool HasPassword, DiscordDto Discord,
         string Timezone, bool TimezoneSet, DateOnly LocalToday, int GraceDaysPerWeek, string? Theme, int SecondReminderMinutes,
         bool ShowStreaks, string Language, bool CalmMode, ConsentDto Consent, DmRemindersDto DmReminders, JournalState Journal,
-        string[] TipsSeen, string[]? TodayOrder, bool OfferHabitNote, bool SuggestPictures, string Units, bool DiscordWeeklySummary);
+        string[] TipsSeen, string[]? TodayOrder, bool OfferHabitNote, bool SuggestPictures, string Units, bool DiscordWeeklySummary,
+        int DayEndHour);
 
     /// <summary>The <c>PATCH /me</c> body; a missing or null field keeps the setting.</summary>
     public sealed record MePatch(string? Timezone, int? GraceDaysPerWeek, string? Theme, int? SecondReminderMinutes, bool? ShowStreaks,
-        string? Language, bool? CalmMode, bool? OfferHabitNote, bool? SuggestPictures, string? Units, bool? DiscordWeeklySummary)
+        string? Language, bool? CalmMode, bool? OfferHabitNote, bool? SuggestPictures, string? Units, bool? DiscordWeeklySummary, int? DayEndHour)
     {
         public SettingsChange ToChange() => new(Timezone: Timezone, GraceDaysPerWeek: GraceDaysPerWeek, Theme: Theme,
             SecondReminderMinutes: SecondReminderMinutes, ShowStreaks: ShowStreaks, Language: Language, CalmMode: CalmMode,
-            OfferHabitNote: OfferHabitNote, SuggestPictures: SuggestPictures, Units: Units, DiscordWeeklySummary: DiscordWeeklySummary);
+            OfferHabitNote: OfferHabitNote, SuggestPictures: SuggestPictures, Units: Units, DiscordWeeklySummary: DiscordWeeklySummary,
+            DayEndHour: DayEndHour);
     }
     public sealed record TodayOrderRequest([property: JsonConverter(typeof(LegacyIds.KeyListConverter))] List<string?>? Order);
     public sealed record TodayOrderDto(List<string>? Order);
@@ -69,7 +71,7 @@ internal static class MeEndpoints
             var userId = principal.UserId();
             var errors = await settings.UpdateAsync(userId, patch.ToChange());
             if (errors.Count > 0) return Problems.Validation(errors);
-            if (patch.Timezone is not null) await reminders.RescheduleRemindersAsync(userId);
+            if (patch.Timezone is not null || patch.DayEndHour is not null) await reminders.RescheduleRemindersAsync(userId);
 
             return await LoadMe(principal, users, settings, consent, journal, time) is { } me ? Results.Ok(me) : Problems.Unauthenticated();
         }).Produces<MeDto>();
@@ -180,7 +182,7 @@ internal static class MeEndpoints
         return new MeDto(
             user.Id, user.Email, user.EmailConfirmed, await users.HasPasswordAsync(user),
             new DiscordDto(discordId is not null, discordId),
-            s.Timezone, await settings.HasTimezoneSetAsync(user.Id), TimeZones.LocalToday(s.Timezone, time.GetUtcNow()),
+            s.Timezone, await settings.HasTimezoneSetAsync(user.Id), TimeZones.LocalToday(s, time.GetUtcNow()),
             s.GraceDaysPerWeek, s.Theme, s.SecondReminderMinutes, s.ShowStreaks, s.Language, s.CalmMode,
             new ConsentDto(await consent.HasHealthDataConsentAsync(user.Id), user.ConsentPolicyVersion, ConsentService.CurrentConsentPolicyVersion,
                 user.ConsentWithdrawnAt,
@@ -188,6 +190,6 @@ internal static class MeEndpoints
             new DmRemindersDto(user.DmRemindersPausedAt is not null),
             await journal.GetJournalStateAsync(user.Id),
             [.. s.TipsSeen], s.TodayOrder?.ToArray(), s.OfferHabitNote, s.SuggestPictures, s.Units.ToString().ToLowerInvariant(),
-            s.DiscordWeeklySummary);
+            s.DiscordWeeklySummary, s.DayEndHour);
     }
 }

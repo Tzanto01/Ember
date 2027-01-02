@@ -55,7 +55,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "create.build.minimal": {
@@ -116,7 +124,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "create.build.times-per-day": {
@@ -187,7 +203,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "create.build.weekdays": {
@@ -253,7 +277,15 @@
         "slots": [],
         "state": "enum(offday)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "create.build.weekly": {
@@ -326,7 +358,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "integer"
+      "weeklyTarget": "integer",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "create.consent-required": {
@@ -556,7 +596,8 @@
         "slips": "integer",
         "state": "enum(free)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "create.wrong-type": {
@@ -680,7 +721,17 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "boolean",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
+        "state": "enum(done)"
+      }
     }
   },
   "day.put.bad-date": {
@@ -794,7 +845,17 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "boolean",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
+        "state": "enum(done)"
+      }
     }
   },
   "day.put.consent-required": {
@@ -869,7 +930,17 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
+        "state": "enum(partial)"
+      }
     }
   },
   "day.put.count-capped": {
@@ -929,7 +1000,17 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
+        "state": "enum(partial)"
+      }
     }
   },
   "day.put.count.not-found": {
@@ -1075,7 +1156,17 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "boolean",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
+        "state": "enum(done)"
+      }
     }
   },
   "day.put.not-found": {
@@ -1160,7 +1251,15 @@
         ],
         "state": "enum(done)"
       },
-      "weeklyTarget": "integer"
+      "weeklyTarget": "integer",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "days.get.after": {
@@ -1436,7 +1535,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "get.build.after": {
@@ -1491,7 +1598,17 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "boolean",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
+        "state": "enum(done)"
+      }
     }
   },
   "get.build.low-day": {
@@ -1558,7 +1675,15 @@
         ],
         "state": "enum(lowday)"
       },
-      "weeklyTarget": "integer"
+      "weeklyTarget": "integer",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "get.build.weekly": {
@@ -1623,7 +1748,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "integer"
+      "weeklyTarget": "integer",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "get.let-go": {
@@ -1676,7 +1809,8 @@
         "slips": "integer",
         "state": "enum(free)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "get.let-go.after": {
@@ -1729,7 +1863,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "get.not-found": {
@@ -1833,7 +1968,19 @@
           "slots?": [],
           "state": "enum(offday,paused,pending)"
         },
-        "weeklyTarget": "integer|null"
+        "weeklyTarget": "integer|null",
+        "yesterday": {
+          "$nullable": {
+            "completed": "boolean|null",
+            "count": "integer",
+            "date": "date",
+            "skipped": "boolean",
+            "slots": [
+              "integer"
+            ],
+            "state": "enum(lowday,paused)"
+          }
+        }
       }
     ]
   },
@@ -1926,7 +2073,17 @@
           "slots?": [],
           "state": "enum(free,offday,pending)"
         },
-        "weeklyTarget": "integer|null"
+        "weeklyTarget": "integer|null",
+        "yesterday": {
+          "$nullable": {
+            "completed": "null",
+            "count": "integer",
+            "date": "date",
+            "skipped": "boolean",
+            "slots": [],
+            "state": "enum(pending)"
+          }
+        }
       }
     ]
   },
@@ -2002,7 +2159,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "made-it.delete.bad-date": {
@@ -2101,7 +2259,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "made-it.delete.ok": {
@@ -2154,7 +2313,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "made-it.delete.without-consent": {
@@ -2205,7 +2365,8 @@
         "slips": "integer",
         "state": "enum(free)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "made-it.get.after-slip": {
@@ -2335,7 +2496,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "made-it.put.bad-date": {
@@ -2480,7 +2642,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "made-it.put.paused": {
@@ -2593,7 +2756,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "patch.consent-required": {
@@ -2751,7 +2922,8 @@
         "slips": "integer",
         "state": "enum(free)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "patch.not-found": {
@@ -2827,7 +2999,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "patch.schedule": {
@@ -2889,7 +3069,15 @@
         "slots": [],
         "state": "enum(offday)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(offday)"
+      }
     }
   },
   "patch.times-per-day": {
@@ -2952,7 +3140,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "pause.bad-date": {
@@ -3060,7 +3256,15 @@
         ],
         "state": "enum(lowday)"
       },
-      "weeklyTarget": "integer"
+      "weeklyTarget": "integer",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "pause.let-go": {
@@ -3116,7 +3320,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "pause.no-body": {
@@ -3211,7 +3416,15 @@
         ],
         "state": "enum(paused)"
       },
-      "weeklyTarget": "integer"
+      "weeklyTarget": "integer",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(pending)"
+      }
     }
   },
   "pause.until": {
@@ -3269,7 +3482,17 @@
         "slots": [],
         "state": "enum(paused)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "boolean",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [
+          "integer"
+        ],
+        "state": "enum(done)"
+      }
     }
   },
   "slip.delete.bad-date": {
@@ -3368,7 +3591,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "slip.delete.ok": {
@@ -3421,7 +3645,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "slip.post.again": {
@@ -3478,7 +3703,8 @@
         "slips": "integer",
         "state": "enum(free)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "slip.post.before-start": {
@@ -3649,7 +3875,8 @@
         "slips": "integer",
         "state": "enum(free)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "slip.post.without-reason": {
@@ -3705,7 +3932,8 @@
         "slips": "integer",
         "state": "enum(slipped)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": "null"
     }
   },
   "slips.get.bad-date": {

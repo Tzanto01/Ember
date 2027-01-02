@@ -98,7 +98,7 @@ public class PrivacyModule : CardModule
             return;
         }
 
-        var deletesOn = (await _settings.GetLocalTodayAsync(userId)).AddDays(ConsentService.WithdrawnDataLifetime.Days);
+        var deletesOn = (await _settings.GetCalendarTodayAsync(userId)).AddDays(ConsentService.WithdrawnDataLifetime.Days);
         await ShowAsync(t.Format("privacy.withdraw.done", deletesOn.ToString(t.Get("date.full"), t.Culture)),
             ButtonBuilder.CreateSecondaryButton(t.Get("consent.delete-button"), PrivacyIds.DeleteStart(Context.User.Id)));
     }

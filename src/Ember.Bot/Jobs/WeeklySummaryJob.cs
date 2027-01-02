@@ -15,7 +15,7 @@ namespace Ember.Bot.Jobs;
 
 /// <summary>
 /// Runs every 15 minutes and sends to every user with at least one habit whose local time is in the first quarter hour of
-/// Sunday <see cref="LocalSendHour"/>:00, unless their DMs are paused or they turned the summary off (<see cref="UserSettings.DiscordWeeklySummary"/>).
+/// Sunday <see cref="LocalSendHour"/>:00, or of the hour their day ends (<see cref="UserSettings.DayEndHour"/>) if that is later, unless their DMs are paused or they turned the summary off (<see cref="UserSettings.DiscordWeeklySummary"/>).
 /// Sends a DM recapping the 7-day window ending the user's local yesterday (the last complete day):
 /// per-habit check-in counts, current streaks (only with <see cref="UserSettings.ShowStreaks"/>), a tone-appropriate line and, with <c>Ember:WebOrigin</c> set, a link to the web app.
 /// Let-go habits add one "{name}: {n} days free" line each (<see cref="WeeklySummary.LetGoLine"/>), never slip counts.
@@ -38,7 +38,7 @@ public class WeeklySummaryJob : IJob
     private readonly IConfiguration _config;
     private readonly DayMarks _marks;
 
-    /// <summary>Local hour on Sunday at which each user receives their summary.</summary>
+    /// <summary>Local hour on Sunday at which each user receives their summary, unless their Saturday ends later.</summary>
     public const int LocalSendHour = 9;
 
     public WeeklySummaryJob(IServiceProvider services, IDiscordDmSender discord, ILogger<WeeklySummaryJob> logger, TimeProvider time,
@@ -62,7 +62,8 @@ public class WeeklySummaryJob : IJob
         var candidates = await habits.GetUserTimezonesWithHabitsAsync(context.CancellationToken);
 
         var dueIds = candidates
-            .Where(u => TimeZones.LocalNow(u.Timezone, _time.GetUtcNow()) is { DayOfWeek: DayOfWeek.Sunday, Hour: LocalSendHour, Minute: < 15 })
+            .Where(u => TimeZones.LocalNow(u.Timezone, _time.GetUtcNow()) is { DayOfWeek: DayOfWeek.Sunday, Minute: < 15 } local
+                && local.Hour == Math.Max(LocalSendHour, u.DayEndHour))
             .Select(u => u.UserId)
             .ToList();
 
@@ -83,7 +84,7 @@ public class WeeklySummaryJob : IJob
                     || !await accounts.UserExistsAsync(user.Id, context.CancellationToken))
                     continue;
 
-                var weekEnd = TimeZones.LocalToday(user.Settings.Timezone, _time.GetUtcNow()).AddDays(-1);
+                var weekEnd = TimeZones.LocalToday(user.Settings, _time.GetUtcNow()).AddDays(-1);
                 await SendSummaryAsync(user, discordId, weekEnd);
             }
             catch (Exception ex)

@@ -228,7 +228,7 @@ describe('AuthService', () => {
       const auth = setup();
       const device = new DeviceStore();
       for (const userId of [me.id, 'other']) {
-        await device.saveHabits({ userId, timeZone: me.timezone, habits: [] });
+        await device.saveHabits({ userId, habits: [] });
         queue.userId.set(userId);
         await queue.add({ habitId: uid(1), date: '2026-07-08', completed: true });
       }
@@ -400,9 +400,10 @@ describe('AuthService', () => {
       expect(auth.me.get()).toBeNull();
     });
 
-    it("wipes the user's queued edits and remembered phone channels from the device", async () => {
+    it("wipes the user's queued edits, remembered phone channels and hidden yesterday from the device", async () => {
       const auth = setup();
       localStorage.setItem('ember.channelsBeforePhone.7', '["discord"]');
+      localStorage.setItem('ember.yesterdayHidden', '2026-10-31');
       localStorage.setItem('unrelated', 'kept');
       auth.setMe(me);
       const done = auth.logout();
@@ -413,6 +414,7 @@ describe('AuthService', () => {
 
       expect(queue.clear).toHaveBeenCalledWith('u1');
       expect(localStorage.getItem('ember.channelsBeforePhone.7')).toBeNull();
+      expect(localStorage.getItem('ember.yesterdayHidden')).toBeNull();
       expect(localStorage.getItem('unrelated')).toBe('kept');
       localStorage.removeItem('unrelated');
     });

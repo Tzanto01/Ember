@@ -31,8 +31,11 @@ public class UserSettingsService
     /// <summary>The account's time zone; UTC when its id is unknown.</summary>
     public async Task<TimeZoneInfo> GetTimeZoneAsync(Guid userId) => TimeZones.Find((await GetAsync(userId)).Timezone) ?? TimeZoneInfo.Utc;
 
-    /// <summary>The account's current local day (UTC when its time zone is unknown).</summary>
-    public async Task<DateOnly> GetLocalTodayAsync(Guid userId) => TimeZones.LocalToday((await GetAsync(userId)).Timezone, _time.GetUtcNow());
+    /// <summary>The account's current day (<see cref="TimeZones.LocalToday(UserSettings, DateTimeOffset)"/>; UTC when its time zone is unknown).</summary>
+    public async Task<DateOnly> GetLocalTodayAsync(Guid userId) => TimeZones.LocalToday(await GetAsync(userId), _time.GetUtcNow());
+
+    /// <summary>The date on the account's calendar (<see cref="TimeZones.CalendarToday"/>), for real dates rather than habit days.</summary>
+    public async Task<DateOnly> GetCalendarTodayAsync(Guid userId) => TimeZones.CalendarToday((await GetAsync(userId)).Timezone, _time.GetUtcNow());
 
     public async Task<bool> HasTimezoneSetAsync(Guid userId) => (await GetAsync(userId)).Timezone != "UTC";
 

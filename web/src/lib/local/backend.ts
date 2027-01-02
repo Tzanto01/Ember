@@ -2,7 +2,7 @@ import { validSlots } from '../day-slots';
 import { deviceDocument } from '../document/write';
 import type { Method } from '../http';
 import { compareIds, isNewId, isRecordId, uuidv7 } from '../ids';
-import { addDays, daysBetween, isLocalDate, isValidTimeZone, startOfWeek } from '../local-date';
+import { addDays, dayClock, daysBetween, isLocalDate, isValidTimeZone, startOfWeek } from '../local-date';
 import { defaultWeeklyTarget, isPeriodic } from '../periods';
 import {
   builtinMoods,
@@ -18,6 +18,8 @@ import {
   type ReminderChannel,
   reminderTimesOf,
   type Routine,
+  isDayEndHour,
+  maxDayEndHour,
   secondReminderChoices,
   type SecondReminderMinutes,
   type SlipReason,
@@ -32,6 +34,7 @@ import {
 import { deviceLanguage, isLanguage, rememberDeviceLanguage } from '../i18n';
 import { themes } from '../theme';
 import {
+  calendarToday,
   creationDay,
   dayStats,
   habitDays,
@@ -587,7 +590,7 @@ export class LocalBackend {
   }
 
   private today(data: LocalData): string {
-    return localToday(data.profile.timezone, this.now());
+    return localToday(dayClock(data.profile), this.now());
   }
 
   private me(data: LocalData): Me {
@@ -614,6 +617,7 @@ export class LocalBackend {
       suggestPictures: profile.suggestPictures ?? true,
       units: profile.units ?? 'metric',
       discordWeeklySummary: true,
+      dayEndHour: profile.dayEndHour ?? 0,
       language: deviceLanguage(),
       tipsSeen: deviceTipsSeen(data),
     };
@@ -651,6 +655,8 @@ export class LocalBackend {
       errors['suggestPictures'] = ['Must be true or false.'];
     const units = b['units'];
     if (given(units) && units !== 'metric' && units !== 'imperial') errors['units'] = ['Must be metric or imperial.'];
+    const dayEnd = b['dayEndHour'];
+    if (given(dayEnd) && !isDayEndHour(dayEnd)) errors['dayEndHour'] = [`Must be between 0 and ${maxDayEndHour}.`];
     const language = b['language'];
     if (language !== undefined && !isLanguage(language)) errors['language'] = ['Must be en or de.'];
     if (Object.keys(errors).length) throw invalid(errors);
@@ -665,6 +671,7 @@ export class LocalBackend {
       if (typeof offerHabitNote === 'boolean') d.profile.offerHabitNote = offerHabitNote;
       if (typeof suggestPictures === 'boolean') d.profile.suggestPictures = suggestPictures;
       if (units === 'metric' || units === 'imperial') d.profile.units = units;
+      if (isDayEndHour(dayEnd)) d.profile.dayEndHour = dayEnd;
       return typeof showStreaks === 'boolean' ? withTipSeen(d, 'streaks') : d;
     });
     return json(200, this.me(data));
@@ -1426,11 +1433,11 @@ async function backupText(store: LocalStore, now: Date): Promise<{ text: string;
   if (!data) throw new Error('No device data.');
   return {
     text: JSON.stringify(deviceDocument(data), null, 2),
-    fileName: `ember-backup-${localToday(data.profile.timezone, now)}.json`,
+    fileName: `ember-backup-${calendarToday(data.profile.timezone, now)}.json`,
   };
 }
 
-/** Builds the backup file (`ember-backup-<local today>.json`); the backup time is recorded once the file is saved. */
+/** Builds the backup file (`ember-backup-<date>.json`); the backup time is recorded once the file is saved. */
 export async function exportBackupFile(store: LocalStore, now: Date = new Date()): Promise<{ blob: Blob; fileName: string }> {
   const { text, fileName } = await backupText(store, now);
   return { blob: new Blob([text], { type: 'application/json' }), fileName };

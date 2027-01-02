@@ -7,6 +7,7 @@ using Ember.Bot.Discord.CustomIds;
 using Ember.Bot.Discord.Formatting;
 using Ember.Bot.Discord.Messages;
 using Ember.Core.Localization;
+using Ember.Core.Models;
 using Ember.Core.Rules;
 using Ember.Core.Services;
 using Microsoft.Extensions.Configuration;
@@ -46,9 +47,9 @@ public class CheckInButtonModule : CardModule
     }
 
     /// <summary>The user's local day at <paramref name="timestampStr"/> (unix seconds), or null when the timestamp is malformed.</summary>
-    private static async Task<DateOnly?> SentDayAsync(UserSettingsService settings, Guid userId, string timestampStr)
+    private static DateOnly? SentDay(UserSettings settings, string timestampStr)
         => long.TryParse(timestampStr, out var sentUnix) && sentUnix is >= 0 and <= 253402300799
-            ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(sentUnix), await settings.GetTimeZoneAsync(userId)).DateTime)
+            ? TimeZones.LocalToday(settings, DateTimeOffset.FromUnixTimeSeconds(sentUnix))
             : null;
 
     /// <summary>
@@ -59,8 +60,9 @@ public class CheckInButtonModule : CardModule
     internal static async Task<string?> ExpiredLineAsync(Texts t, HabitService habits, UserSettingsService settings, TimeProvider time, Guid userId,
         string timestampStr, IEnumerable<IMessageComponent> components)
     {
-        if (await SentDayAsync(settings, userId, timestampStr) is not { } day
-            || !ReminderExpiry.IsExpired(day, TimeZoneInfo.ConvertTime(time.GetUtcNow(), await settings.GetTimeZoneAsync(userId)).DateTime))
+        var stored = await settings.GetAsync(userId);
+        if (SentDay(stored, timestampStr) is not { } day
+            || !ReminderExpiry.IsExpired(day, TimeZones.LocalNow(stored.Timezone, time.GetUtcNow()).DateTime, stored.DayEndHour))
             return null;
 
         var habitIds = SentMessage.Buttons(components)
@@ -84,7 +86,7 @@ public class CheckInButtonModule : CardModule
         HabitService habits, UserSettingsService settings, Guid userId, Guid habitId, string timestampStr, bool completed,
         ulong? guildId)
     {
-        var day = await SentDayAsync(settings, userId, timestampStr) ?? await settings.GetLocalTodayAsync(userId);
+        var day = SentDay(await settings.GetAsync(userId), timestampStr) ?? await settings.GetLocalTodayAsync(userId);
 
         if (completed) return (await habits.AddCheckInAsync(userId, habitId, day, guildId), day, false);
 

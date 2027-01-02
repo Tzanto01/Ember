@@ -516,6 +516,7 @@
     "headers": {},
     "body": {
       "date": "date",
+      "dayEndHour": "integer",
       "done": "integer",
       "habits": [
         {
@@ -649,6 +650,7 @@
     "headers": {},
     "body": {
       "date": "date",
+      "dayEndHour": "integer",
       "footer": "string",
       "headline": "string",
       "show": "boolean",

@@ -1,6 +1,6 @@
 import { explicitSlots, firstSlots, resizeSlots, slotsOf } from '../day-slots';
 import { t } from '../i18n';
-import { addDays, fromParts, startOfWeek, toParts, weekdayIndex } from '../local-date';
+import { addDays, type DayClock, startOfWeek, toParts, userDay, weekdayIndex } from '../local-date';
 import { offersNote, reminderTimesOf, weekdays } from '../models';
 import type {
   AnyHabit,
@@ -28,22 +28,18 @@ function dayNumber(date: LocalDateString): number {
   return Date.UTC(year, month - 1, day) / DAY_MS;
 }
 
-function zonedDate(instant: Date, timeZone: string): LocalDateString {
-  const parts = (zone: string) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(instant);
-  let found: Intl.DateTimeFormatPart[];
+/** The user's day at `now` ({@link userDay}); unknown zones fall back to UTC, as in Core `TimeZones.LocalToday`. */
+export function localToday(clock: DayClock, now: Date = new Date()): LocalDateString {
   try {
-    found = parts(timeZone);
+    return userDay(now.getTime(), clock);
   } catch {
-    found = parts('UTC');
+    return userDay(now.getTime(), { ...clock, timeZone: 'UTC' });
   }
-  const get = (type: Intl.DateTimeFormatPartTypes) => Number(found.find((p) => p.type === type)?.value);
-  return fromParts(get('year'), get('month'), get('day'));
 }
 
-/** The current local day in `timeZone` (unknown zones fall back to UTC, as in Core `TimeZones.LocalToday`). */
-export function localToday(timeZone: string, now: Date = new Date()): LocalDateString {
-  return zonedDate(now, timeZone);
+/** The date on the calendar in `timeZone`, whenever the user's day ends (Core `CalendarToday`): only for real dates, never a habit day. */
+export function calendarToday(timeZone: string, now: Date = new Date()): LocalDateString {
+  return localToday({ timeZone, dayEndHour: 0 }, now);
 }
 
 /** The habit's first loggable day: `startedOn`, else its creation day (Core `StartDate`). */
@@ -53,7 +49,7 @@ export function habitStartDate(habit: LocalHabit, timeZone: string): LocalDateSt
 
 /** The date of a habit's `createdAt` in the profile time zone (Core `CreationDay`). */
 export function creationDay(createdAt: string, timeZone: string): LocalDateString {
-  return zonedDate(new Date(createdAt), timeZone);
+  return calendarToday(timeZone, new Date(createdAt));
 }
 
 function scheduledWeekday(habit: LocalHabit, index: number): boolean {
@@ -318,11 +314,13 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
       serverReminders: false,
       periodWeeks: null,
       reminderDay: null,
+      yesterday: null,
     };
   }
   const logs = logsOf(data, habitId);
   const lowDays = new Set(data.lowDays);
   const start = habitStartDate(habit, data.profile.timezone);
+  const yesterday = addDays(today, -1);
   const last7 = flexibleStreak(habit, logs, lowDays, start, today);
   let stats: HabitStats;
   if (isPeriodic(habit.frequency)) {
@@ -349,6 +347,7 @@ export function habitView(data: LocalData, habitId: string, today: LocalDateStri
     createdAt: habit.createdAt,
     startDate: start,
     today: dayOn(habit, today, today, start, logs.get(today), lowDays),
+    yesterday: dayOn(habit, yesterday, today, start, logs.get(yesterday), lowDays),
     stats,
     reminderChannels: habit.reminderChannels,
     days: habit.frequency === 'weekdays' && habit.days ? weekdays.filter((d) => habit.days!.includes(d)) : null,

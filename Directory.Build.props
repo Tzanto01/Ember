@@ -8,4 +8,8 @@
     <!-- CI fails on any warning; locally warnings stay warnings so a work in progress still builds. -->
     <TreatWarningsAsErrors Condition="'$(CI)' == 'true'">true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
+    <!-- A test process ends before profile-guided optimization pays back what collecting the profiles costs. -->
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
 </Project>

@@ -1,5 +1,6 @@
 import type { AuthService } from './auth';
 import { env } from './env';
+import { type DayClock, dayClock, userDay } from './local-date';
 import type { LocalDateString, Me } from './models';
 import type { AppMode } from './local/types';
 import { queryString } from './navigation';
@@ -32,10 +33,10 @@ function writePath(url: string): boolean {
   return writePaths.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
-/** Today's date in `timeZone` by this device's clock, or null for an unknown zone. */
-export function deviceToday(timeZone: string, now = new Date()): LocalDateString | null {
+/** The user's day ({@link userDay}) by this device's clock, or null for an unknown zone. */
+export function deviceToday(clock: DayClock, now = new Date()): LocalDateString | null {
   try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+    return userDay(now.getTime(), clock);
   } catch {
     return null;
   }
@@ -55,7 +56,7 @@ export function rememberMe(me: Me | null): void {
 export function rememberedMe(now = new Date()): Me | null {
   try {
     const me = JSON.parse(localStorage.getItem(offlineMeKey) ?? 'null') as Me | null;
-    return me && me.localToday === deviceToday(me.timezone, now) ? me : null;
+    return me && me.localToday === deviceToday(dayClock(me), now) ? me : null;
   } catch {
     return null;
   }

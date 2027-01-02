@@ -102,6 +102,9 @@ public sealed class ApiHost : WebApplicationFactory<Program>
             ["Ember:RateLimits:DiagnosticsPerInstallationPerDay"] = "1000",
             ["Ember:RateLimits:DiagnosticsPerHour"] = "1000",
             ["Feedback:RetentionEnabled"] = "false",
+            // One host per test: at Information every request and SQL statement of the suite goes to the test output.
+            ["Logging:LogLevel:Default"] = "Warning",
+            ["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning",
         };
         foreach (var (key, value) in extraSettings ?? [])
             _settings[key] = value;
@@ -118,6 +121,8 @@ public sealed class ApiHost : WebApplicationFactory<Program>
             services.AddSingleton<IEmailTransport>(Mail);
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
+            // Nearly every test signs up and in; hashing at production strength was a sixth of the suite's CPU time.
+            services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
         });
     }
 

@@ -133,6 +133,13 @@ describe('signedIn guard offline', () => {
     expect(session.loadMe).toHaveBeenCalledTimes(2);
   });
 
+  it('remembers me until the hour their day ends', () => {
+    rememberMe({ ...me, dayEndHour: 10 });
+
+    expect(rememberedMe(new Date('2026-11-02T08:59:00Z'))?.id).toBe(me.id);
+    expect(rememberedMe(new Date('2026-11-02T09:00:00Z'))).toBeNull();
+  });
+
   it('keeps the login redirect for a remembered me from another day, after sign-out, and on a server error', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-02T12:00:00Z'), toFake: ['Date'] });
     rememberMe(me);

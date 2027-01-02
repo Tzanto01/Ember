@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Ember.Core.Localization;
 
 namespace Ember.Core.Models;
@@ -11,6 +12,14 @@ public sealed record UserSettings
 {
     /// <summary>The account's time zone id; UTC until the user sets one.</summary>
     public string Timezone { get; init; } = "UTC";
+
+    /// <summary>
+    /// The local hour (0 to <see cref="MaxDayEndHour"/>) at which the account's day ends: until then the time after midnight counts as the
+    /// day before (<see cref="Rules.TimeZones.LocalDay"/>). 0 is midnight, for every account that never set one. A data document names it
+    /// only when it isn't 0, so other accounts' files read as before v1.51.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int DayEndHour { get; init; }
 
     /// <summary>Number of missed days per week that are forgiven before breaking a streak (0 to 3).</summary>
     public int GraceDaysPerWeek { get; init; } = 1;
@@ -72,6 +81,9 @@ public sealed record UserSettings
 
     /// <summary>The values <see cref="SecondReminderMinutes"/> may hold.</summary>
     public static readonly IReadOnlySet<int> SecondReminderChoices = new HashSet<int> { 0, 15, 30, 60, 120 };
+
+    /// <summary>The latest <see cref="DayEndHour"/>: noon.</summary>
+    public const int MaxDayEndHour = 12;
 
     /// <summary>The theme ids <see cref="Theme"/> may hold.</summary>
     public static readonly IReadOnlySet<string> Themes = new HashSet<string> { "hearthlight", "fieldnotes", "tidepool", "marigold" };

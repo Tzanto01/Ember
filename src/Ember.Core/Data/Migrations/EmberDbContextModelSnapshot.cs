@@ -1129,6 +1129,12 @@ namespace Ember.Core.Data.Migrations
                                 .HasColumnType("boolean")
                                 .HasColumnName("CalmMode");
 
+                            b1.Property<int>("DayEndHour")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer")
+                                .HasDefaultValue(0)
+                                .HasColumnName("DayEndHour");
+
                             b1.Property<bool>("DiscordWeeklySummary")
                                 .ValueGeneratedOnAdd()
                                 .HasColumnType("boolean")

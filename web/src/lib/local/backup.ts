@@ -10,6 +10,7 @@ import { isValidTimeZone, startOfWeek, weekdayIndex } from '../local-date';
 import {
   builtinMoods,
   earliestStartDate,
+  maxDayEndHour,
   type MoodKey,
   type ReminderChannel,
   type SlipReason,
@@ -30,7 +31,7 @@ import {
   validName,
 } from './backend';
 import { applyPillSlots, normalizePillSlots, pictureError } from './picture-rules';
-import { habitStartDate, localToday } from './rules';
+import { calendarToday, habitStartDate } from './rules';
 import type { LocalStore } from './store';
 import type {
   BackupApi,
@@ -136,6 +137,7 @@ function parse(text: string): ParsedBackup {
   const timezone: unknown = settings.timezone;
   if (typeof timezone !== 'string' || !isValidTimeZone(timezone)) damaged();
   const graceDaysPerWeek = int(settings.graceDaysPerWeek, 0, 3);
+  const dayEndHour = int(settings.dayEndHour ?? 0, 0, maxDayEndHour);
   const theme: unknown = settings.theme ?? null;
   if (theme !== null && !themes.some((t) => t.id === theme)) damaged();
 
@@ -152,7 +154,7 @@ function parse(text: string): ParsedBackup {
   });
 
   if (doc.habits.length > limits.habits) throw new Rejected(copy.habits);
-  const today = localToday(timezone);
+  const today = calendarToday(timezone);
   const habitsById = new Map<string, LocalHabit>();
   const habits = doc.habits.map((h): LocalHabit => {
     const kind: unknown = h.kind;
@@ -415,7 +417,7 @@ function parse(text: string): ParsedBackup {
       skippedEncrypted,
     },
     data: {
-      settings: { timezone, graceDaysPerWeek, theme: theme as ThemeId | null },
+      settings: { timezone, dayEndHour, graceDaysPerWeek, theme: theme as ThemeId | null },
       habits,
       logs,
       slips,
@@ -467,6 +469,7 @@ export class BackupService implements BackupApi {
         profile: {
           ...current.profile,
           timezone: settings.timezone,
+          dayEndHour: settings.dayEndHour,
           graceDaysPerWeek: settings.graceDaysPerWeek,
           theme: settings.theme,
           todayOrder: null,

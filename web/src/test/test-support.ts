@@ -119,6 +119,7 @@ export const me: Me = {
   timezone: 'Europe/Berlin',
   timezoneSet: true,
   localToday: '2026-11-01',
+  dayEndHour: 0,
   graceDaysPerWeek: 1,
   secondReminderMinutes: 0,
   theme: null,
@@ -177,4 +178,5 @@ export const letGoHabit: LetGoHabit = {
   kind: 'letGo',
   today: { date: '2026-11-01', state: 'free', slips: 0, madeIt: false },
   stats: { daysFree: 4, longestStretch: 12, freeDaysThisMonth: 1, slipDaysLast30: 2 },
+  yesterday: null,
 };

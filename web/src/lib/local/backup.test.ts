@@ -174,10 +174,26 @@ describe('BackupService', () => {
     expect(profile).toEqual({
       ...fresh.profile,
       timezone: originalProfile.timezone,
+      dayEndHour: 0,
       graceDaysPerWeek: 2,
       theme: 'tidepool',
       todayOrder: null,
     });
+  });
+
+  it('carries the hour the day ends only when it is set, and refuses one past noon', async () => {
+    const original = sample();
+    await store.replace(original);
+    expect(await (await backup.exportBackup()).blob.text()).not.toContain('dayEndHour');
+
+    original.profile.dayEndHour = 10;
+    await store.replace(original);
+    const text = await (await backup.exportBackup()).blob.text();
+    await store.replace(newLocalData({ timezone: 'UTC', theme: null }, new Date('2026-10-30T00:00:00Z')));
+    await backup.restoreBackup(parsed(backup.parseBackup(text)));
+    expect((await store.load())?.profile.dayEndHour).toBe(10);
+
+    expect('error' in backup.parseBackup(text.replace('"dayEndHour": 10', '"dayEndHour": 13'))).toBe(true);
   });
 
   it('keeps the slots a day ticked through a backup, and refuses slots that disagree with the count', async () => {

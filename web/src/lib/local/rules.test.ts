@@ -69,11 +69,11 @@ const dayOf = (h: LocalHabit, logs: LocalLog[], date: LocalDateString, opts: Par
 
 describe('localToday', () => {
   it('is the calendar day in the zone, ahead of UTC', () => {
-    expect(localToday('Pacific/Auckland', new Date('2026-11-10T12:30:00Z'))).toBe('2026-11-11');
+    expect(localToday({ timeZone: 'Pacific/Auckland', dayEndHour: 0 }, new Date('2026-11-10T12:30:00Z'))).toBe('2026-11-11');
   });
 
   it('is the calendar day in the zone, behind UTC', () => {
-    expect(localToday('America/Los_Angeles', new Date('2026-11-11T03:00:00Z'))).toBe('2026-11-10');
+    expect(localToday({ timeZone: 'America/Los_Angeles', dayEndHour: 0 }, new Date('2026-11-11T03:00:00Z'))).toBe('2026-11-10');
   });
 });
 

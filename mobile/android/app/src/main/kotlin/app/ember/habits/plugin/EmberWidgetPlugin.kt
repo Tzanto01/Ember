@@ -52,6 +52,7 @@ class EmberWidgetPlugin : Plugin() {
                 call.getInt("total"),
                 call.getObject("next"),
                 call.getArray("held"),
+                call.getInt("dayEndHour") ?: 0,
             )
             TodayWidget.refresh(context)
         } catch (e: JSONException) {
@@ -93,8 +94,8 @@ class EmberWidgetPlugin : Plugin() {
     }
 
     /**
-     * Turns the weekly cheer on or off ([WeeklyCheer.set]): `on`, the account's `timeZone`, `account` (fetch the week
-     * with the widget key) and, without an account, the `texts` (`date`, `title`, `body`) the app made for the coming
+     * Turns the weekly cheer on or off ([WeeklyCheer.set]): `on`, the account's `timeZone` and `dayEndHour`, `account` (fetch the
+     * week with the widget key) and, without an account, the `texts` (`date`, `title`, `body`) the app made for the coming
      * Sundays. Rejects invalid texts and keeps the stored setting.
      */
     @PluginMethod
@@ -111,6 +112,7 @@ class EmberWidgetPlugin : Plugin() {
                 call.getString("timeZone"),
                 call.getBoolean("account", false) == true,
                 texts,
+                dayEndHour = call.getInt("dayEndHour") ?: 0,
             )
         } catch (e: JSONException) {
             call.reject("Invalid weekly cheer")

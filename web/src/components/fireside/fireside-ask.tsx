@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { BusyButton } from '@/components/auth/busy-button';
 import { Button } from '@/components/ui/button';
 import { useFireside } from '@/hooks/use-fireside';
-import { firesideApi, isAsking, patchFireside } from '@/lib/fireside';
+import { askEnd, firesideApi, isAsking, patchFireside } from '@/lib/fireside';
+import { auth } from '@/lib/services';
+import { useStore } from '@/lib/store';
 
 /**
  * The ask step at the end of a moment (screen 7): "Let your fireside know you could use some warmth?". Shown only
@@ -19,6 +21,7 @@ export function FiresideAsk() {
   const [shown, setShown] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
 
+  const until = askEnd(useStore(auth.me));
   const wanted = !!data?.enabled && data.friends.length > 0 && !isAsking(data);
   if (state === 'closed' || (!shown && !wanted) || !data) return null;
   if (!shown) setShown(true);
@@ -55,10 +58,10 @@ export function FiresideAsk() {
         {t('fireside.ask.title')}
       </h2>
       {state === 'asked' ? (
-        <p role="status">{t('fireside.ask.done')}</p>
+        <p role="status">{t('fireside.ask.done', { until })}</p>
       ) : (
         <>
-          <p className="[overflow-wrap:anywhere]">{t('fireside.ask.names', { names: list, count: names.length })}</p>
+          <p className="[overflow-wrap:anywhere]">{t('fireside.ask.names', { names: list, count: names.length, until })}</p>
           {state === 'failed' && <p role="status">{t('fireside.ask.failed')}</p>}
           <div className="flex flex-wrap gap-2">
             <BusyButton type="button" busy={state === 'busy'} busyLabel={t('fireside.saving')} onClick={() => void ask()}>

@@ -3,7 +3,7 @@ import { type ApiClient, unreachable } from '../api-client';
 import { type DeviceStore, type QueueEdit, withDayEdit } from '../device-store';
 import { env } from '../env';
 import { currentLanguage, t } from '../i18n';
-import { addDays, isLocalDate } from '../local-date';
+import { addDays, type DayClock, isLocalDate, userDay } from '../local-date';
 import { localModeOn } from '../local/mode';
 import { type AnyHabit, isLetGo, type LocalDateString, type ReminderDestination, type Routine } from '../models';
 import { type OfflineQueue, shouldDrop } from '../offline-queue';
@@ -13,7 +13,7 @@ import { asApiError } from '../problem';
 import { notificationColor } from '../theme';
 import { reminderNames } from './reminder-names';
 import { cachedPhone, forgetPhone, installId, phoneLabel, type ReminderPhone, rememberPhone } from './phone';
-import { localDate, type PlannedReminder, planReminders, type ReminderTarget, settled, timerNotificationId } from './reminder-plan';
+import { type PlannedReminder, planReminders, type ReminderTarget, settled, timerNotificationId } from './reminder-plan';
 import { updaterAvailable } from './updater';
 import { capacitorWidget, type EmberWidgetPlugin, heldRows, widgetSnapshot } from './widget';
 
@@ -132,15 +132,15 @@ export class Reminders {
 
   /**
    * Rebuilds the user's reminders from the current habit list (when offline: the cached one) with the queued day
-   * edits applied, so a check-in not saved yet still cancels today's reminder, in `timeZone`, with a second
+   * edits applied, so a check-in not saved yet still cancels today's reminder, by `clock`, with a second
    * reminder `secondMinutes` after each one when above 0, pushes the widget's snapshot of the list in the account's
    * Today `order` (marking the rows with queued day edits as held), and removes the delivered reminders that have
    * nothing left to remind of. Rebuilds run one after another; one still waiting when {@link clearAll} comes is dropped. Never throws.
    */
-  rebuild(userId: string, timeZone: string, secondMinutes = 0, order: string[] | null = null): Promise<void> {
+  rebuild(userId: string, clock: DayClock, secondMinutes = 0, order: string[] | null = null): Promise<void> {
     const cleared = this.cleared;
     this.chain = this.chain
-      .then(() => (cleared === this.cleared ? this.run(userId, timeZone, secondMinutes, order) : undefined))
+      .then(() => (cleared === this.cleared ? this.run(userId, clock, secondMinutes, order) : undefined))
       .catch(() => undefined);
     return this.chain;
   }
@@ -240,14 +240,13 @@ export class Reminders {
    */
   async checkIn(
     userId: string,
-    timeZone: string,
     extra: unknown,
     queue: OfflineQueue,
   ): Promise<string | null> {
     const target = await checkInTarget(extra, userId, this.handOverIds);
     if (!target || (extra as { timer?: unknown }).timer === true) return null;
     try {
-      const loaded = await this.load(userId, timeZone);
+      const loaded = await this.load(userId);
       const day = loaded && loaded !== 'signedOut' ? await this.day(loaded.habits, target) : null;
       if (!day) return null;
       if (day.count < day.timesPerDay) await this.sendCount(target, day.count + 1, queue);
@@ -265,7 +264,7 @@ export class Reminders {
    * ({@link shouldDrop}). Without any habit list (offline, nothing cached) each is queued as is; when the habit list
    * answers 401 they are dropped, as are unknown and let-go habits. Never throws.
    */
-  async replayWidget(userId: string, timeZone: string, queue: OfflineQueue): Promise<void> {
+  async replayWidget(userId: string, queue: OfflineQueue): Promise<void> {
     const cleared = this.cleared;
     try {
       const { EmberWidget } = await this.widget();
@@ -280,7 +279,7 @@ export class Reminders {
         )
       ).flat();
       if (!pending.length) return;
-      const loaded = await this.load(userId, timeZone, cleared);
+      const loaded = await this.load(userId, cleared);
       if (loaded === 'signedOut') return;
       for (const { target, count } of pending) {
         try {
@@ -328,7 +327,6 @@ export class Reminders {
    */
   private async load(
     userId: string,
-    timeZone: string,
     cleared = this.cleared,
   ): Promise<{ habits: AnyHabit[]; routines: Routine[]; live: boolean } | 'signedOut' | null> {
     try {
@@ -336,7 +334,7 @@ export class Reminders {
       const routines = await this.api
         .listRoutines()
         .catch(async () => (await this.store.habits(userId).catch(() => null))?.routines);
-      await this.store.saveHabits({ userId, timeZone, habits, routines }).catch(() => undefined);
+      await this.store.saveHabits({ userId, habits, routines }).catch(() => undefined);
       if (cleared !== this.cleared) await this.store.deleteHabits(userId).catch(() => undefined);
       return { habits, routines: routines ?? [], live: true };
     } catch (error) {
@@ -348,16 +346,16 @@ export class Reminders {
     }
   }
 
-  private async run(userId: string, timeZone: string, secondMinutes: number, order: string[] | null): Promise<void> {
-    const loaded = await this.load(userId, timeZone);
+  private async run(userId: string, clock: DayClock, secondMinutes: number, order: string[] | null): Promise<void> {
+    const loaded = await this.load(userId);
     if (!loaded || loaded === 'signedOut') return;
     const { habits, routines, live } = loaded;
     const now = Date.now();
-    const today = localDate(now, timeZone);
+    const today = userDay(now, clock);
     const queued = await this.store.edits(userId).catch(() => []);
     const expected = live ? withEdits(habits, queued) : habits;
-    const day = widgetSnapshot(userId, timeZone, today, habits, routines, order);
-    const next = widgetSnapshot(userId, timeZone, addDays(today, 1), habits, routines, order);
+    const day = widgetSnapshot(userId, clock, today, habits, routines, order);
+    const next = widgetSnapshot(userId, clock, addDays(today, 1), habits, routines, order);
     await this.toWidget((widget) =>
       widget.update({
         ...day,
@@ -383,13 +381,13 @@ export class Reminders {
             plugin,
             live,
             () =>
-              planReminders(expected, timeZone, now, routines, 0, {
+              planReminders(expected, clock, now, routines, 0, {
                 mode: 'account',
                 phone: { id: '', enabled: true },
               }).length > 0,
           ),
         };
-    const plan = planReminders(expected, timeZone, now, routines, secondMinutes, target);
+    const plan = planReminders(expected, clock, now, routines, secondMinutes, target);
     const names = reminderNames.get();
     const language = currentLanguage();
     if (this.channelLanguage !== language) {
@@ -444,7 +442,7 @@ export class Reminders {
     const planned = await digest(notifications);
     if (localStorage.getItem(plannedKey) === planned && (!live || (await this.stillPending(plugin, notifications)))) return;
     const issuedAt = Date.now();
-    const issuedDay = localDate(issuedAt, timeZone);
+    const issuedDay = userDay(issuedAt, clock);
     const recent = addDays(issuedDay, -2);
     const issued = new Map<string, Issued>();
     for (const entry of [

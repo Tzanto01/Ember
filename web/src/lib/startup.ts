@@ -9,6 +9,7 @@ import { listenForMoment, takeMomentLaunch } from './native/moment-launch';
 import { startResumeMark } from './native/resume-mark';
 import { capacitorWidget } from './native/widget';
 import { applyLanguage, currentLanguage, deviceLanguage, heldLanguage, isLanguage, type Language, onLanguageChange, rememberDeviceLanguage } from './i18n';
+import { dayClock } from './local-date';
 import { navigate } from './navigation';
 import { refreshNoticesUnreachable, startNotices } from './notices';
 import { auth, deviceStore, deviceSync, habitTimer, http, localMode, localStore, push } from './services';
@@ -45,9 +46,9 @@ export function habitsCache(
     void saved
       .then(() => (me()?.id === user.id ? undefined : store.deleteHabits(user.id)))
       .catch(() => undefined);
-  const usable = (cached: CachedHabits | null): cached is CachedHabits => {
-    const today = cached && deviceToday(cached.timeZone);
-    return !!today && !cached.habits.some((habit) => habit.today.date !== today);
+  const usable = (cached: CachedHabits | null, user: Me): cached is CachedHabits => {
+    const today = deviceToday(dayClock(user));
+    return !!cached && !!today && !cached.habits.some((habit) => habit.today.date !== today);
   };
   return {
     save(url, body) {
@@ -59,14 +60,14 @@ export function habitsCache(
       } else if (url === '/api/habits') {
         const routines = kept?.userId === user.id ? kept.routines : undefined;
         kept = null;
-        settle(user, store.saveHabits({ userId: user.id, timeZone: user.timezone, habits: body as AnyHabit[], routines }));
+        settle(user, store.saveHabits({ userId: user.id, habits: body as AnyHabit[], routines }));
       }
     },
     async load(url) {
       const user = me();
       if ((url !== '/api/habits' && url !== '/api/routines') || !user) return undefined;
       const cached = await store.habits(user.id);
-      if (!usable(cached)) return undefined;
+      if (!usable(cached, user)) return undefined;
       if (url === '/api/routines') return cached.routines;
       const queued = await store.edits(user.id).catch(() => []);
       return cached.habits.map((habit) =>

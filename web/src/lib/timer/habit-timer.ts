@@ -1,10 +1,10 @@
 import { type ApiClient, unreachable } from '../api-client';
 import { type DayEdit, type DeviceStore, withDayEdit } from '../device-store';
 import { isRecordId } from '../ids';
-import { addDays, isLocalDate } from '../local-date';
+import { addDays, dayClock, isLocalDate, userDay } from '../local-date';
 import { limits } from '../local/limits';
 import { type AnyHabit, type DayEntry, type Habit, isLetGo, type LocalDateString, type Me } from '../models';
-import { localDate, pausedOn } from '../native/reminder-plan';
+import { pausedOn } from '../native/reminder-plan';
 import type { OfflineQueue } from '../offline-queue';
 import { type ApiError, asApiError } from '../problem';
 import { Store } from '../store';
@@ -90,9 +90,10 @@ function parseRecord(value: unknown): TimerRecord | null {
   return { ...base, endsAt, remainingMs, ...(told === true ? { told } : {}) };
 }
 
-/** The day `entry` shows with the queued `edits` for `habit` applied. */
+/** The day `entry`, today or yesterday, shows with the queued `edits` for `habit` applied. */
 function withQueued(habit: Habit, entry: DayEntry, edits: Parameters<typeof withDayEdit>[1][]): DayEntry {
-  return edits.reduce((current, edit) => withDayEdit(current, edit), { ...habit, today: entry }).today;
+  const alone: Habit = { ...habit, today: entry, yesterday: null };
+  return edits.reduce((current, edit) => withDayEdit(current, edit), alone).today;
 }
 
 /**
@@ -165,7 +166,7 @@ export class HabitTimer {
         habitId: habit.id,
         name: habit.name,
         minutes,
-        date: localDate(now, me.timezone),
+        date: userDay(now, dayClock(me)),
         endsAt: now + minutes * 60_000,
         remainingMs: null,
       },
@@ -325,7 +326,7 @@ export class HabitTimer {
 
   private today(): LocalDateString | null {
     const me = this.deps.me.get();
-    return me ? localDate(Date.now(), me.timezone) : null;
+    return me ? userDay(Date.now(), dayClock(me)) : null;
   }
 
   /** The signed-in user who may have a timer: none while the health-data consent is withdrawn. */

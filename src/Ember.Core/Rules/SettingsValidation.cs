@@ -12,7 +12,8 @@ namespace Ember.Core.Rules;
 public sealed record SettingsChange(
     string? Timezone = null, int? GraceDaysPerWeek = null, string? Theme = null, int? SecondReminderMinutes = null, bool? ShowStreaks = null,
     string? Language = null, bool? CalmMode = null, bool? OfferHabitNote = null, bool? SuggestPictures = null, string? Units = null,
-    bool? DiscordWeeklySummary = null, IReadOnlyList<string?>? TipsSeen = null, IReadOnlyList<string?>? TodayOrder = null)
+    bool? DiscordWeeklySummary = null, IReadOnlyList<string?>? TipsSeen = null, IReadOnlyList<string?>? TodayOrder = null,
+    int? DayEndHour = null)
 {
     /// <summary>
     /// <paramref name="current"/> with this change's fields; only for a change <see cref="SettingsValidation.Validate"/> found no errors
@@ -31,6 +32,7 @@ public sealed record SettingsChange(
         SuggestPictures = SuggestPictures ?? current.SuggestPictures,
         Units = SettingsValidation.ParseUnits(Units) ?? current.Units,
         DiscordWeeklySummary = DiscordWeeklySummary ?? current.DiscordWeeklySummary,
+        DayEndHour = DayEndHour ?? current.DayEndHour,
     };
 }
 
@@ -58,6 +60,8 @@ public static class SettingsValidation
             errors["todayOrder"] = [$"At most {UserSettings.MaxTodayOrderEntries} entries."];
         if (change.Units is not null && ParseUnits(change.Units) is null)
             errors["units"] = ["Must be metric or imperial."];
+        if (change.DayEndHour is < 0 or > UserSettings.MaxDayEndHour)
+            errors["dayEndHour"] = [$"Must be between 0 and {UserSettings.MaxDayEndHour}."];
         return errors;
     }
 

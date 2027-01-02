@@ -18,14 +18,14 @@ public partial class ReminderService
     public async Task<string> CreateReminderActionTokenAsync(Guid userId, Guid habitId, DateOnly day, CancellationToken cancellationToken = default)
     {
         var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-        var tz = await _settings.GetTimeZoneAsync(userId);
+        var settings = await _settings.GetAsync(userId);
         _db.ReminderActionTokens.Add(new ReminderActionToken
         {
             TokenHash = ReminderActionTokenHash(token),
             UserId = userId,
             HabitId = habitId,
             Day = day,
-            ExpiresUtc = TimeZones.LocalToUtc(ReminderExpiry.ExpiresLocal(day), tz),
+            ExpiresUtc = TimeZones.LocalToUtc(ReminderExpiry.ExpiresLocal(day, settings.DayEndHour), TimeZones.Find(settings.Timezone) ?? TimeZoneInfo.Utc),
         });
         await _db.SaveChangesAsync(cancellationToken);
         return token;

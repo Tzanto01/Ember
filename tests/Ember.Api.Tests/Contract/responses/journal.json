@@ -847,7 +847,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "habit.patch.slot-text-sealed": {
@@ -926,7 +934,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "habit.patch.times-only-keeps-slot-text": {
@@ -996,7 +1012,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "habit.post.slot-text-sealed": {
@@ -1080,7 +1104,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "helps.delete.again": {
@@ -2356,6 +2388,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "null",
         "linked": "boolean"
@@ -2404,6 +2437,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "null",
         "linked": "boolean"
@@ -2452,6 +2486,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "null",
         "linked": "boolean"
@@ -2500,6 +2535,7 @@
         "policyVersion": "string",
         "withdrawnAt": "null"
       },
+      "dayEndHour": "integer",
       "discord": {
         "id": "null",
         "linked": "boolean"
@@ -3149,7 +3185,15 @@
         "slots": [],
         "state": "enum(pending)"
       },
-      "weeklyTarget": "null"
+      "weeklyTarget": "null",
+      "yesterday": {
+        "completed": "null",
+        "count": "integer",
+        "date": "date",
+        "skipped": "boolean",
+        "slots": [],
+        "state": "enum(beforestart)"
+      }
     }
   },
   "pill-slot-text.post.stale": {

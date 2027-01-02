@@ -98,6 +98,7 @@ describe('LocalBackend through ApiClient', () => {
     const habit = await api.setDay(uid(1), today, true);
 
     expect(habit.today).toEqual({ date: today, state: 'done', completed: true, count: 1, skipped: false });
+    expect(habit.yesterday).toEqual({ ...habit.today, date: '2026-10-31' });
     expect(habit.stats.streak).toBe(2);
     expect((await api.getHabit(uid(1))).today.state).toBe('done');
     expect((await api.getDays(uid(1), '2026-10-31', today)).map((d) => d.state)).toEqual([
@@ -726,6 +727,40 @@ describe('LocalBackend through ApiClient', () => {
     expect((await rejection(api.getVapidPublicKey())).status).toBe(501);
     expect((await rejection(api.exportData('csv'))).status).toBe(400);
     await api.antiforgery();
+  });
+
+  it('counts the time before the day ends for the day before and leaves saved check-ins where they are', async () => {
+    let at = new Date('2026-11-01T08:59:59Z');
+    const http = new Http({ native: false, apiBase: '' });
+    http.local = new LocalBackend(store, { native: false, now: () => at }).handle;
+    api = new ApiClient(http, new OfflineQueue(new DeviceStore()));
+    await store.replace(seed([localHabit(1)]));
+    await api.setDay(uid(1), today, true);
+    const saved = (await store.load())?.logs;
+
+    expect(await api.getMe()).toMatchObject({ dayEndHour: 0, localToday: today });
+    expect(await api.updateMe({ dayEndHour: 10 })).toMatchObject({ dayEndHour: 10, localToday: '2026-10-31' });
+    expect((await store.load())?.logs).toEqual(saved);
+
+    expect((await api.getHabit(uid(1))).today).toMatchObject({ date: '2026-10-31', state: 'pending' });
+    expect((await rejection(api.setDay(uid(1), today, true))).problem?.type).toBe('in_future');
+    const added = await api.createHabit({ name: 'Read', frequency: 'daily' });
+    expect(added.today.date).toBe('2026-10-31');
+    expect((await api.setDay(added.id, '2026-10-31', true)).today.state).toBe('done');
+
+    at = new Date('2026-11-01T09:00:00Z');
+    expect((await api.getMe()).localToday).toBe(today);
+    expect((await api.getHabit(uid(1))).today).toMatchObject({ date: today, state: 'done' });
+  });
+
+  it('refuses a day end outside midnight to noon', async () => {
+    await store.replace(seed());
+
+    for (const value of [-1, 13, 9.5, '10'])
+      expect((await rejection(api.updateMe({ dayEndHour: value as number }))).problem?.errors).toEqual({
+        dayEndHour: ['Must be between 0 and 12.'],
+      });
+    expect((await api.updateMe({ dayEndHour: 12 })).dayEndHour).toBe(12);
   });
 
   it('keeps the second reminder setting on the device, off until chosen, and refuses other values', async () => {

@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.content.Context
+import app.ember.habits.widget.DayClock
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -62,7 +63,10 @@ class WeeklyCheerTest {
         return format.parse(local)!!.time
     }
 
-    private fun next(local: String, zone: String = berlin) = WeeklyCheer.nextSend(TimeZone.getTimeZone(zone), at(local, zone)).timeInMillis
+    private fun nextSend(local: String, zone: String, dayEndHour: Int) =
+        WeeklyCheer.nextSend(DayClock(TimeZone.getTimeZone(zone), dayEndHour), at(local, zone)).timeInMillis
+
+    private fun next(local: String, zone: String = berlin) = nextSend(local, zone, 0)
 
     private fun week(show: Boolean = true, done: Int = 0, possible: Int = 7, date: String = "2026-11-29") = JSONObject()
         .put("date", date)
@@ -75,10 +79,10 @@ class WeeklyCheerTest {
     private fun runOnSunday(answer: JSONObject?, now: Long = sunday + 60_000) =
         WeeklyCheer.run(context, now) { _, _ -> answer }
 
-    private fun signedIn() {
+    private fun signedIn(dayEndHour: Int = 0) {
         FakeAndroidKeyStore.install()
         app.ember.habits.widget.WidgetKey.set(context, "k".repeat(43), "https://ember.example")
-        WeeklyCheer.set(context, true, berlin, account = true, texts = emptyList(), now = saturdayEvening)
+        WeeklyCheer.set(context, true, berlin, account = true, texts = emptyList(), now = saturdayEvening, dayEndHour = dayEndHour)
     }
 
     @Test
@@ -94,6 +98,35 @@ class WeeklyCheerTest {
     fun staysAtNineLocalAcrossDaylightSavingChanges() {
         assertEquals(at("2026-10-25 08:00", "UTC"), next("2026-10-24 12:00"))
         assertEquals(at("2027-03-28 07:00", "UTC"), next("2027-03-27 12:00"))
+    }
+
+    @Test
+    fun waitsForSaturdayToEndWhenThatIsLaterThanNine() {
+        assertEquals(at("2026-11-29 11:00", berlin), nextSend("2026-11-29 09:00", berlin, 11))
+        assertEquals(sunday, nextSend("2026-11-29 03:00", berlin, 4))
+    }
+
+    @Test
+    fun aSundayThatEndsLateStillGetsItsCheerAfterMidnightButNotOnceItEnded() {
+        signedIn(dayEndHour = 10)
+        val answer = week().put("timeZone", berlin).put("dayEndHour", 10)
+
+        runOnSunday(answer, now = at("2026-11-30 10:00", berlin))
+        assertTrue(notifications.isEmpty())
+
+        runOnSunday(answer, now = at("2026-11-30 09:59", berlin))
+        assertEquals(1, notifications.size)
+    }
+
+    @Test
+    fun aDayEndSetElsewhereMovesTheCheerToThatHour() {
+        signedIn()
+
+        runOnSunday(week(date = "2026-11-28").put("timeZone", berlin).put("dayEndHour", 12), now = sunday)
+        WeeklyCheer.schedule(context, sunday)
+
+        assertTrue(notifications.isEmpty())
+        assertEquals(at("2026-11-29 12:00", berlin) - sunday, scheduler.getPendingJob(WeeklyCheer.JOB_ID)!!.minLatencyMillis)
     }
 
     @Test

@@ -165,7 +165,9 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         var ownHabit = (await user.CreateHabitAsync("Water")).GetProperty("id").GetGuid();
         await (await user.Put($"/api/habits/{ownHabit}/days/{today}", new { completed = true })).ExpectJson();
         await (await user.Put($"/api/low-days/{today}")).Expect(HttpStatusCode.NoContent);
+        await (await user.Patch("/api/me", new { dayEndHour = 4 })).ExpectJson();
         var bot = await BotOnlyAsync(["Water", "Read", "Meds"], 0, -1);
+        await Host.Db(db => db.Users.Where(u => u.Id == bot.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Settings.DayEndHour, 10)));
         await Host.Db(db => db.Habits.Where(h => h.UserId == bot.UserId && h.Name == "Read")
             .ExecuteUpdateAsync(s => s.SetProperty(h => h.TimerMinutes, 20).SetProperty(h => h.Picture, HabitPicture.Shelf)
                 .SetProperty(h => h.PortionAmount, 40).SetProperty(h => h.PortionUnit, PortionUnit.Pages).SetProperty(h => h.PictureOfferAnswered, true)));
@@ -193,6 +195,7 @@ public class MergeTests(PostgresFixture postgres) : ApiTestBase(postgres)
         (await (await user.Get("/api/low-days")).ExpectJson()).GetArrayLength().Should().Be(2);
         var me = await (await user.Get("/api/me")).ExpectJson();
         me.GetProperty("discord").GetProperty("id").GetString().Should().Be(bot.DiscordId.ToString());
+        me.GetProperty("dayEndHour").GetInt32().Should().Be(4);
         user.CookieValue("ember.merge", MergeUrl).Should().BeNull();
         await (await user.Get(MergeUrl)).ExpectProblem(HttpStatusCode.NotFound, "not_found");
     }
